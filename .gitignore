@@ -4,7 +4,14 @@
 ## Get latest from `dotnet new gitignore`
 
 # dotenv files
-.env
+#
+# Mit Stern, nicht nur .env: Beim Umziehen von Zugangsdaten entsteht schnell eine
+# .env.sicherung oder .env.alt, und die traegt dieselben Kennwoerter. Das Muster ".env"
+# allein greift bei diesen Namen nicht - ein "git add -A" naehme sie mit, und aus der
+# Historie eines oeffentlichen Repositories sind sie nicht mehr still zu entfernen.
+# Die Vorlage bleibt ausgenommen: Sie traegt keine Werte und gehoert hierher.
+.env*
+!.env.example
 
 # User-specific files
 *.rsuser

@@ -12,8 +12,9 @@ src/FinanzApp.Api/*.db
 src/FinanzApp.Api/*.db-shm
 src/FinanzApp.Api/*.db-wal
 
-# Die Einstellungen dieses Rechners, samt Zugang.
-.env
+# Die Einstellungen dieses Rechners, samt Zugang. Mit Stern aus demselben Grund wie in
+# .gitignore: Eine .env.sicherung gehoert genauso wenig in den Bauzusammenhang.
+.env*
 **/appsettings.Local.json
 
 # Wird zum Bauen nicht gebraucht.
