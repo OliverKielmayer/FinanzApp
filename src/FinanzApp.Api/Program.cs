@@ -7,6 +7,7 @@ using FinanzApp.Api.Endpoints;
 using FinanzApp.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -41,6 +42,20 @@ else
 // einfachere und sicherere Wahl — es liegt httpOnly im Browser und ist für Skripte unerreichbar.
 builder.Services.AddHttpContextAccessor();
 
+// Was diese Aufstellung mitbringt. Vor der Anmeldung gelesen, weil die erste Frage daran
+// hängt: ob das Sitzungs-Cookie eine verschlüsselte Verbindung verlangen darf.
+var betrieb = builder.Configuration.GetSection(OperationOptions.SectionName)
+                  .Get<OperationOptions>() ?? new OperationOptions();
+builder.Services.AddSingleton(betrieb);
+
+// Der Schlüsselbund hinter dem Sitzungs-Cookie. Ohne Angabe bleibt es beim Ort des
+// Rahmenwerks; warum das in einem Container der falsche ist, steht in OperationOptions.
+if (betrieb.DataProtectionRoot is { Length: > 0 } schluesselbund)
+{
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(Directory.CreateDirectory(schluesselbund));
+}
+
 // Echte Uhr für alles, was Gültigkeit bestimmt — der Demo-Stichtag gilt nur fachlich.
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<CurrentUser>();
@@ -52,9 +67,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.Name = "finanzapp.session";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
-            ? CookieSecurePolicy.SameAsRequest
-            : CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = OperationOptions.SessionCookiePolicy(
+            builder.Environment.IsDevelopment(), betrieb.AllowInsecureHttp);
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
         options.SlidingExpiration = true;
 
@@ -295,6 +309,16 @@ await using (var scope = app.Services.CreateAsyncScope())
 
     // Migrationen statt EnsureCreated: das Schema wächst mit den Erweiterungen, und ein
     // bestehender Datenbestand überlebt eine neue Fassung.
+    // Dieselbe Regel wie beim Postausgang: Was nicht steht, wie es stehen sollte, gehört
+    // beim Start ins Protokoll und nicht erst in die Suche danach.
+    if (betrieb.AllowInsecureHttp && !app.Environment.IsDevelopment())
+    {
+        logger.LogWarning(
+            "Betrieb:AllowInsecureHttp ist gesetzt: Die Anmeldung läuft auch über http, "
+            + "und das Sitzungs-Cookie geht dabei ungeschützt über die Leitung. Nur "
+            + "vertretbar, wo die Leitung selbst geschützt ist.");
+    }
+
     await SchemaStartup.MigrateAsync(db, logger);
     await SeedData.EnsureSeededAsync(
         db,
