@@ -6,7 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>FinanzApp — Vermögen &amp; Haushalt</title>
     <base href="/" />
-    <link rel="preload" id="webassembly" />
 
     <!-- Barlow und Barlow Condensed werden von industry.css nachgeladen. Im Produktivbetrieb
          selbst hosten, siehe „Offene Punkte“ in der README. -->
@@ -20,7 +19,6 @@
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
     <meta name="theme-color" content="#f2f2f3" />
-    <script type="importmap"></script>
 </head>
 
 <body>
@@ -37,9 +35,41 @@
         <span class="dismiss">Schließen</span>
     </div>
 
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <!-- Schlichter Name, kein Platzhalter.
+
+         Das .NET-SDK kann hier "_framework/blazor.webassembly#[.{fingerprint}].js" stehen
+         lassen und den Namen beim Veroeffentlichen durch den mit Pruefsumme ersetzen. Das
+         geschieht aber nur, wenn der Client *selbst* veroeffentlicht wird. Hier
+         veroeffentlicht die API und nimmt dabei diese Datei unveraendert mit - der
+         Platzhalter kam also beim Browser an, der alles ab '#' fuer einen Anker haelt,
+         "_framework/blazor.webassembly" anfragte und 404 bekam. Die Seite blieb auf
+         "Wird geladen" stehen.
+
+         Aufgefallen ist es erst im Container: Im Entwicklungsbetrieb ersetzt die
+         Middleware den Platzhalter beim Ausliefern, "dotnet run" sah deshalb immer heil
+         aus. Veroeffentlicht hatte vorher nie jemand.
+
+         Der schlichte Name wird mitbedient (geprueft in der Endpunktliste der
+         Veroeffentlichung), und die eigentlichen Nutzlasten - .wasm und .dll - tragen ihre
+         Pruefsumme ohnehin aus der Startdatei. Was fehlt, ist nur das unbegrenzte
+         Zwischenspeichern dieser einen Datei. Bewacht von HtmlPlatzhalterTests. -->
+    <script src="_framework/blazor.webassembly.js"></script>
     <script src="app.js"></script>
-    <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
+    <!-- Nur wenn es ihn gibt.
+
+         Ein Service Worker verlangt einen "sicheren Kontext": https, oder localhost. Im
+         Heimbetrieb laeuft die Anwendung ueber schlichtes http im eigenen Netz (siehe
+         Betrieb:AllowInsecureHttp) - dort ist navigator.serviceWorker schlicht undefined,
+         und der ungeschuetzte Aufruf warf bei jedem Seitenaufruf einen Fehler in die
+         Konsole. Auf localhost faellt das nie auf, weil localhost als sicher gilt.
+
+         Die Folge der Abfrage: Im Heimbetrieb gibt es kein Zwischenspeichern fuer unterwegs
+         und keine Installation als App. Das haengt am fehlenden Zertifikat, nicht hieran. -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+        }
+    </script>
 </body>
 
 </html>

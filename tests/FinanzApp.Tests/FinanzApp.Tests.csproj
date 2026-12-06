@@ -26,6 +26,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Die ausgelieferte Startseite. Beim Veroeffentlichen wandert sie unveraendert mit, und
+         HtmlPlatzhalterTests prueft, dass nichts darin steht, was erst ein Bauschritt
+         aufloesen muesste. -->
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\index.html"
+             Link="Startseite\index.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\FinanzApp.Api\FinanzApp.Api.csproj" />
     <!-- Nur für FinanzAppApi: der HTTP-Zugriff des Clients wird gegen einen Attrappen-Handler
          geprüft. Die Razor-Komponenten selbst laufen hier nicht. -->
