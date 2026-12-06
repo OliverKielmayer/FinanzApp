@@ -431,6 +431,11 @@ public sealed class ScanTextReader(
         // Bild. Ein Flachbettscanner liefert genau das: ein Foto der Seite in einem
         // PDF-Umschlag, null Schriftobjekte. Bis hierher fiel so ein Zettel durch jede Regel,
         // bekam keinen Vorschlag und lag stumm unter „Sonstiges“.
+        //
+        // Null Bilder ist hier ein Befund und keine Ausrede — aber nur, weil die Datei offen
+        // war. War sie es nicht, steht die Null für eine Zählung, die nie stattfand; siehe
+        // PdfContent.IsEncrypted. Der Weg endet dann richtig, nur eben aus einem anderen Grund
+        // als „an diesem Blatt ist nichts zu erkennen“.
         if (inhalt.HasTextLayer || inhalt.ImageCount == 0 || !images.Configured)
         {
             return inhalt;
