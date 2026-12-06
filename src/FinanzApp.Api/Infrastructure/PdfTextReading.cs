@@ -62,14 +62,32 @@ public sealed record PdfContent
 
     public required int ImageCount { get; init; }
 
+    /// <summary>
+    /// Die Datei ist verschlüsselt und ließ sich ohne Kennwort nicht öffnen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das ist kein kaputtes PDF, auch wenn es bis hierher so aussah: beides endet mit
+    /// null Seiten, null Zeilen und null Bildern. Die Zahlen sind dieselben, die Abhilfe ist es
+    /// nicht. Bei einer kaputten Datei hilft eine heile; hier hilft nur eine Fassung ohne
+    /// Kennwort — oder das Kennwort.</para>
+    /// <para><b>Null Bilder heißt hier nicht „keine Bilder“</b>, sondern „nicht nachgesehen“.
+    /// Wer die Zahl für einen Befund hält, schließt aus ihr, es gäbe der Erkennung nichts
+    /// vorzulegen — und genau das verschweigt den eigentlichen Grund.</para>
+    /// </remarks>
+    public bool IsEncrypted { get; init; }
+
     /// <summary>Woher der Text kommt. Vorgabe ist die Textebene eines PDF.</summary>
     public TextSource Source { get; init; } = TextSource.PdfTextLayer;
 
     /// <summary>Wie der Vorschlagsschritt die Beschaffenheit nennt.</summary>
     /// <remarks>
-    /// <para>Drei Befunde am PDF, nicht zwei: eine Datei ohne Seiten ist nicht bildlastig,
+    /// <para>Vier Befunde am PDF, nicht zwei: eine Datei ohne Seiten ist nicht bildlastig,
     /// sondern gar nicht erst zu öffnen. „Nur Bild“ zu melden, wo das Format kaputt ist,
     /// schickte den Nutzer auf die Suche nach einer Texterkennung, die ihm nicht hilft.</para>
+    /// <para>„Kaputt“ zu melden, wo ein Kennwort davorsteht, schickt ihn ebenso auf die Suche
+    /// nach einer heilen Datei, die er längst hat. Ein Versicherungsschein kam so zweimal
+    /// herein und blieb zweimal leer: AES-128, Benutzerkennwort gesetzt, und der Beleg sagte
+    /// beide Male, er lasse sich nicht als PDF lesen.</para>
     /// <para>Und drei am Bild: keine Erkennung eingerichtet, Erkennung ohne Fund, Erkennung mit
     /// Text. Die ersten beiden sehen auf dem Schirm gleich aus — leere Maske — und verlangen
     /// Verschiedenes. Beim einen fehlt eine Einrichtung, beim anderen eine bessere Aufnahme.</para>
@@ -89,7 +107,9 @@ public sealed record PdfContent
         TextSource.Text => "Text, wie er in der Datei steht",
 
         _ => PageCount == 0
-            ? "die Datei ließ sich nicht als PDF lesen"
+            ? IsEncrypted
+                ? "die Datei ist kennwortgeschützt — ohne das Kennwort ist daraus nichts zu lesen"
+                : "die Datei ließ sich nicht als PDF lesen"
             : !HasTextLayer
                 ? "nur Bild — ohne Texterkennung nichts auszulesen"
                 : TextIsInvisible
@@ -158,18 +178,30 @@ public sealed class PdfPigTextReader : IPdfTextReader
                 ImageCount = bilder,
             };
         }
+        catch (UglyToad.PdfPig.Exceptions.PdfDocumentEncryptedException)
+        {
+            // Verschlüsselt ist etwas anderes als kaputt, und es vorher zu wissen ist der
+            // Unterschied zwischen einer Abhilfe und einer Suche: Der Leser kam nicht hinein,
+            // also hat er auch nichts gezählt. Ohne diesen Zweig fiele die Datei in den Fang
+            // darunter, käme mit null Bildern zurück — und sähe damit aus wie ein PDF, an dem
+            // es nichts zu erkennen gibt.
+            return Leer() with { IsEncrypted = true };
+        }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Ein unlesbares PDF ist kein Absturz, sondern eine leere Maske mit Begründung.
-            return new PdfContent
-            {
-                PageCount = 0,
-                Lines = [],
-                TextIsInvisible = false,
-                ImageCount = 0,
-            };
+            return Leer();
         }
     }
+
+    /// <summary>Nichts gelesen — die leere Maske, zu der eine Begründung gehört.</summary>
+    private static PdfContent Leer() => new()
+    {
+        PageCount = 0,
+        Lines = [],
+        TextIsInvisible = false,
+        ImageCount = 0,
+    };
 
     /// <summary>
     /// Wie viel Text sichtbar ist und wie viel nicht.

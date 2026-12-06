@@ -324,6 +324,84 @@ public sealed class ImageTextTests
         Assert.Contains("ohne Texterkennung", inhalt.Note);
     }
 
+    /// <summary>
+    /// Eine Textebene, die nur Leerraum hergibt, hält das Seitenbild nicht auf.
+    /// </summary>
+    /// <remarks>
+    /// <para>„Hat eine Textebene“ und „hat Text“ sind nicht dasselbe, und die Weiche fragt nach
+    /// dem zweiten: <see cref="PdfContent.HasTextLayer"/> zählt Zeilen, und Zeilen aus lauter
+    /// Leerraum entstehen gar nicht erst. Ein Blatt mit Schriftbefehlen und ohne Schrift kommt
+    /// deshalb bei der Erkennung an.</para>
+    /// <para>Festgehalten, weil der Verdacht naheliegt und falsch ist: Ein Versicherungsschein
+    /// blieb leer, und die erste Vermutung war diese Weiche. Sie war es nicht — er ließ sich gar
+    /// nicht erst öffnen. Ohne diese Probe stünde die Vermutung beim nächsten Mal wieder da.</para>
+    /// </remarks>
+    [Fact]
+    public void Eine_leere_Textebene_haelt_das_Seitenbild_nicht_auf()
+    {
+        var bytes = ScanPdf([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10], text: "    ", kennwort: false);
+
+        using var nurPdf = new MemoryStream(bytes);
+        var roh = new PdfPigTextReader().Read(nurPdf);
+
+        // Erst die Voraussetzung: ein heiles Blatt mit einem Bild und ohne lesbaren Text.
+        Assert.Equal(1, roh.PageCount);
+        Assert.False(roh.HasTextLayer);
+        Assert.True(roh.ImageCount > 0);
+
+        using var pdf = new MemoryStream(bytes);
+        Assert.Equal(TextSource.Recognition, Reader(befehl: "gibt-es-nicht-hoffentlich.exe").Read(pdf).Source);
+    }
+
+    // ── Ein PDF hinter einem Kennwort ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein kennwortgeschütztes PDF sagt, dass es eines ist — und nicht, es sei kaputt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Fall stammt von einem Versicherungsschein, der zweimal eingeliefert wurde und
+    /// beide Male ohne ein einziges Zeichen in der Ablage lag: AES-128, Benutzerkennwort
+    /// gesetzt. Der Leser kam nicht hinein, der Fang darunter machte daraus null Seiten und
+    /// null Bilder, und der Beleg meldete „ließ sich nicht als PDF lesen“.</para>
+    /// <para>Das schickt auf die Suche nach einer heilen Datei. Heil war sie; verschlossen war
+    /// sie. Dieselbe Unterscheidung wie bei der Erkennung: nicht eingerichtet gegen
+    /// eingerichtet und nichts gefunden — gleiche leere Maske, verschiedene Abhilfe.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_PDF_hinter_einem_Kennwort_sagt_das_auch()
+    {
+        using var pdf = new MemoryStream(
+            ScanPdf([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10], text: null, kennwort: true));
+
+        var inhalt = Reader(befehl: "gibt-es-nicht-hoffentlich.exe").Read(pdf);
+
+        Assert.True(inhalt.IsEncrypted);
+        Assert.Contains("kennwortgeschützt", inhalt.Note);
+        Assert.DoesNotContain("ließ sich nicht als PDF lesen", inhalt.Note);
+    }
+
+    /// <summary>
+    /// Null Bilder heißt bei einem verschlossenen PDF nicht „nichts vorzulegen“.
+    /// </summary>
+    /// <remarks>
+    /// Die Weiche liest <see cref="PdfContent.ImageCount"/> als Befund — zu Recht, solange die
+    /// Datei offen war. War sie es nicht, ist die Null keine Messung, sondern ihr Fehlen, und
+    /// der Beleg darf nicht aussehen wie ein PDF, an dem es nichts zu erkennen gibt. Genau
+    /// daran hing es: drei Bildobjekte stecken in der Datei, gezählt hat sie niemand.
+    /// </remarks>
+    [Fact]
+    public void Ein_verschlossenes_PDF_wird_nicht_fuer_bildlos_gehalten()
+    {
+        using var pdf = new MemoryStream(
+            ScanPdf([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10], text: null, kennwort: true));
+
+        var inhalt = new PdfPigTextReader().Read(pdf);
+
+        Assert.Equal(0, inhalt.PageCount);
+        Assert.Equal(0, inhalt.ImageCount);
+        Assert.True(inhalt.IsEncrypted);
+    }
+
     // ── Aus erkannten Wörtern werden Zeilen ────────────────────────────────────────────────
 
     /// <summary>
@@ -551,6 +629,24 @@ public sealed class ImageTextTests
     /// es zeichnet.
     /// </remarks>
     private static byte[] BildPdf(byte[] bild)
+        => ScanPdf(bild, text: null, kennwort: false);
+
+    /// <summary>
+    /// Derselbe Scan, wahlweise mit einer Textebene und wahlweise hinter einem Kennwort.
+    /// </summary>
+    /// <param name="text">
+    /// Was die Textebene zeichnet. <c>null</c> heißt: keine Schrift auf dem Blatt.
+    /// </param>
+    /// <param name="kennwort">
+    /// Setzt das Verschlüsselungswörterbuch. <c>/O</c> und <c>/U</c> sind ausgedacht und passen
+    /// zu keinem Kennwort, schon gar nicht zum leeren — genau daran prallt der Leser ab.
+    /// </param>
+    /// <remarks>
+    /// Der echte Versicherungsschein wäre hier der falsche Zeuge: Er trägt die Daten eines
+    /// Vertrags, und er gehört nicht ins Repository. Nachgebaut ist an ihm ohnehin nur, worauf
+    /// es ankommt — ein Blatt, ein Bild darauf, ein Schloss davor.
+    /// </remarks>
+    private static byte[] ScanPdf(byte[]? bild, string? text, bool kennwort)
     {
         using var strom = new MemoryStream();
         var stellen = new List<long>();
@@ -577,12 +673,25 @@ public sealed class ImageTextTests
         Objekt(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
         Objekt(3, "<< /Type /Page /Parent 2 0 R /Resources 4 0 R "
                   + "/MediaBox [0 0 595 842] /Contents 5 0 R >>");
-        Objekt(4, "<< /ProcSet [/PDF /ImageB] /XObject << /Im1 6 0 R >> >>");
+        Objekt(4, "<< /ProcSet [/PDF /ImageB /Text] /XObject << /Im1 6 0 R >> "
+                  + "/Font << /F1 7 0 R >> >>");
 
-        var inhalt = Encoding.ASCII.GetBytes("q 595 0 0 842 0 0 cm /Im1 Do Q");
+        var gezeichnet = bild is null ? string.Empty : "q 595 0 0 842 0 0 cm /Im1 Do Q\n";
+        var geschrieben = text is null ? string.Empty : $"BT /F1 12 Tf 50 700 Td ({text}) Tj ET\n";
+        var inhalt = Encoding.ASCII.GetBytes(gezeichnet + geschrieben);
+
         Objekt(5, $"<< /Length {inhalt.Length} >>", inhalt);
         Objekt(6, "<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceRGB "
-                  + $"/BitsPerComponent 8 /Filter /DCTDecode /Length {bild.Length} >>", bild);
+                  + $"/BitsPerComponent 8 /Filter /DCTDecode /Length {bild?.Length ?? 0} >>",
+            bild ?? []);
+        Objekt(7, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
+                  + "/Encoding /WinAnsiEncoding >>");
+
+        if (kennwort)
+        {
+            Objekt(8, "<< /Filter /Standard /V 2 /R 3 /Length 128 /P -4 "
+                      + $"/O {Ausgedacht(17)} /U {Ausgedacht(71)} >>");
+        }
 
         var xref = strom.Position;
         Schreiben($"xref\n0 {stellen.Count + 1}\n0000000000 65535 f \n");
@@ -592,11 +701,22 @@ public sealed class ImageTextTests
             Schreiben($"{stelle:D10} 00000 n \n");
         }
 
-        Schreiben($"trailer\n<< /Size {stellen.Count + 1} /Root 1 0 R >>\n"
+        var schloss = kennwort
+            ? "/Encrypt 8 0 R /ID [<0102030405060708090A0B0C0D0E0F10> "
+              + "<0102030405060708090A0B0C0D0E0F10>] "
+            : string.Empty;
+
+        Schreiben($"trailer\n<< /Size {stellen.Count + 1} /Root 1 0 R {schloss}>>\n"
                   + $"startxref\n{xref}\n%%EOF\n");
 
         return strom.ToArray();
     }
+
+    /// <summary>32 Bytes, die zu keinem Kennwort passen — als PDF-Zeichenkette geschrieben.</summary>
+    private static string Ausgedacht(byte anfang)
+        => "(" + string.Concat(Enumerable.Range(0, 32)
+            .Select(i => "\\" + System.Convert.ToString((byte)(anfang + (i * 5)), 8)
+                .PadLeft(3, '0'))) + ")";
 
     private static OcrWord Wort(int zeile, string text, double links, double rechts,
         double oben, double hoehe)
