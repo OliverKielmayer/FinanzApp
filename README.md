@@ -11,7 +11,9 @@ eine Dokumentablage, den PKV-Flow von der Arztrechnung bis zur verbuchten Erstat
 Vorsorge und Absicherung, Wohnen mit Verträgen und Rechnungen, Darlehen, Import sowie Anmeldung und
 Benutzerverwaltung eines Haushalts.
 
-Wie die Anwendung bedient wird, steht in der [Bedieneranleitung](docs/bedienung.md).
+Wie die Anwendung bedient wird, steht in der [Bedieneranleitung](docs/bedienung.md). Wie sie
+in Docker läuft und vom Handy aus erreichbar wird, steht in
+[Die FinanzApp in Docker](docs/betrieb-docker.md).
 
 ## Stack
 
@@ -23,7 +25,7 @@ Wie die Anwendung bedient wird, steht in der [Bedieneranleitung](docs/bedienung.
 | Dokumente | Dateien im Dateisystem unter `DocumentRoot`, nur der relative Pfad in der Datenbank |
 | Anmeldung | Cookie-Authentifizierung, PBKDF2-Hashing, serverseitig widerrufbare Sitzungen |
 | Mailversand | MailKit über SMTP |
-| Ordnerdienst | Windows-Dienst (.NET 10 Worker), liefert Belege aus einem überwachten Ordner ein |
+| Ordnerdienst | .NET 10 Worker, liefert Belege aus einem überwachten Ordner und aus einem Postfach ein — als Windows-Dienst oder im Container |
 | Tests | xUnit gegen SQLite im Arbeitsspeicher |
 | Verträge | gemeinsames Projekt `FinanzApp.Shared`, von Client und API referenziert |
 
@@ -69,7 +71,10 @@ Alle drei Benutzer des Haushalts *Haushalt Mustermann* teilen das Passwort
 > Der Start über das Profil setzt `ASPNETCORE_ENVIRONMENT=Development`. Das ist nötig, weil die
 > statischen Dateien des Clients im Entwicklungsbetrieb aus dem referenzierten Projekt kommen und
 > erst beim `dotnet publish` in das `wwwroot` der API wandern. Im Entwicklungsbetrieb darf das
-> Anmelde-Cookie außerdem über HTTP laufen; in jeder anderen Umgebung verlangt es HTTPS.
+> Anmelde-Cookie außerdem über HTTP laufen; in jeder anderen Umgebung verlangt es HTTPS — es
+> sei denn, `Betrieb:AllowInsecureHttp` steht ausdrücklich auf `true`. Wann das vertretbar ist
+> und was es kostet, steht in `OperationOptions` und in
+> [Die FinanzApp in Docker](docs/betrieb-docker.md).
 
 ### Texterkennung für Fotos und Scans
 

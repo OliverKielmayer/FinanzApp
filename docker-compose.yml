@@ -1,0 +1,94 @@
+# Die FinanzApp in zwei Containern.
+#
+# Anders als bei LeadCapture gibt es keinen Datenbank-Container: SQLite ist eine Datei und liegt
+# im eingehaengten Ordner. Und keinen eigenen Web-Container: Die API liefert den Blazor-Client
+# selbst aus.
+#
+# Was hier steht, gilt fuer eine Aufstellung im eigenen Heimnetz, erreichbar ueber WireGuard.
+# Fuer den Schritt auf einen Reverse Proxy siehe docs/betrieb-docker.md.
+
+services:
+
+  finanzapp:
+    build:
+      context: .
+      dockerfile: src/FinanzApp.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Production heisst unter anderem: keine user-secrets. Alles, was hier nicht steht und
+      # nicht in appsettings.json, ist nicht da.
+      ASPNETCORE_ENVIRONMENT: Production
+
+      # Ohne diese Zeile laeuft der Container auf UTC - und die Tagesgrenze liegt um eine Stunde
+      # daneben, ohne dass es irgendwo auffaellt.
+      TZ: ${ZEITZONE:-Europe/Berlin}
+
+      # Datenbank und Belege liegen beide unter /daten, also in demselben eingehaengten Ordner.
+      # Zusammen gesichert, zusammen umgezogen - ein Beleg ohne seine Zeile in der Datenbank ist
+      # eine Datei ohne Namen, und eine Zeile ohne Datei zeigt ins Leere.
+      ConnectionStrings__FinanzApp: "Data Source=/daten/finanzapp.db"
+      Documents__Root: /daten/Dokumente
+
+      # Der Schluesselbund hinter dem Sitzungs-Cookie. Ohne diese Zeile legt ihn das
+      # Rahmenwerk ins Dateisystem des Containers - und das ist nach jedem Neubau ein
+      # anderes. Jede Sitzung waere dann ungueltig, ohne dass jemand etwas geaendert hat.
+      Betrieb__DataProtectionRoot: /daten/schluessel
+
+      # Die Anmeldung ueber eine unverschluesselte Verbindung. Was das bedeutet und wann es
+      # vertretbar ist, steht in OperationOptions.
+      Betrieb__AllowInsecureHttp: "${HTTP_UNVERSCHLUESSELT:-false}"
+
+      # Die Registrierungsnummer der Deutschen Kreditwirtschaft. Leer heisst: kein Bankabruf.
+      Bankzugang__ProductId: ${BANKZUGANG_PRODUCTID:-}
+
+      # Postausgang fuer den Passwort-Reset. Leer heisst: der Link steht im Protokoll.
+      Mail__User: ${MAIL_BENUTZER:-}
+      Mail__Password: ${MAIL_PASSWORT:-}
+
+      # Das Sprachmodell. Aus, solange nichts danebensteht. Eingeschaltet zeigt die Adresse auf
+      # den Rechner, auf dem der Container laeuft - host.docker.internal ist dessen Windows-Seite.
+      Sprachmodell__Enabled: "${SPRACHMODELL_AKTIV:-false}"
+      Sprachmodell__Url: ${SPRACHMODELL_URL:-http://host.docker.internal:11434}
+
+    volumes:
+      - ${FINANZAPP_DATEN:?FINANZAPP_DATEN fehlt - siehe .env.example}:/daten
+
+    ports:
+      # Auf alle Schnittstellen, damit das Handy im WireGuard-Tunnel herankommt. Wer das nicht
+      # will, schreibt 127.0.0.1:8080:8080.
+      - "${FINANZAPP_PORT:-5111}:8080"
+
+    extra_hosts:
+      # Damit host.docker.internal auch ausserhalb von Docker Desktop aufloest.
+      - "host.docker.internal:host-gateway"
+
+  ordnerdienst:
+    build:
+      context: .
+      dockerfile: src/FinanzApp.Ordnerdienst/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - finanzapp
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      TZ: ${ZEITZONE:-Europe/Berlin}
+
+      Ordnerdienst__WatchFolder: /scaneingang
+
+      # Containername statt localhost: Im Netz von Compose loest "finanzapp" auf den anderen
+      # Container auf. Das ist http - der Dienst haelt seine Sitzung in einem CookieContainer,
+      # und ein Cookie mit dem Vermerk "secure" kaeme hier nie zurueck. Deshalb braucht dieser
+      # Weg HTTP_UNVERSCHLUESSELT=true, solange kein Reverse Proxy davorsteht.
+      Ordnerdienst__BaseAddress: http://finanzapp:8080/
+      Ordnerdienst__Email: ${ORDNERDIENST_EMAIL:-}
+      Ordnerdienst__Password: ${ORDNERDIENST_PASSWORT:-}
+
+      # Die zweite Quelle desselben Eingangs. Aus, solange nichts danebensteht.
+      Postfach__Enabled: "${POSTFACH_AKTIV:-false}"
+      Postfach__Host: ${POSTFACH_HOST:-}
+      Postfach__User: ${POSTFACH_BENUTZER:-}
+      Postfach__Password: ${POSTFACH_PASSWORT:-}
+      Postfach__Folder: ${POSTFACH_ORDNER:-FinanzApp}
+
+    volumes:
+      - ${FINANZAPP_SCANEINGANG:?FINANZAPP_SCANEINGANG fehlt - siehe .env.example}:/scaneingang

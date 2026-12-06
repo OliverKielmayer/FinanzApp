@@ -1,0 +1,25 @@
+# Was nicht in den Bauzusammenhang gehoert.
+#
+# Docker schickt alles, was hier nicht steht, an die Engine - vor dem ersten Befehl der
+# Dockerdatei. In diesem Baum liegen 176 MB echter Belege und zwei Bauordner; ohne diese Datei
+# wandern sie bei jedem Bau mit, und die Belege landeten in einer Abbildschicht.
+**/bin/
+**/obj/
+
+# Der echte Bestand. Er gehoert in ein Volume und nie in ein Abbild.
+src/FinanzApp.Api/App_Data/
+src/FinanzApp.Api/*.db
+src/FinanzApp.Api/*.db-shm
+src/FinanzApp.Api/*.db-wal
+
+# Die Einstellungen dieses Rechners, samt Zugang.
+.env
+**/appsettings.Local.json
+
+# Wird zum Bauen nicht gebraucht.
+.git/
+.github/
+.vs/
+docs/
+tests/
+*.user
