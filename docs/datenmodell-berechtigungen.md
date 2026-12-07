@@ -151,6 +151,12 @@ nach `SharingMode` überführen und das Gemeinschaftliche als eigenes Merkmal am
 **Das ändert eine Aufzählung, die in Gebrauch ist — bitte bei der Freigabe ausdrücklich mit
 entscheiden.**
 
+> **Gebaut am 07.12.2026, ohne die Entscheidung vorwegzunehmen.** `SharingMode` gibt es jetzt,
+> `AccountSharing` ist unangetastet geblieben. Den Übergang macht `Zugriff.Modus`, und der bildet
+> `Shared` auf `Named` ab — genau so, wie der Abfragefilter es seit jeher tut. Damit steht als
+> Satz da, was bisher nur eine Nebenwirkung war. **7.3 bleibt offen**, und die Entscheidung
+> kostet jetzt eine Zeile statt eines Umbaus.
+
 ### 3.4 Freigabetabellen, je Ressourcenart eine
 
 Einheitlicher Zuschnitt:
@@ -192,6 +198,20 @@ Die Stufe zwischen Rolle und Einzelressource.
 
 Ohne Eintrag gilt die Rolle. Ein Eintrag überschreibt sie — nach oben wie nach unten.
 
+> **Gebaut am 07.12.2026, mit zwei Feldern mehr:** `GrantedAt` und `GrantedByUserId`. Ab dieser
+> Tabelle vergibt jemand Rechte, und Abschnitt 9 verlangt, dass nachlesbar ist, wer. Sie jetzt
+> mitzunehmen kostet nichts; sie später nachzutragen hieße, für die ersten Einträge nie zu
+> erfahren, woher sie kamen. `GrantedByUserId` ist freiwillig, damit ein Eintrag aus einer
+> Wanderung keinen erfundenen Urheber bekommt.
+>
+> Eindeutig je (`UserId`, `Module`) — zwei Einträge für dasselbe Modul wären zwei Antworten auf
+> dieselbe Frage. Wird der Zugang gelöscht, geht das Recht mit; anders als die Person, die
+> bleibt.
+>
+> **In der Einordnung steht sie als `Haushaltsweit`**, und das ist Vorsicht statt Ziel: Niemand
+> liest die Tabelle bisher, die Frage ist also noch frei. Enger zu beginnen hieße, dem Eigner
+> die Rechte der anderen zu verbergen — und genau die muss er einstellen können. Gehört zu 7.4.
+
 ---
 
 ## 4. Vererbung und Überschreibung
@@ -217,6 +237,31 @@ Der Auftrag verlangt in Abschnitt 5 ausdrücklich, diese Reihenfolge zu dokument
   verliert es nicht durch eine Modulbeschränkung — kann es aber ausdrücklich abgeben.
 - **`Private` ist nicht absolut.** Regel 2 steht davor: Wer eine private Sache ausdrücklich
   freigibt, hat sie freigegeben. `Private` heißt „niemand automatisch", nicht „niemand".
+
+> **Gebaut am 07.12.2026** als `Zugriff.Aufloesen(Zugriffslage)` — eine reine Funktion ohne
+> Datenbank, Sitzung oder Entität. Darum lässt sie sich prüfen, ohne etwas aufzubauen, und darum
+> ändert Stufe 3 nichts: Es ruft sie noch niemand. Das Einhängen ist Stufe 4.
+>
+> Die Lage kommt als eigener Typ und nicht als sechs Parameter hintereinander. Zwei
+> Wahrheitswerte und zwei Stufen in einer Reihe sind eine Falle — wer zwei vertauscht, bekommt
+> keine Fehlermeldung, sondern eine falsche Antwort.
+>
+> **Geeicht, Regel für Regel.** Jede der sieben wurde einzeln aus dem Quelltext entfernt und der
+> Bestand laufen gelassen. Ergebnis: Jede Regel macht beim Entfernen **genau ihre eigene**
+> Prüfung rot und keine andere.
+>
+> | Regel entfernt | rot |
+> |---|---|
+> | 1 fremder Haushalt | `Regel1_Ein_Fremder_bekommt_nichts` |
+> | 2 Freigabe | beide `Regel2_…` (Entzug und Anhebung) |
+> | 3 Eigentum | `Regel3_Dem_Eigentuemer_nimmt_keine_Modulsperre_seine_Sache` |
+> | 4 privat | `Regel4_An_eine_private_Sache_kommt_auch_der_Eigner_nicht` |
+> | 5 namentlich | `Regel5_Wer_nicht_in_der_Liste_steht_bekommt_nichts` |
+> | 6 Modulrecht | beide `Regel6_…` (nach unten und nach oben) |
+> | 7 Rolle | `Regel7_Sonst_entscheidet_die_Rolle` |
+>
+> Regel 7 ließ sich nicht entfernen, ohne dass die Funktion nichts mehr zurückgibt; dort wurde
+> stattdessen die Zuordnung `Owner → Manage` verdreht.
 
 ### 4.1 Abhängige Entitäten
 
@@ -412,7 +457,7 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 |---|---|---|
 | ~~**1**~~ | `AccessLevel`, `Person`, Migration Schritte 1–2 | **fertig 07.12.2026** |
 | ~~**2**~~ | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | **fertig 07.12.2026** |
-| **3** | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | Kaskadenprüfungen grün, Verhalten unverändert |
+| ~~**3**~~ | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | **fertig 07.12.2026** |
 | **4** | `IAccessGuard`, Wächter in allen ändernden Diensten | Prüfung „jeder Dienst ruft" grün |
 | **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
 | **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
@@ -420,16 +465,18 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 **Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
 Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
 
-### Was Stufe 1 und 2 gemessen ergaben
+### Was Stufe 1 bis 3 gemessen ergaben
 
 | | |
 |---|---|
 | Prüfungen vorher | 1.670 grün |
-| Prüfungen nachher | 1.688 grün (13 neue, keine geänderte) |
+| Prüfungen nachher | 1.712 grün (37 neue, keine geänderte) |
 | Zählprüfung | dieselben Zahlen vor und nach dem Umbau — die sechs Prüfungen aus `ZaehlpruefungTests` wurden eigens gegen die alte Fassung laufen gelassen |
 | Probelauf der Wanderung | gegen eine Kopie der echten Ablage: fünf Zugänge, fünf Personen, keine Abweichung bei Haushalt, Name oder Anlagedatum; von 51 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
 | Eichung der Einordnung | eine Zeile entfernt (`Vehicle`) → 1.125 der 1.688 Prüfungen fielen |
 | Eichung der Personenprüfungen | `UserId` pflichtig gemacht → 4 von 5 fielen |
+| Eichung der Kaskade | jede der sieben Regeln einzeln entfernt → jede macht genau ihre eigene Prüfung rot, keine andere |
+| Probelauf Stufe 3 | gegen eine frische Kopie: `ModulePermissions` angelegt und leer, `People` wie gehabt mit fünf Zeilen, von 51 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die

@@ -1373,6 +1373,40 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("MedicalBills");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.ModulePermission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Module")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("UserId", "Module")
+                        .IsUnique();
+
+                    b.ToTable("ModulePermissions");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.NetWorthSnapshot", b =>
                 {
                     b.Property<int>("Id")
@@ -2672,6 +2706,17 @@ namespace FinanzApp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.ModulePermission", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.PasswordResetToken", b =>

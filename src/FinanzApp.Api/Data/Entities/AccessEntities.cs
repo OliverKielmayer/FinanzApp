@@ -28,3 +28,96 @@ public enum AccessLevel
     /// <summary>Zusätzlich: Freigaben vergeben und löschen.</summary>
     Manage = 3,
 }
+
+/// <summary>
+/// Für wen eine Sache grundsätzlich offensteht — die Zugriffsdimension.
+/// </summary>
+/// <remarks>
+/// <para><b>Warum das nicht <c>AccountSharing</c> ist.</b> Jene Aufzählung trägt einen vierten
+/// Wert <c>Shared</c>, und der bedeutet <em>Gemeinschaftskonto</em>: eine fachliche Aussage über
+/// das Einzahlungssoll, keine über den Zugriff. Im Filter verhält er sich wie
+/// <see cref="Named"/>. Die beiden Begriffe auseinanderzuziehen ist vorgeschlagen, aber noch
+/// nicht entschieden — siehe Abschnitt 7.3 des Entwurfs. Bis dahin ist dies hier die
+/// Zugriffsdimension, und <c>AccountSharing</c> bleibt unangetastet in Gebrauch; den Übergang
+/// macht <c>Zugriff.Modus</c>.</para>
+/// <para><b>Diese Aufzählung liegt noch in keiner Tabelle.</b> Sie beschreibt bisher nur, was
+/// die Kaskade zu sehen bekommt. Darum stehen hier keine festgeschriebenen Zahlenwerte.</para>
+/// </remarks>
+public enum SharingMode
+{
+    /// <summary>Alle im Haushalt. Die Stufe ergibt sich aus Modulrecht oder Rolle.</summary>
+    Household,
+
+    /// <summary>Nur der Eigentümer — und wer ausdrücklich freigegeben wurde.</summary>
+    Private,
+
+    /// <summary>Nur, wer in der Freigabetabelle steht.</summary>
+    Named,
+}
+
+/// <summary>
+/// Die Fachmodule, für die sich ein Recht getrennt vergeben lässt.
+/// </summary>
+/// <remarks>
+/// Die Stufe zwischen Rolle und Einzelfreigabe: „Das Steuerbüro sieht Steuern und Belege, sonst
+/// nichts“ lässt sich damit sagen, ohne jede einzelne Sache anzufassen. Die Zahlenwerte sind
+/// festgeschrieben, weil sie in der Datenbank liegen.
+/// </remarks>
+public enum AppModule
+{
+    Finanzen = 0,
+    Dokumente = 1,
+    Wohnen = 2,
+    Fahrzeuge = 3,
+    Gesundheit = 4,
+    Beruf = 5,
+    Steuern = 6,
+    Aufgaben = 7,
+    Auswertungen = 8,
+    System = 9,
+}
+
+/// <summary>
+/// Was ein Benutzer in einem Fachmodul darf — die Stufe zwischen Rolle und Einzelfreigabe.
+/// </summary>
+/// <remarks>
+/// <para><b>Ohne Eintrag gilt die Rolle.</b> Ein Eintrag überschreibt sie, nach oben wie nach
+/// unten: Ein <c>ReadOnly</c> kann in einem Modul schreiben dürfen, ein <c>Member</c> von einem
+/// ausgesperrt sein. Das ist der Zweck — sonst bliebe nur die grobe Rolle.</para>
+/// <para><b>Noch ohne Abnehmer.</b> Stufe 3 legt die Tabelle an und baut die Kaskade; es liest
+/// sie bisher niemand, und nichts verhält sich anders. Das Einhängen in Abfragen und Dienste
+/// gehört zu Stufe 4. Siehe <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 9.</para>
+/// <para><b>Wer es eingetragen hat, steht dabei.</b> Der Entwurf führt in Abschnitt 3.5 nur
+/// Benutzer, Modul und Stufe. Die beiden Felder zur Herkunft kommen hinzu, weil ab hier jemand
+/// Rechte vergibt — und das muss nachlesbar sein, bevor es benutzt wird. Sie jetzt mitzunehmen
+/// kostet nichts; sie später nachzutragen hieße, für die ersten Einträge nie zu erfahren,
+/// woher sie kamen.</para>
+/// </remarks>
+public class ModulePermission : IHouseholdOwned
+{
+    public int Id { get; set; }
+
+    /// <summary>Der Haushalt — als blosse Kennung, wie bei jeder Fachentitaet.</summary>
+    public int HouseholdId { get; set; }
+
+    /// <summary>Wessen Recht. Ein Modulrecht gilt fuer einen Zugang, nicht fuer eine Person.</summary>
+    public int UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public AppModule Module { get; set; }
+
+    public AccessLevel Level { get; set; }
+
+    /// <summary>Wann es eingetragen wurde.</summary>
+    public DateTime GrantedAt { get; set; }
+
+    /// <summary>
+    /// Wer es eingetragen hat.
+    /// </summary>
+    /// <remarks>
+    /// Freiwillig, damit ein Eintrag aus einer Wanderung oder der Einrichtung keinen erfundenen
+    /// Urheber bekommt. Was niemand eingetragen hat, soll auch niemanden nennen.
+    /// </remarks>
+    public int? GrantedByUserId { get; set; }
+}

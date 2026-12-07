@@ -35,6 +35,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<Person> People => Set<Person>();
+    public DbSet<ModulePermission> ModulePermissions => Set<ModulePermission>();
 
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountShare> AccountShares => Set<AccountShare>();
@@ -178,6 +179,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     {
         ConfigureAuth(b);
         ConfigurePeople(b);
+        ConfigureModulePermissions(b);
         ConfigureFinance(b);
         ConfigureDocuments(b);
         ConfigureDomain(b);
@@ -248,6 +250,15 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<BankTransfer>();
         s.Haushaltsweit<DocumentExtraction>();
         s.Haushaltsweit<DocumentLink>();
+
+        // ── Rechte ─────────────────────────────────────────────────────────────────
+        //
+        // Ein Modulrecht sagt, was ein Benutzer in einem Fachgebiet darf. Dass jeder im Haushalt
+        // es lesen kann, ist die Vorsicht und nicht das Ziel: Niemand liest die Tabelle bisher,
+        // die Frage ist also noch frei. Enger zu beginnen hiesse, dem Eigner die Rechte der
+        // anderen zu verbergen — und genau die muss er einstellen koennen. Abschnitt 7.4 des
+        // Entwurfs fragt dasselbe fuer Freigaben und ist offen.
+        s.Haushaltsweit<ModulePermission>();
 
         // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
         s.Haushaltsweit<Budget>();
@@ -398,6 +409,28 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// hält es jede Fachentität hier. Die Trennung besorgen der Mandantenfilter und
     /// <c>StampHousehold</c>, nicht ein Fremdschlüssel.</para>
     /// </remarks>
+    /// <summary>
+    /// Modulrechte: je Benutzer und Modul hoechstens eines.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der eindeutige Index ist die Regel selbst. Zwei Eintraege fuer dasselbe Modul
+    /// waeren zwei Antworten auf dieselbe Frage, und welche gewoenne, haetten die Zeilen
+    /// entschieden statt eines Menschen.</para>
+    /// <para>Wird der Zugang geloescht, geht das Recht mit — es ist eine Aussage ueber ihn und
+    /// ohne ihn sinnlos. Anders als bei der Person, die bleibt.</para>
+    /// </remarks>
+    private static void ConfigureModulePermissions(ModelBuilder b)
+    {
+        b.Entity<ModulePermission>(e =>
+        {
+            e.HasIndex(x => x.HouseholdId);
+            e.HasIndex(x => new { x.UserId, x.Module }).IsUnique();
+
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
     private static void ConfigurePeople(ModelBuilder b)
     {
         b.Entity<Person>(e =>
