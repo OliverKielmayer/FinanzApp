@@ -289,7 +289,8 @@ Das Modell ist **uneinheitlich, aber weiter entwickelt als ein bloßer Haushalts
 | Rolle im Haushalt | `HouseholdRole`: `Owner`, `Member`, `ReadOnly` |
 | Rechte in der API | zwei Richtlinien: `write`, `manage-users` |
 | Konto | `AccountSharing`: `Household`, `Private`, **`Named`** + `AccountShare` je Benutzer, seit 08.12.2026 mit `Level` |
-| Immobilie | `PropertyShare` je Benutzer |
+| Immobilie | `PropertyShare` je Benutzer — fachliche Anteile, **keine** Zugriffsstufe |
+| Versicherung, Fahrzeug, Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung | seit 08.12.2026 `OwnerUserId` + `SharingMode` + je eine Freigabeliste; alle stehen auf „Haushalt" |
 | Dokument | `DocumentSharing`: `Household`, `Private` |
 | Modul | seit 07.12.2026 `ModulePermission` je Benutzer und Fachgebiet |
 | Ändern | seit 08.12.2026 ein Wächter im Speichern: Wer eine Sache nicht ändern darf, ändert sie auch nicht über eine Zeile, die daran hängt |
@@ -302,6 +303,10 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 > sie beim Ändern durch. Was fehlt, sind Freigabetabellen für die übrigen Ressourcenarten
 > (Stufe 5) und die Prüfung von Suche, Vorschau und Auswertungen gegen Rechte (Stufe 6, R-3).
 > Einzelheiten in `docs/datenmodell-berechtigungen.md`.
+>
+> **Stand 08.12.2026, abends:** Stufe 5 steht ebenfalls — sieben weitere Ressourcenarten
+> lassen sich einschränken, und was an ihnen hängt, folgt ihnen. Eingetragen ist nichts:
+> Es fehlt die Bedienung, um eine Freigabe zu vergeben. Offen bleibt Stufe 6 (R-3).
 
 ### 4.2 Was der Auftrag verlangt
 

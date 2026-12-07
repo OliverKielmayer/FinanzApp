@@ -468,6 +468,23 @@ public class Depot : IHouseholdOwned
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
+
+    /// <summary>
+    /// Wem das Depot gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer das Depot sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<DepotShare> Shares { get; set; } = [];
     public required string Name { get; set; }
 
     /// <summary>Broker oder Bank, bei der das Depot liegt.</summary>
@@ -739,6 +756,23 @@ public class Loan : IHouseholdOwned
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
+
+    /// <summary>
+    /// Wem das Darlehen gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer das Darlehen sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<LoanShare> Shares { get; set; } = [];
     public required string Name { get; set; }
     public required string Lender { get; set; }
     public decimal RemainingDebt { get; set; }

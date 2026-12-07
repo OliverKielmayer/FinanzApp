@@ -178,9 +178,25 @@ Richtung, in der der Filter fragt.
 (Versicherungsnehmer, Patient) zeigen umgekehrt auf `PersonId`. Die beiden Begriffe dürfen sich
 hier nicht vermischen.
 
-Vorhanden: `AccountShare`, `PropertyShare` — beide bekommen `Level`.
+Vorhanden: `AccountShare`, ~~`PropertyShare` — beide bekommen `Level`~~.
 Neu: `PolicyShare`, `VehicleShare`, `DocumentShare`, `LoanShare`, `DepotShare`, `PurchaseShare`,
 `EmploymentShare`, `MedicalBillShare`.
+
+> **Gebaut am 08.12.2026, mit einer Abweichung.** Die acht neuen stehen, `AccountShare` hat seit
+> Stufe 4 ein `Level` — **`PropertyShare` bekommt keines.** Diese Tabelle trägt `Percent` und
+> `Equity`: Eigentumsanteile an einem Haus, eine fachliche Aussage. Eine Zugriffsstufe daneben
+> wäre genau das Vermischen zweier Begriffe, vor dem der Absatz darüber warnt. Wer Objekte
+> einschränkbar machen will, braucht eine eigene Liste; das gehört zu 7.5 und ist nicht
+> entschieden.
+>
+> Die acht neuen teilen sich eine abstrakte Oberklasse `Freigabe` mit Zugang, Stufe und Herkunft;
+> jede Unterklasse trägt nur ihren eigenen Fremdschlüssel. Eingerichtet werden sie von **einer**
+> Methode, achtmal gerufen — acht fast gleiche Blöcke wären acht Gelegenheiten, einen davon
+> anders zu schreiben.
+>
+> Vorbelegt sind sie mit `Read` und nicht mit `Write`: Wer jemanden benennt, will ihn in aller
+> Regel mitlesen lassen, alles darüber soll man hinschreiben müssen. `AccountShare` steht
+> deshalb anders (`Write`) — dort trägt die Vorbelegung nach, was ein Benannter vorher konnte.
 
 ### 3.5 `ModulePermission`
 
@@ -399,7 +415,7 @@ Siehe 3.3. Betrifft eine Aufzählung in Gebrauch.
 Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:
 nein** — was `None` ist, existiert für den Benutzer nicht. **Offen.**
 
-### 7.5 Vier Stellen, die heute mehr zeigen, als sie sollten
+### 7.5 Fünf Stellen, die heute mehr zeigen, als sie sollten
 
 **Beim Aufschreiben der Einordnung am 07.12.2026 aufgefallen.** Vier Entitäten hängen über einen
 *pflichtigen* Verweis an einer Sache, die nicht jeder sehen darf — sind aber selbst haushaltsweit
@@ -412,6 +428,22 @@ sichtbar:
 | `DocumentExtraction` | `Document` | den ausgelesenen Text eines Belegs, der auf „nur ich" steht |
 | `DocumentLink` | `Document` | woran ein solcher Beleg hängt — Vertrag, Rechnung, Objekt |
 
+**Die fünfte kam am 08.12.2026 dazu**, beim Einordnen der neuen Ressourcen — und sie hängt an
+nichts, sie gehört schon jemandem:
+
+| Entität | gehört | was ein anderer heute sieht |
+|---|---|---|
+| `ReportView` | einem Benutzer (`OwnerUserId`) | die gespeicherten Auswertungen eines anderen — samt der Buchungen, die er ausgeschlossen hat |
+
+Der Kommentar an der Entität sagt es selbst: „Sie gehört einem **Benutzer**, nicht dem
+Haushalt." Eingeordnet ist sie trotzdem haushaltsweit. Sie umzuhängen wäre eine Zeile — und
+dieselbe Verhaltensänderung wie bei den vier darüber.
+
+Zwei weitere stehen bewusst offen und gehören **nicht** in diese Liste, weil sie keine fremde
+Sache verraten: `ChargingRate` (ein Tarif — Stammdaten des Haushalts; der Verweis auf das
+Arbeitsverhältnis sagt, wer erstattet) und `Property` (verweist freiwillig auf ein Darlehen; das
+Haus ist die größere Sache, nicht das Darlehen).
+
 Das ist kein neuer Fehler; so ist es gewachsen, und niemand hat es je entschieden. Genau deshalb
 ist es aufgefallen: Die Einordnung zwingt dazu, über jede Tabelle einmal zu sprechen.
 
@@ -419,7 +451,9 @@ ist es aufgefallen: Die Einordnung zwingt dazu, über jede Tabelle einmal zu spr
 `Abhaengig` statt `Haushaltsweit`. Aber Stufe 2 soll nachweislich *nichts* am Verhalten ändern,
 und hier verschwänden Zeilen von Seiten, die heute laufen. Was dann leer bliebe, weiß niemand,
 ohne nachzusehen. Die vier Zahlen stehen deshalb in `ZaehlpruefungTests` fest: Wer sie umhängt,
-macht die Prüfung rot und muss die Frage beantworten, statt sie zu übergehen.
+macht die Prüfung rot und muss die Frage beantworten, statt sie zu übergehen. Dasselbe gilt seit
+Stufe 5 für die neun Freigabelisten — sie stehen alle gleich, damit eine Entscheidung eine
+Stelle betrifft und nicht neun.
 
 **Gehört zu Stufe 6**, zusammen mit Suche, Vorschau und Auswertungen — dort geht es um dieselbe
 Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?
@@ -434,7 +468,7 @@ Nach Entscheidung 5 darf die Umstellung **keine einzige Sichtbarkeit verändern*
 |---|---|---|
 | 1 | `Person` je Haushaltsmitglied anlegen, `UserId` setzen | 1:1, keine Fachwirkung |
 | 2 | Personenbezüge aus vorhandenen Benutzerbezügen ableiten | derselbe Mensch |
-| 3 | Vorhandene `AccountShare`/`PropertyShare` bekommen `Level = Write` | **die einzige Wertung** — siehe unten |
+| 3 | Vorhandene `AccountShare` bekommen `Level = Write` | **die einzige Wertung** — siehe unten. ~~`PropertyShare`~~ bekommt keines: Die Tabelle trägt Eigentumsanteile, keine Rechte |
 | 4 | Alles ohne Freigabe behält sein `Sharing` | unverändert |
 | 5 | **Keine** `ModulePermission` anlegen | leer heißt: Rolle gilt, also wie heute |
 | 6 | Neue Freigabetabellen bleiben leer | Ressourcen stehen auf `Household` und bleiben sichtbar |
@@ -459,7 +493,7 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 | ~~**2**~~ | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | **fertig 07.12.2026** |
 | ~~**3**~~ | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | **fertig 07.12.2026** |
 | ~~**4**~~ | Wächter am Schreibweg — ~~`IAccessGuard` in allen ändernden Diensten~~ **im Speichern** | **fertig 08.12.2026.** Abnahme nicht „jeder Dienst ruft", sondern: keine Zeilenart ist sichtbar eingeschränkt und beim Schreiben ungeprüft |
-| **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
+| ~~**5**~~ | Neue Freigabetabellen je Ressourcenart | **fertig 08.12.2026.** Zählprüfung gleich geblieben — und eine zweite Abnahme kam dazu: Was an einer eingeschränkten Sache hängt, verschwindet mit ihr |
 | **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
 
 ~~**Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
@@ -545,6 +579,53 @@ Wert an allen vorhandenen Zeilen nach — das ist, was ein Benannter bisher konn
 Standardwert in der Datenbank: Ein solcher verschluckt eine ausdrückliche `None` (Zahlenwert 0),
 und `None` ist hier eine Aussage und kein fehlender Wert.
 
+### Die Freigabelisten (Stufe 5)
+
+Sieben weitere Ressourcenarten lassen sich jetzt einschränken: Versicherung, Fahrzeug, Darlehen,
+Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Sie bekommen `OwnerUserId` und `Sharing`
+(als `SharingMode`, nicht als eigene Aufzählung je Art) und je eine Freigabeliste. Belege
+bekommen ihre Liste nach; `DocumentSharing` bleibt bei zwei Werten, denn in der Kaskade steht die
+ausdrückliche Freigabe **vor** der Regel für „nur ich".
+
+**Alles steht auf „Haushalt", und darum ändert sich nichts.** Der Probelauf gegen eine Kopie der
+echten Ablage zeigt es Zeile für Zeile: 24 Versicherungen, 3 Fahrzeuge, 2 Darlehen, 2 Depots, 7
+Anschaffungen, 1 Arbeitsverhältnis, 5 Arztrechnungen — alle auf `Household`, keine mit
+Eigentümer. Der Filter lässt damit genau dieselben durch wie vorher.
+
+**Die eigentliche Arbeit war nicht die Liste, sondern das, was daran hängt.** Ein Depot auf „nur
+ich", dessen Auszüge, Posten und Geschäfte weiter dastehen, ist keine Einschränkung — es sieht
+nur aus wie eine. Sechs Zeilenarten hängen fest an einer der neuen Ressourcen und erben ihre
+Sichtbarkeit jetzt: Versicherungsbericht, Arbeitsvereinbarung, Depotauszug samt Posten,
+Depotgeschäft, Portfolioposten.
+
+**Drei hängen freiwillig daran**, und dafür kam eine vierte Einordnung dazu:
+`AbhaengigWennGesetzt`. Ein Lohnzettel gehört zu einem Arbeitsverhältnis, muss es aber nicht;
+steht dort nichts, hängt er an nichts. Fest eingeordnet verschwände jede solche Zeile — das wäre
+kein Schutz, sondern ein Verschwinden. Die Bedingung lautet darum „kein Verweis gesetzt **oder**
+die Eltern sind sichtbar". Betroffen: Lohnzettel, Ladezählerstand, Ladeabrechnung.
+
+> Ladestrom hängt dabei am **Fahrzeug** und nicht am Arbeitsverhältnis, obwohl beide Verweise
+> dastehen: Was geladen wurde, ist eine Aussage über das Fahrzeug; dass der Arbeitgeber es
+> erstattet, steht am Arbeitsverhältnis. Abschnitt 7.2 fragt dasselbe von der anderen Seite und
+> bleibt offen.
+
+**`SharingMode` liegt jetzt in sieben Tabellen.** Die Zahlenwerte stehen deshalb ausgeschrieben
+da — wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme etwas davon mit.
+`Household` bleibt die 0, damit eine Spalte, die mit 0 angelegt wird, „der ganze Haushalt" heißt
+und nicht versehentlich eine Sperre.
+
+**Was Stufe 5 ausdrücklich nicht tut:** Sie legt keine einzige Einschränkung an. Alle neun
+Freigabelisten sind leer, alle Spalten stehen auf „Haushalt". Erst wer etwas einträgt, schränkt
+ein — und dafür fehlt noch die Bedienung.
+
+**Zwei Stellen, die der Wächter nicht erreicht**, beide benannt in der Prüfung, die beide Listen
+gegeneinander hält:
+
+| | |
+|---|---|
+| `DepotStatementPosition` | liegt zwei Schritte vom Depot entfernt (über den Auszug). Der Lesefilter folgt der Kette, der Wächter schlägt nur einen Schritt nach — **lesen** ist eingeschränkt, **schreiben** nicht |
+| die neun Freigabelisten | haushaltsweit sichtbar, beim Schreiben regiert. Dass alle neun gleich stehen, ist Absicht: Eine Entscheidung zu 7.4 soll eine Stelle betreffen und nicht neun |
+
 ### Was Stufe 1 bis 3 gemessen ergaben
 
 | | |
@@ -566,6 +647,9 @@ und `None` ist hier eine Aussage und kein fehlender Wert.
 | Probelauf Stufe 4 | gegen eine frische Kopie der echten Ablage: `AccountShares.Level` angelegt und alle Zeilen auf `Write` nachgetragen — das sind dort derzeit **null** Zeilen, die Nachtragung ist Vorsorge. Von 54 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
 | Befund aus dem Probelauf | `AccountShares` trägt `MonthlyTarget` und `DueDay`; das Protokoll schrieb damit Beträge mit, und der Wächter hätte ein Haushaltssoll dem Verwalten vorbehalten. Behoben, siehe oben |
 | Eichung der Protokollfelder | das Soll wieder als Recht eingetragen → beide neuen Prüfungen rot; wieder die ganze Zeile geschrieben → eine rot |
+| Prüfungen nach Stufe 5 | 1.752 grün (77 neue seit Beginn, keine gestrichene) |
+| Eichung von Stufe 5 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot, keine war ungedeckt |
+| Probelauf Stufe 5 | gegen eine frische Kopie der echten Ablage: 51 Tabellen wurden 62, von den alten änderte außer dem Wanderungsbuch keine ihre Zeilenzahl. Alle neuen Freigabelisten leer; 44 Zeilen in den sieben Ressourcen, **alle** auf `Household` und ohne Eigentümer |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die

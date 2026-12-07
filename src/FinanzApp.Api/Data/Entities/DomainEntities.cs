@@ -21,6 +21,23 @@ public class MedicalBill : IHouseholdOwned
     public int Id { get; set; }
     public int HouseholdId { get; set; }
 
+    /// <summary>
+    /// Wem die Arztrechnung gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer die Arztrechnung sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<MedicalBillShare> Shares { get; set; } = [];
+
     /// <summary>Rechnungssteller, etwa „Dr. Meyer, Zahnarzt“.</summary>
     public required string Provider { get; set; }
 
@@ -95,6 +112,23 @@ public class Policy : IHouseholdOwned
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
+
+    /// <summary>
+    /// Wem die Versicherung gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer die Versicherung sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<PolicyShare> Shares { get; set; } = [];
 
     /// <summary>Vertragsart. Bestimmt zusammen mit ihr, unter welchem Bereich der Vertrag steht.</summary>
     public PolicyKind Kind { get; set; }
@@ -796,6 +830,23 @@ public class Vehicle : IHouseholdOwned
     public int Id { get; set; }
     public int HouseholdId { get; set; }
 
+    /// <summary>
+    /// Wem das Fahrzeug gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer das Fahrzeug sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<VehicleShare> Shares { get; set; } = [];
+
     public required string Name { get; set; }
 
     /// <summary>Kennzeichen.</summary>
@@ -864,6 +915,23 @@ public class Purchase : IHouseholdOwned
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
+
+    /// <summary>
+    /// Wem die Anschaffung gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer die Anschaffung sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<PurchaseShare> Shares { get; set; } = [];
 
     public required string Name { get; set; }
 
@@ -987,6 +1055,23 @@ public class Employment : IHouseholdOwned
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
+
+    /// <summary>
+    /// Wem das Arbeitsverhältnis gehört — leer heißt: dem Haushalt, niemandem im Besonderen.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Alle vorhandenen Zeilen stehen auf leer und auf
+    /// <see cref="SharingMode.Household"/>; damit sieht sie weiter jeder im Haushalt, und nichts
+    /// hat sich geändert. Erst wer hier etwas einträgt, schränkt ein.
+    /// </remarks>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+    /// <summary>Wer das Arbeitsverhältnis sehen darf.</summary>
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
+
+    /// <summary>Wer namentlich freigegeben ist.</summary>
+    public ICollection<EmploymentShare> Shares { get; set; } = [];
 
     public required string Employer { get; set; }
     public string? Position { get; set; }

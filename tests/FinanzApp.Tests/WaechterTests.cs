@@ -407,18 +407,31 @@ public sealed class WaechterTests : IDisposable
 
         Assert.NotEmpty(ausDerEinordnung);
 
-        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben: das Protokoll. Es schreibt der
-        // Kontext selbst, nach der Prüfung — ein Dienst, der Einträge anlegen könnte, wäre das
-        // Gegenteil eines Protokolls.
+        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — zwei, beide mit Grund:
+        //
+        //   AuditEntry             schreibt der Kontext selbst, nach der Prüfung. Ein Dienst,
+        //                          der Einträge anlegen könnte, wäre das Gegenteil eines
+        //                          Protokolls.
+        //   DepotStatementPosition liegt zwei Schritte vom Depot entfernt (über den Auszug). Der
+        //                          Lesefilter folgt der Kette, der Wächter schlägt nur einen
+        //                          Schritt nach. Lesen ist damit eingeschränkt, Schreiben nicht.
         Assert.Equal(
-            [typeof(AuditEntry)],
-            ausDerEinordnung.Except(Zugriffswaechter.Regierte).ToList());
+            [typeof(AuditEntry), typeof(DepotStatementPosition)],
+            ausDerEinordnung.Except(Zugriffswaechter.Regierte)
+                .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
 
-        // Umgekehrt: haushaltsweit sichtbar, beim Schreiben aber regiert — die Freigabeliste
-        // eines Kontos. Sie zu ändern ist eine Rechteänderung, sie zu lesen bisher nicht.
+        // Umgekehrt: haushaltsweit sichtbar, beim Schreiben aber regiert — die neun
+        // Freigabelisten. Sie zu ändern ist eine Rechteänderung, sie zu lesen bisher nicht
+        // (Entwurf 7.4). Dass alle neun gleich behandelt werden, ist Absicht: Eine Entscheidung
+        // zu 7.4 soll eine Stelle betreffen und nicht neun.
         Assert.Equal(
-            [typeof(AccountShare)],
-            Zugriffswaechter.Regierte.Except(ausDerEinordnung).ToList());
+            [
+                typeof(AccountShare), typeof(DepotShare), typeof(DocumentShare),
+                typeof(EmploymentShare), typeof(LoanShare), typeof(MedicalBillShare),
+                typeof(PolicyShare), typeof(PurchaseShare), typeof(VehicleShare),
+            ],
+            Zugriffswaechter.Regierte.Except(ausDerEinordnung)
+                .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
     }
 
     // ── Handreichungen ─────────────────────────────────────────────────────────────────────

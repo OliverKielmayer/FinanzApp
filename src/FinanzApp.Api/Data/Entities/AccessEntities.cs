@@ -40,19 +40,22 @@ public enum AccessLevel
 /// nicht entschieden — siehe Abschnitt 7.3 des Entwurfs. Bis dahin ist dies hier die
 /// Zugriffsdimension, und <c>AccountSharing</c> bleibt unangetastet in Gebrauch; den Übergang
 /// macht <c>Zugriff.Modus</c>.</para>
-/// <para><b>Diese Aufzählung liegt noch in keiner Tabelle.</b> Sie beschreibt bisher nur, was
-/// die Kaskade zu sehen bekommt. Darum stehen hier keine festgeschriebenen Zahlenwerte.</para>
+/// <para><b>Seit 08.12.2026 liegt sie in sieben Tabellen</b> — Versicherung, Fahrzeug, Darlehen,
+/// Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Darum stehen die Zahlenwerte jetzt
+/// ausgeschrieben da: Wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme
+/// davon etwas mit. <see cref="Household"/> bleibt die 0, damit eine Spalte, die mit 0 angelegt
+/// wird, „der ganze Haushalt“ heißt und nicht versehentlich eine Sperre.</para>
 /// </remarks>
 public enum SharingMode
 {
     /// <summary>Alle im Haushalt. Die Stufe ergibt sich aus Modulrecht oder Rolle.</summary>
-    Household,
+    Household = 0,
 
     /// <summary>Nur der Eigentümer — und wer ausdrücklich freigegeben wurde.</summary>
-    Private,
+    Private = 1,
 
     /// <summary>Nur, wer in der Freigabetabelle steht.</summary>
-    Named,
+    Named = 2,
 }
 
 /// <summary>

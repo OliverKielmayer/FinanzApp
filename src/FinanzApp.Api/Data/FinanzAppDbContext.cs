@@ -58,6 +58,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<ModulePermission> ModulePermissions => Set<ModulePermission>();
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    // Freigaben je Ressourcenart, seit 08.12.2026. Alle leer, bis jemand etwas freigibt.
+    public DbSet<PolicyShare> PolicyShares => Set<PolicyShare>();
+    public DbSet<VehicleShare> VehicleShares => Set<VehicleShare>();
+    public DbSet<DocumentShare> DocumentShares => Set<DocumentShare>();
+    public DbSet<LoanShare> LoanShares => Set<LoanShare>();
+    public DbSet<DepotShare> DepotShares => Set<DepotShare>();
+    public DbSet<PurchaseShare> PurchaseShares => Set<PurchaseShare>();
+    public DbSet<EmploymentShare> EmploymentShares => Set<EmploymentShare>();
+    public DbSet<MedicalBillShare> MedicalBillShares => Set<MedicalBillShare>();
+
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountShare> AccountShares => Set<AccountShare>();
     public DbSet<BalanceCheckpoint> BalanceCheckpoints => Set<BalanceCheckpoint>();
@@ -246,6 +256,51 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Ressource<Document>(d =>
             d.Sharing == DocumentSharing.Household || d.OwnerUserId == CurrentUserId);
 
+        // Seit 08.12.2026, Stufe 5: dieselbe Regel für sieben weitere Ressourcenarten. Alle
+        // vorhandenen Zeilen stehen auf „Haushalt" und ohne Eigentümer — der Filter lässt damit
+        // genau dieselben durch wie vorher. Erst wer etwas einträgt, schränkt ein.
+        // Eine Versicherung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Policy>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Ein Fahrzeug sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Vehicle>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Ein Darlehen sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Loan>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Ein Depot sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Depot>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Eine Anschaffung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Purchase>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Ein Arbeitsverhältnis sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<Employment>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
+        // Eine Arztrechnung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
+        s.Ressource<MedicalBill>(r =>
+            r.Sharing == SharingMode.Household
+            || r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId));
+
         // ── Geerbte Regel ──────────────────────────────────────────────────────────────────
 
         // Eine Buchung ist eine Aussage über ein Konto, ein Kontrollpunkt ebenso. Beide trugen
@@ -254,6 +309,29 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Navigation von allein mitzieht, ist keine Zusicherung, auf die man bauen darf.
         s.Abhaengig<Transaction, Account>(t => t.Account!);
         s.Abhaengig<BalanceCheckpoint, Account>(k => k.Account!);
+
+        // Seit Stufe 5. Wer eine Sache einschränkbar macht, muss im selben Zug sagen, was an ihr
+        // hängt — sonst stellt jemand ein Depot auf „nur ich" und seine Posten stehen weiter da.
+        s.Abhaengig<PolicyReport, Policy>(r => r.Policy!);
+        s.Abhaengig<WorkAgreement, Employment>(v => v.Employment!);
+        s.Abhaengig<DepotStatement, Depot>(a => a.Depot!);
+        s.Abhaengig<DepotStatementPosition, DepotStatement>(p => p.Statement!);
+        s.Abhaengig<DepotTrade, Depot>(g => g.Depot!);
+        s.Abhaengig<PortfolioPosition, Depot>(p => p.Depot!);
+
+        // ── Geerbte Regel, wenn der Verweis gesetzt ist ────────────────────────────────────
+        //
+        // Diese drei hängen freiwillig an einer Sache. Steht dort nichts, hängen sie an nichts —
+        // und gelten dann wie bisher für den ganzen Haushalt. Sie fest einzuordnen hieße, jede
+        // Zeile ohne Verweis verschwinden zu lassen; das wäre kein Schutz.
+        //
+        // Ladestrom hängt hier am Fahrzeug und nicht am Arbeitsverhältnis, obwohl beide Verweise
+        // dastehen: Was geladen wurde, ist eine Aussage über das Fahrzeug. Dass der Arbeitgeber
+        // es erstattet, steht am Arbeitsverhältnis. Entwurf 7.2 fragt dasselbe von der anderen
+        // Seite und ist offen.
+        s.AbhaengigWennGesetzt<Payslip, Employment>(z => z.Employment!, z => z.EmploymentId);
+        s.AbhaengigWennGesetzt<ChargingReading, Vehicle>(l => l.Vehicle!, l => l.VehicleId);
+        s.AbhaengigWennGesetzt<ChargingStatement, Vehicle>(a => a.Vehicle!, a => a.VehicleId);
 
         // ── Haushaltsweit, aber auffällig ──────────────────────────────────────────────────
         //
@@ -272,6 +350,33 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<BankTransfer>();
         s.Haushaltsweit<DocumentExtraction>();
         s.Haushaltsweit<DocumentLink>();
+
+        // Fünftens, aufgefallen am 08.12.2026 beim Einordnen der neuen Ressourcen:
+        //
+        //   ReportView  trägt einen OwnerUserId und sagt im eigenen Kommentar, sie gehöre einem
+        //               Benutzer und nicht dem Haushalt — eingeordnet ist sie trotzdem
+        //               haushaltsweit. Eine Auswertung kann Buchungen ausschließen, die ein
+        //               anderer gar nicht sieht.
+        //
+        // Dazu zwei, die an einer einschränkbaren Sache hängen und trotzdem offen bleiben:
+        //
+        //   ChargingRate  ein Tarif, Stammdaten des Haushalts; der Verweis auf das
+        //                 Arbeitsverhältnis sagt, wer erstattet, nicht wem der Tarif gehört
+        //   Property      verweist freiwillig auf ein Darlehen; das Haus ist die größere Sache,
+        //                 nicht das Darlehen. Eine eigene Freigabetabelle für Objekte gehört zu
+        //                 7.5 und ist nicht entschieden
+        //
+        // Die acht neuen Freigabelisten stehen hier aus demselben Grund wie AccountShare: Wer
+        // Rechte einstellen soll, muss sie sehen. Neun Tabellen mit derselben Einordnung sind
+        // eine Entscheidung an einer Stelle; Entwurf 7.4 fragt sie.
+        s.Haushaltsweit<PolicyShare>();
+        s.Haushaltsweit<VehicleShare>();
+        s.Haushaltsweit<DocumentShare>();
+        s.Haushaltsweit<LoanShare>();
+        s.Haushaltsweit<DepotShare>();
+        s.Haushaltsweit<PurchaseShare>();
+        s.Haushaltsweit<EmploymentShare>();
+        s.Haushaltsweit<MedicalBillShare>();
 
         // ── Rechte ─────────────────────────────────────────────────────────────────
         //
@@ -302,29 +407,19 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<Contract>();
         s.Haushaltsweit<ContractFact>();
         s.Haushaltsweit<Invoice>();
-        s.Haushaltsweit<Loan>();
         s.Haushaltsweit<Property>();
         s.Haushaltsweit<PropertyShare>();
-        s.Haushaltsweit<Purchase>();
         s.Haushaltsweit<Quote>();
         s.Haushaltsweit<QuoteRun>();
         s.Haushaltsweit<ScanInboxItem>();
         s.Haushaltsweit<TaskItem>();
-        s.Haushaltsweit<Vehicle>();
 
         // ── Geldanlage ─────────────────────────────────────────────────────────────────────
-        s.Haushaltsweit<Depot>();
-        s.Haushaltsweit<DepotStatement>();
-        s.Haushaltsweit<DepotStatementPosition>();
-        s.Haushaltsweit<DepotTrade>();
         s.Haushaltsweit<NetWorthSnapshot>();
-        s.Haushaltsweit<PortfolioPosition>();
         s.Haushaltsweit<PortfolioSnapshot>();
         s.Haushaltsweit<SecurityState>();
 
         // ── Ladestrom ──────────────────────────────────────────────────────────────────────
-        s.Haushaltsweit<ChargingReading>();
-        s.Haushaltsweit<ChargingStatement>();
 
         // ── Personenbezogen, und darum später enger ────────────────────────────────────────
         //
@@ -332,13 +427,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Projektauftrag will sie geschützt; Entscheidung 7.1 aus dem Entwurf sagt, wie. Dafür
         // braucht es erst die Person an den Datensätzen und das Protokoll — bis dahin bleibt es
         // beim heutigen Verhalten, und zwar hier festgehalten statt stillschweigend.
-        s.Haushaltsweit<Employment>();
-        s.Haushaltsweit<MedicalBill>();
-        s.Haushaltsweit<Payslip>();
         s.Haushaltsweit<Person>();
-        s.Haushaltsweit<Policy>();
-        s.Haushaltsweit<PolicyReport>();
-        s.Haushaltsweit<WorkAgreement>();
 
         return s;
     }
@@ -380,7 +469,79 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         b.Entity<Account>()
             .HasOne(a => a.Owner).WithMany()
             .HasForeignKey(a => a.OwnerUserId).OnDelete(DeleteBehavior.SetNull);
+
+        Freigabe<PolicyShare, Policy>(
+            b, f => f.Policy, r => r.Shares, f => new { f.PolicyId, f.UserId });
+
+        Freigabe<VehicleShare, Vehicle>(
+            b, f => f.Vehicle, r => r.Shares, f => new { f.VehicleId, f.UserId });
+
+        Freigabe<DocumentShare, Document>(
+            b, f => f.Document, r => r.Shares, f => new { f.DocumentId, f.UserId });
+
+        Freigabe<LoanShare, Loan>(
+            b, f => f.Loan, r => r.Shares, f => new { f.LoanId, f.UserId });
+
+        Freigabe<DepotShare, Depot>(
+            b, f => f.Depot, r => r.Shares, f => new { f.DepotId, f.UserId });
+
+        Freigabe<PurchaseShare, Purchase>(
+            b, f => f.Purchase, r => r.Shares, f => new { f.PurchaseId, f.UserId });
+
+        Freigabe<EmploymentShare, Employment>(
+            b, f => f.Employment, r => r.Shares, f => new { f.EmploymentId, f.UserId });
+
+        Freigabe<MedicalBillShare, MedicalBill>(
+            b, f => f.MedicalBill, r => r.Shares, f => new { f.MedicalBillId, f.UserId });
+
+        // Der Eigentuemer ist freiwillig und bleibt es: Geht ein Zugang, faellt die Sache an den
+        // Haushalt zurueck, statt mit zu verschwinden.
+        Eigentuemer<Policy>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<Vehicle>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<Loan>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<Depot>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<Purchase>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<Employment>(b, r => r.Owner, r => r.OwnerUserId);
+        Eigentuemer<MedicalBill>(b, r => r.Owner, r => r.OwnerUserId);
     }
+
+    /// <summary>
+    /// Der einheitliche Zuschnitt einer Freigabetabelle — einmal geschrieben, achtmal benutzt.
+    /// </summary>
+    /// <remarks>
+    /// Acht fast gleiche Bloecke waeren acht Gelegenheiten, einen davon anders zu schreiben.
+    /// Der Fremdschluessel auf die Sache steht nicht dabei: Er heisst wie die Navigation plus
+    /// <c>Id</c>, und das findet EF von allein.
+    /// </remarks>
+    private static void Freigabe<TFreigabe, TSache>(
+        ModelBuilder b,
+        Expression<Func<TFreigabe, TSache?>> sache,
+        Expression<Func<TSache, IEnumerable<TFreigabe>?>> liste,
+        Expression<Func<TFreigabe, object?>> eindeutig)
+        where TFreigabe : Freigabe
+        where TSache : class
+        => b.Entity<TFreigabe>(e =>
+        {
+            // Geht die Sache, geht ihre Freigabe mit. Eine Freigabe auf nichts waere keine.
+            e.HasOne(sache).WithMany(liste).OnDelete(DeleteBehavior.Cascade);
+
+            // Dasselbe fuer den Zugang — anders als die Person, die bleibt.
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+            // Zweimal dieselbe Freigabe waere keine zweite Berechtigung, nur eine zweite Zeile.
+            e.HasIndex(eindeutig).IsUnique();
+
+            // In dieser Richtung fragt der Filter: Was darf dieser eine Benutzer sehen?
+            e.HasIndex(x => x.UserId);
+        });
+
+    /// <summary>Der freiwillige Eigentuemer einer Sache.</summary>
+    private static void Eigentuemer<T>(
+        ModelBuilder b, Expression<Func<T, User?>> wer, Expression<Func<T, object?>> schluessel)
+        where T : class
+        => b.Entity<T>().HasOne(wer).WithMany()
+            .HasForeignKey(schluessel).OnDelete(DeleteBehavior.SetNull);
 
     private static void ConfigureAuth(ModelBuilder b)
     {

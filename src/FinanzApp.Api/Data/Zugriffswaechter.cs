@@ -31,18 +31,51 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// <para>Warum überhaupt zwei: Die Einordnung trägt einen Ausdruck für die Abfrage, hier
     /// wird eine einzelne Zeile nachgeschlagen. Das sind zwei verschiedene Fragen an dieselbe
     /// Beziehung.</para>
+    /// <para>Ein leerer Fremdschlüssel heißt: Die Zeile hängt an nichts und wird nicht geprüft.
+    /// Das ist bei den freiwilligen Verweisen so gewollt — ein Lohnzettel ohne
+    /// Arbeitsverhältnis gehört dem Haushalt.</para>
     /// </remarks>
     private static readonly Dictionary<Type, (Type Ressource, string? Fremdschluessel)> Regiert = new()
     {
+        // ── Die Ressourcen selbst ──────────────────────────────────────────────────────────
         [typeof(Account)] = (typeof(Account), null),
         [typeof(Document)] = (typeof(Document), null),
+        [typeof(Policy)] = (typeof(Policy), null),
+        [typeof(Vehicle)] = (typeof(Vehicle), null),
+        [typeof(Loan)] = (typeof(Loan), null),
+        [typeof(Depot)] = (typeof(Depot), null),
+        [typeof(Purchase)] = (typeof(Purchase), null),
+        [typeof(Employment)] = (typeof(Employment), null),
+        [typeof(MedicalBill)] = (typeof(MedicalBill), null),
+
+        // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
         [typeof(BalanceCheckpoint)] = (typeof(Account), nameof(BalanceCheckpoint.AccountId)),
+        [typeof(PolicyReport)] = (typeof(Policy), nameof(PolicyReport.PolicyId)),
+        [typeof(WorkAgreement)] = (typeof(Employment), nameof(WorkAgreement.EmploymentId)),
+        [typeof(DepotStatement)] = (typeof(Depot), nameof(DepotStatement.DepotId)),
+        [typeof(DepotTrade)] = (typeof(Depot), nameof(DepotTrade.DepotId)),
+        [typeof(PortfolioPosition)] = (typeof(Depot), nameof(PortfolioPosition.DepotId)),
 
-        // Die Freigabeliste eines Kontos ist selbst ein Recht. Sie zu ändern verlangt darum
-        // Manage an dem Konto und nicht bloß Write — sonst trüge sich jeder ein, der schreiben
+        // ── Was freiwillig an einer hängt ──────────────────────────────────────────────────
+        [typeof(Payslip)] = (typeof(Employment), nameof(Payslip.EmploymentId)),
+        [typeof(ChargingReading)] = (typeof(Vehicle), nameof(ChargingReading.VehicleId)),
+        [typeof(ChargingStatement)] = (typeof(Vehicle), nameof(ChargingStatement.VehicleId)),
+
+        // ── Die Freigabelisten ─────────────────────────────────────────────────────────────
+        //
+        // Die Freigabeliste einer Sache ist selbst ein Recht. Sie zu ändern verlangt darum
+        // Manage an der Sache und nicht bloß Write — sonst trüge sich jeder ein, der schreiben
         // darf, und die Freigabe wäre keine.
         [typeof(AccountShare)] = (typeof(Account), nameof(AccountShare.AccountId)),
+        [typeof(DocumentShare)] = (typeof(Document), nameof(DocumentShare.DocumentId)),
+        [typeof(PolicyShare)] = (typeof(Policy), nameof(PolicyShare.PolicyId)),
+        [typeof(VehicleShare)] = (typeof(Vehicle), nameof(VehicleShare.VehicleId)),
+        [typeof(LoanShare)] = (typeof(Loan), nameof(LoanShare.LoanId)),
+        [typeof(DepotShare)] = (typeof(Depot), nameof(DepotShare.DepotId)),
+        [typeof(PurchaseShare)] = (typeof(Purchase), nameof(PurchaseShare.PurchaseId)),
+        [typeof(EmploymentShare)] = (typeof(Employment), nameof(EmploymentShare.EmploymentId)),
+        [typeof(MedicalBillShare)] = (typeof(MedicalBill), nameof(MedicalBillShare.MedicalBillId)),
     };
 
     private Dictionary<AppModule, AccessLevel>? modulrechte;
@@ -64,64 +97,117 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// Ressource, die es nicht gibt, darf niemand ändern.
     /// </remarks>
     public IReadOnlyDictionary<int, AccessLevel> Stufen(Type ressource, IReadOnlyCollection<int> ids)
-        => ressource == typeof(Account) ? Konten(ids)
-         : ressource == typeof(Document) ? Belege(ids)
-         : throw new InvalidOperationException(
-             $"Für {ressource.Name} ist nicht hinterlegt, wie sich die Zugriffsstufe ergibt.");
-
-    private Dictionary<int, AccessLevel> Konten(IReadOnlyCollection<int> ids)
     {
         var ich = db.CurrentUserId;
 
-        return db.Accounts.IgnoreQueryFilters()
-            .Where(a => ids.Contains(a.Id))
-            .Select(a => new
-            {
-                a.Id,
-                a.HouseholdId,
-                a.OwnerUserId,
-                a.Sharing,
+        // Konto und Beleg tragen ihre eigene Aufzaehlung fuer die Freigabestufe; Zugriff.Modus
+        // bildet sie auf SharingMode ab. Die sieben neuen fuehren SharingMode selbst.
+        if (ressource == typeof(Account))
+        {
+            return Werten(db.Accounts.IgnoreQueryFilters().Where(a => ids.Contains(a.Id))
+                .Select(a => new Zeile(a.Id, a.HouseholdId, a.OwnerUserId, Zugriff.Modus(a.Sharing),
+                    a.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Finanzen);
+        }
 
-                // Die Freigabe dieses einen Benutzers, sofern es eine gibt. Fehlt sie, bleibt
-                // der Wert leer — und das heißt „nichts eingetragen, frag weiter", nicht „nichts
-                // erlaubt".
-                Freigabe = a.Shares
-                    .Where(s => s.UserId == ich)
-                    .Select(s => (AccessLevel?)s.Level)
-                    .FirstOrDefault(),
-            })
-            .AsEnumerable()
-            .ToDictionary(a => a.Id, a => Zugriff.Aufloesen(Lage(
-                a.HouseholdId, a.OwnerUserId, Zugriff.Modus(a.Sharing), a.Freigabe,
-                AppModule.Finanzen)));
+        if (ressource == typeof(Document))
+        {
+            return Werten(db.Documents.IgnoreQueryFilters().Where(d => ids.Contains(d.Id))
+                .Select(d => new Zeile(d.Id, d.HouseholdId, d.OwnerUserId, Zugriff.Modus(d.Sharing),
+                    d.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Dokumente);
+        }
+
+        if (ressource == typeof(Policy))
+        {
+            return Werten(db.Policies.IgnoreQueryFilters().Where(p => ids.Contains(p.Id))
+                .Select(p => new Zeile(p.Id, p.HouseholdId, p.OwnerUserId, p.Sharing,
+                    p.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Finanzen);
+        }
+
+        if (ressource == typeof(Vehicle))
+        {
+            return Werten(db.Vehicles.IgnoreQueryFilters().Where(v => ids.Contains(v.Id))
+                .Select(v => new Zeile(v.Id, v.HouseholdId, v.OwnerUserId, v.Sharing,
+                    v.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Fahrzeuge);
+        }
+
+        if (ressource == typeof(Loan))
+        {
+            return Werten(db.Loans.IgnoreQueryFilters().Where(l => ids.Contains(l.Id))
+                .Select(l => new Zeile(l.Id, l.HouseholdId, l.OwnerUserId, l.Sharing,
+                    l.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Finanzen);
+        }
+
+        if (ressource == typeof(Depot))
+        {
+            return Werten(db.Depots.IgnoreQueryFilters().Where(d => ids.Contains(d.Id))
+                .Select(d => new Zeile(d.Id, d.HouseholdId, d.OwnerUserId, d.Sharing,
+                    d.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Finanzen);
+        }
+
+        if (ressource == typeof(Purchase))
+        {
+            return Werten(db.Purchases.IgnoreQueryFilters().Where(p => ids.Contains(p.Id))
+                .Select(p => new Zeile(p.Id, p.HouseholdId, p.OwnerUserId, p.Sharing,
+                    p.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Finanzen);
+        }
+
+        if (ressource == typeof(Employment))
+        {
+            return Werten(db.Employments.IgnoreQueryFilters().Where(e => ids.Contains(e.Id))
+                .Select(e => new Zeile(e.Id, e.HouseholdId, e.OwnerUserId, e.Sharing,
+                    e.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Beruf);
+        }
+
+        if (ressource == typeof(MedicalBill))
+        {
+            return Werten(db.MedicalBills.IgnoreQueryFilters().Where(r => ids.Contains(r.Id))
+                .Select(r => new Zeile(r.Id, r.HouseholdId, r.OwnerUserId, r.Sharing,
+                    r.Shares.Where(s => s.UserId == ich)
+                        .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
+                AppModule.Gesundheit);
+        }
+
+        throw new InvalidOperationException(
+            $"Für {ressource.Name} ist nicht hinterlegt, wie sich die Zugriffsstufe ergibt.");
     }
 
-    private Dictionary<int, AccessLevel> Belege(IReadOnlyCollection<int> ids)
-        => db.Documents.IgnoreQueryFilters()
-            .Where(d => ids.Contains(d.Id))
-            .Select(d => new { d.Id, d.HouseholdId, d.OwnerUserId, d.Sharing })
-            .AsEnumerable()
+    /// <summary>Eine Ressourcenzeile, auf das Wesentliche heruntergeholt.</summary>
+    /// <remarks>
+    /// Die Freigabe steht als <c>null</c>, wenn keine eingetragen ist — das heißt „nichts
+    /// eingetragen, frag weiter" und nicht „nichts erlaubt".
+    /// </remarks>
+    private sealed record Zeile(
+        int Id, int Haushalt, int? Eigentuemer, SharingMode Freigabestufe, AccessLevel? Freigabe);
 
-            // Belege haben noch keine Freigabeliste — die kommt mit Stufe 5. Bis dahin gibt es
-            // für sie keine ausdrückliche Freigabe, und Regel 2 der Kaskade greift nie.
-            .ToDictionary(d => d.Id, d => Zugriff.Aufloesen(Lage(
-                d.HouseholdId, d.OwnerUserId, Zugriff.Modus(d.Sharing), null,
-                AppModule.Dokumente)));
+    private Dictionary<int, AccessLevel> Werten(IQueryable<Zeile> zeilen, AppModule modul)
+        => zeilen.AsEnumerable().ToDictionary(z => z.Id, z => Zugriff.Aufloesen(new Zugriffslage
+        {
+            ImHaushalt = z.Haushalt == db.CurrentHouseholdId,
+            Freigabe = z.Freigabe,
 
-    private Zugriffslage Lage(
-        int haushalt, int? eigentuemer, SharingMode freigabestufe,
-        AccessLevel? freigabe, AppModule modul) => new()
-    {
-        ImHaushalt = haushalt == db.CurrentHouseholdId,
-        Freigabe = freigabe,
-
-        // Die 0 steht für „niemand angemeldet". Ein Konto ohne Eigentümer gehört dann nicht
-        // etwa dem Niemand, sondern niemandem.
-        IstEigentuemer = db.CurrentUserId != 0 && eigentuemer == db.CurrentUserId,
-        Freigabestufe = freigabestufe,
-        Modulrecht = Modulrecht(modul),
-        Rolle = db.CurrentUserRole ?? default,
-    };
+            // Die 0 steht für „niemand angemeldet". Eine Sache ohne Eigentümer gehört dann nicht
+            // etwa dem Niemand, sondern niemandem.
+            IstEigentuemer = db.CurrentUserId != 0 && z.Eigentuemer == db.CurrentUserId,
+            Freigabestufe = z.Freigabestufe,
+            Modulrecht = Modulrecht(modul),
+            Rolle = db.CurrentUserRole ?? default,
+        }));
 
     /// <summary>Das Modulrecht des angemeldeten Benutzers — einmal geholt, dann gemerkt.</summary>
     private AccessLevel? Modulrecht(AppModule modul)

@@ -41,6 +41,27 @@ internal static class Protokoll
         [typeof(ModulePermission)] = (true,
             [nameof(ModulePermission.UserId), nameof(ModulePermission.Module), nameof(ModulePermission.Level)]),
 
+        // Seit 08.12.2026, Stufe 5: dieselbe Aussage für die acht neuen Freigabelisten. Sie
+        // stehen hier nicht der Vollständigkeit halber — dieselbe Liste sagt dem Wächter, dass
+        // eine Freigabe zu vergeben Verwalten verlangt. Fehlte eine, trueg sich dort jeder ein,
+        // der schreiben darf.
+        [typeof(DocumentShare)] = (true,
+            [nameof(DocumentShare.DocumentId), nameof(DocumentShare.UserId), nameof(DocumentShare.Level)]),
+        [typeof(PolicyShare)] = (true,
+            [nameof(PolicyShare.PolicyId), nameof(PolicyShare.UserId), nameof(PolicyShare.Level)]),
+        [typeof(VehicleShare)] = (true,
+            [nameof(VehicleShare.VehicleId), nameof(VehicleShare.UserId), nameof(VehicleShare.Level)]),
+        [typeof(LoanShare)] = (true,
+            [nameof(LoanShare.LoanId), nameof(LoanShare.UserId), nameof(LoanShare.Level)]),
+        [typeof(DepotShare)] = (true,
+            [nameof(DepotShare.DepotId), nameof(DepotShare.UserId), nameof(DepotShare.Level)]),
+        [typeof(PurchaseShare)] = (true,
+            [nameof(PurchaseShare.PurchaseId), nameof(PurchaseShare.UserId), nameof(PurchaseShare.Level)]),
+        [typeof(EmploymentShare)] = (true,
+            [nameof(EmploymentShare.EmploymentId), nameof(EmploymentShare.UserId), nameof(EmploymentShare.Level)]),
+        [typeof(MedicalBillShare)] = (true,
+            [nameof(MedicalBillShare.MedicalBillId), nameof(MedicalBillShare.UserId), nameof(MedicalBillShare.Level)]),
+
         // Hier ist nur ein Teil der Zeile ein Recht. Ein Konto oder einen Beleg anzulegen und zu
         // löschen ist Alltag; seine Freigabe oder seinen Eigentümer umzustellen nicht.
         [typeof(Account)] = (false, [nameof(Account.Sharing), nameof(Account.OwnerUserId)]),

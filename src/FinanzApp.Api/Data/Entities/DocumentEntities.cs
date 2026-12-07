@@ -173,6 +173,15 @@ public class Document : IHouseholdOwned
     public int? OwnerUserId { get; set; }
 
     /// <summary>
+    /// Wer namentlich freigegeben ist.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026 und bis auf Weiteres leer. <see cref="DocumentSharing"/> bleibt bei zwei
+    /// Werten: In der Kaskade steht die ausdrückliche Freigabe vor der Regel für „nur ich“.
+    /// </remarks>
+    public ICollection<DocumentShare> Shares { get; set; } = [];
+
+    /// <summary>
     /// Der beim Einlesen erkannte Dokumenttyp, etwa <c>statusreport-lv</c>.
     /// </summary>
     /// <remarks>

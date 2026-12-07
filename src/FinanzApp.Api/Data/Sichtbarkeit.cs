@@ -14,11 +14,13 @@ namespace FinanzApp.Api.Data;
 /// ohne dass jemand das je entschieden hätte. Hier muss jede Entität genannt werden, sonst baut
 /// das Modell nicht.
 /// </para>
-/// <para><b>Drei Einordnungen.</b> <see cref="Ressource{T}"/> trägt eine eigene Bedingung —
+/// <para><b>Vier Einordnungen.</b> <see cref="Ressource{T}"/> trägt eine eigene Bedingung —
 /// typischerweise „mir gehörend oder mir freigegeben“. <see cref="Abhaengig{T, TEltern}"/> erbt
 /// die Bedingung einer anderen Entität über einen Verweis; die Bedingung wird dabei durch den
-/// Verweis hindurch umgeschrieben, statt sie abzuschreiben. <see cref="Haushaltsweit{T}"/> sagt
-/// ausdrücklich: Das sieht jeder im Haushalt.
+/// Verweis hindurch umgeschrieben, statt sie abzuschreiben.
+/// <see cref="AbhaengigWennGesetzt{T, TEltern}"/> tut dasselbe für einen freiwilligen Verweis:
+/// Zeilen ohne Eltern bleiben haushaltsweit sichtbar, statt zu verschwinden.
+/// <see cref="Haushaltsweit{T}"/> sagt ausdrücklich: Das sieht jeder im Haushalt.
 /// </para>
 /// <para><b>Warum das Erben und nicht die Navigation.</b> EF zieht den Filter eines Verweisziels
 /// nicht von allein über die Navigation. Darauf zu bauen wäre die Annahme, an der ein Leck
@@ -30,6 +32,8 @@ internal sealed class Sichtbarkeit
 {
     private readonly Dictionary<Type, LambdaExpression> eigene = [];
     private readonly Dictionary<Type, (Type Eltern, LambdaExpression Weg)> abgeleitete = [];
+    private readonly Dictionary<Type, (Type Eltern, LambdaExpression Weg, LambdaExpression Schluessel)>
+        bedingte = [];
     private readonly HashSet<Type> haushaltsweite = [];
 
     /// <summary>
@@ -60,6 +64,32 @@ internal sealed class Sichtbarkeit
     {
         Nurmaleins(typeof(T));
         abgeleitete[typeof(T)] = (typeof(TEltern), weg);
+        return this;
+    }
+
+    /// <summary>
+    /// Eine Sache, die ihre Sichtbarkeit von einer anderen erbt — sofern sie an einer hängt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für einen <em>freiwilligen</em> Verweis. Ein Lohnzettel gehört zu einem
+    /// Arbeitsverhältnis, muss es aber nicht: Steht dort nichts, hängt die Zeile an nichts, und
+    /// dann gilt für sie der Haushalt.</para>
+    /// <para>Mit <see cref="Abhaengig{T, TEltern}"/> wäre eine solche Zeile unsichtbar, sobald
+    /// der Verweis leer ist — die eingesetzte Bedingung läse dann über <c>null</c>. Das wäre
+    /// kein Schutz, sondern ein Verschwinden.</para>
+    /// </remarks>
+    /// <param name="weg">Der Verweis auf die Eltern, etwa <c>p =&gt; p.Employment!</c>.</param>
+    /// <param name="schluessel">
+    /// Der Fremdschlüssel dazu, etwa <c>p =&gt; p.EmploymentId</c>. Gefragt wird er und nicht die
+    /// Navigation: Ein Vergleich auf dem Schlüssel lädt nichts nach.
+    /// </param>
+    public Sichtbarkeit AbhaengigWennGesetzt<T, TEltern>(
+        Expression<Func<T, TEltern>> weg, Expression<Func<T, int?>> schluessel)
+        where T : class, IHouseholdOwned
+        where TEltern : class, IHouseholdOwned
+    {
+        Nurmaleins(typeof(T));
+        bedingte[typeof(T)] = (typeof(TEltern), weg, schluessel);
         return this;
     }
 
@@ -149,6 +179,32 @@ internal sealed class Sichtbarkeit
             return null;
         }
 
+        if (bedingte.TryGetValue(art, out var wahlweise))
+        {
+            if (!unterwegs.Add(art))
+            {
+                throw new InvalidOperationException(
+                    $"Die Einordnung von {art.Name} verweist im Kreis auf sich selbst.");
+            }
+
+            if (Bedingung(wahlweise.Eltern, unterwegs) is not { } daher)
+            {
+                return null;
+            }
+
+            // "Kein Verweis gesetzt ODER die Eltern sind sichtbar." Der leere Verweis muss vorn
+            // stehen: Ohne ihn verschwaende jede Zeile, die an nichts haengt.
+            var e = wahlweise.Weg.Parameters[0];
+
+            return Expression.Lambda(
+                Expression.OrElse(
+                    Expression.Equal(
+                        Ersetzen(wahlweise.Schluessel.Body, wahlweise.Schluessel.Parameters[0], e),
+                        Expression.Constant(null, typeof(int?))),
+                    Ersetzen(daher.Body, daher.Parameters[0], wahlweise.Weg.Body)),
+                e);
+        }
+
         if (!abgeleitete.TryGetValue(art, out var eltern))
         {
             throw new InvalidOperationException($"{art.Name} ist nicht eingeordnet.");
@@ -174,7 +230,8 @@ internal sealed class Sichtbarkeit
     }
 
     private bool Kennt(Type art)
-        => eigene.ContainsKey(art) || abgeleitete.ContainsKey(art) || haushaltsweite.Contains(art);
+        => eigene.ContainsKey(art) || abgeleitete.ContainsKey(art)
+        || bedingte.ContainsKey(art) || haushaltsweite.Contains(art);
 
     private void Nurmaleins(Type art)
     {

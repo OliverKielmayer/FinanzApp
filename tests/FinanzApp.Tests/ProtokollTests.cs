@@ -231,7 +231,12 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Die_Liste_der_ganzen_Zeilen_ist_kurz_und_namentlich()
         => Assert.Equal(
-            [typeof(AccountShare), typeof(ModulePermission), typeof(PropertyShare)],
+            [
+                typeof(AccountShare), typeof(DepotShare), typeof(DocumentShare),
+                typeof(EmploymentShare), typeof(LoanShare), typeof(MedicalBillShare),
+                typeof(ModulePermission), typeof(PolicyShare), typeof(PropertyShare),
+                typeof(PurchaseShare), typeof(VehicleShare),
+            ],
             Protokoll_GanzeZeile());
 
     /// <summary>
@@ -276,7 +281,11 @@ public sealed class ProtokollTests : IDisposable
             }
         }
 
-        Assert.Equal(12, geprüft);
+        // Elf Tabellen, 36 Felder: neun Freigabelisten mit Sache, Zugang und Stufe (die
+        // Objektfreigabe ohne Stufe, sie trägt Eigentumsanteile und keine Rechte), das
+        // Modulrecht mit dreien, Konto und Beleg mit je zweien. Die Zahl steht hier, damit eine
+        // neue Tabelle auffällt, auch wenn ihre Felder zufällig unbedenklich sind.
+        Assert.Equal(36, geprüft);
     }
 
     /// <summary>

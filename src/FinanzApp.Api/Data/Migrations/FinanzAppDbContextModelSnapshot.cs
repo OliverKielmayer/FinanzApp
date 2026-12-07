@@ -679,9 +679,15 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("QuoteSource")
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Sharing")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long?>("StatedValue")
                         .HasColumnType("INTEGER");
@@ -696,7 +702,43 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasIndex("AccountId");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.ToTable("Depots");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DepotShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DepotId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("DepotId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("DepotShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DepotStatement", b =>
@@ -1047,6 +1089,40 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("DocumentLinks");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("DocumentId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentShares");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentType", b =>
                 {
                     b.Property<int>("Id")
@@ -1117,9 +1193,15 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int>("NoticePeriodMonths")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Position")
                         .HasMaxLength(160)
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Sharing")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateOnly>("StartsOn")
                         .HasColumnType("TEXT");
@@ -1129,9 +1211,45 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.HasIndex("HouseholdId", "IsActive");
 
                     b.ToTable("Employments");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.EmploymentShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EmploymentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EmploymentId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("EmploymentShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.FilingRule", b =>
@@ -1337,14 +1455,56 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<DateOnly>("NextPaymentDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("RemainingDebt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Sharing")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AccountId");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.ToTable("Loans");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.LoanShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("LoanId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("LoanId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("LoanShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.MedicalBill", b =>
@@ -1388,6 +1548,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int?>("OwnShareTransactionId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("TEXT");
 
@@ -1402,6 +1565,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<DateTime?>("SettlementReceivedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Sharing")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 
@@ -1410,9 +1576,45 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.HasIndex("HouseholdId", "Status");
 
                     b.ToTable("MedicalBills");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.MedicalBillShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MedicalBillId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("MedicalBillId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("MedicalBillShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.ModulePermission", b =>
@@ -1655,6 +1857,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<decimal?>("OwnSharePercent")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("PolicyNumber")
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
@@ -1670,6 +1875,9 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Sharing")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateOnly?>("StartsOn")
                         .HasColumnType("TEXT");
 
@@ -1684,6 +1892,8 @@ namespace FinanzApp.Api.Data.Migrations
                     b.HasIndex("AccountId");
 
                     b.HasIndex("IsCapitalForming");
+
+                    b.HasIndex("OwnerUserId");
 
                     b.ToTable("Policies");
                 });
@@ -1733,6 +1943,40 @@ namespace FinanzApp.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("PolicyReports");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.PolicyShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PolicyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PolicyId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PolicyShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.PortfolioPosition", b =>
@@ -1900,6 +2144,9 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("Price")
                         .HasColumnType("INTEGER");
 
@@ -1908,6 +2155,9 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.Property<DateOnly>("PurchaseDate")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Sharing")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("TransactionId")
                         .HasColumnType("INTEGER");
@@ -1924,6 +2174,8 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.HasIndex("PropertyId");
 
                     b.HasIndex("TransactionId");
@@ -1931,6 +2183,40 @@ namespace FinanzApp.Api.Data.Migrations
                     b.HasIndex("HouseholdId", "Name");
 
                     b.ToTable("Purchases");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.PurchaseShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PurchaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PurchaseId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Quote", b =>
@@ -2394,12 +2680,18 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OwnerUserId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Plate")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("PolicyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Sharing")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal?>("TaxableSharePercent")
@@ -2414,9 +2706,45 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasIndex("EmploymentId");
 
+                    b.HasIndex("OwnerUserId");
+
                     b.HasIndex("PolicyId");
 
                     b.ToTable("Vehicles");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.VehicleShare", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("GrantedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("GrantedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VehicleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("VehicleId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("VehicleShares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.WorkAgreement", b =>
@@ -2644,7 +2972,33 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Account");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DepotShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Depot", "Depot")
+                        .WithMany("Shares")
+                        .HasForeignKey("DepotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Depot");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DepotStatement", b =>
@@ -2719,6 +3073,54 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Document");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Document", "Document")
+                        .WithMany("Shares")
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Employment", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.EmploymentShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Employment", "Employment")
+                        .WithMany("Shares")
+                        .HasForeignKey("EmploymentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employment");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Invitation", b =>
                 {
                     b.HasOne("FinanzApp.Api.Data.Entities.Household", "Household")
@@ -2747,7 +3149,62 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Account");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.LoanShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Loan", "Loan")
+                        .WithMany("Shares")
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Loan");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.MedicalBill", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.MedicalBillShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.MedicalBill", "MedicalBill")
+                        .WithMany("Shares")
+                        .HasForeignKey("MedicalBillId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MedicalBill");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.ModulePermission", b =>
@@ -2813,7 +3270,14 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Account");
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.PolicyReport", b =>
@@ -2832,6 +3296,25 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Document");
 
                     b.Navigation("Policy");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.PolicyShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Policy", "Policy")
+                        .WithMany("Shares")
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Policy");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.PortfolioPosition", b =>
@@ -2876,6 +3359,11 @@ namespace FinanzApp.Api.Data.Migrations
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Purchase", b =>
                 {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FinanzApp.Api.Data.Entities.Property", "Property")
                         .WithMany()
                         .HasForeignKey("PropertyId")
@@ -2886,9 +3374,30 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("TransactionId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.Navigation("Owner");
+
                     b.Navigation("Property");
 
                     b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.PurchaseShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Purchase", "Purchase")
+                        .WithMany("Shares")
+                        .HasForeignKey("PurchaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Purchase");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.ScanInboxItem", b =>
@@ -2968,6 +3477,11 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("EmploymentId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("FinanzApp.Api.Data.Entities.Policy", "Policy")
                         .WithMany()
                         .HasForeignKey("PolicyId")
@@ -2975,7 +3489,28 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.Navigation("Employment");
 
+                    b.Navigation("Owner");
+
                     b.Navigation("Policy");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.VehicleShare", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FinanzApp.Api.Data.Entities.Vehicle", "Vehicle")
+                        .WithMany("Shares")
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+
+                    b.Navigation("Vehicle");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.WorkAgreement", b =>
@@ -3022,6 +3557,8 @@ namespace FinanzApp.Api.Data.Migrations
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Depot", b =>
                 {
                     b.Navigation("Positions");
+
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DepotStatement", b =>
@@ -3032,6 +3569,8 @@ namespace FinanzApp.Api.Data.Migrations
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Document", b =>
                 {
                     b.Navigation("Links");
+
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentType", b =>
@@ -3044,6 +3583,8 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Agreements");
 
                     b.Navigation("Payslips");
+
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Household", b =>
@@ -3053,9 +3594,21 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Users");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Loan", b =>
+                {
+                    b.Navigation("Shares");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.MedicalBill", b =>
+                {
+                    b.Navigation("Shares");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Policy", b =>
                 {
                     b.Navigation("Reports");
+
+                    b.Navigation("Shares");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Property", b =>
@@ -3065,9 +3618,19 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Shares");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Purchase", b =>
+                {
+                    b.Navigation("Shares");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.User", b =>
                 {
                     b.Navigation("Sessions");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Vehicle", b =>
+                {
+                    b.Navigation("Shares");
                 });
 #pragma warning restore 612, 618
         }
