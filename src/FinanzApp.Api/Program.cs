@@ -143,6 +143,7 @@ builder.Services.AddSingleton<IStatementParser, CamtStatementParser>();
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<HouseholdService>();
+builder.Services.AddScoped<AuditService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<BudgetService>();
@@ -389,6 +390,10 @@ app.Use(async (context, next) =>
         // Zweite Stufe: welche Konten dieser Benutzer sehen darf. Ohne ihn bleibt der Wert 0,
         // und der Filter zeigt nur, was auf „Haushalt“ steht — weniger, nie mehr.
         db.CurrentUserId = current.UserId ?? 0;
+
+        // Dritte Stufe: die Rolle. Sie entscheidet, wer das Protokoll lesen darf. Ohne
+        // Anmeldung bleibt sie leer — und das Protokoll damit auch.
+        db.CurrentUserRole = current.Role;
     }
 
     await next();

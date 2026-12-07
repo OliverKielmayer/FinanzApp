@@ -3,6 +3,7 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Shared.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -49,11 +50,16 @@ public sealed class TestDatabase : IDisposable
     /// Kontofilter nur, was auf „Haushalt“ steht: weniger, nie mehr. Für private, namentliche und
     /// Gemeinschaftskonten muss der Benutzer mitkommen.
     /// </remarks>
-    public FinanzAppDbContext Context(int? householdId = null, int? userId = null)
+    public FinanzAppDbContext Context(
+        int? householdId = null, int? userId = null, HouseholdRole? rolle = null)
         => new(Options)
         {
             CurrentHouseholdId = householdId ?? HouseholdId,
             CurrentUserId = userId ?? 0,
+
+            // Ohne Rolle bleibt das Protokoll unsichtbar — wie im Betrieb ohne Anmeldung.
+            // Wer es prüfen will, muss die Rolle also ausdrücklich mitgeben.
+            CurrentUserRole = rolle,
         };
 
     /// <summary>Legt einen Haushalt an und gibt seine Id zurück.</summary>

@@ -19,6 +19,12 @@ public static class ApiEndpoints
     {
         var api = app.MapGroup("/api").WithTags("FinanzApp").RequireAuthorization();
 
+        // Das Protokoll der Rechteaenderungen. Nur der Inhaber — und der Abfragefilter sagt
+        // dasselbe noch einmal, damit kein anderer Weg daran vorbeifuehrt.
+        api.MapGet("/audit", async (AuditService service, int? menge, CancellationToken ct) =>
+            Results.Ok(await service.GetAsync(menge, ct)))
+            .RequireAuthorization(AuthPolicies.ManageUsers);
+
         api.MapGet("/dashboard", async (DashboardService service, CancellationToken ct)
             => Results.Ok(await service.GetAsync(ct)));
 

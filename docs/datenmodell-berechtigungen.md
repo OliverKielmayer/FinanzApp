@@ -462,8 +462,34 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 | **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
 | **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
 
-**Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
-Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
+~~**Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
+Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.~~
+**Gebaut am 07.12.2026, vor Stufe 4.**
+
+### Das Protokoll
+
+`AuditEntry` hält fest, wer wann an welchem Recht etwas geändert hat. Drei Entscheidungen
+stecken darin:
+
+**Geschrieben wird beim Speichern, nicht von den Diensten.** 35 Dienste ändern Daten; einer
+würde den Aufruf vergessen, und niemand merkte es. An `SaveChanges` kommt jeder Weg vorbei, auch
+ein künftiger. Ist nichts zu protokollieren — der Normalfall —, ändert sich am Speichern gar
+nichts: kein zweiter Durchgang, keine Transaktion.
+
+**Festgehalten werden Rechteänderungen, sonst nichts.** Freigabetabellen ganz; an Konto und
+Beleg nur `Sharing` und `OwnerUserId`. Ein Konto anzulegen oder umzubenennen ist Alltag und
+gehört nicht hinein — ein Protokoll, in dem jede Buchung steht, liest nach zwei Wochen niemand
+mehr, und ein ungelesenes Protokoll schützt niemanden. **Lesezugriffe stehen nicht darin**; das
+wäre eine eigene Entscheidung mit eigenen Kosten.
+
+**Kein Fremdschlüssel auf den Handelnden.** Mit `Cascade` löschte das Entfernen eines Zugangs
+ausgerechnet die Belege seiner Handlungen; mit `SetNull` bliebe die Zeile ohne Namen. Wer etwas
+getan hat, hat es getan, auch wenn er später geht.
+
+Gelesen wird es nur vom Inhaber — zweimal gesichert: durch den Abfragefilter und noch einmal
+durch die Richtlinie am Endpunkt `GET /api/audit`. Dafür kennt der Kontext jetzt
+`CurrentUserRole`; bewusst nullable, weil `HouseholdRole.Owner` den Zahlenwert 0 hat und ein
+nicht gesetztes Feld sonst ausgerechnet der Inhaber wäre.
 
 ### Was Stufe 1 bis 3 gemessen ergaben
 
@@ -477,6 +503,9 @@ Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
 | Eichung der Personenprüfungen | `UserId` pflichtig gemacht → 4 von 5 fielen |
 | Eichung der Kaskade | jede der sieben Regeln einzeln entfernt → jede macht genau ihre eigene Prüfung rot, keine andere |
 | Probelauf Stufe 3 | gegen eine frische Kopie: `ModulePermissions` angelegt und leer, `People` wie gehabt mit fünf Zeilen, von 51 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
+| Prüfungen nach dem Protokoll | 1.725 grün (50 neue seit Beginn, keine geänderte) |
+| Eichung des Protokolls | fünf Zusicherungen einzeln gebrochen; vier machten genau die erwarteten Prüfungen rot, **eine war ungedeckt** |
+| Die ungedeckte | die selbst geöffnete Transaktion. Dafür kam eine Prüfung dazu, die den Fehlschlag erzwingt (Protokolltabelle entfernen) und zeigt: Lässt sich der Eintrag nicht schreiben, unterbleibt die Änderung |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die

@@ -29,6 +29,25 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// </remarks>
     public int CurrentUserId { get; set; }
 
+    /// <summary>
+    /// Die Rolle des angemeldeten Benutzers. Entscheidet, wer das Protokoll lesen darf.
+    /// </summary>
+    /// <remarks>
+    /// <b>Bewusst nullable.</b> <c>HouseholdRole.Owner</c> hat den Zahlenwert 0 — ein nicht
+    /// gesetztes Feld waere damit ausgerechnet der Inhaber. Ohne Anmeldung bleibt der Wert
+    /// <c>null</c>, und das Protokoll ist leer: weniger, nie mehr.
+    /// </remarks>
+    public HouseholdRole? CurrentUserRole { get; set; }
+
+    /// <summary>
+    /// Woher die Uhrzeit fuer das Protokoll kommt.
+    /// </summary>
+    /// <remarks>
+    /// Im Betrieb die Systemuhr. Pruefungen setzen sie, um Zeitstempel vergleichen zu koennen,
+    /// ohne auf eine Sekunde zu hoffen.
+    /// </remarks>
+    public Func<DateTime> Jetzt { get; set; } = () => DateTime.Now;
+
     public DbSet<Household> Households => Set<Household>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
@@ -36,6 +55,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<Person> People => Set<Person>();
     public DbSet<ModulePermission> ModulePermissions => Set<ModulePermission>();
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountShare> AccountShares => Set<AccountShare>();
@@ -180,6 +200,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         ConfigureAuth(b);
         ConfigurePeople(b);
         ConfigureModulePermissions(b);
+        ConfigureAudit(b);
         ConfigureFinance(b);
         ConfigureDocuments(b);
         ConfigureDomain(b);
@@ -259,6 +280,12 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // anderen zu verbergen — und genau die muss er einstellen koennen. Abschnitt 7.4 des
         // Entwurfs fragt dasselbe fuer Freigaben und ist offen.
         s.Haushaltsweit<ModulePermission>();
+
+        // Das Protokoll sieht nur der Inhaber. Eines, das jeder lesen kann, verraet selbst, was
+        // es schuetzen soll — etwa dass eine private Sache an jemanden freigegeben wurde. Der
+        // Endpunkt verlangt dieselbe Rolle noch einmal; hier steht sie, damit kein anderer Weg
+        // daran vorbeifuehrt.
+        s.Ressource<AuditEntry>(a => CurrentUserRole == HouseholdRole.Owner);
 
         // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
         s.Haushaltsweit<Budget>();
@@ -428,6 +455,26 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
             e.HasOne(x => x.User).WithMany()
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// Das Protokoll: viele Zeilen, wenige Abfragen.
+    /// </summary>
+    /// <remarks>
+    /// Gelesen wird fast immer dasselbe: die juengsten Eintraege eines Haushalts. Der zweite
+    /// Index beantwortet die andere Frage, die wirklich vorkommt — was ist mit dieser einen
+    /// Sache geschehen.
+    /// </remarks>
+    private static void ConfigureAudit(ModelBuilder b)
+    {
+        b.Entity<AuditEntry>(e =>
+        {
+            e.Property(x => x.Subject).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Detail).HasMaxLength(2000);
+
+            e.HasIndex(x => new { x.HouseholdId, x.At });
+            e.HasIndex(x => new { x.Subject, x.SubjectId });
         });
     }
 
@@ -1101,19 +1148,115 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// vergessenes <c>HouseholdId = …</c> in einem Dienst landet damit nicht als Waise in der
     /// Datenbank, sondern beim richtigen Haushalt.
     /// </summary>
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         StampHousehold();
-        return base.SaveChangesAsync(cancellationToken);
+
+        var offen = ProtokollSammeln();
+        if (offen.Count == 0)
+        {
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+
+        var eigene = Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
+        {
+            var ergebnis = await base.SaveChangesAsync(cancellationToken);
+            ProtokollNachtragen(offen);
+            await base.SaveChangesAsync(cancellationToken);
+
+            if (eigene is not null)
+            {
+                await eigene.CommitAsync(cancellationToken);
+            }
+
+            return ergebnis;
+        }
+        finally
+        {
+            // Ohne Commit nimmt das Verwerfen beides zurueck — die Aenderung und ihren Eintrag.
+            if (eigene is not null)
+            {
+                await eigene.DisposeAsync();
+            }
+        }
     }
 
     /// <inheritdoc cref="SaveChangesAsync(CancellationToken)"/>
     public override int SaveChanges()
     {
         // Auch der synchrone Weg muss stempeln — sonst hinge es vom Aufruf ab, ob ein Datensatz
-        // beim richtigen Haushalt landet oder als Waise.
+        // beim richtigen Haushalt landet oder als Waise. Dasselbe gilt fuer das Protokoll.
         StampHousehold();
-        return base.SaveChanges();
+
+        var offen = ProtokollSammeln();
+        if (offen.Count == 0)
+        {
+            return base.SaveChanges();
+        }
+
+        var eigene = Database.CurrentTransaction is null ? Database.BeginTransaction() : null;
+
+        try
+        {
+            var ergebnis = base.SaveChanges();
+            ProtokollNachtragen(offen);
+            base.SaveChanges();
+
+            eigene?.Commit();
+            return ergebnis;
+        }
+        finally
+        {
+            eigene?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Die anstehenden Rechteaenderungen, bevor gespeichert wird.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Hier und nicht in den Diensten.</b> 35 Dienste aendern Daten; einer von ihnen
+    /// wuerde den Aufruf vergessen, und niemand merkte es. An dieser Stelle kommt jeder Weg
+    /// vorbei, auch ein kuenftiger.</para>
+    /// <para><b>Vor dem Speichern</b>, weil danach geloeschte Zeilen abgehaengt und die
+    /// urspruenglichen Werte fort sind. Bei neu angelegten Zeilen steht die Kennung noch auf 0;
+    /// die traegt <see cref="ProtokollNachtragen"/> nach.</para>
+    /// <para><b>Ist nichts zu protokollieren, aendert sich am Speichern gar nichts</b> — kein
+    /// zweiter Durchgang, keine Transaktion. Das ist der Normalfall und soll es bleiben.</para>
+    /// </remarks>
+    private List<(AuditEntry Zeile, EntityEntry? Nachtragen)> ProtokollSammeln()
+    {
+        var jetzt = Jetzt();
+        List<(AuditEntry, EntityEntry?)> offen = [];
+
+        foreach (var eintrag in ChangeTracker.Entries().ToList())
+        {
+            if (Protokoll.Eintrag(eintrag, jetzt, CurrentUserId) is { } zeile)
+            {
+                offen.Add((zeile, eintrag.State == EntityState.Added ? eintrag : null));
+            }
+        }
+
+        return offen;
+    }
+
+    /// <summary>Traegt die beim Speichern vergebenen Kennungen nach und haengt die Eintraege an.</summary>
+    private void ProtokollNachtragen(List<(AuditEntry Zeile, EntityEntry? Nachtragen)> offen)
+    {
+        foreach (var (zeile, nachtragen) in offen)
+        {
+            if (nachtragen?.Properties.FirstOrDefault(p => p.Metadata.Name == "Id")
+                    ?.CurrentValue is int id)
+            {
+                zeile.SubjectId = id;
+            }
+
+            AuditEntries.Add(zeile);
+        }
     }
 
     private void StampHousehold()

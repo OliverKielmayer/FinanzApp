@@ -270,7 +270,7 @@ sagen, welche Werte aus welcher Quelle stammen.
 | Sichere Authentifizierung | gebaut | Cookie-Anmeldung, `IPasswordHasher<User>` (PBKDF2) |
 | **Mehr-Faktor-Authentifizierung** | **fehlt** | die Anmeldemaske kündigt sie an |
 | Ressourcenbezogene Autorisierung | teilweise | siehe Abschnitt 4 |
-| **Audit-Protokollierung** | **fehlt** | keine `AuditLog`-Entität, 23 verstreute `CreatedAt`-Felder |
+| **Audit-Protokollierung** | **teilweise** | seit 07.12.2026: `AuditEntry` hält jede Rechteänderung fest. Lesezugriffe werden nicht protokolliert — siehe R-2 |
 | Backup und Restore | teilweise | Datei kopieren genügt; kein dokumentierter Rückweg |
 | Lösch- und Exportprozesse | **fehlt** | — |
 | Volltextsuche legt nichts offen | **ungeprüft** | siehe R-3 |
@@ -439,7 +439,7 @@ und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
 | | Risiko | Wirkung | Vorschlag |
 |---|---|---|---|
 | **R-1** | **Kein TLS.** Die Anmeldung läuft über ungeschütztes http. | Das Sitzungs-Cookie geht offen über die Leitung; Service Worker und PWA-Installation sind nicht verfügbar. | Heute durch den WireGuard-Tunnel abgedeckt. Vor jedem Betrieb außerhalb des Tunnels: Zertifikat. |
-| **R-2** | **Kein Audit-Protokoll.** | Bei zwei Personen mit Gesundheitsdaten lässt sich nicht nachvollziehen, wer was gesehen oder geändert hat. | Vor der Rechteumstellung einziehen — danach ist es teurer. |
+| **R-2** | **Protokoll nur für Rechteänderungen.** Seit 07.12.2026 hält `AuditEntry` fest, wer wann welche Freigabe, welches Modulrecht und welche Freigabestufe geändert hat — geschrieben beim Speichern, nicht von den Diensten. **Lesezugriffe stehen nicht darin.** | Wer eine Gesundheitsakte freigegeben hat, ist nachlesbar. Wer sie gelesen hat, nicht. | Lesezugriffe zu protokollieren ist eine eigene Entscheidung mit eigenen Kosten: Jede Abfrage schriebe eine Zeile. Erst entscheiden, dann bauen. |
 | **R-3** | **Suche, Vorschau und KI-Antworten sind nie gegen Rechte geprüft worden.** | Eine Volltextsuche kann Treffer aus privaten Dokumenten anderer zeigen. | Mit dem Berechtigungsmodell zusammen prüfen, mit geeichten Prüfungen. |
 | **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
 | **R-5** | **Informationsarchitektur hinkt den Modulen hinterher.** Am 07.12.2026 gemessen: Die Seitennavigation führt 16 Einträge, am Telefon ist sie ausgeblendet, und zwei davon (*Auswertungen*, *Gesundheit & PKV*) sind über keinen Knopf erreichbar. Eine „Mehr“-Seite war geplant; `ScreenCatalog.Areas` und `InAreaList` stehen ungenutzt im Quelltext, die Route fehlt. | Gebaute Funktionen sind unbenutzbar. | Billigste Reparatur im ganzen Plan — siehe Schritt 3. |
@@ -457,7 +457,7 @@ teurer wird:
 | Schritt | Inhalt | Warum hier |
 |---|---|---|
 | **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten |
-| **2** | **Audit-Protokoll** (R-2) | Muss vor der Rechteumstellung stehen, nicht danach |
+| ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
 | **4** | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | Erst nach Schritt 1 sinnvoll |
 | **5** | **Schnitt nach Fachmodulen** | Mechanisch, in Etappen, ohne Stillstand |
