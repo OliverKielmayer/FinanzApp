@@ -1471,6 +1471,48 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("Payslips");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Person", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("BirthDate")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FamilyName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GivenName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"UserId\" IS NOT NULL");
+
+                    b.ToTable("People");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Policy", b =>
                 {
                     b.Property<int>("Id")
@@ -2665,6 +2707,16 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Employment");
 
                     b.Navigation("Transaction");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.Person", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Policy", b =>

@@ -34,6 +34,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+    public DbSet<Person> People => Set<Person>();
 
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<AccountShare> AccountShares => Set<AccountShare>();
@@ -176,6 +177,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     protected override void OnModelCreating(ModelBuilder b)
     {
         ConfigureAuth(b);
+        ConfigurePeople(b);
         ConfigureFinance(b);
         ConfigureDocuments(b);
         ConfigureDomain(b);
@@ -298,6 +300,46 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasOne(x => x.User).WithMany()
                 .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    /// <summary>
+    /// Die Menschen des Haushalts — mit oder ohne Zugang.
+    /// </summary>
+    /// <remarks>
+    /// <para>Steht bewusst <em>hinter</em> <see cref="ConfigureAuth"/>: Eine Person darf auf
+    /// einen Benutzer zeigen, nie umgekehrt. Wer den Pfeil andersherum zöge, könnte einen Zugang
+    /// nicht mehr löschen, ohne die Krankengeschichte mitzunehmen.</para>
+    /// <para><c>DeleteBehavior.SetNull</c> aus demselben Grund: Verliert jemand seinen Zugang,
+    /// bleibt er als Person bestehen. Seine Arztrechnungen gehören weiter ihm.</para>
+    /// <para>Zum Haushalt führt dagegen <em>keine</em> Beziehung, nur die blosse Kennung — so
+    /// hält es jede Fachentität hier. Die Trennung besorgen der Mandantenfilter und
+    /// <c>StampHousehold</c>, nicht ein Fremdschlüssel.</para>
+    /// </remarks>
+    private static void ConfigurePeople(ModelBuilder b)
+    {
+        b.Entity<Person>(e =>
+        {
+            e.Property(x => x.DisplayName).HasMaxLength(200).IsRequired();
+            e.Property(x => x.GivenName).HasMaxLength(100);
+            e.Property(x => x.FamilyName).HasMaxLength(100);
+
+            e.HasIndex(x => x.HouseholdId);
+
+            // Ein Zugang gehoert zu hoechstens einer Person.
+            //
+            // Der Filter ist auf SQLite wirkungslos: Dort gelten zwei leere Werte in einem
+            // eindeutigen Index ohnehin als verschieden, die vielen Personen ohne Zugang
+            // stoeren einander also auch ohne ihn — nachgemessen am 07.12.2026, die Pruefung
+            // blieb gruen. Er steht hier allein fuer den Fall, dass die Ablage einmal wechselt:
+            // SQL Server haelt zwei leere Werte fuer denselben und liesse dann genau eine
+            // einzige Person ohne Zugang zu. Dass er wirkt, kann keine Pruefung dieses
+            // Bestandes zeigen; sie laufen alle auf SQLite.
+            e.HasIndex(x => x.UserId).IsUnique()
+                .HasFilter("\"UserId\" IS NOT NULL");
+
+            e.HasOne(x => x.User).WithMany()
+                .HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 

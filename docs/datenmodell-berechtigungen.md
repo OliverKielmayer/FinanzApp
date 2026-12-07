@@ -308,7 +308,16 @@ und ein `Owner` könnte sich selbst eine Freigabe eintragen.
 
 **Zwei Wege:** entweder das genügt (Freigabe ist dann eine bewusste Handlung und steht im
 Audit-Protokoll), oder Gesundheitsressourcen bekommen eine Sperre, die auch `Manage` nicht
-umgeht. **Offen — und mit Abstand die heikelste Frage dieses Entwurfs.**
+umgeht.
+
+> **Entschieden 07.12.2026: Freigabe bleibt möglich, aber sie wird protokolliert.** Die Kaskade
+> aus Abschnitt 4 gilt unverändert auch für Gesundheitsdaten — nachvollziehbar statt verhindert,
+> und im Notfall kommt jemand heran.
+>
+> **Daraus folgt eine Verpflichtung:** Das Audit-Protokoll ist für diesen Bereich keine Kür
+> mehr, sondern der tragende Teil des Schutzes. Es muss **vor** der ersten Freigabe einer
+> Gesundheitsressource stehen — also vor Stufe 5 aus Abschnitt 9, nicht danach. Ohne es wäre
+> die Entscheidung eine andere als die hier getroffene.
 
 ### 7.2 Woran hängt der Ladestrom?
 
@@ -369,7 +378,9 @@ Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
 
 ## 10. Was jetzt entschieden werden muss
 
-Vier Fragen aus Abschnitt 7, davon eine dringend: **7.1 — wie weit der Schutz der
-Gesundheitsdaten reicht.** Die anderen drei lassen sich auch während der Umsetzung klären.
+**7.1 ist am 07.12.2026 entschieden** (siehe dort). Offen bleiben 7.2 bis 7.4; alle drei
+lassen sich während der Umsetzung klären.
 
-Danach: Freigabe nach Abschnitt 15 des Auftrags, oder Überarbeitung dieses Entwurfs.
+**Freigabe nach Abschnitt 15 des Auftrags: am 07.12.2026 erteilt für die Stufen 1 und 2.** Beide
+ändern nichts am Verhalten; der Nachweis ist mechanisch (Prüfungen grün, Zählung unverändert).
+Ab Stufe 3 ist erneut freizugeben.
