@@ -1,0 +1,464 @@
+# Anforderungsanalyse „Privates Büro“ — gegen den Bestand
+
+**Stand:** 07.12.2026 · **Grundlage:** Projektauftrag „MyHome“ des Auftraggebers, abgeglichen mit
+der vorhandenen Implementierung.
+
+---
+
+## 0. Was dieses Dokument ist, und was nicht
+
+Der Projektauftrag beschreibt eine private Verwaltungsplattform auf der grünen Wiese. Dieses
+Dokument nimmt denselben Umriss, hält ihn aber **gegen das, was bereits gebaut ist** — jede
+Anforderung trägt einen Stand und, wo es ihn gibt, einen Beleg aus dem Quelltext.
+
+Die Entscheidung dahinter: **Es wird nicht neu aufgesetzt.** Begründung in Abschnitt 1.
+
+**Lesehilfe für die Stände**
+
+| Zeichen | Bedeutung |
+|---|---|
+| **gebaut** | vorhanden und im Einsatz |
+| **teilweise** | vorhanden, aber enger als der Auftrag verlangt — die Lücke ist benannt |
+| **fehlt** | nicht vorhanden |
+| **offen** | Entscheidung des Auftraggebers steht aus |
+
+**Was dieses Dokument bewusst nicht tut:** Es legt das Datenmodell nicht endgültig fest. Der
+Auftrag verlangt ausdrücklich, zuerst die offenen fachlichen Entscheidungen zu benennen
+(Abschnitt 7).
+
+---
+
+## 1. Die Grundsatzentscheidung: umbauen statt neu bauen
+
+### 1.1 Der Befund
+
+| Maß | Wert |
+|---|---|
+| Quelltext | 177.000 Zeilen (`src/`), 40.000 Zeilen Prüfungen (`tests/`) |
+| Automatische Prüfungen | 1.670, alle grün |
+| Entitäten | 49 |
+| Fachdienste / Infrastrukturbausteine | 49 / 32 |
+| Schema-Migrationen (EF Core) | 44 |
+| Aufzählungen (Fachzustände) | 52 |
+
+### 1.2 Warum kein Neuanfang
+
+**Die Technik-Abweichungen des Auftrags sind klein.** Der augenfälligste Punkt — SQL Server statt
+SQLite — berührt **drei Stellen** im Quelltext (`Program.cs`, zweimal `SchemaStartup.cs`). Es gibt
+kein einziges `FromSqlRaw` oder `ExecuteSqlRaw` im ganzen Projekt; alles läuft über EF Core. Der
+Anbieterwechsel ist damit keine Architekturfrage, sondern eine Konfigurationsfrage.
+
+**Die Architektur hat gehalten.** 44 geordnete Migrationen mit einem Wächter für Altbestände
+(`SchemaStartup`), Abstraktionen an den Rändern (`IDocumentActionFinder`, `IBillTextExtractor`,
+`IClock`, `DocumentStorage`), und eine Prüfabdeckung, die mehrfach echte Fehler gefangen hat.
+
+**Das Teure liegt woanders.** Der Wert dieses Projekts steckt nicht im Gerüst, sondern in den
+Leseregeln, Importen und Abgleichen, die über Monate **gegen echte Unterlagen** geeicht wurden:
+PDF- und Bildtextlesung, CAMT-Auswertung, FinTS-Dialog, Zahlungsabgleich, Ablagevorschläge,
+Vertragskennzahlen. Mehrfach hat sich dabei gezeigt, dass eine grüne Prüfung am echten Beleg
+scheitert — dieses Wissen ist in den 1.670 Prüfungen und den Regeln gebunden. Ein Neubau wirft es
+weg und beginnt dieselbe Eichschleife von vorn.
+
+**Was der Auftrag wirklich leistet:** Er benennt zum ersten Mal den **Zielumriss**. Die Anwendung
+ist längst kein Finanzprogramm mehr — Wohnen, Fahrzeuge, Gesundheit, Beruf, Ladestrom und
+Scaneingang sind gebaut. Der Auftrag beschreibt überwiegend den Bestand und ergänzt das Fehlende.
+Genau dafür ist er das richtige Werkzeug.
+
+### 1.3 Abweichungen vom Auftrag, mit Begründung
+
+Der Auftrag verlangt in Abschnitt 14, auf Widersprüche hinzuweisen. Drei davon:
+
+**(a) Bankanbindung über einen PSD2-Aggregator — abgelehnt.**
+Auftrag 6.4: „Bankverbindungen müssen über einen sicheren, externen Anbieter realisiert werden.“
+Der Bestand spricht über **FinTS direkt mit der Bank**; es gibt keinen Dritten. Ein Aggregator
+bekäme Zugangsdaten und Umsätze zu sehen. Das steht gegen die stehende Regel des Auftraggebers,
+dass echte Finanzdaten an keinen externen Dienst gehen. **Entschieden am 07.12.2026: FinTS
+bleibt.** Die Schnittstelle bleibt austauschbar, falls sich die Lage ändert.
+
+Die Nebenbedingung des Auftrags ist dabei bereits erfüllt: Es wird **keine PIN gespeichert**.
+`BankAccessOptions` hält ausschließlich die Registriernummer, die Freigabe, das Überweisungslimit.
+
+**(b) SQL Server — zurückgestellt, nicht verworfen.**
+Auftrag 3 verlangt SQL Server, fordert aber im selben Abschnitt „Vermeide unnötig komplexe
+Technologien“. Für einen Haushalt auf einem eigenen Rechner ist SQLite die leisere Wahl: kein
+Serverprozess, Sicherung ist ein Dateikopiervorgang. Dass WAL auf einem Docker-Bind-Mount trägt,
+wurde am 06.12.2026 nachgemessen. Da der Wechsel drei Stellen kostet, bleibt er jederzeit möglich
+— er braucht einen Anlass, den der Auftrag bisher nicht nennt.
+
+**(c) Blazor Web App statt des heutigen WebAssembly — zurückgestellt.**
+Der Auftrag nennt als Ziel eine installierbare PWA. Die ist vorhanden (Service Worker, Manifest).
+Der Wechsel des Hostingmodells brächte schnelleren Erststart, kostet aber die Umstellung jeder
+Seite. Kein benanntes Ziel hängt daran.
+
+---
+
+## 2. Funktionale Anforderungen
+
+### 2.1 Dokumentenverwaltung (Auftrag 6.1, 6.2)
+
+| Anforderung | Stand | Beleg / Lücke |
+|---|---|---|
+| PDF- und Bild-Upload | gebaut | `DocumentService`, `DocumentStorage` |
+| Mehrseitiger Import, mehrere Dateien | gebaut | `ScanIntakeService` |
+| Dokumenten-Posteingang | gebaut | `ScanInboxItem`, `ScanInboxService` |
+| OCR-Texterkennung | gebaut | `FinanzApp.Texterkennung`, `ImageTextReading` |
+| PDF-Textebene lesen | gebaut | `PdfTextReading` |
+| Automatische Klassifizierung | gebaut | `DocumentKinds`, `FilingSuggestions` |
+| Metadatenerkennung | gebaut | `DocumentExtraction`, `PaperFacts` |
+| **Dublettenerkennung** | gebaut | `ScanInboxItem.DuplicateOfDocumentId` |
+| Volltextsuche | gebaut | Suche über Objekte, Dokumente, Buchungen |
+| Dokumentenverknüpfungen | gebaut | `DocumentLink`, `LinkTargetType` |
+| Dokumentenvorschau | gebaut | `DocumentPreviewKind` |
+| Physische + logische Ablage | gebaut | `FilingRule`, `DocumentArea` |
+| Smartphone-Kamera | **fehlt** | kein Kamera-Upload in der Oberfläche |
+| **Dokumentenversionierung** | **fehlt** | keine `DocumentVersion`-Entität |
+| **Freitext-Tags** | **fehlt** | keine `Tag`-Entität |
+
+**Dokumentenstatus.** Der Auftrag verlangt acht Zustände (Neu, In Verarbeitung, Analyse
+abgeschlossen, Zuordnung vorgeschlagen, Prüfung erforderlich, Freigegeben, Archiviert,
+Fehlerhaft). Vorhanden ist `DocumentStatus` mit **drei** Zuständen: `Active`, `Expired`,
+`Archived`.
+
+**Das ist weniger schlimm, als es aussieht:** Der Bestand trennt den *Lebenszyklus* des Dokuments
+(`DocumentStatus`) vom *Verarbeitungsweg* (`ScanInboxItem` mit `Recognised`, `DuplicateOfDocumentId`,
+`FiledAt`). Der Auftrag vermischt beides in einer Leiste. **Stand: teilweise** — die
+Verarbeitungszustände sind da, aber nicht als benannte Aufzählung, und ein Zustand „Fehlerhaft“
+fehlt ganz.
+
+### 2.2 Finanzverwaltung (Auftrag 6.3)
+
+| Anforderung | Stand | Beleg / Lücke |
+|---|---|---|
+| Girokonten, Tagesgeld, Kreditkarten | gebaut | `Account`, `AccountKind` |
+| Wertpapierdepot, Positionen, Käufe | gebaut | `Depot`, `PortfolioPosition`, `DepotTrade` |
+| Kapital-, Renten-, Risikolebensversicherung | gebaut | `Policy`, `PolicyKind` |
+| Immobilien | gebaut | `Property`, `PropertyKind` |
+| Kredite und Darlehen | gebaut | `Loan`, Tilgungsrechnung |
+| Einnahmen, Ausgaben, Budgets | gebaut | `Transaction`, `Budget`, `BudgetService` |
+| Kategorien und Regeln | gebaut | `Category`, `CategorizationRule` |
+| CSV- und CAMT-Import | gebaut | `ImportService`, `StatementParsing`, `ImportProfile` |
+| Automatische Bankschnittstelle | gebaut | FinTS: `FinTsDialog`, `FinTsStatementSource` |
+| Nettovermögen, Vermögensentwicklung | gebaut | `NetWorthSnapshot`, `OverviewService` |
+| Auswertungen (Monat/Jahr) | gebaut | `ReportService`, `ReportView`, `ReportKind` |
+| Wiederkehrende Buchungen erkennen | teilweise | `FixedCostBinding`; keine eigene Regelverwaltung |
+| Decimal für Geldbeträge | gebaut | durchgehend `decimal` |
+
+**Historisierung.** Der Auftrag verlangt: „Finanzielle Historien dürfen nicht durch einfaches
+Überschreiben verloren gehen.“ Erfüllt — eigene Historientabellen bestehen für Kontostände
+(`BalanceCheckpoint`), Vermögen (`NetWorthSnapshot`), Depot (`PortfolioSnapshot`,
+`DepotStatement`), Versicherungswerte (`PolicyReport`), Vertragskennzahlen (`ContractFact`) und
+Ladestrom (`ChargingReading`, `ChargingStatement`). **Stand: gebaut.**
+
+### 2.3 Versicherungen (Auftrag 6.5)
+
+**Stand: gebaut.** `Policy` mit Gesellschaft, Vertragsnummer, Beginn, Ende, Kündigungsfrist,
+Beitrag, Zahlungsweise (`PremiumInterval`), Tarif und Status. Historische Entwicklung über
+`PolicyReport` und `ContractFact`. Dokumente hängen über `DocumentLink` am Vertrag.
+
+**Lücke:** Die Rollen *Versicherungsnehmer*, *versicherte Person* und *Bezugsberechtigte* sind
+nicht als eigene Felder geführt — es fehlt die `Person`-Entität (siehe 7.1).
+
+### 2.4 Aufgaben und Termine (Auftrag 6.6)
+
+| Anforderung | Stand | Beleg / Lücke |
+|---|---|---|
+| Aufgaben manuell anlegen | gebaut | `TaskItem`, `TaskService` |
+| **Automatisch aus Dokumenten und Modulen** | gebaut | `TaskSource`: `ContractNotice`, `InvoiceDue`, `ReimbursementOverdue`, `DocumentExpiry`, `MedicalBillOpen` |
+| Status | gebaut | `TaskState`: `Open`, `Waiting`, `Done` |
+| Fälligkeitsdatum, Zuordnung zu Ressource | gebaut | — |
+| **Termine (Kalender)** | **fehlt** | keine `Appointment`-Entität |
+| **Erinnerungszeitpunkt** | **fehlt** | keine `Reminder`-Entität |
+| **Wiederholungsintervall** | **fehlt** | keine `RecurrenceRule`-Entität |
+| Priorität | **fehlt** | — |
+| Persönliche + gemeinsame Kalender | **fehlt** | folgt aus dem fehlenden Kalender |
+
+**Das ist die größte zusammenhängende Modullücke.** Bemerkenswert: Der schwierige Teil — Aufgaben
+entstehen automatisch aus Fristen, Rechnungen und Erstattungen — ist gebaut. Es fehlt der
+einfachere Teil: Wiederholung, Erinnerung, Kalenderansicht.
+
+### 2.5 Eigenheim (Auftrag 6.7)
+
+| Anforderung | Stand |
+|---|---|
+| Immobilien, Anteile, Kosten | gebaut (`Property`, `PropertyShare`, `PropertyCostKind`) |
+| Energieverbrauch (Ladestrom) | gebaut (`ChargingRate`, `ChargingReading`, `ChargingStatement`) |
+| **Gebäudeteile und Anlagen als eigene Akte** | **fehlt** (keine `BuildingComponent`) |
+| **Wartungen, Reparaturen, Modernisierungen** | **fehlt** (keine `MaintenanceRecord`) |
+| Automatisch geplante Wartung | **fehlt** (hängt an 2.4 und `BuildingComponent`) |
+
+Heizung, Pelletanlage, Photovoltaik, Zisterne lassen sich heute nur als Dokumente und Rechnungen
+am Objekt führen, nicht als Anlage mit eigener Historie.
+
+### 2.6 Fahrzeuge und Inventar (Auftrag 6.8)
+
+| Anforderung | Stand |
+|---|---|
+| Fahrzeuge, Fahrzeugdaten | gebaut (`Vehicle`) |
+| Anschaffungen, Rechnungen | gebaut (`Purchase`, `Invoice`) |
+| **TÜV, Inspektionen, Kilometerstände** | **fehlt** (keine `VehicleMaintenance`) |
+| **Garantien, Seriennummern, Standorte** | **fehlt** (keine `Warranty`) |
+
+### 2.7 Gesundheit und PKV (Auftrag 6.9)
+
+**Stand: gebaut** — und zwar vollständiger als der Auftrag verlangt. Der Abrechnungsweg ist als
+Zustandsfolge geführt (`MedicalBillStatus`): `Recorded` → `Submitted` → `SettlementReceived` →
+`PaymentReceived` → `Completed`, mit den Abzweigen `PartiallyReimbursed` und `Rejected`.
+Eigenanteil und Deckel werden getrennt geführt (`HealthBalanceService`).
+
+**Lücken:** `Medication`, `Prescription`, `Examination` und eine eigene `HealthRecord`-Akte fehlen.
+Befunde und Arztberichte liegen heute als Dokumente, nicht als strukturierte Einträge.
+
+**Besonderer Schutz:** Heute über `DocumentSharing.Private` und die Haushaltstrennung. Der Auftrag
+verlangt mehr (siehe 4).
+
+### 2.8 Beruf und Steuern (Auftrag 6.10)
+
+| Anforderung | Stand |
+|---|---|
+| Arbeitsverträge, Vertragsänderungen | gebaut (`Employment`, `WorkAgreement`) |
+| Gehaltsabrechnungen | gebaut (`Payslip`) |
+| Steuerliche Einordnung von Belegen | teilweise (`TaxCategory`, `TaxSectionKind`, `TaxYearService`) |
+| **Steuerakte je Jahr** | **fehlt** (keine `TaxYear`-Entität) |
+| **Checkliste fehlender Unterlagen** | **fehlt** |
+
+Die steuerliche Einordnung ist vorhanden, die Jahresakte darüber nicht.
+
+### 2.9 Auswertungen (Auftrag 6.11)
+
+**Stand: gebaut.** `ReportService`, `ReportView`, `ReportKind`, `CostTrendSort`,
+`ComparisonBasis`, `PeriodScope`. Kosten je Immobilie und je Fahrzeug, Fixkosten, Budgetabweichung
+und PKV-Salden sind abgedeckt.
+
+**Betriebshinweis, kein Konzeptmangel:** Der Graph der Vermögensentwicklung zeichnet im laufenden
+Monat nur zwei Achsenlinien und keine Reihe. Für einen Bestandswert wäre eine waagerechte Linie
+richtig. Siehe Risiko R-6.
+
+### 2.10 KI-Verarbeitung (Auftrag 7, 8)
+
+| Anforderung | Stand | Beleg / Lücke |
+|---|---|---|
+| Abstraktionsschicht für KI-Anbieter | gebaut | `IDocumentActionFinder`, `IBillTextExtractor` |
+| Lokale Verarbeitung als Vorgabe | gebaut | `OllamaActionFinder` — lokales Modell |
+| Erkannte Daten nur als Vorschlag | gebaut | `DocumentExtraction.Confirmed` |
+| Konfidenzwert | gebaut | `DocumentExtraction.Confidence` |
+| Verarbeitungszeitpunkt | gebaut | `DocumentExtraction.CreatedAt` |
+| Quellenseite | gebaut | `DocumentExtraction.SourcePage` — über den Auftrag hinaus |
+| Benutzerentscheidung | gebaut | `Confirmed` |
+| **Verwendeter Anbieter** | **fehlt** | nicht am Ergebnis vermerkt |
+| **Verarbeitungsstatus und Fehler** | **fehlt** | Fehlläufe hinterlassen keine Spur |
+| Externe Anbieter mit Datenschutzprüfung | **fehlt** | bislang nur lokal — bewusst |
+| **Zentraler Assistent (Auftrag 8)** | **fehlt** | — |
+
+**Die Nachvollziehbarkeit ist also zu zwei Dritteln da.** Es fehlt der Vermerk, *welches Modell
+wann mit welchem Ergebnis geantwortet hat* — ohne ihn lässt sich nach einem Modellwechsel nicht
+sagen, welche Werte aus welcher Quelle stammen.
+
+---
+
+## 3. Nichtfunktionale Anforderungen
+
+| Anforderung (Auftrag 3, 4, 12) | Stand | Anmerkung |
+|---|---|---|
+| Containerfähig, Windows und Linux | gebaut | Beide Dienste laufen in Docker, Abbilder auch für ARM |
+| Keine fest verdrahteten Pfade | gebaut | `Documents__Root`, `ConnectionStrings`, alles über Konfiguration |
+| Austauschbarer Dokumentenspeicher | teilweise | `DocumentStorage` kapselt den Zugriff, kennt aber nur das Dateisystem |
+| Konfigurierbare Datenbankverbindung | gebaut | — |
+| Konfigurierbare KI- und OCR-Komponente | teilweise | Schnittstellen da, Auswahl nicht über Konfiguration |
+| Zentrale Konfigurationsverwaltung | gebaut | `appsettings` + Umgebungsvariablen + user-secrets |
+| Sichere Verwaltung von Geheimnissen | gebaut | user-secrets lokal, `.env` im Container, nichts versioniert |
+| TLS | **offen** | bewusst abgeschaltet (`Betrieb:AllowInsecureHttp`), siehe R-1 |
+| Sichere Authentifizierung | gebaut | Cookie-Anmeldung, `IPasswordHasher<User>` (PBKDF2) |
+| **Mehr-Faktor-Authentifizierung** | **fehlt** | die Anmeldemaske kündigt sie an |
+| Ressourcenbezogene Autorisierung | teilweise | siehe Abschnitt 4 |
+| **Audit-Protokollierung** | **fehlt** | keine `AuditLog`-Entität, 23 verstreute `CreatedAt`-Felder |
+| Backup und Restore | teilweise | Datei kopieren genügt; kein dokumentierter Rückweg |
+| Lösch- und Exportprozesse | **fehlt** | — |
+| Volltextsuche legt nichts offen | **ungeprüft** | siehe R-3 |
+
+---
+
+## 4. Benutzergruppen und Berechtigungen
+
+### 4.1 Was heute gilt
+
+Das Modell ist **uneinheitlich, aber weiter entwickelt als ein bloßer Haushaltsfilter**:
+
+| Ebene | Mechanismus |
+|---|---|
+| Haushalt | `IHouseholdOwned` an jeder Entität; EF-`HasQueryFilter` |
+| Rolle im Haushalt | `HouseholdRole`: `Owner`, `Member`, `ReadOnly` |
+| Rechte in der API | zwei Richtlinien: `write`, `manage-users` |
+| Konto | `AccountSharing`: `Household`, `Private`, **`Named`** + `AccountShare` je Benutzer |
+| Immobilie | `PropertyShare` je Benutzer |
+| Dokument | `DocumentSharing`: `Household`, `Private` |
+
+**`AccountSharing.Named` ist bereits eine Berechtigung auf Ressourcenebene.** Der Baustein
+existiert — er ist nur auf zwei Ressourcenarten beschränkt und kennt keine Abstufung.
+
+### 4.2 Was der Auftrag verlangt
+
+Vier Stufen (*kein Zugriff · lesen · bearbeiten · verwalten*), anwendbar auf **Modulebene und
+Ressourcenebene**, mit dokumentierter Vererbung und Überschreibung.
+
+### 4.3 Die Lücke
+
+| | heute | Ziel |
+|---|---|---|
+| Stufen | 2 (lesen / schreiben, über Rolle) | 4 |
+| Ressourcenarten mit eigener Freigabe | 3 (Konto, Immobilie, Dokument) | alle |
+| Abstufung je Ressource | nein (geteilt oder nicht) | ja |
+| Vererbung | implizit über den Haushalt | ausdrücklich und dokumentiert |
+| Prüfung zentral | teilweise — je Dienst | zentral |
+
+**Das ist die teuerste Lücke im ganzen Abgleich**, weil sie jede Entität und jeden Dienst berührt
+— und sie wird mit jedem weiteren Modul teurer. Sie gehört deshalb an den Anfang (Abschnitt 8).
+
+Ein Neubau macht sie **nicht** billiger: Dort fiele derselbe Aufwand an, zuzüglich der
+Wiederherstellung aller Fachlogik.
+
+---
+
+## 5. Geschäftsprozesse
+
+Die tragenden Abläufe, mit Stand:
+
+**P-1 Beleg einliefern** — Scanordner oder Postfach → `ScanIntakeService` → Text lesen (PDF-Ebene,
+sonst Texterkennung) → Art erkennen → Dublette prüfen → Werte vorschlagen → Posteingang →
+Mensch bestätigt → Ablage nach `FilingRule`. **Stand: gebaut**, im täglichen Einsatz.
+
+**P-2 Umsätze abrufen** — FinTS-Dialog je Konto → Buchungen lesen → Dubletten vermeiden →
+kategorisieren über `CategorizationRule` → Kontostand als `BalanceCheckpoint` fortschreiben.
+**Stand: gebaut.**
+
+**P-3 Arztrechnung abrechnen** — Rechnung erfassen → Patient und Behandler → Betrag → Einreichung
+bei der PKV → Erstattung → Eigenanteil → offene Erstattungen. **Stand: gebaut**, als
+Zustandsfolge in `MedicalBillStatus`.
+
+**P-4 Frist erkennen und zur Aufgabe machen** — Dokument liefert Datum → `TaskSource`
+(`ContractNotice`, `DocumentExpiry`, `InvoiceDue`, …) → `TaskItem`. **Stand: gebaut.**
+**Lücke:** keine Erinnerung, keine Wiederholung.
+
+**P-5 Wartung planen** — **fehlt vollständig** (hängt an `BuildingComponent` und
+`RecurrenceRule`).
+
+**P-6 Steuerjahr vorbereiten** — Belege tragen `TaxCategory`. **Teilweise**: die Jahresakte und
+die Checkliste fehlender Unterlagen fehlen.
+
+**P-7 Vermögen fortschreiben** — Kontostände, Depotwerte, Versicherungswerte und Immobilienanteile
+fließen in `NetWorthSnapshot`. **Stand: gebaut.**
+
+---
+
+## 6. Abhängigkeiten
+
+| | hängt ab von |
+|---|---|
+| Wartungsplanung (P-5) | `BuildingComponent` **und** `RecurrenceRule` |
+| Kalender und Erinnerungen | `Appointment`, `Reminder`, `RecurrenceRule` |
+| Steuerakte | `TaxYear`; nutzt vorhandenes `TaxCategory` |
+| KI-Assistent (Auftrag 8) | **Berechtigungsmodell** — er darf nichts zeigen, was der Fragende nicht sehen darf |
+| Externe KI-Anbieter | Datenschutzprüfung, die wiederum am Berechtigungsmodell hängt |
+| Mehr-Faktor-Anmeldung | — (unabhängig umsetzbar) |
+| PWA-Installation, Service Worker | **TLS** — ohne sicheren Kontext gibt es `navigator.serviceWorker` nicht |
+| Modulschnitt | nichts; jederzeit in Etappen möglich |
+
+**Der wichtigste Pfeil im Diagramm:** Der KI-Assistent, das sichtbarste Ziel des Auftrags, steht
+hinter dem Berechtigungsmodell. Ohne es kann er nicht gebaut werden, ohne Regeln zu verletzen.
+
+---
+
+## 7. Offene fachliche Entscheidungen
+
+Diese müssen **vor** der Festlegung des Datenmodells beantwortet werden.
+
+### 7.1 Gibt es eine eigene `Person`, getrennt vom `User`?
+
+Heute fallen Benutzer und Person zusammen. Der Auftrag führt beide getrennt — und braucht das
+auch: Versicherte Personen, Bezugsberechtigte, Patienten und Behandler sind nicht zwingend
+Benutzer der Anwendung. **Empfehlung: ja, trennen.** Folge: `Policy`, `MedicalBill` und
+`Employment` bekommen Personenbezüge statt Benutzerbezügen.
+
+### 7.2 Wie fein wird abgestuft — und woran hängt das Recht?
+
+Vier Stufen sind gesetzt. Offen ist, **woran** sie hängen: an einer gemeinsamen
+`Resource`-Grundstruktur, oder je Ressourcenart eine eigene Freigabetabelle wie heute
+(`AccountShare`, `PropertyShare`)?
+
+Der Auftrag verlangt beides zugleich: „Nutze eine gemeinsame Resource-Grundstruktur“ **und**
+„Vermeide jedoch eine unstrukturierte universelle Tabelle“. Das ist auflösbar — eine schlanke
+`Resource`-Tabelle nur für Identität und Rechte, die Fachdaten bleiben in ihren eigenen Tabellen
+— aber es ist eine Entscheidung mit Folgen für jede Abfrage. **Offen.**
+
+### 7.3 Werden die drei Haushaltsrollen abgelöst oder ergänzt?
+
+`HouseholdRole` (`Owner`, `Member`, `ReadOnly`) ist in Gebrauch. Wird sie zur Vorgabestufe, die
+eine Ressourcenfreigabe überschreiben kann? **Empfehlung: ergänzen, nicht ablösen** — die Rolle
+als Grundrecht, die Ressourcenfreigabe als Ausnahme nach oben oder unten. **Offen.**
+
+### 7.4 Werden die Dokumentzustände zusammengelegt?
+
+Heute getrennt: Lebenszyklus (`DocumentStatus`) und Verarbeitungsweg (`ScanInboxItem`). Der
+Auftrag legt beides in eine Leiste. **Empfehlung: getrennt lassen**, aber den Verarbeitungsweg als
+benannte Aufzählung führen und den Zustand „Fehlerhaft“ ergänzen. **Offen.**
+
+### 7.5 Was geschieht mit vorhandenen Daten bei der Rechteumstellung?
+
+Es liegen echte Belege, Buchungen und Verträge im Bestand. Die Umstellung braucht eine Migration
+mit einer Vorgabe: Was wird aus heute ungeteilten Daten? **Empfehlung: alles behält seine heutige
+Sichtbarkeit**, neue Stufen gelten nur für Neues und ausdrücklich Geändertes. **Offen.**
+
+### 7.6 Soll der Assistent überhaupt externe Modelle nutzen dürfen?
+
+Der Auftrag sieht eine hybride Architektur vor. Die stehende Regel des Auftraggebers schließt
+Cloud-Modelle bislang aus. Bleibt es dabei, entfällt die Datenschutzprüfung aus Auftrag 7 —
+und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
+
+---
+
+## 8. Risiken
+
+| | Risiko | Wirkung | Vorschlag |
+|---|---|---|---|
+| **R-1** | **Kein TLS.** Die Anmeldung läuft über ungeschütztes http. | Das Sitzungs-Cookie geht offen über die Leitung; Service Worker und PWA-Installation sind nicht verfügbar. | Heute durch den WireGuard-Tunnel abgedeckt. Vor jedem Betrieb außerhalb des Tunnels: Zertifikat. |
+| **R-2** | **Kein Audit-Protokoll.** | Bei zwei Personen mit Gesundheitsdaten lässt sich nicht nachvollziehen, wer was gesehen oder geändert hat. | Vor der Rechteumstellung einziehen — danach ist es teurer. |
+| **R-3** | **Suche, Vorschau und KI-Antworten sind nie gegen Rechte geprüft worden.** | Eine Volltextsuche kann Treffer aus privaten Dokumenten anderer zeigen. | Mit dem Berechtigungsmodell zusammen prüfen, mit geeichten Prüfungen. |
+| **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
+| **R-5** | **Informationsarchitektur hinkt den Modulen hinterher.** Am 07.12.2026 gemessen: Die Seitennavigation führt 16 Einträge, am Telefon ist sie ausgeblendet, und zwei davon (*Auswertungen*, *Gesundheit & PKV*) sind über keinen Knopf erreichbar. Eine „Mehr“-Seite war geplant; `ScreenCatalog.Areas` und `InAreaList` stehen ungenutzt im Quelltext, die Route fehlt. | Gebaute Funktionen sind unbenutzbar. | Billigste Reparatur im ganzen Plan — siehe Schritt 3. |
+| **R-6** | Der Graph der Vermögensentwicklung zeichnet im laufenden Monat keine Reihe. | Sieht nach einem Fehler aus, wo eine waagerechte Linie richtig wäre. | Kleine Korrektur, unabhängig vom Rest. |
+| **R-7** | **Keine Mehr-Faktor-Anmeldung**, obwohl die Anmeldemaske sie ankündigt. | Ein erratenes Kennwort genügt für den vollen Zugriff. | Unabhängig umsetzbar. |
+| **R-8** | **Kein dokumentierter Wiederherstellungsweg.** Rund 20 alte Datenbankkopien liegen unversioniert im Quellbaum, die laufende Datenbank liegt woanders. | Im Ernstfall ist unklar, welche Datei der gültige Stand ist. | Sicherungsweg festlegen und die Altkopien aufräumen. |
+
+---
+
+## 9. Vorgehensvorschlag
+
+Nach Abhängigkeit und Kostenverlauf geordnet — teuer und alles berührend zuerst, weil es sonst
+teurer wird:
+
+| Schritt | Inhalt | Warum hier |
+|---|---|---|
+| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten |
+| **2** | **Audit-Protokoll** (R-2) | Muss vor der Rechteumstellung stehen, nicht danach |
+| **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
+| **4** | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | Erst nach Schritt 1 sinnvoll |
+| **5** | **Schnitt nach Fachmodulen** | Mechanisch, in Etappen, ohne Stillstand |
+| **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | Entsperrt die Wartungsplanung |
+| **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Braucht Schritt 6 |
+| **8** | **Steuerakte** (2.8) | Unabhängig; nutzt vorhandenes `TaxCategory` |
+| **9** | **KI-Herkunft vermerken** (2.10) | Klein; Voraussetzung für einen Modellwechsel |
+| **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |
+| **später** | Assistent (Auftrag 8) | Steht hinter Schritt 1 und 4 |
+| **offen** | SQL Server, Hangfire, Blazor Web App, PSD2 | Erst bei Anlass — Begründung in 1.3 |
+
+**Jeder Schritt gilt erst als fertig, wenn er läuft, geprüft ist und die Prüfungen an dem Fehler
+geeicht wurden, den sie bewachen.**
+
+---
+
+## 10. Was als Nächstes entschieden werden muss
+
+Vor Schritt 1 brauchen wir Antworten auf **7.1 bis 7.5**. Das sind fünf Entscheidungen; keine
+davon ist technisch, alle fachlich.
+
+Danach entsteht Ergebnis 4 des Auftrags — das Datenmodell — als *Änderung* am vorhandenen Modell,
+nicht als neues Blatt.
