@@ -13,39 +13,74 @@ namespace FinanzApp.Api.Data;
 /// Protokoll, in dem jede Buchung steht, ist nach zwei Wochen unlesbar; ein unlesbares Protokoll
 /// schützt niemanden. Lesezugriffe werden <em>nicht</em> festgehalten — das wäre eine eigene
 /// Entscheidung mit eigenen Kosten.</para>
-/// <para><b>Zwei Arten von Einträgen.</b> Bei den Freigabetabellen ist die ganze Zeile ein Recht;
-/// dort zählt Anlegen, Ändern und Löschen. Bei Konto und Beleg ist nur ein Teil der Zeile ein
-/// Recht — wer ein Konto anlegt, tut nichts Rechterelevantes, wer es von „privat" auf „Haushalt"
-/// stellt, schon. Dort werden darum nur die benannten Felder beobachtet.</para>
-/// <para><b>Dass hier Werte im Klartext landen, ist bedacht.</b> Alle beobachteten Felder sind
-/// Kennungen und Stufen. Käme eine Tabelle mit Freitext oder Beträgen in die ganze-Zeile-Liste,
-/// stünde deren Inhalt im Protokoll — darum hält eine Prüfung diese Liste namentlich fest.</para>
+/// <para><b>Zwei Fragen je Tabelle.</b> Ob das Anlegen und Löschen einer Zeile für sich schon ein
+/// Recht ändert — bei einer Freigabezeile ja, bei einem Konto nein —, und welche <em>Felder</em>
+/// ein Recht tragen. Beides steht nebeneinander in <see cref="Beobachtet"/>.</para>
+/// <para><b>Nur die genannten Felder werden geschrieben, auch beim Anlegen und Löschen.</b> Das
+/// war einmal anders, und das war ein Fehler: Eine Freigabezeile trägt neben dem Recht auch ein
+/// monatliches Soll, ein Objektanteil einen Betrag. Wer die ganze Zeile protokollierte, schrieb
+/// Beträge in ein Protokoll, das Kennungen und Stufen festhalten soll. Dass hier nichts anderes
+/// als Kennungen, Stufen und Daten landen kann, hält eine Prüfung Feld für Feld fest.</para>
+/// <para><b>Dieselbe Liste beantwortet, wer etwas tun darf.</b> Was protokolliert wird, weil es
+/// ein Recht ändert, verlangt auch die Stufe, die Rechte ändern darf — siehe
+/// <see cref="IstRechteaenderung"/>. Zwei Listen liefen auseinander.</para>
 /// </remarks>
 internal static class Protokoll
 {
     /// <summary>
-    /// Die beobachteten Tabellen. Leere Feldliste heißt: Die ganze Zeile ist ein Recht.
+    /// Die beobachteten Tabellen: ob die Zeile als solche ein Recht ist, und welche Felder.
     /// </summary>
-    private static readonly Dictionary<Type, string[]> Beobachtet = new()
+    private static readonly Dictionary<Type, (bool ZeileIstRecht, string[] Felder)> Beobachtet = new()
     {
-        // Die ganze Zeile ist ein Recht.
-        [typeof(AccountShare)] = [],
-        [typeof(PropertyShare)] = [],
-        [typeof(ModulePermission)] = [],
+        // Dass es die Zeile gibt, ist das Recht. Anlegen und Löschen zählen darum für sich —
+        // geschrieben werden trotzdem nur die genannten Felder, nie das Soll daneben.
+        [typeof(AccountShare)] = (true,
+            [nameof(AccountShare.AccountId), nameof(AccountShare.UserId), nameof(AccountShare.Level)]),
+        [typeof(PropertyShare)] = (true,
+            [nameof(PropertyShare.PropertyId), nameof(PropertyShare.UserId)]),
+        [typeof(ModulePermission)] = (true,
+            [nameof(ModulePermission.UserId), nameof(ModulePermission.Module), nameof(ModulePermission.Level)]),
 
-        // Nur ein Teil der Zeile. Das Anlegen und Löschen eines Kontos oder Belegs ist Alltag
-        // und gehört nicht hierher; das Umstellen seiner Freigabe oder seines Eigentümers schon.
-        [typeof(Account)] = [nameof(Account.Sharing), nameof(Account.OwnerUserId)],
-        [typeof(Document)] = [nameof(Document.Sharing), nameof(Document.OwnerUserId)],
+        // Hier ist nur ein Teil der Zeile ein Recht. Ein Konto oder einen Beleg anzulegen und zu
+        // löschen ist Alltag; seine Freigabe oder seinen Eigentümer umzustellen nicht.
+        [typeof(Account)] = (false, [nameof(Account.Sharing), nameof(Account.OwnerUserId)]),
+        [typeof(Document)] = (false, [nameof(Document.Sharing), nameof(Document.OwnerUserId)]),
     };
 
-    /// <summary>Die Tabellen, deren ganze Zeile ein Recht ist.</summary>
+    /// <summary>Die Tabellen, bei denen schon das Anlegen und Löschen ein Recht ändert.</summary>
     public static IReadOnlyCollection<Type> GanzeZeile
-        => [.. Beobachtet.Where(x => x.Value.Length == 0).Select(x => x.Key)];
+        => [.. Beobachtet.Where(x => x.Value.ZeileIstRecht).Select(x => x.Key)];
 
-    /// <summary>Die Tabellen, an denen nur einzelne Felder beobachtet werden.</summary>
-    public static IReadOnlyDictionary<Type, string[]> EinzelneFelder
-        => Beobachtet.Where(x => x.Value.Length > 0).ToDictionary(x => x.Key, x => x.Value);
+    /// <summary>
+    /// Je beobachteter Tabelle die Felder, die ins Protokoll geschrieben werden — und nur die.
+    /// </summary>
+    public static IReadOnlyDictionary<Type, string[]> Protokollierte
+        => Beobachtet.ToDictionary(x => x.Key, x => x.Value.Felder);
+
+    /// <summary>
+    /// Ob diese Änderung eine Rechteänderung ist — dann verlangt sie <c>Manage</c>, nicht <c>Write</c>.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Liste beantwortet beide Fragen, und das ist Absicht: Was protokolliert wird,
+    /// weil es ein Recht ändert, verlangt auch die Stufe, die Rechte ändern darf. Zwei Listen
+    /// liefen früher oder später auseinander, und dann stünde etwas im Protokoll, das niemand
+    /// hätte tun dürfen — oder umgekehrt. Umgekehrt gilt es genauso: Wer am monatlichen Soll
+    /// einer Freigabe etwas ändert, ändert kein Recht und braucht dafür auch keines.
+    /// </remarks>
+    public static bool IstRechteaenderung(EntityEntry eintrag)
+    {
+        if (!Beobachtet.TryGetValue(eintrag.Metadata.ClrType, out var was))
+        {
+            return false;
+        }
+
+        return eintrag.State switch
+        {
+            EntityState.Added or EntityState.Deleted => was.ZeileIstRecht,
+            EntityState.Modified => Betroffene(eintrag, was.Felder).Count > 0,
+            _ => false,
+        };
+    }
 
     /// <summary>
     /// Der Protokolleintrag zu einer anstehenden Änderung — oder <c>null</c>, wenn nichts
@@ -58,21 +93,19 @@ internal static class Protokoll
     /// </remarks>
     public static AuditEntry? Eintrag(EntityEntry eintrag, DateTime jetzt, int? handelnder)
     {
-        if (!Beobachtet.TryGetValue(eintrag.Metadata.ClrType, out var felder))
+        if (!Beobachtet.TryGetValue(eintrag.Metadata.ClrType, out var was))
         {
             return null;
         }
 
-        var ganzeZeile = felder.Length == 0;
-
         var (aktion, detail) = eintrag.State switch
         {
-            EntityState.Added when ganzeZeile
-                => (AuditAction.Created, Alle(eintrag, alteWerte: false)),
-            EntityState.Deleted when ganzeZeile
-                => (AuditAction.Removed, Alle(eintrag, alteWerte: true)),
+            EntityState.Added when was.ZeileIstRecht
+                => (AuditAction.Created, Genannte(eintrag, was.Felder, alteWerte: false)),
+            EntityState.Deleted when was.ZeileIstRecht
+                => (AuditAction.Removed, Genannte(eintrag, was.Felder, alteWerte: true)),
             EntityState.Modified
-                => (AuditAction.Changed, Geaenderte(eintrag, ganzeZeile ? null : felder)),
+                => (AuditAction.Changed, Geaenderte(eintrag, was.Felder)),
             _ => (default(AuditAction), null),
         };
 
@@ -98,27 +131,27 @@ internal static class Protokoll
         };
     }
 
-    /// <summary>Alle Felder einer Zeile, bis auf die, die nichts aussagen.</summary>
-    private static string Alle(EntityEntry eintrag, bool alteWerte)
+    /// <summary>Die genannten Felder einer Zeile — und keines daneben.</summary>
+    private static string Genannte(EntityEntry eintrag, string[] felder, bool alteWerte)
         => string.Join(", ", eintrag.Properties
-            .Where(p => p.Metadata.Name is not ("Id" or "HouseholdId"))
+            .Where(p => felder.Contains(p.Metadata.Name))
             .Select(p => $"{p.Metadata.Name}: {Zeigen(alteWerte ? p.OriginalValue : p.CurrentValue)}"));
 
     /// <summary>
-    /// Die geänderten Felder mit altem und neuem Wert — oder <c>null</c>, wenn keines der
-    /// beobachteten dabei ist.
+    /// Die geänderten der genannten Felder mit altem und neuem Wert — oder <c>null</c>, wenn
+    /// keines von ihnen angefasst wurde.
     /// </summary>
-    private static string? Geaenderte(EntityEntry eintrag, string[]? nur)
+    private static string? Geaenderte(EntityEntry eintrag, string[] felder)
     {
-        var betroffen = eintrag.Properties
-            .Where(p => p.IsModified)
-            .Where(p => nur is null ? p.Metadata.Name is not ("Id" or "HouseholdId")
-                                    : nur.Contains(p.Metadata.Name))
+        var betroffen = Betroffene(eintrag, felder)
             .Select(p => $"{p.Metadata.Name}: {Zeigen(p.OriginalValue)} → {Zeigen(p.CurrentValue)}")
             .ToList();
 
         return betroffen.Count == 0 ? null : string.Join(", ", betroffen);
     }
+
+    private static List<PropertyEntry> Betroffene(EntityEntry eintrag, string[] felder)
+        => [.. eintrag.Properties.Where(p => p.IsModified && felder.Contains(p.Metadata.Name))];
 
     private static string Zeigen(object? wert) => wert switch
     {

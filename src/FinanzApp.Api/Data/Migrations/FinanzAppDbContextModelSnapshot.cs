@@ -108,6 +108,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int>("HouseholdId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("MonthlyTarget")
                         .HasColumnType("INTEGER");
 

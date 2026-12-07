@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using FinanzApp.Api.Application;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -1151,6 +1152,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         StampHousehold();
+        ZugriffPruefen();
 
         var offen = ProtokollSammeln();
         if (offen.Count == 0)
@@ -1191,6 +1193,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Auch der synchrone Weg muss stempeln — sonst hinge es vom Aufruf ab, ob ein Datensatz
         // beim richtigen Haushalt landet oder als Waise. Dasselbe gilt fuer das Protokoll.
         StampHousehold();
+        ZugriffPruefen();
 
         var offen = ProtokollSammeln();
         if (offen.Count == 0)
@@ -1214,6 +1217,118 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             eigene?.Dispose();
         }
     }
+
+    /// <summary>
+    /// Wirft, wenn jemand etwas aendern will, wozu seine Stufe nicht reicht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Hier und nicht in den Diensten.</b> Der Entwurf schlaegt einen Waechter vor, den
+    /// jeder aendernde Dienst aufruft. Das waere dieselbe Wette wie beim Protokoll: 35 Dienste,
+    /// und der eine, der ihn vergisst, faellt niemandem auf, solange alle alles duerfen.</para>
+    /// <para><b>Ohne angemeldeten Benutzer wird nicht geprueft.</b> Einrichtung, Wanderungen und
+    /// Hintergrunddienste haben keine Rolle; sie kommen nicht aus dem Netz. Fuer jede Anfrage
+    /// von aussen setzt die Middleware die Rolle, und ohne Anmeldung kommt gar keine durch.</para>
+    /// <para><b>Eine Abfrage je Ressourcenart</b>, nicht eine je Zeile. Ein Einlesen von tausend
+    /// Buchungen betrifft ein Konto.</para>
+    /// </remarks>
+    private void ZugriffPruefen()
+    {
+        if (CurrentUserRole is null)
+        {
+            return;
+        }
+
+        List<(Type Ressource, int Id, AccessLevel Mindestens)> fragen = [];
+
+        foreach (var eintrag in ChangeTracker.Entries())
+        {
+            if (eintrag.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+            {
+                continue;
+            }
+
+            // Ein Modulrecht steht unter keiner Ressource — es gilt fuer ein ganzes Fachgebiet.
+            // Darum hier ausdruecklich und nicht ueber die Regierung.
+            if (eintrag.Metadata.ClrType == typeof(ModulePermission)
+                && CurrentUserRole != HouseholdRole.Owner)
+            {
+                throw new RuleViolationException(
+                    "Modulrechte darf nur der Inhaber des Haushalts ändern.");
+            }
+
+            if (Zugriffswaechter.Regierung(eintrag.Metadata.ClrType) is not { } regierung
+                || Mindeststufe(eintrag, regierung.Fremdschluessel is null) is not { } mindestens
+                || Ressourcenkennung(eintrag, regierung.Fremdschluessel) is not { } id)
+            {
+                continue;
+            }
+
+            fragen.Add((regierung.Ressource, id, mindestens));
+        }
+
+        if (fragen.Count == 0)
+        {
+            return;
+        }
+
+        var waechter = new Zugriffswaechter(this);
+
+        foreach (var gruppe in fragen.GroupBy(f => f.Ressource))
+        {
+            var stufen = waechter.Stufen(gruppe.Key, [.. gruppe.Select(f => f.Id).Distinct()]);
+
+            foreach (var frage in gruppe)
+            {
+                // Was nicht gefunden wurde, gibt es fuer diesen Benutzer nicht — und was es
+                // nicht gibt, aendert er nicht.
+                var hat = stufen.TryGetValue(frage.Id, out var stufe) ? stufe : AccessLevel.None;
+
+                if (hat < frage.Mindestens)
+                {
+                    throw new RuleViolationException(frage.Mindestens == AccessLevel.Manage
+                        ? $"Freigaben für {Benennen(gruppe.Key)} zu ändern ist dem Verwalten vorbehalten."
+                        : $"Keine Schreibberechtigung für {Benennen(gruppe.Key)}.");
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Welche Stufe diese eine Aenderung verlangt — oder <c>null</c>, wenn sie nichts verlangt.
+    /// </summary>
+    private static AccessLevel? Mindeststufe(EntityEntry eintrag, bool regiertSichSelbst)
+    {
+        // Eine neue Ressource regiert sich nicht selbst — es gibt sie ja noch nicht. Ein Konto
+        // anzulegen ist Alltag; wer ueberhaupt schreiben darf, darf eines anlegen.
+        if (eintrag.State == EntityState.Added && regiertSichSelbst)
+        {
+            return null;
+        }
+
+        // Was protokolliert wird, weil es ein Recht aendert, verlangt auch die Stufe, die Rechte
+        // aendern darf. Dieselbe Liste beantwortet beide Fragen.
+        return Protokoll.IstRechteaenderung(eintrag) ? AccessLevel.Manage : AccessLevel.Write;
+    }
+
+    /// <summary>Die Kennung der Ressource, unter der diese Zeile steht.</summary>
+    private static int? Ressourcenkennung(EntityEntry eintrag, string? fremdschluessel)
+    {
+        var eigenschaft = eintrag.Properties
+            .FirstOrDefault(p => p.Metadata.Name == (fremdschluessel ?? "Id"));
+
+        // Beim Loeschen zaehlt der Urzustand. Wer eine Freigabezeile erst an sein eigenes
+        // Konto umhaengt und sie dann loescht, nimmt sie trotzdem dem alten weg.
+        var wert = eintrag.State == EntityState.Deleted
+            ? eigenschaft?.OriginalValue
+            : eigenschaft?.CurrentValue;
+
+        return wert is int id && id > 0 ? id : null;
+    }
+
+    /// <summary>Der Name einer Ressourcenart, wie er in einer Meldung steht.</summary>
+    private static string Benennen(Type ressource) => ressource == typeof(Account) ? "dieses Konto"
+        : ressource == typeof(Document) ? "diesen Beleg"
+        : ressource.Name;
 
     /// <summary>
     /// Die anstehenden Rechteaenderungen, bevor gespeichert wird.

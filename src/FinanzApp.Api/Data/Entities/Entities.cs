@@ -158,6 +158,20 @@ public class AccountShare : IHouseholdOwned
 
     /// <summary>Tag im Monat, zu dem es erwartet wird — 1 bis 31, oder null.</summary>
     public int? DueDay { get; set; }
+
+    /// <summary>
+    /// Wie weit der Benannte an das Konto heran darf.
+    /// </summary>
+    /// <remarks>
+    /// <para>Vorbelegt mit <see cref="AccessLevel.Write"/> — das ist, was ein Benannter bis zum
+    /// 07.12.2026 konnte: Er sah das Konto und durfte daran arbeiten, soweit seine Rolle es
+    /// zuließ. Die Wanderung trägt denselben Wert an allen vorhandenen Zeilen nach, damit sich
+    /// nichts ändert.</para>
+    /// <para>Ab jetzt lässt sich das abstufen: <see cref="AccessLevel.Read"/> für jemanden, der
+    /// nur mitlesen soll, <see cref="AccessLevel.None"/>, um jemandem ausdrücklich etwas zu
+    /// entziehen, das er über seine Rolle sähe.</para>
+    /// </remarks>
+    public AccessLevel Level { get; set; } = AccessLevel.Write;
 }
 
 /// <summary>

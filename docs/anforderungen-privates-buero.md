@@ -288,12 +288,20 @@ Das Modell ist **uneinheitlich, aber weiter entwickelt als ein bloßer Haushalts
 | Haushalt | `IHouseholdOwned` an jeder Entität; EF-`HasQueryFilter` |
 | Rolle im Haushalt | `HouseholdRole`: `Owner`, `Member`, `ReadOnly` |
 | Rechte in der API | zwei Richtlinien: `write`, `manage-users` |
-| Konto | `AccountSharing`: `Household`, `Private`, **`Named`** + `AccountShare` je Benutzer |
+| Konto | `AccountSharing`: `Household`, `Private`, **`Named`** + `AccountShare` je Benutzer, seit 08.12.2026 mit `Level` |
 | Immobilie | `PropertyShare` je Benutzer |
 | Dokument | `DocumentSharing`: `Household`, `Private` |
+| Modul | seit 07.12.2026 `ModulePermission` je Benutzer und Fachgebiet |
+| Ändern | seit 08.12.2026 ein Wächter im Speichern: Wer eine Sache nicht ändern darf, ändert sie auch nicht über eine Zeile, die daran hängt |
 
 **`AccountSharing.Named` ist bereits eine Berechtigung auf Ressourcenebene.** Der Baustein
-existiert — er ist nur auf zwei Ressourcenarten beschränkt und kennt keine Abstufung.
+existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine Abstufung.
+
+> **Stand 08.12.2026:** Die Abstufung gibt es (`AccessLevel` mit vier Stufen, `AccountShare.Level`,
+> `ModulePermission`), die Kaskade aus sieben Regeln steht, und ein Wächter im Speichern setzt
+> sie beim Ändern durch. Was fehlt, sind Freigabetabellen für die übrigen Ressourcenarten
+> (Stufe 5) und die Prüfung von Suche, Vorschau und Auswertungen gegen Rechte (Stufe 6, R-3).
+> Einzelheiten in `docs/datenmodell-berechtigungen.md`.
 
 ### 4.2 Was der Auftrag verlangt
 
@@ -456,7 +464,7 @@ teurer wird:
 
 | Schritt | Inhalt | Warum hier |
 |---|---|---|
-| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten |
+| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten. **Stufen 1–4 fertig 07./08.12.2026**, 5 und 6 offen |
 | ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
 | **4** | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | Erst nach Schritt 1 sinnvoll |

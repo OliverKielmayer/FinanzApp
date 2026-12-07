@@ -225,19 +225,97 @@ public sealed class ProtokollTests : IDisposable
     }
 
     /// <summary>
-    /// Die Liste der Tabellen, deren ganze Zeile protokolliert wird, ist kurz und namentlich.
+    /// Die Liste der Tabellen, bei denen schon das Anlegen ein Recht ändert, ist kurz und
+    /// namentlich.
     /// </summary>
-    /// <remarks>
-    /// Bei diesen Tabellen landet <em>jedes</em> Feld im Protokolltext. Das ist unbedenklich,
-    /// solange es Kennungen und Stufen sind. Käme eine Tabelle mit Freitext oder Beträgen dazu,
-    /// stünde deren Inhalt im Klartext in der Protokollzeile — diese Prüfung erzwingt, dass
-    /// jemand das bemerkt.
-    /// </remarks>
     [Fact]
     public void Die_Liste_der_ganzen_Zeilen_ist_kurz_und_namentlich()
         => Assert.Equal(
             [typeof(AccountShare), typeof(ModulePermission), typeof(PropertyShare)],
             Protokoll_GanzeZeile());
+
+    /// <summary>
+    /// Im Protokoll stehen nur Kennungen, Stufen und Daten — kein Betrag, kein Freitext.
+    /// </summary>
+    /// <remarks>
+    /// <para>Nicht die Liste der Tabellen wird hier geprüft, sondern Feld für Feld, was wirklich
+    /// geschrieben wird. Der Unterschied ist nicht theoretisch: Bis zum 08.12.2026 wurde bei
+    /// einer Freigabezeile die <em>ganze</em> Zeile geschrieben, und eine Kontofreigabe trägt
+    /// neben dem Recht auch ein monatliches Soll, ein Objektanteil einen Betrag. Die Liste der
+    /// Tabellen war dieselbe und die Prüfung darüber grün — sie konnte den Fehler gar nicht
+    /// sehen.</para>
+    /// <para>Geprüft wird gegen das Modell, nicht gegen eine zweite Liste von Hand: Jedes
+    /// genannte Feld muss im Modell eine Zahl, eine Aufzählung oder ein Zeitpunkt sein.</para>
+    /// </remarks>
+    [Fact]
+    public void Im_Protokoll_stehen_nur_Kennungen_und_Stufen()
+    {
+        using var c = db.Context();
+        var geprüft = 0;
+
+        foreach (var (art, felder) in Api.Data.Protokoll.Protokollierte)
+        {
+            var typ = c.Model.FindEntityType(art);
+            Assert.NotNull(typ);
+            Assert.NotEmpty(felder);
+
+            foreach (var feld in felder)
+            {
+                var eigenschaft = typ.FindProperty(feld);
+                Assert.NotNull(eigenschaft);
+
+                var clr = eigenschaft.ClrType;
+                var blank = Nullable.GetUnderlyingType(clr) ?? clr;
+
+                Assert.True(
+                    blank == typeof(int) || blank.IsEnum || blank == typeof(DateTime),
+                    $"{art.Name}.{feld} ist {blank.Name}. Ins Protokoll gehören nur Kennungen, "
+                    + "Stufen und Zeitpunkte — kein Betrag und kein Freitext.");
+
+                geprüft++;
+            }
+        }
+
+        Assert.Equal(12, geprüft);
+    }
+
+    /// <summary>
+    /// Am monatlichen Soll einer Freigabe zu drehen ist keine Rechteänderung.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zur Prüfung darüber, und sie hat eine zweite Folge: Weil dieselbe Liste
+    /// auch sagt, wer etwas tun darf, verlangte ein Soll, das als Recht gilt, zum Ändern die
+    /// Stufe <c>Manage</c>. Ein Haushaltsbetrag wäre damit dem Verwalten vorbehalten gewesen.
+    /// </remarks>
+    [Fact]
+    public void Am_Soll_einer_Freigabe_zu_drehen_ist_keine_Rechteaenderung()
+    {
+        var konto = KontoAnlegen(AccountSharing.Named);
+
+        using (var c = Schreiben(eigner))
+        {
+            c.AccountShares.Add(new AccountShare
+            {
+                AccountId = konto, UserId = mitglied, MonthlyTarget = 450m, DueDay = 3,
+            });
+            c.SaveChanges();
+        }
+
+        // Das Anlegen steht im Protokoll — aber ohne das Soll.
+        var angelegt = Assert.Single(Protokoll());
+        Assert.DoesNotContain("450", angelegt.Detail);
+        Assert.DoesNotContain(nameof(AccountShare.MonthlyTarget), angelegt.Detail);
+        Assert.DoesNotContain(nameof(AccountShare.DueDay), angelegt.Detail);
+
+        using (var c = Schreiben(eigner))
+        {
+            c.AccountShares.Single().MonthlyTarget = 500m;
+            c.SaveChanges();
+        }
+
+        // Das Umstellen des Solls nicht — es ist kein Recht.
+        Assert.Single(Protokoll());
+    }
 
     // ── Wer es lesen darf ──────────────────────────────────────────────────────────────────
 
@@ -301,7 +379,9 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Wird_der_Zugang_geloescht_bleibt_die_Spur()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        // Haushaltskonto, damit das Mitglied die Freigabe überhaupt vergeben darf — an einem
+        // namentlichen Könnte es das seit Stufe 4 nicht, es steht ja selbst nicht darauf.
+        var konto = KontoAnlegen(AccountSharing.Household);
 
         // Das Mitglied vergibt die Freigabe — es ist der Handelnde, um den es hier geht.
         using (var c = Schreiben(mitglied))
@@ -398,7 +478,10 @@ public sealed class ProtokollTests : IDisposable
         {
             CurrentHouseholdId = haushalt,
             CurrentUserId = benutzer ?? 0,
-            CurrentUserRole = HouseholdRole.Owner,
+
+            // Ohne Benutzer auch keine Rolle. So ist es im Betrieb: Einrichtung, Wanderung und
+            // Hintergrunddienste arbeiten ungeprüft, eine Anfrage aus dem Netz nie.
+            CurrentUserRole = benutzer is null ? null : HouseholdRole.Owner,
             Jetzt = () => Zeitpunkt,
         };
 

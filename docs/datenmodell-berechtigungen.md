@@ -458,7 +458,7 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 | ~~**1**~~ | `AccessLevel`, `Person`, Migration Schritte 1–2 | **fertig 07.12.2026** |
 | ~~**2**~~ | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | **fertig 07.12.2026** |
 | ~~**3**~~ | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | **fertig 07.12.2026** |
-| **4** | `IAccessGuard`, Wächter in allen ändernden Diensten | Prüfung „jeder Dienst ruft" grün |
+| ~~**4**~~ | Wächter am Schreibweg — ~~`IAccessGuard` in allen ändernden Diensten~~ **im Speichern** | **fertig 08.12.2026.** Abnahme nicht „jeder Dienst ruft", sondern: keine Zeilenart ist sichtbar eingeschränkt und beim Schreiben ungeprüft |
 | **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
 | **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
 
@@ -476,8 +476,8 @@ würde den Aufruf vergessen, und niemand merkte es. An `SaveChanges` kommt jeder
 ein künftiger. Ist nichts zu protokollieren — der Normalfall —, ändert sich am Speichern gar
 nichts: kein zweiter Durchgang, keine Transaktion.
 
-**Festgehalten werden Rechteänderungen, sonst nichts.** Freigabetabellen ganz; an Konto und
-Beleg nur `Sharing` und `OwnerUserId`. Ein Konto anzulegen oder umzubenennen ist Alltag und
+**Festgehalten werden Rechteänderungen, sonst nichts.** Bei den Freigabetabellen zählt schon
+das Anlegen und Löschen; an Konto und Beleg nur `Sharing` und `OwnerUserId`. Ein Konto anzulegen oder umzubenennen ist Alltag und
 gehört nicht hinein — ein Protokoll, in dem jede Buchung steht, liest nach zwei Wochen niemand
 mehr, und ein ungelesenes Protokoll schützt niemanden. **Lesezugriffe stehen nicht darin**; das
 wäre eine eigene Entscheidung mit eigenen Kosten.
@@ -486,10 +486,64 @@ wäre eine eigene Entscheidung mit eigenen Kosten.
 ausgerechnet die Belege seiner Handlungen; mit `SetNull` bliebe die Zeile ohne Namen. Wer etwas
 getan hat, hat es getan, auch wenn er später geht.
 
+**Geschrieben werden nur benannte Felder.** Bis zum 08.12.2026 stand bei einer Freigabezeile
+die ganze Zeile im Protokoll — und eine Kontofreigabe trägt neben dem Recht auch ein monatliches
+Soll, ein Objektanteil einen Betrag. Der Code behauptete das Gegenteil, und die Prüfung darüber
+hielt nur die Liste der *Tabellen* fest; sie konnte den Fehler nicht sehen. Jetzt steht je
+Tabelle, welche Felder ein Recht tragen, und eine Prüfung geht sie Feld für Feld gegen das
+Modell durch: Zahl, Aufzählung oder Zeitpunkt, nichts anderes. Gefunden beim Probelauf gegen
+eine Kopie der echten Ablage — im Quelltext stand nur, was im Protokoll stehen *soll*.
+
 Gelesen wird es nur vom Inhaber — zweimal gesichert: durch den Abfragefilter und noch einmal
 durch die Richtlinie am Endpunkt `GET /api/audit`. Dafür kennt der Kontext jetzt
 `CurrentUserRole`; bewusst nullable, weil `HouseholdRole.Owner` den Zahlenwert 0 hat und ein
 nicht gesetztes Feld sonst ausgerechnet der Inhaber wäre.
+
+### Der Wächter (Stufe 4)
+
+Bis hierher setzte nur der Abfragefilter Rechte durch. Der sorgt dafür, dass niemand sieht, was
+ihn nichts angeht — über das Ändern sagt er nichts, und er kann es auch nicht: Eine neue Buchung
+lädt das Konto gar nicht erst, an dem sie hängt.
+
+**Lesen und Schreiben sind zwei Wege, und sie sind nicht symmetrisch.** Beim Lesen bekommt den
+Schutz, wer nichts tut — der Filter hängt im Modell. Beim Schreiben ist es umgekehrt: Wer nichts
+tut, prüft nicht. Der Entwurf oben schlug dafür einen `IAccessGuard` vor, den jeder ändernde
+Dienst aufruft. Gebaut ist er stattdessen **im Speichern**, aus demselben Grund wie das
+Protokoll: 35 Dienste ändern Daten, und der eine, der den Aufruf vergisst, fällt niemandem auf,
+solange noch alle alles dürfen.
+
+**Welche Zeile unter welcher Ressource steht**, sagt eine Liste in `Zugriffswaechter`: Konto und
+Beleg regieren sich selbst, Buchung und Kontostandspunkt hängen über ihren Fremdschlüssel am
+Konto. Das ist eine **zweite** Liste neben der Einordnung aus Stufe 2 — nötig, weil die eine
+einen Ausdruck für die Abfrage trägt und die andere eine einzelne Zeile nachschlägt. Zwei
+Listen laufen auseinander, darum hält eine Prüfung beide gegeneinander: Was die Einordnung
+einschränkt, muss der Wächter kennen. Die beiden gewollten Unterschiede stehen dort namentlich —
+das Protokoll (sichtbar eingeschränkt, geschrieben nur vom Kontext selbst) und die Freigabeliste
+(haushaltsweit sichtbar, beim Schreiben regiert).
+
+**Eine Freigabe zu ändern verlangt `Manage`, nicht `Write`.** Sonst trüge sich jeder ein, der
+schreiben darf, und die Freigabe wäre keine. Welche Änderungen das sind, beantwortet **dieselbe
+Liste, die auch das Protokoll führt**: Was festgehalten wird, weil es ein Recht ändert, verlangt
+auch die Stufe, die Rechte ändern darf. Und umgekehrt — am monatlichen Soll einer Freigabe zu
+drehen ist keines von beidem.
+
+**Drei Stellen, an denen bewusst nicht geprüft wird:**
+
+- **Ohne angemeldeten Benutzer.** Einrichtung, Wanderungen und Hintergrunddienste haben keine
+  Rolle und kommen nicht aus dem Netz; eine Anfrage von außen ohne Anmeldung kommt gar nicht
+  durch. Prüfte der Wächter auch sie, ließe sich der Bestand nicht mehr einrichten.
+- **Beim Anlegen einer Ressource.** Es gibt sie noch nicht, also kann sie nicht über sich
+  bestimmen. Darüber entscheidet die Rolle an der Schnittstelle.
+- **Beim Modulrecht.** Es steht unter keiner einzelnen Ressource, sondern gilt für ein ganzes
+  Fachgebiet — es setzt darum nur der Inhaber, ausdrücklich und nicht über die Liste.
+
+**Eine Abfrage je Ressourcenart, nicht eine je Zeile.** Ein Einlesen von tausend Buchungen
+betrifft ein Konto, nicht tausend.
+
+**`AccountShare` bekommt ein `Level`.** Vorbelegt mit `Write`, und die Wanderung trägt denselben
+Wert an allen vorhandenen Zeilen nach — das ist, was ein Benannter bisher konnte. Bewusst *ohne*
+Standardwert in der Datenbank: Ein solcher verschluckt eine ausdrückliche `None` (Zahlenwert 0),
+und `None` ist hier eine Aussage und kein fehlender Wert.
 
 ### Was Stufe 1 bis 3 gemessen ergaben
 
@@ -505,7 +559,13 @@ nicht gesetztes Feld sonst ausgerechnet der Inhaber wäre.
 | Probelauf Stufe 3 | gegen eine frische Kopie: `ModulePermissions` angelegt und leer, `People` wie gehabt mit fünf Zeilen, von 51 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
 | Prüfungen nach dem Protokoll | 1.725 grün (50 neue seit Beginn, keine geänderte) |
 | Eichung des Protokolls | fünf Zusicherungen einzeln gebrochen; vier machten genau die erwarteten Prüfungen rot, **eine war ungedeckt** |
-| Die ungedeckte | die selbst geöffnete Transaktion. Dafür kam eine Prüfung dazu, die den Fehlschlag erzwingt (Protokolltabelle entfernen) und zeigt: Lässt sich der Eintrag nicht schreiben, unterbleibt die Änderung |
+| Die ungedeckte beim Protokoll | die selbst geöffnete Transaktion. Dafür kam eine Prüfung dazu, die den Fehlschlag erzwingt (Protokolltabelle entfernen) und zeigt: Lässt sich der Eintrag nicht schreiben, unterbleibt die Änderung |
+| Prüfungen nach Stufe 4 | 1.744 grün (69 neue seit Beginn, keine gestrichene) |
+| Eichung des Wächters | acht Zusicherungen einzeln gebrochen; **sechs** machten sofort die erwarteten Prüfungen rot, **zwei waren ungedeckt** |
+| Die zwei ungedeckten | dass Unbekanntes als *nicht* erlaubt gilt, und dass beim Löschen der Urzustand des Fremdschlüssels zählt — sonst hängt man eine Freigabe erst ans eigene Konto und löscht sie dann. Drei Prüfungen kamen dafür dazu; danach ist jede der acht gedeckt |
+| Probelauf Stufe 4 | gegen eine frische Kopie der echten Ablage: `AccountShares.Level` angelegt und alle Zeilen auf `Write` nachgetragen — das sind dort derzeit **null** Zeilen, die Nachtragung ist Vorsorge. Von 54 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
+| Befund aus dem Probelauf | `AccountShares` trägt `MonthlyTarget` und `DueDay`; das Protokoll schrieb damit Beträge mit, und der Wächter hätte ein Haushaltssoll dem Verwalten vorbehalten. Behoben, siehe oben |
+| Eichung der Protokollfelder | das Soll wieder als Recht eingetragen → beide neuen Prüfungen rot; wieder die ganze Zeile geschrieben → eine rot |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die
