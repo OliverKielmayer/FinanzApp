@@ -367,9 +367,9 @@ hinter dem Berechtigungsmodell. Ohne es kann er nicht gebaut werden, ohne Regeln
 
 ---
 
-## 7. Offene fachliche Entscheidungen
+## 7. Fachliche Entscheidungen
 
-Diese müssen **vor** der Festlegung des Datenmodells beantwortet werden.
+**Alle fünf am 07.12.2026 vom Auftraggeber entschieden.** Die Begründungen bleiben stehen, damit später nachvollziehbar ist, wogegen entschieden wurde.
 
 ### 7.1 Gibt es eine eigene `Person`, getrennt vom `User`?
 
@@ -377,6 +377,11 @@ Heute fallen Benutzer und Person zusammen. Der Auftrag führt beide getrennt —
 auch: Versicherte Personen, Bezugsberechtigte, Patienten und Behandler sind nicht zwingend
 Benutzer der Anwendung. **Empfehlung: ja, trennen.** Folge: `Policy`, `MedicalBill` und
 `Employment` bekommen Personenbezüge statt Benutzerbezügen.
+
+> **Entschieden 07.12.2026: ja.** `Person` wird eine eigene Entität. Abgrenzung: Sie führt
+> *natürliche Personen des Haushalts* — Mitglieder, Kinder, versicherte Personen. Externe
+> Beteiligte (Gesellschaften, Behandler) bleiben vorerst, wie sie sind; ob sie eine eigene
+> Gegenpartei-Entität bekommen, ist eine spätere Entscheidung.
 
 ### 7.2 Wie fein wird abgestuft — und woran hängt das Recht?
 
@@ -387,25 +392,39 @@ Vier Stufen sind gesetzt. Offen ist, **woran** sie hängen: an einer gemeinsamen
 Der Auftrag verlangt beides zugleich: „Nutze eine gemeinsame Resource-Grundstruktur“ **und**
 „Vermeide jedoch eine unstrukturierte universelle Tabelle“. Das ist auflösbar — eine schlanke
 `Resource`-Tabelle nur für Identität und Rechte, die Fachdaten bleiben in ihren eigenen Tabellen
-— aber es ist eine Entscheidung mit Folgen für jede Abfrage. **Offen.**
+— aber es ist eine Entscheidung mit Folgen für jede Abfrage.
+
+> **Entschieden 07.12.2026: je Ressourcenart eine eigene Freigabetabelle.** Keine gemeinsame
+> `Resource`-Tabelle. Jede Abfrage bleibt damit schlicht und indizierbar, und die Fachdaten
+> bleiben, wo sie hingehören. Der Preis: Jede neue Ressourcenart muss ihre Freigabetabelle
+> und ihren Haushaltsfilter selbst mitbringen — vergisst jemand das, ist die Ressource
+> stumm für alle sichtbar. Gegenmaßnahme in `docs/datenmodell-berechtigungen.md`, Abschnitt 6.
 
 ### 7.3 Werden die drei Haushaltsrollen abgelöst oder ergänzt?
 
 `HouseholdRole` (`Owner`, `Member`, `ReadOnly`) ist in Gebrauch. Wird sie zur Vorgabestufe, die
 eine Ressourcenfreigabe überschreiben kann? **Empfehlung: ergänzen, nicht ablösen** — die Rolle
-als Grundrecht, die Ressourcenfreigabe als Ausnahme nach oben oder unten. **Offen.**
+als Grundrecht, die Ressourcenfreigabe als Ausnahme nach oben oder unten.
+
+> **Entschieden 07.12.2026: ergänzen.** `HouseholdRole` bleibt und wird die Vorgabestufe.
 
 ### 7.4 Werden die Dokumentzustände zusammengelegt?
 
 Heute getrennt: Lebenszyklus (`DocumentStatus`) und Verarbeitungsweg (`ScanInboxItem`). Der
 Auftrag legt beides in eine Leiste. **Empfehlung: getrennt lassen**, aber den Verarbeitungsweg als
-benannte Aufzählung führen und den Zustand „Fehlerhaft“ ergänzen. **Offen.**
+benannte Aufzählung führen und den Zustand „Fehlerhaft“ ergänzen.
+
+> **Entschieden 07.12.2026: getrennt lassen**, Verarbeitungsweg als benannte Aufzählung,
+> Zustand „Fehlerhaft“ kommt dazu.
 
 ### 7.5 Was geschieht mit vorhandenen Daten bei der Rechteumstellung?
 
 Es liegen echte Belege, Buchungen und Verträge im Bestand. Die Umstellung braucht eine Migration
 mit einer Vorgabe: Was wird aus heute ungeteilten Daten? **Empfehlung: alles behält seine heutige
-Sichtbarkeit**, neue Stufen gelten nur für Neues und ausdrücklich Geändertes. **Offen.**
+Sichtbarkeit**, neue Stufen gelten nur für Neues und ausdrücklich Geändertes.
+
+> **Entschieden 07.12.2026: heutige Sichtbarkeit bleibt.** Die Umstellung darf niemandem
+> etwas wegnehmen und niemandem etwas zeigen, was er heute nicht sieht.
 
 ### 7.6 Soll der Assistent überhaupt externe Modelle nutzen dürfen?
 
@@ -457,8 +476,11 @@ geeicht wurden, den sie bewachen.**
 
 ## 10. Was als Nächstes entschieden werden muss
 
-Vor Schritt 1 brauchen wir Antworten auf **7.1 bis 7.5**. Das sind fünf Entscheidungen; keine
-davon ist technisch, alle fachlich.
+Die fünf Entscheidungen aus Abschnitt 7 sind am 07.12.2026 gefallen. Damit ist der Weg zu
+Schritt 1 frei.
 
-Danach entsteht Ergebnis 4 des Auftrags — das Datenmodell — als *Änderung* am vorhandenen Modell,
-nicht als neues Blatt.
+Das Datenmodell dazu — Ergebnis 4 des Auftrags, als *Änderung* am vorhandenen Modell und nicht
+als neues Blatt — steht in **`docs/datenmodell-berechtigungen.md`**.
+
+**Noch nicht freigegeben ist die Umsetzung.** Nach Abschnitt 15 des Auftrags beginnt die
+Programmierung erst nach ausdrücklicher Freigabe des Konzepts.

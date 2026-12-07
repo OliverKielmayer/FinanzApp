@@ -1,0 +1,375 @@
+# Datenmodell: Personen und Berechtigungen
+
+**Stand:** 07.12.2026 · **Ergebnis 4 des Projektauftrags**, beschränkt auf Schritt 1 des
+Vorgehens aus `anforderungen-privates-buero.md`.
+
+Dies ist eine **Änderung am vorhandenen Modell**, kein neues Blatt. Alles, was hier nicht
+erwähnt wird, bleibt wie es ist.
+
+> **Noch nicht freigegeben.** Nach Abschnitt 15 des Auftrags beginnt die Umsetzung erst nach
+> ausdrücklicher Freigabe. Dieses Dokument ist der Entwurf, über den entschieden wird.
+
+---
+
+## 1. Ausgangslage — was schon trägt
+
+Bevor etwas Neues dazukommt: Der Bestand löst die Mandantentrennung **bereits auf die Art, die
+die Entscheidung 7.2 verlangt.**
+
+### 1.1 Der Haushaltsfilter wird automatisch gesetzt
+
+`FinanzAppDbContext.ApplyHouseholdFilter` läuft über **jede** Entität, die `IHouseholdOwned`
+trägt, und hängt ihr den Filter `HouseholdId == CurrentHouseholdId` an. Die Begründung steht im
+Quelltext:
+
+> „Bewusst über eine Schleife statt je Entität von Hand: eine neue Tabelle bekommt den Filter
+> dadurch automatisch. Wer ihn von Hand setzen müsste, vergisst irgendwann eine — und genau das
+> wäre das Datenleck, vor dem der Handoff warnt."
+
+Dazu stempelt `StampHousehold` in `SaveChanges` jeden neuen Datensatz auf den laufenden Haushalt.
+Die Anmeldedaten (Benutzer, Sitzungen, Einladungen, Reset-Token) sind bewusst ausgenommen — sie
+werden gebraucht, *bevor* ein Haushalt feststeht.
+
+**Folge für diesen Entwurf:** Die Mandantentrennung ist gelöst und wird nicht angefasst. Was
+fehlt, ist die Stufe *darunter* — wer innerhalb eines Haushalts was sehen und tun darf.
+
+### 1.2 Vier Entitäten sind bereits feiner geregelt
+
+`ApplyAccountVisibility` **ersetzt** den Reihenfilter für vier Entitäten durch eine engere
+Bedingung:
+
+| Entität | Regel |
+|---|---|
+| `Account` | Eigentümer, oder `Household`, oder in der Freigabeliste |
+| `Transaction` | erbt die Bedingung des Kontos — **ausgeschrieben** |
+| `BalanceCheckpoint` | erbt die Bedingung des Kontos — **ausgeschrieben** |
+| `Document` | Eigentümer, oder `Household` |
+
+Auch hierzu steht die tragende Einsicht schon im Quelltext:
+
+> „Sich darauf zu verlassen, dass EF den Filter über die Navigation mitzieht, wäre genau die
+> Annahme, an der so ein Leck entsteht."
+
+**Dieser Entwurf verallgemeinert dieses Muster.** Er erfindet nichts Neues; er macht aus vier
+handgeschriebenen Sonderfällen eine Regel, die jede Ressourcenart bedienen kann.
+
+### 1.3 Was heute an Stufen da ist
+
+| Ebene | Mechanismus | Stufen |
+|---|---|---|
+| Haushalt | `IHouseholdOwned` + Reihenfilter | drin / draußen |
+| Rolle | `HouseholdRole` | `Owner`, `Member`, `ReadOnly` |
+| API | Richtlinien `write`, `manage-users` | lesen / schreiben |
+| Konto | `AccountSharing` + `AccountShare` | `Household`, `Private`, `Named`, `Shared` |
+| Immobilie | `PropertyShare` | geteilt / nicht |
+| Dokument | `DocumentSharing` | `Household`, `Private` |
+
+**Die Lücke ist die Abstufung**, nicht die Trennung: Eine Freigabe ist heute ein Schalter, kein
+Regler.
+
+---
+
+## 2. Die Entscheidungen, auf denen dieser Entwurf steht
+
+Alle am 07.12.2026 vom Auftraggeber getroffen (Begründungen in
+`anforderungen-privates-buero.md`, Abschnitt 7):
+
+1. **`Person` wird eine eigene Entität**, getrennt vom Benutzer.
+2. **Je Ressourcenart eine eigene Freigabetabelle** — keine gemeinsame `Resource`-Tabelle.
+3. **`HouseholdRole` bleibt** und wird die Vorgabestufe.
+4. **Dokumentzustände bleiben getrennt**; „Fehlerhaft" kommt dazu *(nicht Teil dieses Entwurfs)*.
+5. **Die Umstellung ändert keine Sichtbarkeit** — niemand verliert etwas, niemand sieht Neues.
+
+---
+
+## 3. Neue Bausteine
+
+### 3.1 `AccessLevel`
+
+```
+None = 0 · Read = 1 · Write = 2 · Manage = 3
+```
+
+Aufsteigend, damit sich Stufen vergleichen lassen (`level >= AccessLevel.Write`). `None` ist
+ausdrücklich eine Stufe und nicht die Abwesenheit einer — nur so lässt sich jemandem eine
+Ressource entziehen, die er über seine Rolle sonst sähe.
+
+| Stufe | Darf |
+|---|---|
+| `None` | nichts; die Ressource ist nicht einmal sichtbar |
+| `Read` | sehen, Auswertungen darüber, Dokumente öffnen |
+| `Write` | ändern, Buchungen anlegen, Dokumente anhängen |
+| `Manage` | zusätzlich: Freigaben vergeben, löschen |
+
+### 3.2 `Person`
+
+Natürliche Personen **des Haushalts** — Mitglieder, Kinder, versicherte Personen. Ein Benutzer
+ist jemand, der sich anmeldet; eine Person ist jemand, über den Daten geführt werden. Meistens
+fällt beides zusammen, aber nicht immer: Ein Kind ist versichert und hat keinen Zugang.
+
+| Feld | Typ | Anmerkung |
+|---|---|---|
+| `Id` | int | |
+| `HouseholdId` | int | `IHouseholdOwned` |
+| `DisplayName` | string | Anzeigename |
+| `GivenName`, `FamilyName` | string? | |
+| `BirthDate` | DateOnly? | für PKV und Verträge |
+| `UserId` | int? | **optional** — gesetzt, wenn die Person auch einen Zugang hat |
+| `CreatedAt` | DateTime | |
+
+**Abgrenzung, bewusst gezogen:** Externe Beteiligte — Versicherungsgesellschaften, Behandler,
+Händler — sind **keine** `Person`. Sie bleiben vorerst, wie sie heute geführt werden. Ob sie eine
+eigene Gegenpartei-Entität bekommen, ist eine spätere Entscheidung; sie jetzt mit den
+Haushaltspersonen in eine Tabelle zu legen, wäre genau die unstrukturierte Universaltabelle, vor
+der der Auftrag in Abschnitt 10 warnt.
+
+**Wer bekommt Personenbezüge** (statt oder neben Benutzerbezügen):
+
+| Entität | Rolle |
+|---|---|
+| `Policy` | Versicherungsnehmer, versicherte Person, Bezugsberechtigte |
+| `MedicalBill` | Patient |
+| `Employment`, `Payslip` | Arbeitnehmer |
+| `Vehicle` | Halter |
+
+### 3.3 `SharingMode` — die Zugriffsdimension
+
+```
+Household · Private · Named
+```
+
+| Wert | Bedeutung |
+|---|---|
+| `Household` | alle im Haushalt, Stufe nach Rolle oder Modulrecht |
+| `Private` | nur der Eigentümer, Stufe `Manage` |
+| `Named` | nur wer in der Freigabetabelle steht |
+
+**Offener Umsetzungspunkt:** `AccountSharing` trägt heute einen vierten Wert `Shared`. Der
+bedeutet *Gemeinschaftskonto* — und das ist eine **fachliche** Aussage über das Einzahlungssoll,
+keine Zugriffsaussage; im Filter verhält er sich wie `Named`. Vorschlag: die Zugriffsdimension
+nach `SharingMode` überführen und das Gemeinschaftliche als eigenes Merkmal am Konto führen.
+**Das ändert eine Aufzählung, die in Gebrauch ist — bitte bei der Freigabe ausdrücklich mit
+entscheiden.**
+
+### 3.4 Freigabetabellen, je Ressourcenart eine
+
+Einheitlicher Zuschnitt:
+
+| Feld | Typ |
+|---|---|
+| `Id` | int |
+| `HouseholdId` | int |
+| `<Resource>Id` | int |
+| `UserId` | int |
+| `Level` | `AccessLevel` |
+| `GrantedAt`, `GrantedByUserId` | DateTime, int |
+
+Eindeutig je (`<Resource>Id`, `UserId`). Index auf (`UserId`, `<Resource>Id`) — das ist die
+Richtung, in der der Filter fragt.
+
+**Die Freigabe zeigt auf `UserId`, nicht auf `PersonId`.** Eine Freigabe ist eine Aussage über
+*Zugang zur Anwendung*; eine Person ohne Zugang kann keine haben. Fachliche Rollen
+(Versicherungsnehmer, Patient) zeigen umgekehrt auf `PersonId`. Die beiden Begriffe dürfen sich
+hier nicht vermischen.
+
+Vorhanden: `AccountShare`, `PropertyShare` — beide bekommen `Level`.
+Neu: `PolicyShare`, `VehicleShare`, `DocumentShare`, `LoanShare`, `DepotShare`, `PurchaseShare`,
+`EmploymentShare`, `MedicalBillShare`.
+
+### 3.5 `ModulePermission`
+
+Die Stufe zwischen Rolle und Einzelressource.
+
+| Feld | Typ |
+|---|---|
+| `Id`, `HouseholdId` | int |
+| `UserId` | int |
+| `Module` | `AppModule` (neue Aufzählung) |
+| `Level` | `AccessLevel` |
+
+`AppModule` entspricht den Fachmodulen: `Finanzen`, `Dokumente`, `Wohnen`, `Fahrzeuge`,
+`Gesundheit`, `Beruf`, `Steuern`, `Aufgaben`, `Auswertungen`, `System`.
+
+Ohne Eintrag gilt die Rolle. Ein Eintrag überschreibt sie — nach oben wie nach unten.
+
+---
+
+## 4. Vererbung und Überschreibung
+
+Der Auftrag verlangt in Abschnitt 5 ausdrücklich, diese Reihenfolge zu dokumentieren. Sie ist
+**von speziell nach allgemein** zu lesen; die erste zutreffende Regel gewinnt:
+
+| # | Bedingung | Ergebnis |
+|---|---|---|
+| 1 | Benutzer gehört nicht zum Haushalt | `None` |
+| 2 | Eine Freigabe für genau diese Ressource und diesen Benutzer existiert | **deren `Level`**, auch `None` |
+| 3 | Benutzer ist Eigentümer der Ressource | `Manage` |
+| 4 | `Sharing == Private` | `None` |
+| 5 | `Sharing == Named` (keine Freigabe getroffen, sonst hätte 2 gegriffen) | `None` |
+| 6 | Ein `ModulePermission` für das Modul der Ressource existiert | dessen `Level` |
+| 7 | sonst: Rollenvorgabe | `Owner` → `Manage` · `Member` → `Write` · `ReadOnly` → `Read` |
+
+**Drei Eigenschaften, die daraus folgen und so gewollt sind:**
+
+- **Eine Freigabe schlägt alles.** Sie kann einem `Owner` eine Ressource entziehen (Stufe `None`)
+  und einem `ReadOnly` Schreibrecht an genau einer Sache geben. Das ist der Zweck der Ausnahme.
+- **Eigentum steht über dem Modulrecht, aber unter der Freigabe.** Wer etwas angelegt hat,
+  verliert es nicht durch eine Modulbeschränkung — kann es aber ausdrücklich abgeben.
+- **`Private` ist nicht absolut.** Regel 2 steht davor: Wer eine private Sache ausdrücklich
+  freigibt, hat sie freigegeben. `Private` heißt „niemand automatisch", nicht „niemand".
+
+### 4.1 Abhängige Entitäten
+
+Eine Buchung erbt die Sichtbarkeit ihres Kontos, ein Versicherungswert die seines Vertrags. Die
+Bedingung wird dabei **ausgeschrieben** und nicht über die Navigation erschlossen — genau wie
+heute bei `Transaction` und `BalanceCheckpoint`.
+
+| Abhängig | erbt von |
+|---|---|
+| `Transaction`, `BalanceCheckpoint`, `BankTransfer` | `Account` |
+| `PolicyReport`, `ContractFact` | `Policy` |
+| `PortfolioPosition`, `PortfolioSnapshot`, `DepotTrade`, `DepotStatement` | `Depot` |
+| `MedicalBill` | eigene Ressource *(Gesundheitsdaten, siehe 7)* |
+| `ChargingReading`, `ChargingStatement` | `Property` oder `Vehicle` — **offen**, siehe 7.2 |
+
+---
+
+## 5. Lesen und Schreiben sind zwei Wege
+
+Das ist die wichtigste technische Aussage dieses Entwurfs:
+
+| | Durchsetzung | Vergessensrisiko |
+|---|---|---|
+| **Lesen** | EF-Abfragefilter, automatisch über die Schleife | gering — wer nichts tut, bekommt den Filter |
+| **Schreiben** | ausdrücklicher Aufruf im Dienst | **hoch** — wer nichts tut, prüft nicht |
+
+Ein Abfragefilter kann `Read` durchsetzen, aber nicht `Write`: Er entscheidet, ob eine Zeile
+*sichtbar* ist, nicht ob sie *geändert* werden darf. Für den Schreibweg braucht es einen
+Wächter, den jeder ändernde Dienst aufruft:
+
+```
+IAccessGuard.Require<TResource>(int id, AccessLevel mindestens)
+```
+
+Er wirft, wenn die Stufe nicht reicht — in derselben Art wie die vorhandene
+`RuleViolationException`.
+
+**Daraus folgt die Prüfung in Abschnitt 6.3.** Ein vergessener Wächteraufruf ist genau die Art
+Fehler, die im Betrieb nicht auffällt, solange alle alles dürfen.
+
+---
+
+## 6. Damit nichts durchrutscht
+
+Entscheidung 2 erkauft schlichte Abfragen mit einer Pflicht: Jede neue Ressourcenart muss ihre
+Freigabetabelle und ihren Filter mitbringen. Vergisst jemand das, ist die Ressource stumm für
+alle sichtbar. Drei Gegenmaßnahmen:
+
+### 6.1 Registrierung statt Handarbeit
+
+Je Ressourcenart **eine** Zeile beim Modellbau:
+
+```
+b.Ressource<Account, AccountShare>(a => a.Shares);
+b.Abhaengig<Transaction, Account>(t => t.Account!);
+b.Haushaltsweit<Category>();     // Stammdaten, die alle sehen
+```
+
+Der dritte Fall muss **ausdrücklich** erklärt werden. Eine Entität, die niemand einordnet, soll
+nicht stillschweigend für alle sichtbar sein.
+
+### 6.2 Keine blinde Erweiterung
+
+Die vier handgeschriebenen Filter aus `ApplyAccountVisibility` werden durch Registrierungen
+ersetzt. Danach gibt es einen Ort, an dem die Regel steht, und nicht fünf.
+
+### 6.3 Geeichte Prüfungen
+
+| Prüfung | Was sie fängt | Eichung |
+|---|---|---|
+| **Jede `IHouseholdOwned`-Entität ist eingeordnet** — Ressource, abhängig oder ausdrücklich haushaltsweit | die vergessene Tabelle | eine Testentität ohne Einordnung muss rot machen |
+| **Jede Kaskadenstufe aus Abschnitt 4 einzeln** | falsche Reihenfolge | je Stufe ein Fall, der nur greift, wenn genau sie zieht |
+| **Jeder ändernde Dienst ruft den Wächter** | der vergessene Schreibschutz | ein Dienst ohne Aufruf muss rot machen |
+| **Suche, Vorschau und Auswertungen zeigen nichts Fremdes** | Risiko R-3 | eine private Ressource eines anderen muss in jeder Trefferliste fehlen |
+
+Die letzte ist die wichtigste und heute die einzige, die gar nicht existiert. Sie gehört
+**zusammen mit** der Umstellung gebaut, nicht danach.
+
+---
+
+## 7. Was dieser Entwurf offenlässt
+
+### 7.1 Gesundheitsdaten — eigene Stufe oder nur `Private`?
+
+Der Auftrag sagt: „Persönliche Gesundheitsakte: grundsätzlich nur für die betreffende Person"
+und „Die Gesundheitsdaten müssen besonders geschützt werden". Mit der Kaskade aus Abschnitt 4
+ließe sich das über `Sharing = Private` abbilden — aber Regel 2 erlaubt, sie einzeln freizugeben,
+und ein `Owner` könnte sich selbst eine Freigabe eintragen.
+
+**Zwei Wege:** entweder das genügt (Freigabe ist dann eine bewusste Handlung und steht im
+Audit-Protokoll), oder Gesundheitsressourcen bekommen eine Sperre, die auch `Manage` nicht
+umgeht. **Offen — und mit Abstand die heikelste Frage dieses Entwurfs.**
+
+### 7.2 Woran hängt der Ladestrom?
+
+`ChargingReading` und `ChargingStatement` betreffen Wallbox und Fahrzeug zugleich. Erben sie von
+der Immobilie oder vom Fahrzeug? **Offen.**
+
+### 7.3 Wird `AccountSharing.Shared` aufgeteilt?
+
+Siehe 3.3. Betrifft eine Aufzählung in Gebrauch.
+
+### 7.4 Sieht ein `ReadOnly` die Freigaben anderer?
+
+Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:
+nein** — was `None` ist, existiert für den Benutzer nicht. **Offen.**
+
+---
+
+## 8. Migration
+
+Nach Entscheidung 5 darf die Umstellung **keine einzige Sichtbarkeit verändern**.
+
+| Schritt | Regel | Begründung |
+|---|---|---|
+| 1 | `Person` je Haushaltsmitglied anlegen, `UserId` setzen | 1:1, keine Fachwirkung |
+| 2 | Personenbezüge aus vorhandenen Benutzerbezügen ableiten | derselbe Mensch |
+| 3 | Vorhandene `AccountShare`/`PropertyShare` bekommen `Level = Write` | **die einzige Wertung** — siehe unten |
+| 4 | Alles ohne Freigabe behält sein `Sharing` | unverändert |
+| 5 | **Keine** `ModulePermission` anlegen | leer heißt: Rolle gilt, also wie heute |
+| 6 | Neue Freigabetabellen bleiben leer | Ressourcen stehen auf `Household` und bleiben sichtbar |
+
+**Zu Schritt 3:** Eine Freigabe bedeutet heute „darf das Konto benutzen" — das entspricht `Write`.
+Wer `Read` gemeint hatte, muss es nachtragen. Das ist die einzige Stelle, an der die Migration
+eine Annahme trifft; sie ist nach oben gerichtet und damit die, die auffällt statt stillzuschweigen.
+
+**Prüfung vor und nach der Umstellung:** Für jeden Benutzer die Menge der sichtbaren Datensätze je
+Entität zählen. Die Zahlen müssen gleich sein. Weicht eine ab, ist die Migration falsch — nicht
+die Zählung.
+
+---
+
+## 9. Reihenfolge der Umsetzung
+
+Jede Stufe ist für sich lauffähig und prüfbar.
+
+| | Inhalt | Fertig, wenn |
+|---|---|---|
+| **1** | `AccessLevel`, `Person`, Migration Schritte 1–2 | Personen stehen, nichts verhält sich anders |
+| **2** | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | 1.670 Prüfungen weiter grün, Zählprüfung gleich |
+| **3** | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | Kaskadenprüfungen grün, Verhalten unverändert |
+| **4** | `IAccessGuard`, Wächter in allen ändernden Diensten | Prüfung „jeder Dienst ruft" grün |
+| **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
+| **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
+
+**Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
+Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
+
+---
+
+## 10. Was jetzt entschieden werden muss
+
+Vier Fragen aus Abschnitt 7, davon eine dringend: **7.1 — wie weit der Schutz der
+Gesundheitsdaten reicht.** Die anderen drei lassen sich auch während der Umsetzung klären.
+
+Danach: Freigabe nach Abschnitt 15 des Auftrags, oder Überarbeitung dieses Entwurfs.
