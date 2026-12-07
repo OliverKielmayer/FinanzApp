@@ -278,6 +278,27 @@ b.Haushaltsweit<Category>();     // Stammdaten, die alle sehen
 Der dritte Fall muss **ausdrücklich** erklärt werden. Eine Entität, die niemand einordnet, soll
 nicht stillschweigend für alle sichtbar sein.
 
+> **Gebaut am 07.12.2026, mit einer Abweichung.** `Ressource` nimmt keine Freigabetabelle
+> entgegen, sondern die Bedingung selbst:
+>
+> ```
+> s.Ressource<Account>(a => a.OwnerUserId == CurrentUserId || …);
+> s.Abhaengig<Transaction, Account>(t => t.Account!);
+> s.Haushaltsweit<Category>();
+> ```
+>
+> Die zweistellige Form `Ressource<Account, AccountShare>` setzt voraus, dass jede Ressource eine
+> Freigabetabelle derselben Bauart hat. Das trifft heute auf keine der beiden zu: Das Konto
+> unterscheidet vier Freigabestufen und fragt die Liste nur bei zweien, das Dokument hat
+> überhaupt keine Liste. Die Form hätte also für beide Fälle eine Ausnahme gebraucht — und wäre
+> damit nicht die eine Stelle gewesen, um die es hier geht. Sobald Stufe 5 je Ressourcenart eine
+> Freigabetabelle anlegt, kann `Ressource` eine zweistellige Schwester bekommen, die die
+> Standardbedingung selbst zusammensetzt.
+>
+> `Abhaengig` schreibt die Bedingung der Eltern **durch den Verweis hindurch um**, über beliebig
+> viele Stufen. Die drei abgeschriebenen Kontobedingungen aus `ApplyAccountVisibility` sind damit
+> weg; es gibt noch eine.
+
 ### 6.2 Keine blinde Erweiterung
 
 Die vier handgeschriebenen Filter aus `ApplyAccountVisibility` werden durch Registrierungen
@@ -333,6 +354,31 @@ Siehe 3.3. Betrifft eine Aufzählung in Gebrauch.
 Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:
 nein** — was `None` ist, existiert für den Benutzer nicht. **Offen.**
 
+### 7.5 Vier Stellen, die heute mehr zeigen, als sie sollten
+
+**Beim Aufschreiben der Einordnung am 07.12.2026 aufgefallen.** Vier Entitäten hängen über einen
+*pflichtigen* Verweis an einer Sache, die nicht jeder sehen darf — sind aber selbst haushaltsweit
+sichtbar:
+
+| Entität | hängt an | was ein Unberechtigter heute sieht |
+|---|---|---|
+| `AccountShare` | `Account` | dass es ein privates Konto gibt, und wer es sehen darf |
+| `BankTransfer` | `Account` | die Überweisungen eines Kontos, das er nicht sehen darf |
+| `DocumentExtraction` | `Document` | den ausgelesenen Text eines Belegs, der auf „nur ich" steht |
+| `DocumentLink` | `Document` | woran ein solcher Beleg hängt — Vertrag, Rechnung, Objekt |
+
+Das ist kein neuer Fehler; so ist es gewachsen, und niemand hat es je entschieden. Genau deshalb
+ist es aufgefallen: Die Einordnung zwingt dazu, über jede Tabelle einmal zu sprechen.
+
+**Nicht mit Stufe 2 behoben, und das mit Absicht.** Jede der vier wäre eine Zeile Arbeit —
+`Abhaengig` statt `Haushaltsweit`. Aber Stufe 2 soll nachweislich *nichts* am Verhalten ändern,
+und hier verschwänden Zeilen von Seiten, die heute laufen. Was dann leer bliebe, weiß niemand,
+ohne nachzusehen. Die vier Zahlen stehen deshalb in `ZaehlpruefungTests` fest: Wer sie umhängt,
+macht die Prüfung rot und muss die Frage beantworten, statt sie zu übergehen.
+
+**Gehört zu Stufe 6**, zusammen mit Suche, Vorschau und Auswertungen — dort geht es um dieselbe
+Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?
+
 ---
 
 ## 8. Migration
@@ -364,8 +410,8 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 
 | | Inhalt | Fertig, wenn |
 |---|---|---|
-| **1** | `AccessLevel`, `Person`, Migration Schritte 1–2 | Personen stehen, nichts verhält sich anders |
-| **2** | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | 1.670 Prüfungen weiter grün, Zählprüfung gleich |
+| ~~**1**~~ | `AccessLevel`, `Person`, Migration Schritte 1–2 | **fertig 07.12.2026** |
+| ~~**2**~~ | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | **fertig 07.12.2026** |
 | **3** | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | Kaskadenprüfungen grün, Verhalten unverändert |
 | **4** | `IAccessGuard`, Wächter in allen ändernden Diensten | Prüfung „jeder Dienst ruft" grün |
 | **5** | Neue Freigabetabellen je Ressourcenart | Zählprüfung weiter gleich |
@@ -373,6 +419,22 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 
 **Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
 Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.
+
+### Was Stufe 1 und 2 gemessen ergaben
+
+| | |
+|---|---|
+| Prüfungen vorher | 1.670 grün |
+| Prüfungen nachher | 1.688 grün (13 neue, keine geänderte) |
+| Zählprüfung | dieselben Zahlen vor und nach dem Umbau — die sechs Prüfungen aus `ZaehlpruefungTests` wurden eigens gegen die alte Fassung laufen gelassen |
+| Probelauf der Wanderung | gegen eine Kopie der echten Ablage: fünf Zugänge, fünf Personen, keine Abweichung bei Haushalt, Name oder Anlagedatum; von 51 Tabellen änderte außer dem Wanderungsbuch keine ihre Zeilenzahl |
+| Eichung der Einordnung | eine Zeile entfernt (`Vehicle`) → 1.125 der 1.688 Prüfungen fielen |
+| Eichung der Personenprüfungen | `UserId` pflichtig gemacht → 4 von 5 fielen |
+
+**Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
+Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die
+Prüfung blieb ohne ihn grün. Und die Bemerkung an der Einordnungsprüfung sagte „dann gehen alle
+Prüfungen rot"; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quelltext.
 
 ---
 

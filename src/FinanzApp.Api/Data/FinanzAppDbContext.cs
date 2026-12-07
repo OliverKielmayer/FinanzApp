@@ -182,63 +182,145 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         ConfigureDocuments(b);
         ConfigureDomain(b);
         ConfigureSharing(b);
-        ApplyHouseholdFilter(b);
-        ApplyAccountVisibility(b);
+        ApplySichtbarkeit(b);
     }
 
     /// <summary>
-    /// Die zweite Stufe der Mandantentrennung: nicht freigegebene Konten und deren Buchungen.
+    /// Wer welche Zeile sehen darf — die eine Stelle, an der das steht.
     /// </summary>
     /// <remarks>
-    /// <para>Sichtbar ist ein Konto, wenn der angemeldete Benutzer Eigentümer ist, die Freigabe
-    /// auf „Haushalt“ steht oder er namentlich benannt ist. Steht der Filter hier statt in den
-    /// einzelnen Diensten, kann ihn kein Dienst vergessen — und ein direkter API-Aufruf umgeht
-    /// ihn nicht.</para>
-    /// <para>Buchungen tragen die Bedingung ihres Kontos noch einmal ausdrücklich. Sich darauf zu
-    /// verlassen, dass EF den Filter über die Navigation mitzieht, wäre genau die Annahme, an der
-    /// so ein Leck entsteht.</para>
-    /// <para>Diese beiden Aufrufe müssen die Haushaltsbedingung wiederholen: <c>HasQueryFilter</c>
-    /// ersetzt, was die Schleife zuvor gesetzt hat.</para>
+    /// <para>Jede Entität mit <see cref="IHouseholdOwned"/> muss hier vorkommen. Fehlt eine, baut
+    /// das Modell nicht — siehe <see cref="Sichtbarkeit.Anwenden"/>. Vorher bekam eine neue
+    /// Tabelle stillschweigend „der ganze Haushalt sieht sie“; das war keine Entscheidung,
+    /// sondern eine Lücke im Verfahren.
+    /// </para>
+    /// <para><b>Was beim Aufschreiben auffiel.</b> Vier Entitäten hängen fest an einer
+    /// eingeschränkten Sache, sind aber haushaltsweit sichtbar — unten einzeln vermerkt. Das zu
+    /// ändern wäre ein anderer Schritt: Diese Stufe soll nachweislich nichts am Verhalten ändern,
+    /// und wer Zeilen verschwinden lässt, muss vorher wissen, welche Seite dann leer bleibt.
+    /// </para>
     /// </remarks>
-    private void ApplyAccountVisibility(ModelBuilder b)
+    internal Sichtbarkeit Einordnung()
     {
-        b.Entity<Account>().HasQueryFilter(a =>
-            a.HouseholdId == CurrentHouseholdId
-            && (a.OwnerUserId == CurrentUserId
-                || a.Sharing == AccountSharing.Household
+        var s = new Sichtbarkeit();
 
-                // Namentlich und Gemeinschaft teilen die Sichtbarkeitsregel: wer in der Liste
-                // steht, sieht das Konto. Der Unterschied liegt im Einzahlungssoll, nicht im
-                // Zugriff.
-                || ((a.Sharing == AccountSharing.Named || a.Sharing == AccountSharing.Shared)
-                    && a.Shares.Any(s => s.UserId == CurrentUserId))));
+        // ── Eigene Regel ───────────────────────────────────────────────────────────────────
 
-        b.Entity<Transaction>().HasQueryFilter(t =>
-            t.HouseholdId == CurrentHouseholdId
-            && (t.Account!.OwnerUserId == CurrentUserId
-                || t.Account.Sharing == AccountSharing.Household
-                || ((t.Account.Sharing == AccountSharing.Named
-                     || t.Account.Sharing == AccountSharing.Shared)
-                    && t.Account.Shares.Any(s => s.UserId == CurrentUserId))));
-
-        // Ein Kontrollpunkt ist eine Aussage über ein Konto und erbt dessen Sichtbarkeit.
-        // Ausgeschrieben und nicht über die Navigation erschlossen — aus demselben Grund wie
-        // bei den Buchungen: Was EF von allein mitzieht, ist keine Zusicherung.
-        b.Entity<BalanceCheckpoint>().HasQueryFilter(k =>
-            k.HouseholdId == CurrentHouseholdId
-            && (k.Account!.OwnerUserId == CurrentUserId
-                || k.Account.Sharing == AccountSharing.Household
-                || ((k.Account.Sharing == AccountSharing.Named
-                     || k.Account.Sharing == AccountSharing.Shared)
-                    && k.Account.Shares.Any(s => s.UserId == CurrentUserId))));
+        // Sichtbar ist ein Konto, wenn der angemeldete Benutzer Eigentümer ist, die Freigabe auf
+        // „Haushalt“ steht oder er namentlich benannt ist. Namentlich und Gemeinschaft teilen die
+        // Sichtbarkeitsregel: Wer in der Liste steht, sieht das Konto. Der Unterschied liegt im
+        // Einzahlungssoll, nicht im Zugriff.
+        s.Ressource<Account>(a =>
+            a.OwnerUserId == CurrentUserId
+            || a.Sharing == AccountSharing.Household
+            || ((a.Sharing == AccountSharing.Named || a.Sharing == AccountSharing.Shared)
+                && a.Shares.Any(x => x.UserId == CurrentUserId)));
 
         // Ein Dokument gehört dem Haushalt, solange niemand es auf „nur ich“ gestellt hat.
         // Danach ist es eigentümerrelativ wie ein privates Konto — und darf aus demselben Grund
         // nie global ausgewertet werden.
-        b.Entity<Document>().HasQueryFilter(d =>
-            d.HouseholdId == CurrentHouseholdId
-            && (d.Sharing == DocumentSharing.Household || d.OwnerUserId == CurrentUserId));
+        s.Ressource<Document>(d =>
+            d.Sharing == DocumentSharing.Household || d.OwnerUserId == CurrentUserId);
+
+        // ── Geerbte Regel ──────────────────────────────────────────────────────────────────
+
+        // Eine Buchung ist eine Aussage über ein Konto, ein Kontrollpunkt ebenso. Beide trugen
+        // die Kontobedingung bisher abgeschrieben; jetzt setzt der Übersetzer sie durch den
+        // Verweis hindurch ein. Ausgeschrieben wird sie weiterhin — dass EF einen Filter über die
+        // Navigation von allein mitzieht, ist keine Zusicherung, auf die man bauen darf.
+        s.Abhaengig<Transaction, Account>(t => t.Account!);
+        s.Abhaengig<BalanceCheckpoint, Account>(k => k.Account!);
+
+        // ── Haushaltsweit, aber auffällig ──────────────────────────────────────────────────
+        //
+        // Diese vier hängen über einen Pflichtverweis an einer Sache, die nicht jeder sieht.
+        // Heute sind sie trotzdem für den ganzen Haushalt sichtbar — das war nie entschieden,
+        // es ist einfach so gewachsen. Aufgefallen am 07.12.2026 beim Aufschreiben dieser Liste:
+        //
+        //   AccountShare       verrät, dass es ein privates Konto gibt und wer es sehen darf
+        //   BankTransfer       Überweisungen eines Kontos, das der Lesende nicht sehen darf
+        //   DocumentExtraction der ausgelesene Text eines Belegs, der auf „nur ich“ steht
+        //   DocumentLink       die Verknüpfung eines solchen Belegs an Vertrag oder Rechnung
+        //
+        // Sie als Abhaengig einzuordnen wäre eine Zeile Arbeit und eine Verhaltensänderung:
+        // Zeilen, die heute auf Seiten stehen, verschwänden. Darum hier nur vermerkt.
+        s.Haushaltsweit<AccountShare>();
+        s.Haushaltsweit<BankTransfer>();
+        s.Haushaltsweit<DocumentExtraction>();
+        s.Haushaltsweit<DocumentLink>();
+
+        // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
+        s.Haushaltsweit<Budget>();
+        s.Haushaltsweit<CategorizationRule>();
+        s.Haushaltsweit<Category>();
+        s.Haushaltsweit<ChargingRate>();
+        s.Haushaltsweit<DocumentType>();
+        s.Haushaltsweit<FilingRule>();
+        s.Haushaltsweit<ImportProfile>();
+        s.Haushaltsweit<ReportView>();
+
+        // ── Was dem Haushalt gehört und ihn als Ganzes betrifft ────────────────────────────
+        s.Haushaltsweit<Contract>();
+        s.Haushaltsweit<ContractFact>();
+        s.Haushaltsweit<Invoice>();
+        s.Haushaltsweit<Loan>();
+        s.Haushaltsweit<Property>();
+        s.Haushaltsweit<PropertyShare>();
+        s.Haushaltsweit<Purchase>();
+        s.Haushaltsweit<Quote>();
+        s.Haushaltsweit<QuoteRun>();
+        s.Haushaltsweit<ScanInboxItem>();
+        s.Haushaltsweit<TaskItem>();
+        s.Haushaltsweit<Vehicle>();
+
+        // ── Geldanlage ─────────────────────────────────────────────────────────────────────
+        s.Haushaltsweit<Depot>();
+        s.Haushaltsweit<DepotStatement>();
+        s.Haushaltsweit<DepotStatementPosition>();
+        s.Haushaltsweit<DepotTrade>();
+        s.Haushaltsweit<NetWorthSnapshot>();
+        s.Haushaltsweit<PortfolioPosition>();
+        s.Haushaltsweit<PortfolioSnapshot>();
+        s.Haushaltsweit<SecurityState>();
+
+        // ── Ladestrom ──────────────────────────────────────────────────────────────────────
+        s.Haushaltsweit<ChargingReading>();
+        s.Haushaltsweit<ChargingStatement>();
+
+        // ── Personenbezogen, und darum später enger ────────────────────────────────────────
+        //
+        // Gehalt, Krankengeschichte und Versicherungen betreffen einen einzelnen Menschen. Der
+        // Projektauftrag will sie geschützt; Entscheidung 7.1 aus dem Entwurf sagt, wie. Dafür
+        // braucht es erst die Person an den Datensätzen und das Protokoll — bis dahin bleibt es
+        // beim heutigen Verhalten, und zwar hier festgehalten statt stillschweigend.
+        s.Haushaltsweit<Employment>();
+        s.Haushaltsweit<MedicalBill>();
+        s.Haushaltsweit<Payslip>();
+        s.Haushaltsweit<Person>();
+        s.Haushaltsweit<Policy>();
+        s.Haushaltsweit<PolicyReport>();
+        s.Haushaltsweit<WorkAgreement>();
+
+        return s;
     }
+
+    /// <summary>
+    /// Hängt den Abfragefilter an jede Entität, die <see cref="IHouseholdOwned"/> trägt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Haushalt kommt als Eigenschaft dieses Kontexts in den Ausdruck, nicht als Wert.
+    /// Sonst brennte die Kennung beim Modellbau fest, und der erste Kontext entschiede für alle
+    /// folgenden mit.</para>
+    /// <para>Bleibt <see cref="CurrentHouseholdId"/> auf 0, findet der Filter nichts — der
+    /// Standardfall ist „nichts sichtbar“, nicht „alles sichtbar“. Ein vergessenes Setzen führt
+    /// damit zu einer leeren Antwort, nicht zu fremden Daten.</para>
+    /// <para>Die Anmeldedaten (Benutzer, Sitzungen, Einladungen, Reset-Token) bleiben ungefiltert:
+    /// Sie werden gebraucht, <em>bevor</em> ein Haushalt feststeht. Ihre Abfragen tragen die
+    /// Haushaltsbedingung ausdrücklich.</para>
+    /// </remarks>
+    private void ApplySichtbarkeit(ModelBuilder b)
+        => Einordnung().Anwenden(
+            b, Expression.Property(Expression.Constant(this), nameof(CurrentHouseholdId)));
 
     private static void ConfigureSharing(ModelBuilder b)
     {
@@ -979,30 +1061,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL");
         });
-    }
-
-    /// <summary>
-    /// Hängt den Mandantenfilter an jede Entität, die <see cref="IHouseholdOwned"/> trägt.
-    /// </summary>
-    /// <remarks>
-    /// Bewusst über eine Schleife statt je Entität von Hand: eine neue Tabelle bekommt den Filter
-    /// dadurch automatisch. Wer ihn von Hand setzen müsste, vergisst irgendwann eine — und genau
-    /// das wäre das Datenleck, vor dem der Handoff warnt.
-    /// Die Anmeldedaten (Benutzer, Sitzungen, Einladungen, Reset-Token) bleiben ungefiltert: sie
-    /// werden gebraucht, <em>bevor</em> ein Haushalt feststeht. Ihre Abfragen tragen die
-    /// Haushaltsbedingung ausdrücklich.
-    /// </remarks>
-    private void ApplyHouseholdFilter(ModelBuilder b)
-    {
-        foreach (var entityType in b.Model.GetEntityTypes()
-                     .Where(t => typeof(IHouseholdOwned).IsAssignableFrom(t.ClrType)))
-        {
-            var entity = Expression.Parameter(entityType.ClrType, "e");
-            var householdId = Expression.Property(entity, nameof(IHouseholdOwned.HouseholdId));
-            var current = Expression.Property(Expression.Constant(this), nameof(CurrentHouseholdId));
-
-            entityType.SetQueryFilter(Expression.Lambda(Expression.Equal(householdId, current), entity));
-        }
     }
 
     /// <summary>
