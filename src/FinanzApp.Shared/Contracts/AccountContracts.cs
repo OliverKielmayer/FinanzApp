@@ -25,7 +25,7 @@ public sealed record ShareLevelRequest(AccessLevel Level);
 /// <summary>Eine geänderte Freigabe.</summary>
 /// <param name="Sharing">Die Stufe.</param>
 /// <param name="UserIds">Die namentlich Berechtigten — nur bei <c>Named</c> ausgewertet.</param>
-public sealed record AccountSharingRequest(AccountSharing Sharing, IReadOnlyList<int> UserIds);
+public sealed record AccountSharingRequest(SharingMode Sharing, IReadOnlyList<int> UserIds);
 
 public sealed record AccountDto
 {
@@ -64,7 +64,17 @@ public sealed record AccountDto
     /// </remarks>
     public bool HasBankAccess { get; init; }
 
-    public required AccountSharing Sharing { get; init; }
+    public required SharingMode Sharing { get; init; }
+
+    /// <summary>
+    /// Gemeinschaftskonto — mehrere zahlen monatlich ein.
+    /// </summary>
+    /// <remarks>
+    /// Steht seit dem 08.12.2026 neben <see cref="Sharing"/> statt als vierter Wert darin
+    /// (Entwurf 7.3). Es ist eine fachliche Aussage und keine über den Zugriff: Ein
+    /// Gemeinschaftskonto kann dem Haushalt offenstehen, benannt sein oder privat.
+    /// </remarks>
+    public bool IsJointAccount { get; init; }
 
     /// <summary>
     /// Die namentlich Berechtigten, wenn <see cref="Sharing"/> auf Named steht.

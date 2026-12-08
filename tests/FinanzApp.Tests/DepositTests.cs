@@ -205,7 +205,7 @@ public sealed class DepositTests : IDisposable
     {
         using var context = database.Context(haushalt, oliver);
 
-        context.Accounts.Single(a => a.Id == konto).Sharing = AccountSharing.Shared;
+        context.Accounts.Single(a => a.Id == konto).IsJointAccount = true;
         context.AccountShares.Add(new AccountShare { AccountId = konto, UserId = oliver });
         context.AccountShares.Add(new AccountShare { AccountId = konto, UserId = sabine });
         context.SaveChanges();

@@ -387,7 +387,7 @@ public sealed class PropertyReportTests : IDisposable
         using (var context = database.Context(haushalt, oliver))
         {
             var giro = context.Accounts.Single(a => a.Id == konto);
-            giro.Sharing = AccountSharing.Shared;
+            giro.IsJointAccount = true;
             context.AccountShares.Add(new AccountShare { AccountId = konto, UserId = oliver });
             context.AccountShares.Add(new AccountShare { AccountId = konto, UserId = sabine });
             context.SaveChanges();

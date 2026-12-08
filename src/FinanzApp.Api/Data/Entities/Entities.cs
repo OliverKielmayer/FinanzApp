@@ -43,9 +43,31 @@ public class Account : IHouseholdOwned
     public int? OwnerUserId { get; set; }
     public User? Owner { get; set; }
 
-    public AccountSharing Sharing { get; set; } = AccountSharing.Household;
+    public SharingMode Sharing { get; set; } = SharingMode.Household;
 
-    /// <summary>Die namentlich Berechtigten, wenn <see cref="Sharing"/> auf Named steht.</summary>
+    /// <summary>
+    /// Gemeinschaftskonto — mehrere zahlen monatlich ein, und der Schirm stellt Soll und
+    /// Eingang gegenüber.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine fachliche Aussage, keine über den Zugriff</b>, und seit dem 08.12.2026
+    /// steht sie darum hier und nicht mehr als vierter Wert in <see cref="Sharing"/>
+    /// (Entwurf 7.3). Beides ließ sich vorher nicht getrennt sagen: Wer die Freigabe eines
+    /// Gemeinschaftskontos auf „Haushalt“ stellte, nahm ihm damit die Eigenschaft — und die
+    /// Einzahlungssollbeträge gingen mit. Genau das ist am 14.11.2026 im Bestand passiert.</para>
+    /// <para>Er <b>mahnt nicht</b> — er sagt, was steht.</para>
+    /// </remarks>
+    public bool IsJointAccount { get; set; }
+
+    /// <summary>
+    /// Wer an diesem Konto hängt: namentlich Berechtigte und Einzahlende.
+    /// </summary>
+    /// <remarks>
+    /// Eine Zeile je Person, und sie kann zweierlei tragen: eine Zugriffsstufe (wirksam,
+    /// wenn <see cref="Sharing"/> auf <c>Named</c> steht) und ein Einzahlungssoll (wirksam
+    /// am Gemeinschaftskonto). <b>Wer einzahlt, sieht das Konto</b> — sonst zahlte jemand
+    /// auf etwas ein, das er nicht sehen darf.
+    /// </remarks>
     public List<AccountShare> Shares { get; set; } = [];
     public decimal? InterestRatePercent { get; set; }
     public decimal? InterestYearToDate { get; set; }

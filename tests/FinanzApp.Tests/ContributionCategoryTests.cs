@@ -52,7 +52,7 @@ public sealed class ContributionCategoryTests : IDisposable
             Kind = AccountKind.Checking,
             BalanceAsOf = new DateOnly(2026, 5, 20),
             OwnerUserId = anna,
-            Sharing = AccountSharing.Shared,
+            Sharing = SharingMode.Named, IsJointAccount = true,
             Shares =
             {
                 new AccountShare { UserId = anna, MonthlyTarget = 1340m, DueDay = 3 },

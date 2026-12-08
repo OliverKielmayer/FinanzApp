@@ -268,7 +268,7 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
             return 1;
         }
 
-        return kind == TransactionKind.Deposit && konto.Sharing == AccountSharing.Shared ? 1 : -1;
+        return kind == TransactionKind.Deposit && konto.IsJointAccount ? 1 : -1;
     }
 
     /// <summary>
@@ -297,7 +297,7 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
         var konto = await db.Accounts.AsNoTracking()
             .FirstOrDefaultAsync(a => a.Id == entity.AccountId, ct);
 
-        if (konto?.Sharing != AccountSharing.Shared)
+        if (konto?.IsJointAccount != true)
         {
             throw new RuleViolationException(
                 "Eine Einlage gibt es nur auf einem Gemeinschaftskonto. "

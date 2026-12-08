@@ -253,7 +253,7 @@ public static class SeedData
 
         if (accounts.TryGetValue("Musterbank Giro", out var privat))
         {
-            privat.Sharing = AccountSharing.Private;
+            privat.Sharing = SharingMode.Private;
         }
 
         // Die vierte Stufe am Tagesgeld — und ausdrücklich nicht am Hauptkonto: ein
@@ -265,7 +265,8 @@ public static class SeedData
         // Summe: 1.100 gegen 900, und Sabine zahlt im laufenden Monat 200 € zu wenig.
         if (sabine is not null && accounts.TryGetValue("Tagesgeld Raiffeisen", out var tagesgeld))
         {
-            tagesgeld.Sharing = AccountSharing.Shared;
+            tagesgeld.Sharing = SharingMode.Named;
+            tagesgeld.IsJointAccount = true;
 
             db.AccountShares.Add(new AccountShare
             {

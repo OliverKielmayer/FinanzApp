@@ -48,7 +48,7 @@ public sealed class JointReportTests : IDisposable
             Kind = AccountKind.Checking,
             BalanceAsOf = new DateOnly(2026, 5, 31),
             OwnerUserId = anna,
-            Sharing = AccountSharing.Shared,
+            Sharing = SharingMode.Named, IsJointAccount = true,
             Shares =
             {
                 new AccountShare { UserId = anna, MonthlyTarget = 1340m, DueDay = 3 },
@@ -358,7 +358,7 @@ public sealed class JointReportTests : IDisposable
     {
         using (var context = database.Context(haushalt, anna))
         {
-            context.Accounts.Single(a => a.Id == konto).Sharing = AccountSharing.Household;
+            context.Accounts.Single(a => a.Id == konto).IsJointAccount = false;
             context.SaveChanges();
         }
 

@@ -44,7 +44,7 @@ public sealed class JointAccountTests : IDisposable
         {
             Name = "Haushalt Giro", ShortName = "Haushalt", BankName = "Sparkasse",
             Kind = AccountKind.Checking, BalanceAsOf = new DateOnly(2026, 9, 15),
-            OwnerUserId = oliver, Sharing = AccountSharing.Shared,
+            OwnerUserId = oliver, Sharing = SharingMode.Named, IsJointAccount = true,
             Shares =
             {
                 new AccountShare { UserId = oliver, MonthlyTarget = 1500m, DueDay = 1 },
@@ -410,13 +410,34 @@ public sealed class JointAccountTests : IDisposable
         context.SaveChanges();
     }
 
-    /// <summary>Ein Konto ohne die vierte Stufe erscheint nicht.</summary>
+    /// <summary>
+    /// Nur wer das Merkmal trägt, erscheint — und der Zugriff nimmt es nicht mit.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Beide Hälften, und die erste ist die neue.</b> Bis zum 08.12.2026 war
+    /// „Gemeinschaftskonto“ der vierte Wert der Zugriffsaufzählung. Die Freigabe auf
+    /// „Haushalt“ zu stellen nahm dem Konto damit seine Eigenschaft — und das ist nicht
+    /// Theorie: Am 14.11.2026 ist im Bestand genau so die Einrichtung eines
+    /// Gemeinschaftskontos samt beider Einzahlungssollbeträge verschwunden.</para>
+    /// <para>Seit Entwurf 7.3 entschieden ist, sind es zwei Aussagen. Die erste Hälfte hält
+    /// fest, dass der Zugriff die zweite nicht mehr anrührt.</para>
+    /// </remarks>
     [Fact]
     public async Task Nur_Gemeinschaftskonten_erscheinen()
     {
+        // Was früher genügte und heute nichts mehr tut.
         using (var context = database.Context(haushalt, oliver))
         {
-            context.Accounts.Single(a => a.Id == konto).Sharing = AccountSharing.Household;
+            context.Accounts.Single(a => a.Id == konto).Sharing = SharingMode.Household;
+            context.SaveChanges();
+        }
+
+        Assert.Single(await Dienst(oliver).JointAccountsAsync(clock.Today));
+
+        // Das Merkmal selbst.
+        using (var context = database.Context(haushalt, oliver))
+        {
+            context.Accounts.Single(a => a.Id == konto).IsJointAccount = false;
             context.SaveChanges();
         }
 

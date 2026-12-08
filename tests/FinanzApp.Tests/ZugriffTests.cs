@@ -224,21 +224,11 @@ public class ZugriffTests
 
     // ── Der Übergang aus den vorhandenen Aufzählungen ──────────────────────────────────────
 
-    /// <summary>
-    /// Ein Gemeinschaftskonto verhält sich im Zugriff wie ein namentliches.
-    /// </summary>
-    /// <remarks>
-    /// <c>Shared</c> ist eine Aussage über das Einzahlungssoll, keine über den Zugriff — genau so
-    /// steht es seit jeher im Abfragefilter. Hier ist es als Satz festgehalten statt als
-    /// Nebenwirkung. Ob die beiden Begriffe auseinandergezogen werden, ist noch offen.
-    /// </remarks>
-    [Theory]
-    [InlineData(AccountSharing.Household, SharingMode.Household)]
-    [InlineData(AccountSharing.Private, SharingMode.Private)]
-    [InlineData(AccountSharing.Named, SharingMode.Named)]
-    [InlineData(AccountSharing.Shared, SharingMode.Named)]
-    public void Ein_Konto_findet_seine_Zugriffsdimension(AccountSharing sharing, SharingMode erwartet)
-        => Assert.Equal(erwartet, Zugriff.Modus(sharing));
+    // Für das Konto stand hier eine Umrechnung: Seine eigene Aufzählung trug einen vierten
+    // Wert, „Gemeinschaftskonto“, und der bildete im Zugriff auf „benannt“ ab. Am 08.12.2026
+    // ist er aus der Zugriffsdimension herausgelöst worden (Entwurf 7.3) — das Konto führt
+    // SharingMode jetzt selbst, und es gibt nichts mehr umzurechnen. Was aus dem vierten Wert
+    // geworden ist, prüft FreigabeTests.Wer_einzahlt_sieht_das_Konto.
 
     /// <summary>
     /// Ein Beleg kennt heute nur zwei Dimensionen.
@@ -263,7 +253,6 @@ public class ZugriffTests
     [Fact]
     public void Ein_unbekannter_Freigabewert_gilt_als_privat()
     {
-        Assert.Equal(SharingMode.Private, Zugriff.Modus((AccountSharing)99));
         Assert.Equal(SharingMode.Private, Zugriff.Modus((DocumentSharing)99));
     }
 

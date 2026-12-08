@@ -46,7 +46,7 @@ public sealed class DepositMarkingTests : IDisposable
         {
             Name = "Haushalt Giro", ShortName = "Haushalt", BankName = "Sparkasse",
             Kind = AccountKind.Checking, BalanceAsOf = new DateOnly(2026, 9, 15),
-            OwnerUserId = oliver, Sharing = AccountSharing.Shared,
+            OwnerUserId = oliver, Sharing = SharingMode.Named, IsJointAccount = true,
             Shares =
             {
                 new AccountShare { UserId = oliver, MonthlyTarget = 1500m, DueDay = 1 },

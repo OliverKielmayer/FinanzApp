@@ -44,13 +44,16 @@ public enum AccessLevel
 /// Für wen eine Sache grundsätzlich offensteht — die Zugriffsdimension.
 /// </summary>
 /// <remarks>
-/// <para><b>Warum das nicht <c>AccountSharing</c> ist.</b> Jene Aufzählung trägt einen vierten
-/// Wert <c>Shared</c>, und der bedeutet <em>Gemeinschaftskonto</em>: eine fachliche Aussage über
-/// das Einzahlungssoll, keine über den Zugriff. Im Filter verhält er sich wie
-/// <see cref="Named"/>. Die beiden Begriffe auseinanderzuziehen ist vorgeschlagen, aber noch
-/// nicht entschieden — siehe Abschnitt 7.3 des Entwurfs. Bis dahin ist dies hier die
-/// Zugriffsdimension, und <c>AccountSharing</c> bleibt unangetastet in Gebrauch; den Übergang
-/// macht <c>Zugriff.Modus</c>.</para>
+/// <para><b>Eine Zugriffsdimension, und nur diese.</b> Das Konto führte bis zum 08.12.2026
+/// eine eigene Aufzählung mit einem vierten Wert <c>Shared</c>, und der bedeutete
+/// <em>Gemeinschaftskonto</em>: eine fachliche Aussage über das Einzahlungssoll, keine über
+/// den Zugriff. Im Filter verhielt er sich wie <see cref="Named"/>, und eine Umrechnung
+/// <c>Zugriff.Modus</c> hielt das fest.</para>
+/// <para><b>Was die Vermischung gekostet hat, steht im Bestand.</b> Weil das Merkmal auf der
+/// Zugriffsaufzählung mitritt, nahm ein Klick auf „Haushalt“ einem Gemeinschaftskonto seine
+/// Eigenschaft — und die Einzahlungssollbeträge gingen mit. Am 14.11.2026 ist genau das
+/// passiert. Seit Abschnitt 7.3 entschieden ist, trägt <c>Account.IsJointAccount</c> die
+/// fachliche Aussage, und diese Aufzählung trägt nur noch den Zugriff.</para>
 /// <para><b>Seit 08.12.2026 liegt sie in sieben Tabellen</b> — Versicherung, Fahrzeug, Darlehen,
 /// Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Darum stehen die Zahlenwerte jetzt
 /// ausgeschrieben da: Wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme

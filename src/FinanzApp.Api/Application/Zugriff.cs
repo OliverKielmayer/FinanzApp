@@ -143,27 +143,6 @@ public static class Zugriff
     };
 
     /// <summary>
-    /// Die Zugriffsdimension eines Kontos.
-    /// </summary>
-    /// <remarks>
-    /// <c>Shared</c> heißt <em>Gemeinschaftskonto</em> und ist eine fachliche Aussage über das
-    /// Einzahlungssoll, keine über den Zugriff; im Zugriff verhält es sich wie
-    /// <see cref="SharingMode.Named"/> — genau so steht es seit jeher im Abfragefilter. Ob die
-    /// beiden Begriffe auseinandergezogen werden, ist Abschnitt 7.3 des Entwurfs und noch offen.
-    /// </remarks>
-    public static SharingMode Modus(AccountSharing sharing) => sharing switch
-    {
-        AccountSharing.Household => SharingMode.Household,
-        AccountSharing.Private => SharingMode.Private,
-        AccountSharing.Named => SharingMode.Named,
-        AccountSharing.Shared => SharingMode.Named,
-
-        // Ein Wert, den es noch nicht gab, gilt als privat. Ein neuer Freigabewert, der
-        // versehentlich alles öffnete, wäre der teurere Fehler.
-        _ => SharingMode.Private,
-    };
-
-    /// <summary>
     /// Die Zugriffsdimension eines Belegs.
     /// </summary>
     /// <remarks>

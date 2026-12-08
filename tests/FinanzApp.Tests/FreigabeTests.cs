@@ -266,6 +266,60 @@ public sealed class FreigabeTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Wer auf ein Konto einzahlt, sieht es — auch wenn es auf „nur ich“ steht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Verhaltensänderung aus 7.3.</b> Das Konto war bis zum 08.12.2026 die
+    /// einzige der neun Sachen, die ihre Freigabeliste an eine Bedingung knüpfte: Sie zählte
+    /// nur bei „benannt“ und beim vierten Wert „Gemeinschaft“. Mit dem vierten Wert ist auch
+    /// die Bedingung gefallen, und eine Zeile in der Liste heißt jetzt dasselbe wie überall
+    /// sonst — Regel 2 der Kaskade, die vor „privat“ steht.</para>
+    /// <para>Für das Einzahlungssoll ist das keine Feinheit, sondern die Bedingung dafür, dass
+    /// es überhaupt Sinn ergibt: Wer monatlich 700 € auf ein Konto überweist, muss das Konto
+    /// sehen. Stünde es auf „nur ich“ und wäre damit unsichtbar, zahlte sie ins Dunkle.</para>
+    /// <para>Beide Hälften stehen hier, denn die zweite trägt die erste: Ohne Zeile bleibt das
+    /// private Konto unsichtbar. Sonst spräche die Prüfung auch dann, wenn der Filter alles
+    /// durchließe.</para>
+    /// </remarks>
+    [Fact]
+    public void Wer_einzahlt_sieht_das_Konto()
+    {
+        int konto;
+        using (var c = Ungeprueft())
+        {
+            var k = new Account
+            {
+                Name = "Prüfgemeinschaftskonto", ShortName = "Prüf", BankName = "Prüfbank",
+                OwnerUserId = eigner, Sharing = SharingMode.Private, IsJointAccount = true,
+            };
+            c.Accounts.Add(k);
+            c.SaveChanges();
+            konto = k.Id;
+        }
+
+        // Ohne Zeile: unsichtbar, obwohl es ein Gemeinschaftskonto ist.
+        using (var fremd = Als(mitglied, HouseholdRole.Member))
+        {
+            Assert.Empty(fremd.Accounts.Where(a => a.Id == konto));
+        }
+
+        using (var c = Ungeprueft())
+        {
+            c.AccountShares.Add(new AccountShare
+            {
+                AccountId = konto, UserId = mitglied, MonthlyTarget = 700m, DueDay = 1,
+            });
+            c.SaveChanges();
+        }
+
+        using (var fremd = Als(mitglied, HouseholdRole.Member))
+        {
+            var sichtbar = fremd.Accounts.Single(a => a.Id == konto);
+            Assert.Equal("Prüfgemeinschaftskonto", sichtbar.Name);
+        }
+    }
+
     // ── Ändern ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -368,8 +422,11 @@ public sealed class FreigabeTests : IDisposable
     /// Liste und die Einordnung. Wer eine davon vergisst, bekommt eine Einstellung, die
     /// aussieht, als täte sie etwas. Diese Prüfung fragt das Modell und nicht eine Liste von
     /// Hand — eine neue Ressource fällt damit auf, sobald ihre Spalte steht.</para>
-    /// <para>Gefragt wird über die Spalte <c>Sharing</c> vom Typ <see cref="SharingMode"/>:
-    /// Konto und Beleg tragen eigene Aufzählungen und sind seit Stufe 1 eingehängt.</para>
+    /// <para>Gefragt wird über die Spalte <c>Sharing</c> vom Typ <see cref="SharingMode"/>.
+    /// <b>Seit dem 08.12.2026 sind es acht statt sieben:</b> Das Konto führte eine eigene
+    /// Aufzählung mit einem vierten Wert und fiel damit durch diese Abfrage; seit Entwurf 7.3
+    /// trägt es dieselbe Zugriffsdimension wie alle anderen und wird mitgeprüft. Nur der
+    /// Beleg hat noch seine eigene und hängt seit Stufe 1 von Hand mit drin.</para>
     /// </remarks>
     [Fact]
     public void Jede_einschraenkbare_Sache_hat_Liste_und_Waechter()
@@ -383,7 +440,7 @@ public sealed class FreigabeTests : IDisposable
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(7, einschraenkbar.Count);
+        Assert.Equal(8, einschraenkbar.Count);
 
         var einordnung = c.Einordnung();
 

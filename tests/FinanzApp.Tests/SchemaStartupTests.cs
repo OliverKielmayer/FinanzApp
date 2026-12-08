@@ -1,6 +1,9 @@
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanzApp.Tests;
@@ -64,6 +67,64 @@ public sealed class SchemaStartupTests : IDisposable
         Assert.Contains("Migrationshistorie", error.Message, StringComparison.Ordinal);
         Assert.Contains(Path.GetFileName(file), error.Message, StringComparison.Ordinal);
         Assert.Contains("löschen", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ein Gemeinschaftskonto übersteht die Wanderung.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die erste Prüfung, die eine Wanderung gegen vorhandene Daten laufen lässt.</b>
+    /// Bis zum 08.12.2026 liefen alle drei hier gegen eine <em>leere</em> Datenbank — ein
+    /// Datenschritt, der Zeilen umschreibt, war damit ungedeckt. Aufgefallen beim Eichen von
+    /// Entwurf 7.3, dessen Wanderung genau so einen Schritt trägt.</para>
+    /// <para><c>Accounts.Sharing</c> trug einen vierten Wert <c>3</c> für
+    /// „Gemeinschaftskonto“. Er wird zu <c>IsJointAccount</c>, und der Zugriffswert fällt auf
+    /// <c>Named</c> (2) — so, wie der Abfragefilter ihn seit jeher behandelte. Unterbliebe der
+    /// Schritt, stünde im Bestand ein Konto mit einem Wert, den die Aufzählung nicht mehr
+    /// kennt, und sein Einzahlungssoll wäre unerreichbar.</para>
+    /// <para>Beide Hälften stehen hier: Ein Konto, das schon auf <c>Named</c> stand, darf das
+    /// Merkmal <em>nicht</em> bekommen. Sonst wäre ein Schritt, der schlicht alle Konten
+    /// anfasst, ebenso grün.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Gemeinschaftskonto_uebersteht_die_Wanderung()
+    {
+        await using (var alt = Create())
+        {
+            // Bis zu der Wanderung, die unmittelbar vor dem Umbau liegt.
+            await alt.GetService<IMigrator>().MigrateAsync("20261207232740_Freigaben");
+
+            await alt.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO Households (Id, Name, CreatedAt)
+                VALUES (1, 'Prüfhaushalt', '2026-01-01 00:00:00');
+
+                INSERT INTO Accounts
+                    (HouseholdId, Name, ShortName, BankName, Kind, OpeningBalance,
+                     BalanceAsOf, Sharing)
+                VALUES
+                    (1, 'Gemeinschaft', 'Gem', 'Prüfbank', 0, 0, '2026-01-01', 3),
+                    (1, 'Benannt',      'Ben', 'Prüfbank', 0, 0, '2026-01-01', 2);
+                """);
+        }
+
+        await using var db = Create();
+        await SchemaStartup.MigrateAsync(db, NullLogger.Instance);
+
+        var konten = await db.Accounts.IgnoreQueryFilters()
+            .OrderBy(a => a.Name)
+            .ToListAsync();
+
+        var benannt = konten[0];
+        var gemeinschaft = konten[1];
+
+        Assert.Equal("Benannt", benannt.Name);
+        Assert.False(benannt.IsJointAccount);
+        Assert.Equal(SharingMode.Named, benannt.Sharing);
+
+        Assert.Equal("Gemeinschaft", gemeinschaft.Name);
+        Assert.True(gemeinschaft.IsJointAccount);
+        Assert.Equal(SharingMode.Named, gemeinschaft.Sharing);
     }
 
     private FinanzAppDbContext Create()

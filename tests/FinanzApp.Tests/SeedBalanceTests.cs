@@ -63,7 +63,7 @@ public sealed class SeedBalanceTests : IDisposable
         var konto = await context.Accounts.IgnoreQueryFilters()
             .SingleAsync(a => a.Name == "Musterbank Giro");
 
-        Assert.Equal(AccountSharing.Private, konto.Sharing);
+        Assert.Equal(SharingMode.Private, konto.Sharing);
         Assert.Equal(1284.55m, await BalanceAsync(konto.Name));
     }
 

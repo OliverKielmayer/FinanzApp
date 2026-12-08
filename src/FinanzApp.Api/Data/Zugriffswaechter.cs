@@ -164,12 +164,13 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     {
         var ich = db.CurrentUserId;
 
-        // Konto und Beleg tragen ihre eigene Aufzaehlung fuer die Freigabestufe; Zugriff.Modus
-        // bildet sie auf SharingMode ab. Die sieben neuen fuehren SharingMode selbst.
+        // Der Beleg traegt seine eigene Aufzaehlung fuer die Freigabestufe; Zugriff.Modus
+        // bildet sie auf SharingMode ab. Alle anderen fuehren SharingMode selbst — das Konto
+        // seit dem 08.12.2026, als sein vierter Wert fiel (Entwurf 7.3).
         if (ressource == typeof(Account))
         {
             return Werten(db.Accounts.IgnoreQueryFilters().Where(a => ids.Contains(a.Id))
-                .Select(a => new Zeile(a.Id, a.HouseholdId, a.OwnerUserId, Zugriff.Modus(a.Sharing),
+                .Select(a => new Zeile(a.Id, a.HouseholdId, a.OwnerUserId, a.Sharing,
                     a.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
                 ressource);

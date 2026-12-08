@@ -332,7 +332,7 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
         {
             Name = "Privatkonto", ShortName = "Priv", BankName = "Prüfbank",
             Kind = AccountKind.Checking, BalanceAsOf = new DateOnly(2026, 1, 1),
-            OwnerUserId = eigner, Sharing = AccountSharing.Private,
+            OwnerUserId = eigner, Sharing = SharingMode.Private,
         };
         c.Accounts.Add(konto);
         c.SaveChanges();

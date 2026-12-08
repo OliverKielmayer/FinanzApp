@@ -43,7 +43,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
         {
             Name = "Nebenkonto", ShortName = "Neben", BankName = "Prüfbank",
             Kind = AccountKind.Checking, BalanceAsOf = new DateOnly(2026, 12, 1),
-            OwnerUserId = eigner, Sharing = AccountSharing.Household,
+            OwnerUserId = eigner, Sharing = SharingMode.Household,
         };
 
         c.Accounts.Add(k);
@@ -65,7 +65,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
     public async Task Eine_neue_Freigabe_beginnt_beim_Aendern()
     {
         var geaendert = await Konten(eigner)
-            .SetSharingAsync(konto, AccountSharing.Named, [mitglied], CancellationToken.None);
+            .SetSharingAsync(konto, SharingMode.Named, [mitglied], CancellationToken.None);
 
         var freigabe = Assert.Single(geaendert.SharedWith);
         Assert.Equal(mitglied, freigabe.UserId);
@@ -153,7 +153,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
 
     private Task<AccountDto> Freigeben()
         => Konten(eigner).SetSharingAsync(
-            konto, AccountSharing.Named, [mitglied], CancellationToken.None);
+            konto, SharingMode.Named, [mitglied], CancellationToken.None);
 
     private AccountService Konten(int benutzer, HouseholdRole rolle = HouseholdRole.Owner)
         => new(db.Context(haushalt, benutzer, rolle));

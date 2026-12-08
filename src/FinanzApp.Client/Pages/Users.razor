@@ -182,15 +182,15 @@
                         <AuthorizeView Roles="Owner,Member" Context="share">
                             <div class="chipcloud">
                                 <button type="button"
-                                        class="chip @(konto.Sharing == AccountSharing.Household ? "active" : null)"
+                                        class="chip @(konto.Sharing == SharingMode.Household ? "active" : null)"
                                         disabled="@busy"
-                                        @onclick="() => ShareAsync(konto, AccountSharing.Household, [])">
+                                        @onclick="() => ShareAsync(konto, SharingMode.Household, [])">
                                     Haushalt
                                 </button>
                                 <button type="button"
                                         class="chip @(IsPrivate(konto) ? "active" : null)"
                                         disabled="@busy"
-                                        @onclick="() => ShareAsync(konto, AccountSharing.Private, [])">
+                                        @onclick="() => ShareAsync(konto, SharingMode.Private, [])">
                                     Nur ich
                                 </button>
 
@@ -417,8 +417,8 @@
     {
         mine = [.. accounts.Where(a => a.IsMine)];
         foreign = accounts.Count(a => !a.IsMine);
-        shared = mine.Count(a => a.Sharing != AccountSharing.Private
-                                 && !(a.Sharing == AccountSharing.Named && a.SharedWith.Count == 0));
+        shared = mine.Count(a => a.Sharing != SharingMode.Private
+                                 && !(a.Sharing == SharingMode.Named && a.SharedWith.Count == 0));
     }
 
     /// <summary>
@@ -432,17 +432,17 @@
         => household.Members.Where(m => m.Id != Auth.User?.Id);
 
     private static bool IsPrivate(AccountDto account)
-        => account.Sharing == AccountSharing.Private
-           || (account.Sharing == AccountSharing.Named && account.SharedWith.Count == 0);
+        => account.Sharing == SharingMode.Private
+           || (account.Sharing == SharingMode.Named && account.SharedWith.Count == 0);
 
     private static bool SharedWith(AccountDto account, int userId)
-        => account.Sharing == AccountSharing.Named
+        => account.Sharing == SharingMode.Named
            && account.SharedWith.Any(s => s.UserId == userId);
 
     /// <summary>Wen das Konto erreicht — in Klartext, nicht als Rohwert.</summary>
     private string Reach(AccountDto account)
     {
-        if (account.Sharing == AccountSharing.Household)
+        if (account.Sharing == SharingMode.Household)
         {
             var alle = data?.Members.Count ?? 0;
             return alle == 1 ? "nur du" : $"alle {alle} Benutzer";
@@ -475,13 +475,13 @@
         return member.Role == HouseholdRole.ReadOnly ? text + " · nur lesend" : text;
     }
 
-    private Task ShareAsync(AccountDto account, AccountSharing sharing, IReadOnlyList<int> userIds)
+    private Task ShareAsync(AccountDto account, SharingMode sharing, IReadOnlyList<int> userIds)
         => ApplyAsync(account, sharing, userIds);
 
     /// <summary>Einen Namen zu- oder abschalten. Bleibt keiner übrig, ist das Konto privat.</summary>
     private Task ToggleShareAsync(AccountDto account, int userId)
     {
-        var namen = account.Sharing == AccountSharing.Named
+        var namen = account.Sharing == SharingMode.Named
             ? account.SharedWith.Select(s => s.UserId).ToList()
             : [];
 
@@ -492,11 +492,11 @@
 
         return ApplyAsync(
             account,
-            namen.Count == 0 ? AccountSharing.Private : AccountSharing.Named,
+            namen.Count == 0 ? SharingMode.Private : SharingMode.Named,
             namen);
     }
 
-    private Task ApplyAsync(AccountDto account, AccountSharing sharing, IReadOnlyList<int> userIds)
+    private Task ApplyAsync(AccountDto account, SharingMode sharing, IReadOnlyList<int> userIds)
         => RunAsync(async () =>
         {
             busy = true;

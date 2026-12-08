@@ -173,7 +173,7 @@ public sealed class FinanzAppApi(HttpClient http)
 
     /// <summary>Ändert die Freigabe eines Kontos. Nur der Eigentümer darf das.</summary>
     public Task<AccountDto> SetAccountSharingAsync(
-        int id, AccountSharing sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
+        int id, SharingMode sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
         => SendAsync<AccountSharingRequest, AccountDto>(
             HttpMethod.Put, $"api/accounts/{id}/sharing", new AccountSharingRequest(sharing, userIds), ct);
 

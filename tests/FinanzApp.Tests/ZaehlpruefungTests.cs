@@ -51,10 +51,11 @@ public sealed class ZaehlpruefungTests : IDisposable
         mitglied = b.Id;
         gast = d.Id;
 
-        var privat = Konto("Privat", AccountSharing.Private);
-        var offen = Konto("Haushalt", AccountSharing.Household);
-        var namentlich = Konto("Namentlich", AccountSharing.Named);
-        var gemeinschaft = Konto("Gemeinschaft", AccountSharing.Shared);
+        var privat = Konto("Privat", SharingMode.Private);
+        var offen = Konto("Haushalt", SharingMode.Household);
+        var namentlich = Konto("Namentlich", SharingMode.Named);
+        var gemeinschaft = Konto("Gemeinschaft", SharingMode.Named);
+        gemeinschaft.IsJointAccount = true;
         c.Accounts.AddRange(privat, offen, namentlich, gemeinschaft);
         c.SaveChanges();
 
@@ -87,7 +88,7 @@ public sealed class ZaehlpruefungTests : IDisposable
 
         // Der Nachbarhaushalt bekommt von allem etwas. Nichts davon darf je mitgezählt werden.
         using var n = db.Context(nachbarhaushalt);
-        var fremdesKonto = Konto("Nachbarkonto", AccountSharing.Household);
+        var fremdesKonto = Konto("Nachbarkonto", SharingMode.Household);
         n.Accounts.Add(fremdesKonto);
         n.SaveChanges();
 
@@ -262,7 +263,7 @@ public sealed class ZaehlpruefungTests : IDisposable
         CreatedAt = new DateTime(2026, 1, 1),
     };
 
-    private Account Konto(string name, AccountSharing freigabe) => new()
+    private Account Konto(string name, SharingMode freigabe) => new()
     {
         Name = name,
         ShortName = name,

@@ -62,8 +62,8 @@ public sealed class HouseholdService(FinanzAppDbContext db, CurrentUser current,
                 TotalAccountCount = accounts.Count,
                 VisibleAccountCount = accounts.Count(a =>
                     a.OwnerUserId == m.Id
-                    || a.Sharing == AccountSharing.Household
-                    || (a.Sharing == AccountSharing.Named && a.Shared.Contains(m.Id))),
+                    || a.Sharing == SharingMode.Household
+                    || (a.Sharing == SharingMode.Named && a.Shared.Contains(m.Id))),
             }),
         ];
 

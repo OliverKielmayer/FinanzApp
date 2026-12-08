@@ -3,6 +3,7 @@ using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
+using Microsoft.EntityFrameworkCore;
 
 namespace FinanzApp.Tests;
 
@@ -49,9 +50,9 @@ public sealed class AccountSharingTests : IDisposable
         sabine = b.Id;
         kanzlei = c.Id;
 
-        var haushaltskonto = Konto("Haushalt Giro", oliver, AccountSharing.Household);
-        var privat = Konto("Olivers Depot", oliver, AccountSharing.Private);
-        var geteilt = Konto("Nebenkonto", oliver, AccountSharing.Named);
+        var haushaltskonto = Konto("Haushalt Giro", oliver, SharingMode.Household);
+        var privat = Konto("Olivers Depot", oliver, SharingMode.Private);
+        var geteilt = Konto("Nebenkonto", oliver, SharingMode.Named);
 
         context.Accounts.AddRange(haushaltskonto, privat, geteilt);
         context.SaveChanges();
@@ -77,7 +78,7 @@ public sealed class AccountSharingTests : IDisposable
         Role = rolle, CreatedAt = new DateTime(2026, 1, 1),
     };
 
-    private static Account Konto(string name, int owner, AccountSharing sharing) => new()
+    private static Account Konto(string name, int owner, SharingMode sharing) => new()
     {
         Name = name, ShortName = name, BankName = "Bank", Kind = AccountKind.Checking,
         BalanceAsOf = new DateOnly(2026, 8, 26), OwnerUserId = owner, Sharing = sharing,
@@ -102,6 +103,34 @@ public sealed class AccountSharingTests : IDisposable
     private AccountService Konten(int userId) => new(Als(userId));
 
     private TransactionService Buchungen(int userId) => new(Als(userId), clock);
+
+    /// <summary>
+    /// Das Gemeinschaftsmerkmal kommt bis zum Schirm — und nur, wo es hingehört.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Gemessen, nicht vermutet.</b> Beim Eichen von Entwurf 7.3 am 08.12.2026 wurde
+    /// die Zeile <c>IsJointAccount = a.IsJointAccount</c> aus der Projektion genommen — und
+    /// alle 1801 Prüfungen blieben grün. Das Merkmal stand im Modell, in der Wanderung und im
+    /// Abfragefilter, aber auf dem Weg zur Maske deckte es nichts ab. Die Beschriftung unter
+    /// <em>Konten</em> wäre still von „Gemeinschaftskonto“ auf „Haushalt“ gefallen.</para>
+    /// <para>Beide Hälften, denn die zweite trägt die erste: Eine Projektion, die schlicht
+    /// <c>true</c> einsetzt, wäre sonst ebenso grün.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Das_Gemeinschaftsmerkmal_kommt_beim_Schirm_an()
+    {
+        using (var context = database.Context())
+        {
+            context.Accounts.IgnoreQueryFilters()
+                .Single(a => a.Id == gemeinsam).IsJointAccount = true;
+            context.SaveChanges();
+        }
+
+        var konten = await Konten(oliver).GetAccountsAsync();
+
+        Assert.True(konten.Single(k => k.Id == gemeinsam).IsJointAccount);
+        Assert.False(konten.Single(k => k.Id == privatOliver).IsJointAccount);
+    }
 
     [Fact]
     public async Task Der_Eigentuemer_sieht_alle_seine_Konten()
@@ -186,7 +215,7 @@ public sealed class AccountSharingTests : IDisposable
         using (var context = Als(oliver))
         {
             context.AccountShares.Add(new AccountShare { AccountId = privatOliver, UserId = sabine });
-            context.Accounts.Single(a => a.Id == privatOliver).Sharing = AccountSharing.Named;
+            context.Accounts.Single(a => a.Id == privatOliver).Sharing = SharingMode.Named;
             context.SaveChanges();
         }
 

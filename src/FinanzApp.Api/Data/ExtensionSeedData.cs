@@ -377,7 +377,7 @@ public static class ExtensionSeedData
     {
         var konto = await db.Accounts.IgnoreQueryFilters()
             .FirstOrDefaultAsync(a => a.HouseholdId == db.CurrentHouseholdId
-                                      && a.Sharing == AccountSharing.Shared, ct);
+                                      && a.IsJointAccount, ct);
 
         var beteiligte = await db.AccountShares.IgnoreQueryFilters()
             .Where(a => konto != null && a.AccountId == konto.Id)

@@ -58,7 +58,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Wer_nur_mitlesen_darf_schreibt_nicht()
     {
-        var konto = Konto(AccountSharing.Named, FreigabeFuer(mitglied, AccessLevel.Read));
+        var konto = Konto(SharingMode.Named, FreigabeFuer(mitglied, AccessLevel.Read));
 
         using var c = Als(mitglied, HouseholdRole.Member);
 
@@ -79,7 +79,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Wer_schreiben_darf_schreibt()
     {
-        var konto = Konto(AccountSharing.Named, FreigabeFuer(mitglied, AccessLevel.Write));
+        var konto = Konto(SharingMode.Named, FreigabeFuer(mitglied, AccessLevel.Write));
 
         using var c = Als(mitglied, HouseholdRole.Member);
         c.Transactions.Add(Buchung(konto));
@@ -99,7 +99,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void An_ein_fremdes_privates_Konto_kommt_niemand()
     {
-        var konto = Konto(AccountSharing.Private);
+        var konto = Konto(SharingMode.Private);
 
         using var c = Als(mitglied, HouseholdRole.Member);
         c.Transactions.Add(Buchung(konto));
@@ -117,7 +117,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Der_Eigentuemer_darf_trotz_Leserolle()
     {
-        var konto = Konto(AccountSharing.Private, eigentuemer: gast);
+        var konto = Konto(SharingMode.Private, eigentuemer: gast);
 
         using var c = Als(gast, HouseholdRole.ReadOnly);
         c.Transactions.Add(Buchung(konto));
@@ -136,7 +136,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Eine_Freigabe_auf_nichts_entzieht_auch_dem_Eigentuemer()
     {
-        var konto = Konto(AccountSharing.Named, FreigabeFuer(eigner, AccessLevel.None));
+        var konto = Konto(SharingMode.Named, FreigabeFuer(eigner, AccessLevel.None));
 
         using var c = Als(eigner, HouseholdRole.Owner);
         c.Transactions.Add(Buchung(konto));
@@ -156,7 +156,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Ein_Modulrecht_beschneidet_den_Inhaber()
     {
-        var konto = Konto(AccountSharing.Household, eigentuemer: mitglied);
+        var konto = Konto(SharingMode.Household, eigentuemer: mitglied);
         Modulrecht(eigner, AppModule.Finanzen, AccessLevel.Read);
 
         using var c = Als(eigner, HouseholdRole.Owner);
@@ -175,7 +175,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Ein_Modulrecht_hebt_einen_Mitleser()
     {
-        var konto = Konto(AccountSharing.Household, eigentuemer: mitglied);
+        var konto = Konto(SharingMode.Household, eigentuemer: mitglied);
         Modulrecht(gast, AppModule.Finanzen, AccessLevel.Write);
 
         using var c = Als(gast, HouseholdRole.ReadOnly);
@@ -197,7 +197,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Eine_Freigabe_zu_vergeben_verlangt_Verwalten()
     {
-        var konto = Konto(AccountSharing.Household, eigentuemer: eigner);
+        var konto = Konto(SharingMode.Household, eigentuemer: eigner);
 
         // Gegenprobe: Schreiben darf das Mitglied an diesem Konto sehr wohl.
         using (var schreiben = Als(mitglied, HouseholdRole.Member))
@@ -223,10 +223,10 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Die_Freigabestufe_umzustellen_verlangt_Verwalten()
     {
-        var konto = Konto(AccountSharing.Household, eigentuemer: eigner);
+        var konto = Konto(SharingMode.Household, eigentuemer: eigner);
 
         using var c = Als(mitglied, HouseholdRole.Member);
-        c.Accounts.Single(k => k.Id == konto).Sharing = AccountSharing.Private;
+        c.Accounts.Single(k => k.Id == konto).Sharing = SharingMode.Private;
 
         Assert.Throws<RuleViolationException>(() => c.SaveChanges());
     }
@@ -241,11 +241,11 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Der_Eigentuemer_darf_Freigaben_aendern()
     {
-        var konto = Konto(AccountSharing.Household, eigentuemer: eigner);
+        var konto = Konto(SharingMode.Household, eigentuemer: eigner);
 
         using var c = Als(eigner, HouseholdRole.Owner);
         c.AccountShares.Add(new AccountShare { AccountId = konto, UserId = gast });
-        c.Accounts.Single(k => k.Id == konto).Sharing = AccountSharing.Named;
+        c.Accounts.Single(k => k.Id == konto).Sharing = SharingMode.Named;
         c.SaveChanges();
 
         Assert.Single(c.AccountShares);
@@ -287,7 +287,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Ohne_angemeldeten_Benutzer_wird_nicht_geprueft()
     {
-        var konto = Konto(AccountSharing.Private);
+        var konto = Konto(SharingMode.Private);
 
         using var c = Ungeprueft();
         c.Transactions.Add(Buchung(konto));
@@ -308,7 +308,7 @@ public sealed class WaechterTests : IDisposable
     public void Ein_neues_Konto_anzulegen_regiert_niemand()
     {
         using var c = Als(mitglied, HouseholdRole.Member);
-        c.Accounts.Add(Neukonto(AccountSharing.Private, eigner));
+        c.Accounts.Add(Neukonto(SharingMode.Private, eigner));
         c.SaveChanges();
 
         Assert.Single(c.Accounts.IgnoreQueryFilters());
@@ -325,7 +325,7 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Eine_Freigabe_zu_loeschen_verlangt_Verwalten()
     {
-        var konto = Konto(AccountSharing.Household, FreigabeFuer(gast, AccessLevel.Read),
+        var konto = Konto(SharingMode.Household, FreigabeFuer(gast, AccessLevel.Read),
             eigentuemer: eigner);
 
         using var c = Als(mitglied, HouseholdRole.Member);
@@ -349,9 +349,9 @@ public sealed class WaechterTests : IDisposable
     [Fact]
     public void Eine_verschobene_Freigabe_fragt_nach_dem_alten_Konto()
     {
-        var fremd = Konto(AccountSharing.Household, FreigabeFuer(gast, AccessLevel.Read),
+        var fremd = Konto(SharingMode.Household, FreigabeFuer(gast, AccessLevel.Read),
             eigentuemer: eigner);
-        var eigenes = Konto(AccountSharing.Private, eigentuemer: mitglied);
+        var eigenes = Konto(SharingMode.Private, eigentuemer: mitglied);
 
         using var c = Als(mitglied, HouseholdRole.Member);
         var freigabe = c.AccountShares.Single(f => f.AccountId == fremd);
@@ -521,7 +521,7 @@ public sealed class WaechterTests : IDisposable
         => db.Context(haushalt, benutzer, rolle);
 
     private int Konto(
-        AccountSharing freigabe, (int Benutzer, AccessLevel Stufe)? freigabeFuer = null,
+        SharingMode freigabe, (int Benutzer, AccessLevel Stufe)? freigabeFuer = null,
         int? eigentuemer = null)
     {
         using var c = Ungeprueft();
@@ -544,7 +544,7 @@ public sealed class WaechterTests : IDisposable
     private static (int, AccessLevel) FreigabeFuer(int benutzer, AccessLevel stufe)
         => (benutzer, stufe);
 
-    private static Account Neukonto(AccountSharing freigabe, int eigentuemer) => new()
+    private static Account Neukonto(SharingMode freigabe, int eigentuemer) => new()
     {
         Name = "Prüfkonto",
         ShortName = "Prüf",

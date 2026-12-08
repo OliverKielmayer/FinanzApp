@@ -259,15 +259,22 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Nur „Nichts“ verbirgt. „Lesen“ und darüber sehen ohnehin; dort entscheidet weiter der
         // Wächter über das Schreiben.
 
-        // Sichtbar ist ein Konto, wenn der angemeldete Benutzer Eigentümer ist, die Freigabe auf
-        // „Haushalt“ steht oder er namentlich benannt ist. Namentlich und Gemeinschaft teilen die
-        // Sichtbarkeitsregel: Wer in der Liste steht, sieht das Konto. Der Unterschied liegt im
-        // Einzahlungssoll, nicht im Zugriff.
+        // Sichtbar ist ein Konto, wenn der angemeldete Benutzer Eigentümer ist, wenn er in der
+        // Liste steht, oder wenn es dem Haushalt offensteht und das Modul nicht verschlossen ist.
+        //
+        // Bis zum 08.12.2026 war das Konto die einzige der neun Sachen, die ihre Freigabeliste
+        // an eine Bedingung knüpfte: Sie zählte nur bei „benannt“ und „Gemeinschaft“. Mit 7.3
+        // ist der vierte Wert fort, und die Bedingung mit ihm — eine Zeile in der Liste heißt
+        // jetzt dasselbe wie überall sonst. Das ist Regel 2 der Kaskade, und sie steht dort vor
+        // „privat“: Wer namentlich benannt ist, ist benannt.
+        //
+        // **Wer einzahlt, sieht das Konto.** Eine Zeile kann zweierlei tragen — eine
+        // Zugriffsstufe und ein Einzahlungssoll. Beide machen das Konto sichtbar, und das muss
+        // so sein: Sonst zahlte jemand monatlich auf ein Konto ein, das er nicht sehen darf.
         s.Ressource<Account>(a =>
             a.OwnerUserId == CurrentUserId
-            || ((a.Sharing == AccountSharing.Named || a.Sharing == AccountSharing.Shared)
-                && a.Shares.Any(x => x.UserId == CurrentUserId))
-            || (a.Sharing == AccountSharing.Household
+            || a.Shares.Any(x => x.UserId == CurrentUserId)
+            || (a.Sharing == SharingMode.Household
                 && !ModulePermissions.Any(m => m.UserId == CurrentUserId
                                                && m.Module == AppModule.Finanzen
                                                && m.Level == AccessLevel.None)));

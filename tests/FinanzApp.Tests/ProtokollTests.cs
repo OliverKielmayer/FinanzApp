@@ -56,7 +56,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Eine_neue_Kontofreigabe_steht_im_Protokoll()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
         int freigabe;
 
         using (var c = Schreiben(eigner))
@@ -87,7 +87,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Eine_entzogene_Freigabe_steht_im_Protokoll()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -119,11 +119,11 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Wird_ein_Konto_auf_privat_gestellt_steht_es_im_Protokoll()
     {
-        var konto = KontoAnlegen(AccountSharing.Household);
+        var konto = KontoAnlegen(SharingMode.Household);
 
         using (var c = Schreiben(eigner))
         {
-            c.Accounts.Single(k => k.Id == konto).Sharing = AccountSharing.Private;
+            c.Accounts.Single(k => k.Id == konto).Sharing = SharingMode.Private;
             c.SaveChanges();
         }
 
@@ -207,7 +207,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Zwei_Aenderungen_in_einem_Speichern_ergeben_zwei_Eintraege()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -230,7 +230,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Ein_neues_Konto_allein_ist_keine_Rechteaenderung()
     {
-        KontoAnlegen(AccountSharing.Household);
+        KontoAnlegen(SharingMode.Household);
 
         Assert.Empty(Protokoll());
     }
@@ -247,7 +247,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Ein_Konto_umzubenennen_ist_keine_Rechteaenderung()
     {
-        var konto = KontoAnlegen(AccountSharing.Household);
+        var konto = KontoAnlegen(SharingMode.Household);
 
         using (var c = Schreiben(eigner))
         {
@@ -268,7 +268,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Eine_Buchung_steht_nicht_im_Protokoll()
     {
-        var konto = KontoAnlegen(AccountSharing.Household);
+        var konto = KontoAnlegen(SharingMode.Household);
 
         using (var c = Schreiben(eigner))
         {
@@ -364,7 +364,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Am_Soll_einer_Freigabe_zu_drehen_ist_keine_Rechteaenderung()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -404,7 +404,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Nur_der_Inhaber_sieht_das_Protokoll()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -430,7 +430,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Ohne_angemeldeten_Benutzer_bleibt_der_Handelnde_leer()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben())
         {
@@ -455,7 +455,7 @@ public sealed class ProtokollTests : IDisposable
     {
         // Haushaltskonto, damit das Mitglied die Freigabe überhaupt vergeben darf — an einem
         // namentlichen Könnte es das seit Stufe 4 nicht, es steht ja selbst nicht darauf.
-        var konto = KontoAnlegen(AccountSharing.Household);
+        var konto = KontoAnlegen(SharingMode.Household);
 
         // Das Mitglied vergibt die Freigabe — es ist der Handelnde, um den es hier geht.
         using (var c = Schreiben(mitglied))
@@ -494,7 +494,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Wird_die_Aenderung_zurueckgenommen_verschwindet_auch_ihr_Eintrag()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -531,7 +531,7 @@ public sealed class ProtokollTests : IDisposable
     [Fact]
     public void Laesst_sich_der_Eintrag_nicht_schreiben_unterbleibt_die_Aenderung()
     {
-        var konto = KontoAnlegen(AccountSharing.Named);
+        var konto = KontoAnlegen(SharingMode.Named);
 
         using (var c = Schreiben(eigner))
         {
@@ -596,7 +596,7 @@ public sealed class ProtokollTests : IDisposable
     private static List<Type> Protokoll_GanzeZeile()
         => [.. Api.Data.Protokoll.GanzeZeile.OrderBy(t => t.Name, StringComparer.Ordinal)];
 
-    private int KontoAnlegen(AccountSharing freigabe)
+    private int KontoAnlegen(SharingMode freigabe)
     {
         using var c = Schreiben();
         var konto = new Account

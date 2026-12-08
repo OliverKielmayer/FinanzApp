@@ -144,18 +144,17 @@ Household · Private · Named
 | `Private` | nur der Eigentümer, Stufe `Manage` |
 | `Named` | nur wer in der Freigabetabelle steht |
 
-**Offener Umsetzungspunkt:** `AccountSharing` trägt heute einen vierten Wert `Shared`. Der
-bedeutet *Gemeinschaftskonto* — und das ist eine **fachliche** Aussage über das Einzahlungssoll,
-keine Zugriffsaussage; im Filter verhält er sich wie `Named`. Vorschlag: die Zugriffsdimension
-nach `SharingMode` überführen und das Gemeinschaftliche als eigenes Merkmal am Konto führen.
-**Das ändert eine Aufzählung, die in Gebrauch ist — bitte bei der Freigabe ausdrücklich mit
-entscheiden.**
+**Erledigt am 08.12.2026.** `AccountSharing` trug einen vierten Wert `Shared`. Der bedeutete
+*Gemeinschaftskonto* — eine **fachliche** Aussage über das Einzahlungssoll, keine
+Zugriffsaussage; im Filter verhielt er sich wie `Named`. Er ist jetzt
+`Account.IsJointAccount`, und `AccountSharing` ist fort: Das Konto führt dieselbe
+Zugriffsdimension wie alle anderen.
 
-> **Gebaut am 07.12.2026, ohne die Entscheidung vorwegzunehmen.** `SharingMode` gibt es jetzt,
-> `AccountSharing` ist unangetastet geblieben. Den Übergang macht `Zugriff.Modus`, und der bildet
-> `Shared` auf `Named` ab — genau so, wie der Abfragefilter es seit jeher tut. Damit steht als
-> Satz da, was bisher nur eine Nebenwirkung war. **7.3 bleibt offen**, und die Entscheidung
-> kostet jetzt eine Zeile statt eines Umbaus.
+> **Gebaut am 07.12.2026, ohne die Entscheidung vorwegzunehmen.** `SharingMode` gab es damit
+> schon, `AccountSharing` blieb unangetastet; den Übergang machte `Zugriff.Modus`, und der
+> bildete `Shared` auf `Named` ab — genau so, wie der Abfragefilter es seit jeher tat. Damit
+> stand als Satz da, was bisher nur eine Nebenwirkung war, und die Entscheidung kostete
+> danach eine Zeile statt eines Umbaus.
 
 ### 3.4 Freigabetabellen, je Ressourcenart eine
 
@@ -431,9 +430,65 @@ am Arbeitsverhältnis, die andere am Fahrzeug.
 Damit hängen drei Tabellen über einen freiwilligen Verweis am Arbeitsverhältnis. Ohne Verweis
 bleiben sie sichtbar — sonst wäre es kein Schutz, sondern ein Verschwinden.
 
-### 7.3 Wird `AccountSharing.Shared` aufgeteilt?
+### 7.3 Wird `AccountSharing.Shared` aufgeteilt? — **am 08.12.2026 entschieden: ja**
 
-Siehe 3.3. Betrifft eine Aufzählung in Gebrauch.
+Siehe 3.3. Betraf eine Aufzählung in Gebrauch — neun Fundstellen im Quelltext, acht Prüfdateien.
+
+**Entschieden hat es ein Befund und keine Abwägung.** Beim Nachzählen für diese Frage fiel auf,
+dass im Bestand *kein einziges* Konto auf `Shared` steht und `AccountShares` leer ist. Das
+passte nicht zu dem, was über das Gemeinschaftskonto festgehalten war. Der Vergleich der
+Sicherungen zeigte warum:
+
+| Stand | Konten | Beteiligungen |
+|---|---|---|
+| 12.11.2026 21:07 | Haushalt 3, privat 1, **Gemeinschaft 1** | **2 Zeilen, beide mit Soll** |
+| 13.11.2026 21:48 | Haushalt 3, privat 1, **Gemeinschaft 1** | **2 Zeilen, beide mit Soll** |
+| 14.11.2026 14:44 | Haushalt 4, privat 1 | 0 |
+| … bis 08.12.2026 | Haushalt 4, privat 1 | 0 |
+
+Am **14.11.2026** hat das Gemeinschaftskonto seine Eigenschaft verloren, und beide
+Einzahlungssollbeträge gingen mit. Der Weg dorthin steht im Quelltext: `SetSharingAsync` setzt
+den neuen Wert und löscht **ausnahmslos alle** Beteiligungszeilen; wieder angelegt werden sie
+nur für `Named`. Auf `/benutzer` genügt dafür ein Klick auf „Haushalt“.
+
+**Genau das ist der Preis der Vermischung**: Weil das fachliche Merkmal auf der
+Zugriffsaufzählung mitritt, hat ein Klick auf einen *Zugriffs*schalter *Fach*daten gelöscht.
+
+Zurück führte kein Weg — „Gemeinschaftskonto“ bietet kein Bildschirm an, den Wert setzen nur
+die Beispieldaten. **Einen Schreibweg für `MonthlyTarget` gibt es überhaupt nicht**; die beiden
+Beträge müssen seinerzeit von Hand in die Datenbank eingetragen worden sein.
+
+Umgesetzt in drei Schritten, jeder für sich lauffähig: das Modell samt Wanderung, das stille
+Löschen abstellen, und der fehlende Bildschirmweg.
+
+**Was die Eichung ergab.** Fünf Proben, jede für sich eingesetzt und wieder herausgenommen,
+gegen eine Grundlinie von 1.802 grünen Prüfungen:
+
+| Probe | Was sie kaputt macht | Ergebnis |
+|---|---|---|
+| Wanderung ohne Datenschritt | Die Spalte kommt, aber niemand trägt etwas ein | rot — `SchemaStartupTests` |
+| Wanderung verdreht | Erst den Wert umschreiben, dann das Merkmal suchen | rot — dieselbe |
+| Lesefilter mit Bedingung | Die Freigabeliste zählt wieder nur bei `Named` | rot — `FreigabeTests` |
+| Dienst über den Zugriffswert | Der Bericht sucht `Sharing == Named` statt das Merkmal | rot — `JointAccountTests`, `PropertyReportTests` |
+| Merkmal nicht in der Projektion | `IsJointAccount` fehlt im `AccountDto` | **grün** — bis die fehlende Prüfung dazukam |
+
+**Die fünfte Probe ist der Ertrag.** Das Merkmal stand im Modell, in der Wanderung und im
+Abfragefilter — aber der Weg zum Schirm war ungedeckt. Die Zeile aus der Projektion zu nehmen
+brach keine einzige der 1.801 Prüfungen; die Beschriftung unter *Konten* wäre still von
+„Gemeinschaftskonto“ auf „Haushalt“ gefallen. `AccountSharingTests` prüft sie seither, mit
+beiden Hälften, damit auch eine Projektion auffällt, die schlicht `true` einsetzt.
+
+**Und eine zweite Lücke, die dabei auffiel:** Von den drei Prüfungen, die Wanderungen laufen
+lassen, lief bis dahin **keine gegen vorhandene Daten** — alle drei starteten leer. Ein
+Datenschritt, der Zeilen umschreibt, war damit grundsätzlich ungedeckt. Die erste Probe hätte
+ohne die neue Prüfung geschwiegen.
+
+**Eine Verhaltensänderung kommt mit.** Das Konto war die einzige der nun acht einschränkbaren
+Sachen, die ihre Freigabeliste an eine Bedingung knüpfte — sie zählte nur bei `Named` und
+`Shared`. Mit dem vierten Wert fällt die Bedingung: Eine Zeile in der Liste heißt jetzt
+dasselbe wie überall sonst, und das ist Regel 2 der Kaskade, die vor „privat“ steht. **Wer
+einzahlt, sieht das Konto** — sonst zahlte jemand monatlich auf etwas ein, das er nicht sehen
+darf.
 
 ### 7.4 Sieht ein `ReadOnly` die Freigaben anderer?
 

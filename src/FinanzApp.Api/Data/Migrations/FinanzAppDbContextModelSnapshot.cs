@@ -62,6 +62,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<long?>("InterestYearToDate")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsJointAccount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Kind")
                         .HasColumnType("INTEGER");
 

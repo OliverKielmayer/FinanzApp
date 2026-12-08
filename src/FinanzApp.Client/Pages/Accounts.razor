@@ -1922,16 +1922,21 @@ else if (sheetTransaction is { } sheet)
             return account.OwnerName is { Length: > 0 } owner ? $"geteilt von {owner}" : "geteilt";
         }
 
+        // Das Gemeinschaftskonto zuerst: Es heißt nach dem, was es ausmacht — nicht nach dem
+        // Zugriff, sondern nach dem Einzahlungssoll. Seit 7.3 steht es neben der
+        // Zugriffsdimension und nicht mehr darin.
+        if (account.IsJointAccount)
+        {
+            return "Gemeinschaftskonto";
+        }
+
         return account.Sharing switch
         {
-            AccountSharing.Private => "privat",
-            AccountSharing.Named when account.SharedWith.Count == 0 => "privat",
-            AccountSharing.Named
+            SharingMode.Private => "privat",
+            SharingMode.Named when account.SharedWith.Count == 0 => "privat",
+            SharingMode.Named
                 => "geteilt mit " + string.Join(" + ", account.SharedWith.Select(s => s.Name)),
 
-            // Die vierte Stufe heißt nach dem, was sie ausmacht: nicht der Zugriff, sondern das
-            // Einzahlungssoll.
-            AccountSharing.Shared => "Gemeinschaftskonto",
             _ => "Haushalt",
         };
     }

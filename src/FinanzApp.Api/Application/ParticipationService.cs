@@ -201,7 +201,7 @@ public sealed class ParticipationService(FinanzAppDbContext db, CurrentUser user
         DateOnly today, CancellationToken ct = default)
     {
         var konten = await db.Accounts.AsNoTracking()
-            .Where(a => a.Sharing == AccountSharing.Shared)
+            .Where(a => a.IsJointAccount)
             .Include(a => a.Shares).ThenInclude(s => s.User)
             .OrderBy(a => a.Name)
             .ToListAsync(ct);

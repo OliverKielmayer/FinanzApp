@@ -121,7 +121,7 @@ public sealed class BookingDayTests
         ShortName = "Giro",
         Balance = saldo,
         IsMine = true,
-        Sharing = AccountSharing.Private,
+        Sharing = SharingMode.Private,
         BalanceAsOf = new DateOnly(2026, 10, 20),
     };
 }

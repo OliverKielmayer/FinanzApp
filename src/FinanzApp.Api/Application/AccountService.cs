@@ -41,6 +41,7 @@ public sealed class AccountService(FinanzAppDbContext db)
             IsMine = a.OwnerUserId == db.CurrentUserId,
             HasBankAccess = a.HasBankAccess,
             Sharing = a.Sharing,
+            IsJointAccount = a.IsJointAccount,
             SharedWith = [.. a.Shares
                 .Where(s => s.User != null)
                 .Select(s => new SharedWithDto(s.UserId, s.User!.Name, s.Level))
@@ -59,7 +60,7 @@ public sealed class AccountService(FinanzAppDbContext db)
     /// beim Haushalt. Wer es sich zueignen dürfte, wäre eine eigene Entscheidung.</para>
     /// </remarks>
     public async Task<AccountDto> SetSharingAsync(
-        int id, AccountSharing sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
+        int id, SharingMode sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
     {
         var account = await db.Accounts
                           .Include(a => a.Shares)
@@ -77,7 +78,7 @@ public sealed class AccountService(FinanzAppDbContext db)
         account.Sharing = sharing;
         db.AccountShares.RemoveRange(account.Shares);
 
-        if (sharing == AccountSharing.Named)
+        if (sharing == SharingMode.Named)
         {
             // Sich selbst braucht der Eigentümer nicht zu benennen — er sieht sein Konto ohnehin.
             foreach (var userId in userIds.Distinct().Where(u => u != account.OwnerUserId))
