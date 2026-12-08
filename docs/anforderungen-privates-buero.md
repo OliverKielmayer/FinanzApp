@@ -310,6 +310,14 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 > Vorschau und Auswertung sind an den Diensten selbst geprüft, und drei alte Lecks sind
 > dabei geschlossen worden. **Damit sind alle sechs Stufen gebaut.** Was bleibt, sind zwei
 > Entscheidungen des Haushalts (7.1 bis 7.5) und die Bedienung.
+>
+> **Stand 08.12.2026, spät:** Die **Modulrechte** sind bedienbar — der Knopf „Rechte" auf dem
+> Benutzerscreen klappt eine Tafel auf, je Modul fünf Stufen, und der Inhaber vergibt sie dort.
+> Dabei kamen zwei Dinge heraus, die vorher niemand aufgeschrieben hatte: Ein Modulrecht nimmt
+> heute das **Ändern** und nicht das **Sehen** (7.6), und fünf der zehn Module stehen hinter
+> keiner Ressource — das steht jetzt an der Zeile, damit niemand einen Schalter umlegt, der
+> nichts bewirkt. **Noch ohne Bedienung:** die acht neuen Freigabelisten und die Stufe an einer
+> Einzelfreigabe (`AccountShare.Level` ist stillschweigend *Ändern*).
 
 ### 4.2 Was der Auftrag verlangt
 
@@ -472,7 +480,7 @@ teurer wird:
 
 | Schritt | Inhalt | Warum hier |
 |---|---|---|
-| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten. **Stufen 1–4 fertig 07./08.12.2026**, 5 und 6 offen |
+| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.7 | Wächst mit jedem Modul; blockiert den Assistenten. **Alle sechs Stufen fertig 07./08.12.2026**, Modulrechte seitdem auch bedienbar. Offen: die Bedienung der acht neuen Freigabelisten |
 | ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |

@@ -434,6 +434,33 @@ public sealed class WaechterTests : IDisposable
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
     }
 
+    /// <summary>
+    /// Zu jeder regierenden Ressource weiß der Wächter, in welches Fachmodul sie gehört.
+    /// </summary>
+    /// <remarks>
+    /// <para>Seit dem 08.12.2026 steht die Zuordnung in einer Liste statt neunmal als Wort in
+    /// der Verzweigung — nur so lässt sich sagen, hinter welchen Modulen überhaupt etwas steht,
+    /// und die Rechtetafel braucht das. Der Preis sind zwei Stellen, die auseinanderlaufen
+    /// können: Eine neue Ressource bekommt einen Zweig und keinen Eintrag, und der erste
+    /// Schreibzugriff auf sie fliegt auseinander.</para>
+    /// <para><b>Gefragt wird die Zuordnung selbst und nicht der Wächter bei der Arbeit.</b> Der
+    /// erste Versuch rief <c>Stufen</c> mit leerer Kennungsliste auf — und bewies nichts: Ohne
+    /// Zeile läuft der Lambda nie, der nachschlägt, und ein fehlender Eintrag fällt nicht auf.
+    /// Eine Prüfung, die bei entferntem Eintrag grün bleibt, ist keine.</para>
+    /// </remarks>
+    [Fact]
+    public void Jede_regierende_Ressource_kennt_ihr_Modul()
+    {
+        var ressourcen = Zugriffswaechter.Regierte
+            .Select(art => Zugriffswaechter.Regierung(art)!.Value.Ressource)
+            .Distinct()
+            .ToList();
+
+        Assert.Equal(9, ressourcen.Count);
+
+        Assert.Empty(ressourcen.Where(r => Zugriffswaechter.Modul(r) is null).Select(r => r.Name));
+    }
+
     // ── Handreichungen ─────────────────────────────────────────────────────────────────────
 
     /// <summary>Ein Kontext ohne Rolle — wie Einrichtung und Hintergrunddienste.</summary>

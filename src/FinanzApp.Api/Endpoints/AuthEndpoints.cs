@@ -161,6 +161,30 @@ public static class AuthEndpoints
             var invitation = await service.CreateInvitationAsync(householdId, HouseholdRole.Member, ct);
             return Results.Ok(new InvitationDto { Code = invitation.Code, ExpiresAt = invitation.ExpiresAt });
         }).RequireAuthorization(AuthPolicies.ManageUsers);
+
+        // Die Rechtetafel eines Zugangs. Beide Wege stehen hinter derselben Schranke wie die
+        // Einladung: Wer keine Benutzer verwalten darf, hat auch mit ihren Rechten nichts zu
+        // tun — nicht einmal lesend. Die eigentliche Sperre sitzt im Speichern; hier steht sie
+        // noch einmal davor, damit eine Absage als Absage ankommt und nicht als Fehler.
+        household.MapGet("/members/{id:int}/permissions", async (
+            int id, PermissionService service, CancellationToken ct) =>
+        {
+            var tafel = await service.GetAsync(id, ct);
+            return tafel is null ? Results.NotFound() : Results.Ok(tafel);
+        }).RequireAuthorization(AuthPolicies.ManageUsers);
+
+        household.MapPut("/members/{id:int}/permissions", async (
+            int id, ModuleRightRequest request, PermissionService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetAsync(id, request.Module, request.Level, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.ManageUsers);
     }
 
     /// <summary>Setzt das Anmelde-Cookie. Es trägt nur Id, Rolle, Haushalt und Sitzung —

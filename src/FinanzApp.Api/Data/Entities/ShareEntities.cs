@@ -1,3 +1,5 @@
+using FinanzApp.Shared.Contracts;
+
 namespace FinanzApp.Api.Data.Entities;
 
 /// <summary>

@@ -52,9 +52,10 @@ public readonly record struct Zugriffslage
 /// <para>Die Reihenfolge ist <b>von speziell nach allgemein</b> zu lesen; die erste zutreffende
 /// Regel gewinnt. Sie steht so in <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 4, und
 /// der Projektauftrag verlangt in Abschnitt 5 ausdrücklich, dass sie aufgeschrieben ist.</para>
-/// <para><b>Noch ruft sie niemand.</b> Stufe 3 baut die Kaskade und prüft sie; eingehängt wird
-/// sie in Stufe 4, zusammen mit dem Wächter an den ändernden Diensten. Bis dahin verhält sich
-/// nichts anders.</para>
+/// <para><b>Wer sie ruft.</b> Seit Stufe 4 der Wächter im Speichern, für jede Änderung an
+/// einer Ressource. Beim <em>Lesen</em> ruft sie niemand — dort steht der Abfragefilter, und
+/// der kennt weder Modulrecht noch Stufe. Was daraus folgt, steht in
+/// <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 7.6.</para>
 /// </remarks>
 public static class Zugriff
 {
@@ -119,17 +120,27 @@ public static class Zugriff
         }
 
         // 7 — Sonst die Rolle.
-        return lage.Rolle switch
-        {
-            HouseholdRole.Owner => AccessLevel.Manage,
-            HouseholdRole.Member => AccessLevel.Write,
-            HouseholdRole.ReadOnly => AccessLevel.Read,
-
-            // Eine Rolle, die es noch nicht gab, darf nichts. Zeigt die Anwendung dann zu wenig,
-            // fällt es auf; zeigte sie zu viel, fiele es niemandem auf.
-            _ => AccessLevel.None,
-        };
+        return AusDerRolle(lage.Rolle);
     }
+
+    /// <summary>
+    /// Was eine Rolle für sich allein erlaubt — die letzte Stufe der Kaskade.
+    /// </summary>
+    /// <remarks>
+    /// Eigens herausgezogen, weil die Rechtetafel dasselbe wissen muss: Neben „kein Eintrag"
+    /// soll dort stehen, was dann gilt. Stünde die Zuordnung zweimal da, zeigte die Tafel
+    /// irgendwann etwas anderes an, als der Wächter tut.
+    /// </remarks>
+    public static AccessLevel AusDerRolle(HouseholdRole rolle) => rolle switch
+    {
+        HouseholdRole.Owner => AccessLevel.Manage,
+        HouseholdRole.Member => AccessLevel.Write,
+        HouseholdRole.ReadOnly => AccessLevel.Read,
+
+        // Eine Rolle, die es noch nicht gab, darf nichts. Zeigt die Anwendung dann zu wenig,
+        // fällt es auf; zeigte sie zu viel, fiele es niemandem auf.
+        _ => AccessLevel.None,
+    };
 
     /// <summary>
     /// Die Zugriffsdimension eines Kontos.

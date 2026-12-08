@@ -467,6 +467,38 @@ Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?~~
 > `ReportView` ist die Frage, ob zwei Menschen in einem Haushalt die Auswertungen des anderen
 > sehen sollen; der Kommentar an der Entität sagt nein, der Umbau entscheidet das nicht.
 
+### 7.6 Ein Modulrecht entscheidet über das Ändern, nicht über das Sehen
+
+**Gefunden am 08.12.2026, beim Bau der Rechtetafel.** Abschnitt 4 schreibt eine Kaskade auf, in
+der ein Modulrecht an sechster Stelle steht. Gerufen wird diese Kaskade vom Wächter — und der
+sitzt im Speichern. Beim **Lesen** ruft sie niemand: Dort steht der Abfragefilter, und der fragt
+Haushalt, Eigentum und Einzelfreigabe. Ein Modulrecht `None` auf Gesundheit nimmt heute also das
+Schreiben an Arztrechnungen und nicht das Sehen.
+
+Das ist keine Nachlässigkeit von Stufe 4, sondern eine Folge davon, wie die beiden Wege gebaut
+sind — Abschnitt 5 beschreibt sie als zwei verschiedene Mechanismen, und das sind sie. Es ist
+aber auch nicht das, was Abschnitt 4 verspricht.
+
+**Warum es nicht nebenbei geschlossen wurde.** Ein Abfragefilter kann kein Verzeichnis
+nachschlagen; er braucht einen Wert, der beim Aufbau des Kontexts feststeht. Machbar ist das —
+die Modulrechte des Angemeldeten einmal laden und wie `CurrentUserId` in den Ausdruck geben —,
+aber es ändert, **was Menschen sehen**, und zwar rückwirkend für jeden bereits vergebenen
+Eintrag. Das ist eine Entscheidung des Haushalts und keine des Umbaus.
+
+**Bis dahin steht es dort, wo es gebraucht wird:** über der Rechtetafel auf dem Benutzerscreen,
+in einem Satz. Und `RechtetafelTests.Ein_Modulrecht_nimmt_nicht_das_Sehen` hält es fest — wer
+die Lücke schließt, macht diese Prüfung rot und muss sich erklären.
+
+### 7.7 Versicherungen haben kein eigenes Modul
+
+Der Wächter ordnet jede Ressource einem Fachmodul zu. Versicherung, Darlehen, Depot und
+Anschaffung zählen dabei zu `Finanzen`. Das war eine Annahme beim Bau von Stufe 5 und keine
+Entscheidung — eine eigene Stufe `Versicherungen` wäre genauso vertretbar.
+
+**Erst mit der Rechtetafel wird es sichtbar**, denn dort steht jetzt, welche Module belegt sind:
+fünf von zehn. Wer `Finanzen` auf `Read` stellt, nimmt damit auch das Ändern von Fahrzeugpolicen
+und Depotgeschäften mit. Eine Zeile in `Zugriffswaechter.Module` ändert das.
+
 ---
 
 ## 8. Migration
@@ -668,6 +700,61 @@ eintragen — und dabei sagen, warum sie dazugehört.
 Freigabelisten → 7.4, und `ReportView`), die KI-Antworten aus R-3 — es gibt bisher keinen
 Assistenten, der antwortet — und die Bedienung, mit der sich überhaupt etwas freigeben ließe.
 
+### Die Rechtetafel (die Bedienung)
+
+Nach sechs Stufen stand das Modell und war zur Hälfte unerreichbar. Konten ließen sich freigeben,
+Belege auf „nur ich" stellen — **Modulrechte nicht**. Die Tabelle lag seit Stufe 3 da, der
+Wächter las sie seit Stufe 4, das Protokoll schrieb jede Änderung mit, nur anlegen ließ sich
+kein Eintrag. Der Knopf „Rechte" auf dem Benutzerscreen zeigte dafür einen Hinweis an.
+
+Was dazukam, ist wenig, weil fast alles schon dastand:
+
+| | |
+|---|---|
+| Vertrag | `AccessLevel` und `AppModule` sind aus den Entitäten in `FinanzApp.Shared` gezogen — sie stehen jetzt zwischen Server und Oberfläche, und zwei Aufzählungen desselben Namens wären zwei Wahrheiten |
+| Dienst | `PermissionService` — lesen, setzen, herausnehmen. Keine eigene Schranke: die steht im Speichern |
+| Endpunkte | zwei, beide hinter `ManageUsers` — wer keine Benutzer verwaltet, hat mit ihren Rechten nichts zu tun, auch nicht lesend |
+| Bedienung | die Tafel klappt unter der Mitgliederzeile auf; je Modul fünf Chips — *Rolle*, *Nichts*, *Lesen*, *Ändern*, *Verwalten* |
+
+**Drei Dinge, die die Tafel ausdrücklich sagt, weil sie sonst täuschte:**
+
+*„Rolle" ist nicht „Nichts".* Kein Eintrag heißt „frag weiter oben"; `None` heißt „ausdrücklich
+nichts". Stünde nur ein Schalter da, ließe sich ein einmal vergebenes Recht nie zurücknehmen,
+sondern nur auf Null stellen — und das sperrte das Modul in dem Moment, in dem jemand es
+freigeben will. Herausnehmen **löscht** darum die Zeile.
+
+*Fünf Module sind leer.* Wohnen, Steuern, Aufgaben, Auswertungen und System stehen hinter keiner
+Ressource. Ein Recht darauf bewirkt nichts, und das steht an der Zeile. Hergeleitet aus
+`Zugriffswaechter.Module`, nicht aufgeschrieben: Wer eine Ressource einhängt, braucht nichts
+nachzutragen.
+
+*Eine Stufe entscheidet über das Ändern.* Siehe Abschnitt 7.6 — was jemand **sieht**, hängt
+weiter an der Freigabe der einzelnen Sache.
+
+**Gemessen:** elf neue Prüfungen, einzeln geeicht — elf Fehler eingebaut, jeder für sich, und
+jeder macht genau die erwartete Prüfung rot. Zwei Dinge kamen dabei heraus, die ohne Eichung
+durchgegangen wären:
+
+**Der Eichlauf selbst maß zuerst nichts.** Er meldete zwölfmal „nichts angeschlagen" und hatte
+keinen einzigen Test ausgeführt — aus drei voneinander unabhängigen Gründen, von denen jeder
+für sich wie ein Ergebnis aussah. Der hinterhältigste: Eine zurückgestellte Datei trug ihren
+alten Zeitstempel, also hielt MSBuild das Kompilat für aktuell und prüfte einen Stand, den es
+im Quelltext längst nicht mehr gab.
+
+**Eine Prüfung sah an der falschen Stelle nach.** `Ein_Zugang_aus_einem_anderen_Haushalt_bleibt_
+aussen_vor` hielt im *fremden* Haushalt nach, ob eine Zeile entstanden war. Nimmt man die
+Vorprüfung im Dienst heraus, entsteht sie im **eigenen**: Sie trägt den eigenen Haushalt und
+nennt einen fremden Zugang, und erst danach fliegt beim Zurücklesen eine Absage. Von außen sah
+alles richtig aus — die Absage kam, der Nachbar sah nichts. Die Zeile stand trotzdem da. Es war
+der einzige der elf Fehler, den keine Prüfung rot machte.
+
+Die beiden letzten Prüfungen halten keine Leistung fest, sondern die Grenze aus 7.6.
+
+**Was weiter fehlt:** eine Bedienung für die acht neuen Freigabelisten (Versicherung, Fahrzeug,
+Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung, Beleg) und für die Stufe an einer
+Einzelfreigabe. `AccountShare.Level` steht seit Stufe 4 in der Tabelle und ist nirgends
+einstellbar — jede Kontofreigabe ist stillschweigend *Ändern*.
+
 ### Was Stufe 1 bis 3 gemessen ergaben
 
 | | |
@@ -691,6 +778,8 @@ Assistenten, der antwortet — und die Bedienung, mit der sich überhaupt etwas 
 | Eichung der Protokollfelder | das Soll wieder als Recht eingetragen → beide neuen Prüfungen rot; wieder die ganze Zeile geschrieben → eine rot |
 | Prüfungen nach Stufe 5 | 1.752 grün (77 neue seit Beginn, keine gestrichene) |
 | Eichung von Stufe 5 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot, keine war ungedeckt |
+| Prüfungen nach der Bedienung | 1.770 grün (95 neue seit Beginn, keine gestrichene) |
+| Eichung der Bedienung | elf Zusicherungen einzeln gebrochen; zehn machten sofort genau die erwartete Prüfung rot, die elfte deckte ein Loch in einer Prüfung auf — nachgebessert, dann auch sie |
 | Prüfungen nach Stufe 6 | 1.758 grün (83 neue seit Beginn, keine gestrichene) |
 | Eichung von Stufe 6 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot |
 | Folgen des Schließens | drei Befunde umgehängt → **kein** bestehender Test außer dem Abgleich zwischen Wächter und Einordnung wurde rot |

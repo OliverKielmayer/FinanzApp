@@ -3073,6 +3073,21 @@ body {
   cursor: pointer;
 }
 
+/* Die Rechtetafel haengt an der Mitgliederzeile darueber: eingerueckt und leicht
+   abgesetzt, damit sie als deren Inhalt zu lesen ist und nicht als naechster Abschnitt. */
+.rights-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px 16px 28px;
+  background: var(--color-surface-sunken, transparent);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.rights-panel .share-row:first-of-type {
+  border-top: 0;
+}
+
 .invite {
   display: flex;
   flex-direction: column;

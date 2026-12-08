@@ -81,7 +81,54 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(MedicalBillShare)] = (typeof(MedicalBill), nameof(MedicalBillShare.MedicalBillId)),
     };
 
+    /// <summary>
+    /// Zu welchem Fachmodul eine Ressource gehört.
+    /// </summary>
+    /// <remarks>
+    /// <para>Vorher stand das Modul neunmal als Wort in der Verzweigung darunter. Hier steht es
+    /// einmal — und wird damit beantwortbar: <see cref="BelegteModule"/> sagt, hinter welchen
+    /// Modulen überhaupt etwas steht. Die Rechtetafel braucht genau das, denn ein Schalter für
+    /// ein leeres Modul ist einer, der nichts bewirkt.</para>
+    /// <para><b>Versicherungen zählen vorläufig zu Finanzen</b>, und das ist eine Annahme und
+    /// keine Entscheidung des Haushalts — siehe Abschnitt 7.7 des Entwurfs.</para>
+    /// </remarks>
+    private static readonly Dictionary<Type, AppModule> Module = new()
+    {
+        [typeof(Account)] = AppModule.Finanzen,
+        [typeof(Document)] = AppModule.Dokumente,
+        [typeof(Policy)] = AppModule.Finanzen,
+        [typeof(Vehicle)] = AppModule.Fahrzeuge,
+        [typeof(Loan)] = AppModule.Finanzen,
+        [typeof(Depot)] = AppModule.Finanzen,
+        [typeof(Purchase)] = AppModule.Finanzen,
+        [typeof(Employment)] = AppModule.Beruf,
+        [typeof(MedicalBill)] = AppModule.Gesundheit,
+    };
+
     private Dictionary<AppModule, AccessLevel>? modulrechte;
+
+    /// <summary>
+    /// Die Module, hinter denen heute wirklich eine Ressource steht.
+    /// </summary>
+    /// <remarks>
+    /// Fünf der zehn Module sind heute leer — Wohnen, Steuern, Aufgaben, Auswertungen, System.
+    /// Ein Recht darauf zu vergeben ändert nichts, und das muss dastehen, wo es vergeben wird.
+    /// Hergeleitet statt aufgeschrieben: Wer eine Ressource einhängt, braucht nichts
+    /// nachzutragen.
+    /// </remarks>
+    public static IReadOnlyList<AppModule> BelegteModule { get; } =
+        [.. Module.Values.Distinct().Order()];
+
+    /// <summary>
+    /// In welches Fachmodul eine Ressource gehört — oder <c>null</c>, wenn das nirgends steht.
+    /// </summary>
+    /// <remarks>
+    /// Für die Prüfung, die beide Stellen gegeneinander hält. Dass <see cref="Stufen"/> die
+    /// Zuordnung benutzt, zeigt sich erst an einer Zeile, die es wirklich gibt — eine leere
+    /// Abfrage ruft den Lambda nie auf und beweist darum nichts.
+    /// </remarks>
+    public static AppModule? Modul(Type ressource)
+        => Module.TryGetValue(ressource, out var modul) ? modul : null;
 
     /// <summary>Die Zeilenarten, über die eine Ressource bestimmt.</summary>
     public static IReadOnlyCollection<Type> Regierte => Regiert.Keys;
@@ -111,7 +158,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(a => new Zeile(a.Id, a.HouseholdId, a.OwnerUserId, Zugriff.Modus(a.Sharing),
                     a.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Finanzen);
+                ressource);
         }
 
         if (ressource == typeof(Document))
@@ -120,7 +167,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(d => new Zeile(d.Id, d.HouseholdId, d.OwnerUserId, Zugriff.Modus(d.Sharing),
                     d.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Dokumente);
+                ressource);
         }
 
         if (ressource == typeof(Policy))
@@ -129,7 +176,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(p => new Zeile(p.Id, p.HouseholdId, p.OwnerUserId, p.Sharing,
                     p.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Finanzen);
+                ressource);
         }
 
         if (ressource == typeof(Vehicle))
@@ -138,7 +185,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(v => new Zeile(v.Id, v.HouseholdId, v.OwnerUserId, v.Sharing,
                     v.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Fahrzeuge);
+                ressource);
         }
 
         if (ressource == typeof(Loan))
@@ -147,7 +194,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(l => new Zeile(l.Id, l.HouseholdId, l.OwnerUserId, l.Sharing,
                     l.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Finanzen);
+                ressource);
         }
 
         if (ressource == typeof(Depot))
@@ -156,7 +203,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(d => new Zeile(d.Id, d.HouseholdId, d.OwnerUserId, d.Sharing,
                     d.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Finanzen);
+                ressource);
         }
 
         if (ressource == typeof(Purchase))
@@ -165,7 +212,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(p => new Zeile(p.Id, p.HouseholdId, p.OwnerUserId, p.Sharing,
                     p.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Finanzen);
+                ressource);
         }
 
         if (ressource == typeof(Employment))
@@ -174,7 +221,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(e => new Zeile(e.Id, e.HouseholdId, e.OwnerUserId, e.Sharing,
                     e.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Beruf);
+                ressource);
         }
 
         if (ressource == typeof(MedicalBill))
@@ -183,7 +230,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 .Select(r => new Zeile(r.Id, r.HouseholdId, r.OwnerUserId, r.Sharing,
                     r.Shares.Where(s => s.UserId == ich)
                         .Select(s => (AccessLevel?)s.Level).FirstOrDefault())),
-                AppModule.Gesundheit);
+                ressource);
         }
 
         throw new InvalidOperationException(
@@ -198,7 +245,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     private sealed record Zeile(
         int Id, int Haushalt, int? Eigentuemer, SharingMode Freigabestufe, AccessLevel? Freigabe);
 
-    private Dictionary<int, AccessLevel> Werten(IQueryable<Zeile> zeilen, AppModule modul)
+    private Dictionary<int, AccessLevel> Werten(IQueryable<Zeile> zeilen, Type ressource)
         => zeilen.AsEnumerable().ToDictionary(z => z.Id, z => Zugriff.Aufloesen(new Zugriffslage
         {
             ImHaushalt = z.Haushalt == db.CurrentHouseholdId,
@@ -208,7 +255,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
             // etwa dem Niemand, sondern niemandem.
             IstEigentuemer = db.CurrentUserId != 0 && z.Eigentuemer == db.CurrentUserId,
             Freigabestufe = z.Freigabestufe,
-            Modulrecht = Modulrecht(modul),
+            Modulrecht = Modulrecht(Module[ressource]),
             Rolle = db.CurrentUserRole ?? default,
         }));
 

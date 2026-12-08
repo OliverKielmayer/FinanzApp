@@ -148,20 +148,55 @@ public sealed class TestDatabase : IDisposable
     /// Gespeicherte Ansichten gehören einem Benutzer. Ohne einen angemeldeten fällt die
     /// Zuordnung auf 0 — genau wie im Betrieb, und genau das soll prüfbar sein.
     /// </remarks>
-    public static CurrentUser SignedIn(int? userId)
+    /// <remarks>
+    /// <para>Haushalt und Rolle sind freiwillig: Die meisten Prüfungen brauchen nur die Kennung.
+    /// Wer einen Dienst prüft, der den Haushalt aus dem Anmeldeschein liest — die Rechtetafel
+    /// etwa —, gibt ihn mit; sonst sieht der Dienst niemanden.</para>
+    /// </remarks>
+    public static CurrentUser SignedIn(
+        int? userId, int? householdId = null, HouseholdRole? rolle = null)
     {
         var accessor = new HttpContextAccessor();
 
         if (userId is { } id)
         {
+            List<Claim> ansprueche = [new(ClaimTypes.NameIdentifier, id.ToString())];
+
+            if (householdId is { } haushalt)
+            {
+                ansprueche.Add(new Claim(AppClaims.HouseholdId, haushalt.ToString()));
+            }
+
+            if (rolle is { } welche)
+            {
+                ansprueche.Add(new Claim(ClaimTypes.Role, welche.ToString()));
+            }
+
             accessor.HttpContext = new DefaultHttpContext
             {
-                User = new ClaimsPrincipal(new ClaimsIdentity(
-                    [new Claim(ClaimTypes.NameIdentifier, id.ToString())], "test")),
+                User = new ClaimsPrincipal(new ClaimsIdentity(ansprueche, "test")),
             };
         }
 
         return new CurrentUser(accessor);
+    }
+
+    /// <summary>
+    /// Eine stehende Uhr als <see cref="TimeProvider"/>.
+    /// </summary>
+    /// <remarks>
+    /// Die Anwendung kennt zwei Uhren: <see cref="IClock"/> für die Fachdienste und
+    /// <see cref="TimeProvider"/> dort, wo die Rahmenwerke sie ohnehin verlangen. Hier stehen
+    /// beide, damit kein Test die zweite selbst bauen muss.
+    /// </remarks>
+    public static TimeProvider ZeitAm(int year, int month, int day, int hour = 8, int minute = 0)
+        => new StehendeZeit(new DateTime(year, month, day, hour, minute, 0, DateTimeKind.Local));
+
+    private sealed class StehendeZeit(DateTime jetzt) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new DateTimeOffset(jetzt).ToUniversalTime();
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Local;
     }
 
     public void Dispose() => connection.Dispose();

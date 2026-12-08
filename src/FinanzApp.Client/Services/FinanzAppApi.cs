@@ -73,6 +73,26 @@ public sealed class FinanzAppApi(HttpClient http)
     public Task<InvitationDto> CreateInvitationAsync(CancellationToken ct = default)
         => PostAsync<object?, InvitationDto>("api/household/invitations", null, ct);
 
+    /// <summary>Die Rechtetafel eines Zugangs. Nur der Inhaber des Haushalts bekommt sie.</summary>
+    public Task<MemberRightsDto> GetMemberRightsAsync(int userId, CancellationToken ct = default)
+        => GetAsync<MemberRightsDto>($"api/household/members/{userId}/permissions", ct);
+
+    /// <summary>
+    /// Setzt ein Modulrecht — oder nimmt es mit <c>null</c> heraus, sodass wieder die Rolle gilt.
+    /// </summary>
+    /// <remarks>
+    /// Die Antwort trägt die ganze Tafel zurück. Das ist der Grund, warum hier ein Modul je
+    /// Aufruf steht und keine Liste: Die Oberfläche zeigt danach, was gilt, und nicht, was sie
+    /// geschickt hat.
+    /// </remarks>
+    public Task<MemberRightsDto> SetMemberRightAsync(
+        int userId, AppModule module, AccessLevel? level, CancellationToken ct = default)
+        => SendAsync<ModuleRightRequest, MemberRightsDto>(
+            HttpMethod.Put,
+            $"api/household/members/{userId}/permissions",
+            new ModuleRightRequest { Module = module, Level = level },
+            ct);
+
     // ── Fachdaten ──────────────────────────────────────────────────────────────────────────
 
     public Task<DashboardDto> GetDashboardAsync(CancellationToken ct = default)

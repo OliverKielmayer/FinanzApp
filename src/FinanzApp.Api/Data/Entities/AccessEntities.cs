@@ -1,33 +1,6 @@
+using FinanzApp.Shared.Contracts;
+
 namespace FinanzApp.Api.Data.Entities;
-
-/// <summary>
-/// Wie weit jemand an eine Sache heran darf.
-/// </summary>
-/// <remarks>
-/// <para><b>Aufsteigend, damit sich Stufen vergleichen lassen.</b> Eine Prüfung fragt
-/// <c>stufe >= AccessLevel.Write</c> und nicht nach einer Liste erlaubter Werte — wer eine neue
-/// Stufe dazwischenschiebt, bricht damit nichts.</para>
-/// <para><b><see cref="None"/> ist eine Stufe und nicht ihr Fehlen.</b> Das ist der Unterschied,
-/// an dem das ganze Modell hängt: Nur weil „kein Zugriff“ ausdrücklich eingetragen werden kann,
-/// lässt sich jemandem eine Sache entziehen, die er über seine Rolle sonst sähe. Ein fehlender
-/// Eintrag bedeutet dagegen „hier steht nichts, frag weiter oben“ — siehe die Kaskade in
-/// <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 4.</para>
-/// <para>Die Zahlenwerte sind festgeschrieben, weil sie in der Datenbank liegen.</para>
-/// </remarks>
-public enum AccessLevel
-{
-    /// <summary>Nichts. Die Sache ist nicht einmal sichtbar.</summary>
-    None = 0,
-
-    /// <summary>Sehen, Auswertungen darüber, zugehörige Belege öffnen.</summary>
-    Read = 1,
-
-    /// <summary>Ändern, Buchungen anlegen, Belege anhängen.</summary>
-    Write = 2,
-
-    /// <summary>Zusätzlich: Freigaben vergeben und löschen.</summary>
-    Manage = 3,
-}
 
 /// <summary>
 /// Für wen eine Sache grundsätzlich offensteht — die Zugriffsdimension.
@@ -59,37 +32,20 @@ public enum SharingMode
 }
 
 /// <summary>
-/// Die Fachmodule, für die sich ein Recht getrennt vergeben lässt.
-/// </summary>
-/// <remarks>
-/// Die Stufe zwischen Rolle und Einzelfreigabe: „Das Steuerbüro sieht Steuern und Belege, sonst
-/// nichts“ lässt sich damit sagen, ohne jede einzelne Sache anzufassen. Die Zahlenwerte sind
-/// festgeschrieben, weil sie in der Datenbank liegen.
-/// </remarks>
-public enum AppModule
-{
-    Finanzen = 0,
-    Dokumente = 1,
-    Wohnen = 2,
-    Fahrzeuge = 3,
-    Gesundheit = 4,
-    Beruf = 5,
-    Steuern = 6,
-    Aufgaben = 7,
-    Auswertungen = 8,
-    System = 9,
-}
-
-/// <summary>
 /// Was ein Benutzer in einem Fachmodul darf — die Stufe zwischen Rolle und Einzelfreigabe.
 /// </summary>
 /// <remarks>
 /// <para><b>Ohne Eintrag gilt die Rolle.</b> Ein Eintrag überschreibt sie, nach oben wie nach
 /// unten: Ein <c>ReadOnly</c> kann in einem Modul schreiben dürfen, ein <c>Member</c> von einem
 /// ausgesperrt sein. Das ist der Zweck — sonst bliebe nur die grobe Rolle.</para>
-/// <para><b>Noch ohne Abnehmer.</b> Stufe 3 legt die Tabelle an und baut die Kaskade; es liest
-/// sie bisher niemand, und nichts verhält sich anders. Das Einhängen in Abfragen und Dienste
-/// gehört zu Stufe 4. Siehe <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 9.</para>
+/// <para><b>Wer es liest.</b> Seit Stufe 4 holt der Wächter es beim Speichern und gibt es als
+/// Regel 6 in die Kaskade — ein Eintrag entscheidet damit über das <em>Ändern</em>. Der
+/// Abfragefilter kennt es nicht: Was jemand <em>sieht</em>, hängt weiter an Haushalt, Eigentum
+/// und Einzelfreigabe. Der Unterschied steht in
+/// <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 7.6.</para>
+/// <para><b>Wer es setzen darf.</b> Nur der Inhaber des Haushalts, geprüft im Speichern und
+/// nicht erst am Endpunkt. Ein Modulrecht steht unter keiner Ressource, also greift der
+/// Wächter nicht — die Schranke steht deshalb ausdrücklich daneben.</para>
 /// <para><b>Wer es eingetragen hat, steht dabei.</b> Der Entwurf führt in Abschnitt 3.5 nur
 /// Benutzer, Modul und Stufe. Die beiden Felder zur Herkunft kommen hinzu, weil ab hier jemand
 /// Rechte vergibt — und das muss nachlesbar sein, bevor es benutzt wird. Sie jetzt mitzunehmen

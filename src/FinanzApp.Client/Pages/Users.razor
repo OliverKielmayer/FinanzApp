@@ -31,11 +31,75 @@
                     <span class="tag @RoleTag(member.Role)">@RoleLabel(member.Role)</span>
                     @if (canManage)
                     {
-                        <button type="button" class="member-rights"
-                                @onclick="@(() => Toasts.Show("Rechteverwaltung folgt"))">Rechte</button>
+                        var wen = member;
+                        <button type="button" class="member-rights" disabled="@busy"
+                                @onclick="() => ToggleRightsAsync(wen)">
+                            @(rights?.UserId == member.Id ? "schließen" : "Rechte")
+                        </button>
                     }
                 </div>
             </div>
+
+            @if (rights is { } tafel && tafel.UserId == member.Id)
+            {
+                <div class="rights-panel">
+                    @*
+                        Was die Tafel wirklich bewirkt, steht über ihr und nicht in einem
+                        Handbuch: Eine Stufe entscheidet heute über das Ändern. Wer das nicht
+                        liest, hält eine Sache für verborgen, die weiterhin dasteht.
+                    *@
+                    <span class="meta">
+                        Ohne Eintrag gilt die Rolle — @Berechtigungsnamen.Name(tafel.RoleLevel).
+                        Eine Stufe hier entscheidet darüber, was @tafel.Name <b>ändern</b> darf.
+                        Was jemand <b>sieht</b>, hängt an der Freigabe der einzelnen Sache.
+                    </span>
+
+                    @if (tafel.UserId == Auth.User?.Id)
+                    {
+                        <span class="meta">
+                            Deine eigene Tafel. Zurücknehmen kannst du einen Eintrag immer —
+                            Rechte zu vergeben hängt an der Rolle, nicht am Modulrecht.
+                        </span>
+                    }
+
+                    @foreach (var recht in tafel.Rights)
+                    {
+                        var zeile = recht;
+
+                        <div class="share-row">
+                            <div class="stack">
+                                <span class="member-name">@Berechtigungsnamen.Name(zeile.Module)</span>
+                                @if (!zeile.InUse)
+                                {
+                                    <span class="meta">
+                                        noch keine Daten dahinter — ein Eintrag bewirkt hier nichts
+                                    </span>
+                                }
+                            </div>
+
+                            <div class="chipcloud">
+                                <button type="button"
+                                        class="chip @(zeile.Level is null ? "active" : null)"
+                                        disabled="@busy"
+                                        @onclick="() => SetRightAsync(zeile.Module, null)">
+                                    Rolle
+                                </button>
+
+                                @foreach (var stufe in Stufen)
+                                {
+                                    var welche = stufe;
+                                    <button type="button"
+                                            class="chip @(zeile.Level == welche ? "active" : null)"
+                                            disabled="@busy"
+                                            @onclick="() => SetRightAsync(zeile.Module, welche)">
+                                        @Berechtigungsnamen.Name(welche)
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         }
 
         @if (household.Invitation is { } invitation)
@@ -217,6 +281,20 @@
     private bool canManage;
     private bool busy;
 
+    /// <summary>Die offene Rechtetafel — <c>null</c>, solange keine aufgeklappt ist.</summary>
+    private MemberRightsDto? rights;
+
+    /// <summary>
+    /// Die Stufen in der Reihenfolge, in der sie dastehen sollen.
+    /// </summary>
+    /// <remarks>
+    /// Ausgeschrieben und nicht <c>Enum.GetValues</c>: Wer der Aufzählung je eine Stufe
+    /// hinzufügt, soll sich entscheiden müssen, wo sie hingehört — und nicht feststellen, dass
+    /// sie längst auf dem Screen steht.
+    /// </remarks>
+    private static readonly AccessLevel[] Stufen =
+        [AccessLevel.None, AccessLevel.Read, AccessLevel.Write, AccessLevel.Manage];
+
     private bool changing;
     private string currentPassword = string.Empty;
     private string newPassword = string.Empty;
@@ -393,6 +471,67 @@
                 busy = false;
             }
         });
+
+    /// <summary>
+    /// Die Tafel eines Mitglieds auf- oder zuklappen.
+    /// </summary>
+    /// <remarks>
+    /// Geholt wird erst beim Aufklappen. Die Tafeln aller Mitglieder beim Laden mitzuziehen
+    /// hieße, bei jedem Besuch des Screens Rechte abzufragen, die fast nie jemand ansieht.
+    /// </remarks>
+    private Task ToggleRightsAsync(HouseholdMemberDto member)
+    {
+        if (rights?.UserId == member.Id)
+        {
+            rights = null;
+            return Task.CompletedTask;
+        }
+
+        return RunAsync(async () =>
+        {
+            busy = true;
+            try
+            {
+                rights = await Api.GetMemberRightsAsync(member.Id);
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
+    }
+
+    /// <summary>
+    /// Ein Modulrecht setzen oder herausnehmen.
+    /// </summary>
+    /// <remarks>
+    /// Die Antwort des Servers ersetzt die Tafel vollständig. Sie selbst fortzuschreiben wäre
+    /// die zweite Stelle, an der dieselbe Regel steht — und die, die irgendwann etwas anderes
+    /// zeigt als das, was gilt.
+    /// </remarks>
+    private Task SetRightAsync(AppModule modul, AccessLevel? stufe) => RunAsync(async () =>
+    {
+        if (rights is not { } tafel)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            rights = await Api.SetMemberRightAsync(tafel.UserId, modul, stufe);
+
+            Toasts.Show(
+                stufe is { } gesetzt
+                    ? $"{tafel.Name} · {Berechtigungsnamen.Name(modul)}: {Berechtigungsnamen.Name(gesetzt)}"
+                    : $"{tafel.Name} · {Berechtigungsnamen.Name(modul)}: wieder nach Rolle",
+                ToastKind.Saved);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
 
     private Task NewInviteAsync() => RunAsync(async () =>
     {
