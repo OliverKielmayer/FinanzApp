@@ -490,6 +490,41 @@ dasselbe wie überall sonst, und das ist Regel 2 der Kaskade, die vor „privat�
 einzahlt, sieht das Konto** — sonst zahlte jemand monatlich auf etwas ein, das er nicht sehen
 darf.
 
+#### Schritt 2 — das stille Löschen
+
+`SetSharingAsync` löschte beim Umstellen der Freigabe **ausnahmslos alle** Beteiligungszeilen
+und legte sie nur für `Named` wieder an: ohne Stufe, ohne Einzahlungssoll, ohne
+Fälligkeitstag. Darin steckten **zwei** Verluste, und erst der zweite fiel beim Bauen auf:
+
+1. **Das Einzahlungssoll ging mit.** Ein Klick auf „Haushalt“ nahm dem Gemeinschaftskonto die
+   vereinbarten Monatsbeiträge — der Verlust vom 14.11.2026.
+2. **Die Freigabestufe ging auch mit.** Weil die Zeilen neu angelegt wurden, standen sie
+   danach auf der Vorbelegung `Write`. Wer auf `Read` herabgestuft war, durfte wieder ändern —
+   und zwar, ohne dass sich an der Namensliste etwas geändert hätte. Dieselbe Liste noch
+   einmal zu speichern genügte. **Eine Rechteerweiterung, die niemand gewählt hat.**
+
+Jetzt bleibt stehen, was nicht zur Freigabe gehört:
+
+| Zeile | was mit ihr geschieht |
+|---|---|
+| Benutzer bleibt in der Namensliste | bleibt unverändert — Stufe, Soll und Tag |
+| fällt heraus, trägt **kein** Soll und keinen Tag | wird gelöscht; sie war nur eine Freigabe |
+| fällt heraus, trägt ein Soll oder einen Tag | **bleibt** und fällt auf `Read` |
+
+**Die dritte Zeile ist die Entscheidung** (08.12.2026, vom Nutzer): Wer aus der Namensliste
+genommen wird, soll das Konto nicht weiter *ändern* dürfen. *Sehen* muss er es, weil er darauf
+einzahlt — sonst zahlte er ins Dunkle. Die Alternative, es ganz zu verbieten, solange ein Soll
+eingetragen ist, hätte zwei Handgriffe aus einem gemacht.
+
+**Eichung:** vier Proben gegen 1.805 grüne Prüfungen.
+
+| Probe | Was sie kaputt macht | Ergebnis |
+|---|---|---|
+| Löschen wie vorher | Alle Zeilen weg, Benannte neu angelegt | rot |
+| Bedingung verdreht | Die Zeile mit Soll fällt, die ohne bleibt | rot |
+| Stufe fällt nicht | Die behaltene Zeile behält `Write` | rot |
+| Benannte neu anlegen | Wer bleibt, bekommt eine frische Zeile | rot |
+
 ### 7.4 Sieht ein `ReadOnly` die Freigaben anderer?
 
 Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:

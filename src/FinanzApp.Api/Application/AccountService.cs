@@ -58,6 +58,23 @@ public sealed class AccountService(FinanzAppDbContext db)
     /// Anzeige-Konvention statt einer Regel.</para>
     /// <para>Ein Konto ohne Eigentümer gehört niemandem und lässt sich nicht umstellen; es bleibt
     /// beim Haushalt. Wer es sich zueignen dürfte, wäre eine eigene Entscheidung.</para>
+    /// <para><b>Was hier bis zum 08.12.2026 geschah und nicht mehr geschieht.</b> Die Methode
+    /// löschte ausnahmslos <em>alle</em> Beteiligungszeilen und legte sie nur für
+    /// <see cref="SharingMode.Named"/> wieder an — ohne Stufe, ohne Einzahlungssoll, ohne
+    /// Fälligkeitstag. Zwei stille Verluste steckten darin:</para>
+    /// <list type="number">
+    /// <item><description>Ein Klick auf „Haushalt“ nahm dem Gemeinschaftskonto die
+    /// Einzahlungssollbeträge mit. <b>Genau so sind am 14.11.2026 im Bestand zwei vereinbarte
+    /// Monatsbeiträge verschwunden</b>, und es gab keinen Weg, sie wieder einzutragen.</description></item>
+    /// <item><description>Wer auf <see cref="AccessLevel.Read"/> herabgestuft war, stand nach
+    /// einem erneuten Speichern derselben Namensliste wieder auf der Vorbelegung
+    /// <see cref="AccessLevel.Write"/> — eine Rechteerweiterung, die niemand wählte.</description></item>
+    /// </list>
+    /// <para>Jetzt bleibt stehen, was nicht zur Freigabe gehört. Eine Zeile, die ein
+    /// Einzahlungssoll trägt, überlebt den Wechsel — sie ist dann keine Freigabe mehr, sondern
+    /// eine Beitragszusage, und fällt auf <see cref="AccessLevel.Read"/>: Sehen muss er das
+    /// Konto, weil er darauf einzahlt; ändern soll er es nicht mehr, nachdem ihn der
+    /// Eigentümer aus der Namensliste genommen hat.</para>
     /// </remarks>
     public async Task<AccountDto> SetSharingAsync(
         int id, SharingMode sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
@@ -76,15 +93,37 @@ public sealed class AccountService(FinanzAppDbContext db)
         }
 
         account.Sharing = sharing;
-        db.AccountShares.RemoveRange(account.Shares);
 
-        if (sharing == SharingMode.Named)
+        // Wer danach namentlich berechtigt sein soll. Sich selbst braucht der Eigentümer nicht
+        // zu benennen — er sieht sein Konto ohnehin.
+        var benannt = sharing == SharingMode.Named
+            ? userIds.Distinct().Where(u => u != account.OwnerUserId).ToHashSet()
+            : new HashSet<int>();
+
+        // Über eine Abschrift, weil das Entfernen die Sammlung anfasst.
+        foreach (var zeile in account.Shares.ToList())
         {
-            // Sich selbst braucht der Eigentümer nicht zu benennen — er sieht sein Konto ohnehin.
-            foreach (var userId in userIds.Distinct().Where(u => u != account.OwnerUserId))
+            // Wer in der Liste bleibt, behält alles: Stufe, Soll und Fälligkeitstag.
+            if (benannt.Remove(zeile.UserId))
             {
-                db.AccountShares.Add(new AccountShare { AccountId = id, UserId = userId });
+                continue;
             }
+
+            if (zeile.MonthlyTarget is null && zeile.DueDay is null)
+            {
+                // Eine reine Freigabezeile — sie fällt mit der Freigabe.
+                db.AccountShares.Remove(zeile);
+                continue;
+            }
+
+            // Sie trägt eine Beitragszusage und bleibt darum stehen. Als Freigabe gilt sie
+            // nicht mehr.
+            zeile.Level = AccessLevel.Read;
+        }
+
+        foreach (var userId in benannt)
+        {
+            db.AccountShares.Add(new AccountShare { AccountId = id, UserId = userId });
         }
 
         await db.SaveChangesAsync(ct);

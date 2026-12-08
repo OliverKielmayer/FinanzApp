@@ -149,6 +149,93 @@ public sealed class KontofreigabeStufeTests : IDisposable
         Assert.Equal(AccessLevel.Write, Assert.Single(c.AccountShares).Level);
     }
 
+    // ── Was den Freigabewechsel überlebt ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Einzahlungssoll überlebt den Freigabewechsel — und fällt dabei auf Lesen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Das ist der Verlust vom 14.11.2026, nachgestellt.</b> Das Umstellen der
+    /// Freigabe löschte ausnahmslos alle Beteiligungszeilen. An einem Gemeinschaftskonto
+    /// standen darin die vereinbarten Monatsbeiträge — ein Klick auf „Haushalt“ nahm sie mit,
+    /// und einen Weg zurück gab es nicht: Für das Soll gibt es keinen Schreibweg außer den
+    /// Beispieldaten.</para>
+    /// <para>Beide Hälften stehen hier. Dass die Zeile bleibt, ist die eine; dass sie auf
+    /// <see cref="AccessLevel.Read"/> fällt, die andere. Wer aus der Namensliste genommen
+    /// wurde, soll das Konto nicht weiter ändern dürfen — sehen muss er es, weil er darauf
+    /// einzahlt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Einzahlungssoll_ueberlebt_den_Freigabewechsel()
+    {
+        await Freigeben();
+
+        using (var c = db.Context(haushalt, eigner, HouseholdRole.Owner))
+        {
+            var zeile = c.AccountShares.Single();
+            zeile.MonthlyTarget = 700m;
+            zeile.DueDay = 1;
+            c.SaveChanges();
+        }
+
+        await Konten(eigner).SetSharingAsync(
+            konto, SharingMode.Household, [], CancellationToken.None);
+
+        using (var c = db.Context(haushalt, eigner, HouseholdRole.Owner))
+        {
+            var zeile = Assert.Single(c.AccountShares);
+            Assert.Equal(mitglied, zeile.UserId);
+            Assert.Equal(700m, zeile.MonthlyTarget);
+            Assert.Equal(1, zeile.DueDay);
+            Assert.Equal(AccessLevel.Read, zeile.Level);
+        }
+    }
+
+    /// <summary>
+    /// Wer in der Namensliste bleibt, behält seine Stufe.
+    /// </summary>
+    /// <remarks>
+    /// <b>Der zweite stille Verlust, und der unauffälligere.</b> Die Zeilen wurden beim
+    /// Umstellen neu angelegt, also mit der Vorbelegung <see cref="AccessLevel.Write"/>. Wer
+    /// auf <see cref="AccessLevel.Read"/> herabgestuft war, stand danach wieder auf
+    /// <em>ändern</em> — und zwar, ohne dass sich an der Namensliste etwas geändert hätte.
+    /// Dieselbe Liste noch einmal zu speichern genügte.
+    /// </remarks>
+    [Fact]
+    public async Task Wer_benannt_bleibt_behaelt_seine_Stufe()
+    {
+        await Freigeben();
+        await Konten(eigner).SetShareLevelAsync(
+            konto, mitglied, AccessLevel.Read, CancellationToken.None);
+
+        // Dieselbe Namensliste noch einmal.
+        await Konten(eigner).SetSharingAsync(
+            konto, SharingMode.Named, [mitglied], CancellationToken.None);
+
+        using var c = db.Context(haushalt, eigner, HouseholdRole.Owner);
+        Assert.Equal(AccessLevel.Read, Assert.Single(c.AccountShares).Level);
+    }
+
+    /// <summary>
+    /// Eine reine Freigabezeile fällt mit der Freigabe.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zu den beiden darüber: Wer nichts einzahlt, hinterlässt beim Entziehen
+    /// auch nichts. Ohne diese Zusicherung wäre „alles stehen lassen“ ebenso grün — und ein
+    /// entzogenes Konto bliebe sichtbar, weil der Abfragefilter jede Zeile als Freigabe liest.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_reine_Freigabezeile_faellt_mit_der_Freigabe()
+    {
+        await Freigeben();
+
+        await Konten(eigner).SetSharingAsync(
+            konto, SharingMode.Household, [], CancellationToken.None);
+
+        using var c = db.Context(haushalt, eigner, HouseholdRole.Owner);
+        Assert.Empty(c.AccountShares);
+    }
+
     // ── Handreichungen ─────────────────────────────────────────────────────────────────────
 
     private Task<AccountDto> Freigeben()
