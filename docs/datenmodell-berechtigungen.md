@@ -462,10 +462,17 @@ Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?~~
 > bestehender Test wurde davon rot — es blieb also keine Seite leer, und das alte Verhalten war
 > durch nichts gedeckt.
 >
-> **Offen: `AccountShare` und `ReportView`.** Die Freigabeliste zu verbergen hieße, dem Eigner
-> die Rechte zu verbergen, die er einstellen soll — das ist 7.4 und gehört dem Haushalt. Bei
-> `ReportView` ist die Frage, ob zwei Menschen in einem Haushalt die Auswertungen des anderen
-> sehen sollen; der Kommentar an der Entität sagt nein, der Umbau entscheidet das nicht.
+> **Am selben Tag entschieden: `ReportView`.** Der Nutzer hat die Frage beantwortet, und die
+> Antwort war nicht die, nach der es zuerst aussah. Beim Nachsehen zeigte sich: Der Dienst
+> fragte den Eigner längst an allen drei Stellen ab — beim Auflisten, beim Doppelnamen und beim
+> Löschen. Auf dem Bildschirm sah also nie jemand eine fremde Ansicht. Die Frage war darum
+> nicht, **ob** sie geschützt ist, sondern **woran der Schutz hängt**: an drei
+> handgeschriebenen Bedingungen oder am Modell. Jetzt am Modell —
+> `s.Ressource<ReportView>(v => v.OwnerUserId == CurrentUserId)`. Die drei Bedingungen bleiben
+> stehen; zwei Schlösser an einer Tür sind kein Fehler.
+>
+> **Offen bleibt `AccountShare`.** Die Freigabeliste zu verbergen hieße, dem Eigner die Rechte
+> zu verbergen, die er einstellen soll — das ist 7.4 und gehört dem Haushalt.
 
 ### 7.6 Ein Modulrecht entscheidet über das Ändern, nicht über das Sehen
 
@@ -853,6 +860,10 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 | Befund aus dem Probelauf | **Ein Handgriff kann dem Handelnden die Sache nehmen, und die erste Fassung log darüber.** Einen fremden Vertrag zu verschließen schrieb die Änderung — und antwortete dann „Diese Sache gibt es nicht“, weil der Rückblick durch denselben Abfragefilter ging, den die Änderung gerade geschlossen hatte. Auf dem Schirm stand eine Absage und der alte Zustand; in der Datenbank stand der neue. **Keine der 18 Prüfungen sah das**, weil in allen der Angemeldete die Sache hinterher noch sah |
 | Nachgebessert | zwei Prüfungen und ein Feld `Sichtbar`; der Rückblick liest einmal durch den Filter und einmal daran vorbei, innerhalb desselben Haushalts. Drei weitere Fehler eingebaut, alle drei rot. Der vierte — den Haushalt aus der zweiten Abfrage nehmen — blieb stumm und ist es noch: Er ist Gürtel neben Hosenträgern, denn vor dem Rückblick hat der gefilterte Zugriff die Sache bereits gefunden |
 | Die benannten Stellen am Filter vorbei | von 9 auf 10. Dass es auffiel, war keine Umsicht: `Nur_die_benannten_Stellen_lesen_am_Filter_vorbei` wurde rot und verlangte die Begründung |
+| Gespeicherte Auswertungen | 1.798 grün (keine neue Prüfung — vier vorhandene Zahlen kamen dazu). Geeicht mit vier Fehlern: Die Regel zurückzunehmen macht **5** Prüfungen rot, sie verkehrt herum zu schreiben **10** |
+| Zwei Proben blieben stumm, und das ist der Beleg | Dem Dienst die Eignerbedingung zu nehmen — beim Auflisten wie beim Löschen — ändert **nichts**. Der Abfragefilter trägt den Schutz jetzt allein; die Bedingungen im Dienst sind seither Gürtel neben Hosenträgern |
+| Eine Eins ist kein Name | Beim Eichen fiel auf: Stünde die Bedingung verkehrt herum, sähe jeder genau *eine* Ansicht — die des anderen. `Assert.Single` wäre grün geblieben. Die beiden Zahlen fragen darum nach dem **Namen** |
+| Die begründeten Ausnahmen beim Wächter | von zwei auf drei. Dass es auffiel, war keine Umsicht: `Die_beiden_Listen_laufen_nicht_auseinander` wurde rot und verlangte die Begründung — eine gespeicherte Ansicht trägt kein Recht, und eine fremde ist nicht mehr ladbar |
 | Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der

@@ -391,6 +391,9 @@ public sealed class WaechterTests : IDisposable
     /// <para>Beide Hälften stehen hier: Nichts aus der Einordnung fehlt beim Wächter, und was
     /// der Wächter darüber hinaus kennt, ist namentlich genannt — die Freigabeliste selbst, die
     /// im Lesen haushaltsweit ist und im Schreiben nicht.</para>
+    /// <para>Die Prüfung hat am 08.12.2026 genau das getan, wofür sie da ist: Die gespeicherte
+    /// Auswertung bekam eine Lesebedingung, und die Liste der begründeten Ausnahmen wuchs von
+    /// zwei auf drei. Die Begründung stand nicht vorher da — die Prüfung hat sie verlangt.</para>
     /// </remarks>
     [Fact]
     public void Die_beiden_Listen_laufen_nicht_auseinander()
@@ -407,7 +410,7 @@ public sealed class WaechterTests : IDisposable
 
         Assert.NotEmpty(ausDerEinordnung);
 
-        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — zwei, beide mit Grund:
+        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — drei, jede mit Grund:
         //
         //   AuditEntry             schreibt der Kontext selbst, nach der Prüfung. Ein Dienst,
         //                          der Einträge anlegen könnte, wäre das Gegenteil eines
@@ -415,8 +418,14 @@ public sealed class WaechterTests : IDisposable
         //   DepotStatementPosition liegt zwei Schritte vom Depot entfernt (über den Auszug). Der
         //                          Lesefilter folgt der Kette, der Wächter schlägt nur einen
         //                          Schritt nach. Lesen ist damit eingeschränkt, Schreiben nicht.
+        //   ReportView             gehört seit dem 08.12.2026 einer Person statt dem Haushalt.
+        //                          Eine fremde Ansicht ist damit unsichtbar — und was der
+        //                          Lesefilter nicht herausgibt, kann kein Dienst laden und
+        //                          keiner ändern. Zu regieren gäbe es auch nichts: Eine
+        //                          gespeicherte Ansicht trägt kein Recht, sondern eine
+        //                          Einstellung ihres Eigners.
         Assert.Equal(
-            [typeof(AuditEntry), typeof(DepotStatementPosition)],
+            [typeof(AuditEntry), typeof(DepotStatementPosition), typeof(ReportView)],
             ausDerEinordnung.Except(Zugriffswaechter.Regierte)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
 

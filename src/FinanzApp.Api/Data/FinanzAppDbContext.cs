@@ -351,12 +351,9 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Abhaengig<DocumentExtraction, Document>(a => a.Document!);
         s.Abhaengig<DocumentLink, Document>(v => v.Document!);
 
-        // Fünftens, aufgefallen am 08.12.2026 beim Einordnen der neuen Ressourcen:
-        //
-        //   ReportView  trägt einen OwnerUserId und sagt im eigenen Kommentar, sie gehöre einem
-        //               Benutzer und nicht dem Haushalt — eingeordnet ist sie trotzdem
-        //               haushaltsweit. Eine Auswertung kann Buchungen ausschließen, die ein
-        //               anderer gar nicht sieht.
+        // Eine fünfte fiel am 08.12.2026 beim Einordnen der neuen Ressourcen auf —
+        // ReportView — und ist noch am selben Tag entschieden worden; sie steht jetzt weiter
+        // unten bei den Rechten, mit eigener Regel.
         //
         // Dazu zwei, die an einer einschränkbaren Sache hängen und trotzdem offen bleiben:
         //
@@ -393,6 +390,18 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // daran vorbeifuehrt.
         s.Ressource<AuditEntry>(a => CurrentUserRole == HouseholdRole.Owner);
 
+        // Eine gespeicherte Auswertung gehört dem, der sie angelegt hat. Ihr eigener Kommentar
+        // sagt das seit jeher, die Einordnung sagte bis zum 08.12.2026 etwas anderes: Sie stand
+        // bei den Stammdaten des Haushalts. Dabei trägt sie die Buchungen, die jemand aus seiner
+        // Rechnung genommen hat — und die können auf Konten liegen, die ein anderes Mitglied gar
+        // nicht sieht.
+        //
+        // Auf dem Bildschirm ändert die Regel nichts: Der Dienst fragte den Eigner schon an
+        // allen drei Stellen ab, beim Auflisten, beim Doppelnamen und beim Löschen. Sie ändert,
+        // woran der Schutz hängt — an drei handgeschriebenen Bedingungen oder am Modell. Eine
+        // vierte Abfrage, die die Bedingung vergisst, kann jetzt nichts mehr verraten.
+        s.Ressource<ReportView>(v => v.OwnerUserId == CurrentUserId);
+
         // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
         s.Haushaltsweit<Budget>();
         s.Haushaltsweit<CategorizationRule>();
@@ -401,7 +410,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<DocumentType>();
         s.Haushaltsweit<FilingRule>();
         s.Haushaltsweit<ImportProfile>();
-        s.Haushaltsweit<ReportView>();
 
         // ── Was dem Haushalt gehört und ihn als Ganzes betrifft ────────────────────────────
         s.Haushaltsweit<Contract>();

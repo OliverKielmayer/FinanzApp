@@ -1126,9 +1126,12 @@ public sealed class ReportService(
     /// Die Ansichten des angemeldeten Benutzers.
     /// </summary>
     /// <remarks>
-    /// Nur seine eigenen: ein Ausschluss ist eine persönliche Entscheidung, und die
+    /// <para>Nur seine eigenen: ein Ausschluss ist eine persönliche Entscheidung, und die
     /// ausgeschlossenen Buchungen können auf Konten liegen, die ein anderes Mitglied gar nicht
-    /// sieht. Eine geteilte Ansicht würde dort anders rechnen als hier.
+    /// sieht. Eine geteilte Ansicht würde dort anders rechnen als hier.</para>
+    /// <para>Seit 08.12.2026 sagt das Modell dasselbe: Der Abfragefilter gibt nur die eigenen
+    /// Ansichten heraus. Die Bedingung hier bleibt trotzdem stehen — sie liest sich am Ort, und
+    /// zwei Schlösser an einer Tür sind kein Fehler.</para>
     /// </remarks>
     public async Task<IReadOnlyList<ReportViewDto>> GetViewsAsync(CancellationToken ct = default)
         => [.. (await db.ReportViews.AsNoTracking()

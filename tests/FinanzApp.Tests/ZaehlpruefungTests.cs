@@ -17,10 +17,10 @@ namespace FinanzApp.Tests;
 /// <para><b>Hier wird absichtlich in die Tabelle gesehen</b>, anders als in
 /// <see cref="AccountSharingTests"/>. Dort wäre es falsch, weil der Filter umgangen würde; hier
 /// ist der Filter der Prüfgegenstand.</para>
-/// <para><b>Zwei Zahlen sind kein Ziel, sondern ein Befund.</b> Freigabelisten und ausgelesene
-/// Belegtexte hängen an einer Sache, die nicht jeder sehen darf, sind aber selbst haushaltsweit
-/// sichtbar. Das steht hier als Zahl, damit die Änderung, wenn sie kommt, eine bewusste ist und
-/// keine stille.</para>
+/// <para><b>Eine Zahl ist kein Ziel, sondern ein Befund.</b> Die Freigabelisten hängen an einer
+/// Sache, die nicht jeder sehen darf, sind aber selbst haushaltsweit sichtbar. Das steht hier
+/// als Zahl, damit die Änderung, wenn sie kommt, eine bewusste ist und keine stille. Die
+/// ausgelesenen Belegtexte standen bis zum 08.12.2026 daneben; sie hängen jetzt am Beleg.</para>
 /// </remarks>
 public sealed class ZaehlpruefungTests : IDisposable
 {
@@ -77,6 +77,12 @@ public sealed class ZaehlpruefungTests : IDisposable
 
         c.Categories.AddRange(Sparte("Wohnen"), Sparte("Auto"), Sparte("Gesundheit"));
         c.Vehicles.AddRange(Fahrzeug("Erstwagen", "AA-AA 1"), Fahrzeug("Zweitwagen", "AA-AA 2"));
+
+        // Je eine gespeicherte Auswertung für den Eigner und für das Mitglied. Der Gast hat
+        // keine — und soll darum auch keine sehen.
+        c.ReportViews.AddRange(
+            Ansicht("Jahr des Eigners", eigner),
+            Ansicht("Jahr des Mitglieds", mitglied));
         c.SaveChanges();
 
         // Der Nachbarhaushalt bekommt von allem etwas. Nichts davon darf je mitgezählt werden.
@@ -90,6 +96,10 @@ public sealed class ZaehlpruefungTests : IDisposable
         n.Documents.Add(Beleg("Nachbarbeleg", DocumentSharing.Household, null));
         n.Categories.Add(Sparte("Nachbarsparte"));
         n.Vehicles.Add(Fahrzeug("Nachbarwagen", "BB-BB 1"));
+
+        // Mit der Kennung des *eigenen* Eigners: der schärfste Gegenversuch. Die neue Regel
+        // fragt den Eigentümer — der Haushalt muss trotzdem davorstehen bleiben.
+        n.ReportViews.Add(Ansicht("Nachbarsicht", eigner));
         n.SaveChanges();
     }
 
@@ -101,9 +111,15 @@ public sealed class ZaehlpruefungTests : IDisposable
     /// Was der Eigner sieht: alles Eigene, nichts vom Nachbarn.
     /// </summary>
     /// <remarks>
-    /// Ihm gehören alle vier Konten, also auch die Buchungen und Kontrollpunkte aller vier. Beim
-    /// Beleg des Mitglieds hört es auf — „nur ich“ gilt auch gegenüber dem Eigner. Das ist der
-    /// Unterschied zwischen Eigentum und Rolle.
+    /// <para>Ihm gehören alle vier Konten, also auch die Buchungen und Kontrollpunkte aller
+    /// vier. Beim Beleg des Mitglieds hört es auf — „nur ich“ gilt auch gegenüber dem Eigner.
+    /// Das ist der Unterschied zwischen Eigentum und Rolle.</para>
+    /// <para>Bei der gespeicherten Auswertung gilt dasselbe, und sie prüft zugleich den
+    /// Haushalt mit: Im Nachbarhaushalt liegt eine Ansicht mit <em>seiner</em> Kennung. Zählte
+    /// der Filter sie mit, stünde hier eine 2.</para>
+    /// <para>Gefragt wird der <em>Name</em> und nicht die Anzahl. Eine Eins käme auch heraus,
+    /// wenn die Bedingung verkehrt herum stünde — dann sähe jeder genau die eine Ansicht des
+    /// anderen. Beim Eichen am 08.12.2026 war das die zweite Probe.</para>
     /// </remarks>
     [Fact]
     public void Der_Eigner_sieht_seine_vier_Konten()
@@ -116,6 +132,7 @@ public sealed class ZaehlpruefungTests : IDisposable
         Assert.Equal(3, c.Documents.Count());
         Assert.Equal(3, c.Categories.Count());
         Assert.Equal(2, c.Vehicles.Count());
+        Assert.Equal("Jahr des Eigners", c.ReportViews.Single().Name);
     }
 
     /// <summary>
@@ -124,7 +141,8 @@ public sealed class ZaehlpruefungTests : IDisposable
     /// <remarks>
     /// Das Haushaltskonto über die Freigabestufe, das namentliche und das Gemeinschaftskonto über
     /// die Liste. Das private Konto des Eigners fehlt — samt seiner Buchung und seinem
-    /// Kontrollpunkt. Von den Belegen sieht es die beiden offenen und seinen eigenen.
+    /// Kontrollpunkt. Von den Belegen sieht es die beiden offenen und seinen eigenen, und von
+    /// den gespeicherten Auswertungen die eigene — die des Eigners nicht.
     /// </remarks>
     [Fact]
     public void Das_Mitglied_sieht_drei_der_vier_Konten()
@@ -137,6 +155,7 @@ public sealed class ZaehlpruefungTests : IDisposable
         Assert.Equal(3, c.Documents.Count());
         Assert.Equal(3, c.Categories.Count());
         Assert.Equal(2, c.Vehicles.Count());
+        Assert.Equal("Jahr des Mitglieds", c.ReportViews.Single().Name);
     }
 
     /// <summary>
@@ -144,7 +163,8 @@ public sealed class ZaehlpruefungTests : IDisposable
     /// </summary>
     /// <remarks>
     /// Er steht bei keinem Konto in der Liste. Stammdaten sieht er trotzdem vollständig — die
-    /// Sparten und die Fahrzeuge beschreiben den Haushalt und nicht eine Person.
+    /// Sparten und die Fahrzeuge beschreiben den Haushalt und nicht eine Person. Eine
+    /// gespeicherte Auswertung tut das nicht: Sie gehört einem Menschen, und er hat keine.
     /// </remarks>
     [Fact]
     public void Der_Gast_sieht_nur_das_Haushaltskonto()
@@ -157,6 +177,7 @@ public sealed class ZaehlpruefungTests : IDisposable
         Assert.Equal(2, c.Documents.Count());
         Assert.Equal(3, c.Categories.Count());
         Assert.Equal(2, c.Vehicles.Count());
+        Assert.Empty(c.ReportViews);
     }
 
     /// <summary>
@@ -164,7 +185,8 @@ public sealed class ZaehlpruefungTests : IDisposable
     /// </summary>
     /// <remarks>
     /// Der Betriebsfall ohne Sitzung. Gefordert ist: weniger, nie mehr. Ein vergessenes Setzen
-    /// der Benutzerkennung darf keine fremden Zeilen zeigen.
+    /// der Benutzerkennung darf keine fremden Zeilen zeigen — auch keine gespeicherte
+    /// Auswertung, denn ohne Sitzung ist niemand ihr Eigentümer.
     /// </remarks>
     [Fact]
     public void Ohne_Benutzer_bleibt_nur_das_Offene()
@@ -175,6 +197,7 @@ public sealed class ZaehlpruefungTests : IDisposable
         Assert.Equal(1, c.Transactions.Count());
         Assert.Equal(1, c.BalanceCheckpoints.Count());
         Assert.Equal(2, c.Documents.Count());
+        Assert.Empty(c.ReportViews);
     }
 
     /// <summary>
@@ -279,6 +302,13 @@ public sealed class ZaehlpruefungTests : IDisposable
         Sharing = freigabe,
         OwnerUserId = eigentuemer,
         CreatedAt = new DateTime(2026, 1, 3),
+    };
+
+    private static ReportView Ansicht(string name, int eigentuemer) => new()
+    {
+        Name = name,
+        OwnerUserId = eigentuemer,
+        CreatedAt = new DateTime(2026, 1, 4),
     };
 
     private static Category Sparte(string name) => new()
