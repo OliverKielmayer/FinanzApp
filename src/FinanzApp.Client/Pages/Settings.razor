@@ -49,7 +49,7 @@
 @code {
     private sealed record SettingRow(string Label, string Subtitle, string Value, string? Route);
 
-    private MoreOverviewDto? data;
+    private AppOverviewDto? data;
     private QuoteBandDto? band;
 
     /// <summary>Ob die Protokollzeile erscheint — sie führt sonst nur in eine Absage.</summary>
@@ -59,14 +59,14 @@
     {
         darf = Auth.User?.CanManageUsers == true;
 
-        data = await Api.GetMoreOverviewAsync();
+        data = await Api.GetAppOverviewAsync();
 
         // Gelesen, nicht abgerufen: der Zeitplan und der Knopf im Depot sind die beiden Wege
         // zu einem Abruf, und ein dritter über den Seitenaufbau wäre einer zu viel.
         band = await Api.GetQuoteBandAsync();
     }
 
-    private IEnumerable<SettingRow> Rows(MoreOverviewDto overview)
+    private IEnumerable<SettingRow> Rows(AppOverviewDto overview)
     {
         yield return new SettingRow(
             "Kategorien",
@@ -116,7 +116,7 @@
         yield return new SettingRow(
             "Dokumentablage",
             "relative Pfade unterhalb des Dokumentordners",
-            $"{overview.Areas.DocumentCount}",
+            $"{overview.Nav.DocumentCount}",
             "/dokumente");
 
         yield return new SettingRow(

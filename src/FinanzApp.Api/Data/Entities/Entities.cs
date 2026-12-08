@@ -846,7 +846,7 @@ public class PortfolioSnapshot : IHouseholdOwned
     public decimal Value { get; set; }
 }
 
-/// <summary>Sicherheitszustand für die Sammelseite „Mehr“.</summary>
+/// <summary>Sicherheitszustand — die Zeile „Sicherheit &amp; Sicherung“ der Einstellungen.</summary>
 public class SecurityState : IHouseholdOwned
 {
     public int Id { get; set; }

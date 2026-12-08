@@ -1,14 +1,18 @@
 namespace FinanzApp.Shared.Contracts;
 
 /// <summary>
-/// Kennzahlen für die Seitennavigation — die Zahl rechts an jedem Eintrag.
+/// Die Kennzahlen der Anwendung in einem Zug — Antwort von <c>GET /api/overview</c>.
 /// </summary>
 /// <remarks>
-/// Gebaut für die Sammelseite „Mehr“, die es nicht mehr gibt. Die Zahlen blieben, weil die
-/// Seitennavigation dieselben braucht; die Namen tragen noch die alte Seite. Beim nächsten
-/// Anfassen gehören sie umbenannt — ein Name, der auf nichts zeigt, ist eine Fährte.
+/// <para>Zwei Leser, nicht einer: die Seitennavigation nimmt <see cref="Nav"/> samt den drei
+/// Zählern daneben, die Einstellungsseite nimmt Import, Dokumenttypen, Sicherheit und noch
+/// einmal dieselben Zähler. Darum heißt der Typ nach dem, was er führt, und nicht nach einem
+/// seiner beiden Leser — ein Name, der auf einen von zweien zeigt, ist in der anderen Hälfte
+/// des Hauses eine Fehlauskunft.</para>
+/// <para>Bis zum 08.12.2026 hießen Datei und Typ nach der Sammelseite „Mehr“, die es seit dem
+/// 08.12.2026 nicht mehr gibt — ein Name, der auf nichts zeigt, ist eine Fährte.</para>
 /// </remarks>
-public sealed record MoreOverviewDto
+public sealed record AppOverviewDto
 {
     public required PensionSummaryDto Pension { get; init; }
     public required LoanSummaryDto Loan { get; init; }
@@ -22,13 +26,20 @@ public sealed record MoreOverviewDto
     /// <summary>Benutzer im Haushalt — Untertitel der Zeile „Benutzer &amp; Anmeldung“.</summary>
     public required int HouseholdMemberCount { get; init; }
 
-    /// <summary>Kennzahlen der Bereiche, die mit der Erweiterung dazugekommen sind.</summary>
-    public required AreaCountsDto Areas { get; init; }
+    /// <summary>Die Zahlen rechts in der Seitennavigation.</summary>
+    public required NavCountsDto Nav { get; init; }
     public required SecuritySummaryDto Security { get; init; }
 }
 
 /// <summary>Die Zahlen rechts an den Einträgen der Seitennavigation.</summary>
-public sealed record AreaCountsDto
+/// <remarks>
+/// Nicht zu verwechseln mit <see cref="DocumentTypeOverviewDto.Areas"/>: das sind die
+/// Dokumentbereiche. Dieser Typ hieß bis zum 08.12.2026 <c>AreaCountsDto</c> und trug damit
+/// das Wort der entfallenen <c>ScreenCatalog.Areas</c> weiter.
+/// Einzige Ausnahme vom Namen: die Einstellungsseite leiht sich <see cref="DocumentCount"/>
+/// für ihre Zeile „Dokumentablage“ — dieselbe Zahl, zweimal gezeigt, nicht zweimal gerechnet.
+/// </remarks>
+public sealed record NavCountsDto
 {
     public required int DocumentCount { get; init; }
     public required int MissingFileCount { get; init; }

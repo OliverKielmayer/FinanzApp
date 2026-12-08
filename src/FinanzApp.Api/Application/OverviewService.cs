@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FinanzApp.Api.Application;
 
-/// <summary>Kennzahlen für die Sammelseite „Mehr“.</summary>
+/// <summary>Die Kennzahlen der Anwendung in einem Zug — für Seitennavigation und Einstellungen.</summary>
 public sealed class OverviewService(
     FinanzAppDbContext db,
     CatalogService catalog,
@@ -19,13 +19,13 @@ public sealed class OverviewService(
     CurrentUser current,
     IClock clock)
 {
-    public async Task<MoreOverviewDto> GetAsync(CancellationToken ct = default)
+    public async Task<AppOverviewDto> GetAsync(CancellationToken ct = default)
     {
         var pensions = await db.Policies.AsNoTracking().Where(p => p.IsCapitalForming).ToListAsync(ct);
         var loan = await db.Loans.AsNoTracking().OrderBy(l => l.Id).FirstOrDefaultAsync(ct);
         var security = await db.SecurityStates.AsNoTracking().OrderBy(s => s.Id).FirstOrDefaultAsync(ct);
 
-        return new MoreOverviewDto
+        return new AppOverviewDto
         {
             Pension = new PensionSummaryDto
             {
@@ -57,7 +57,7 @@ public sealed class OverviewService(
             RuleCount = await catalog.GetRuleCountAsync(ct),
             DocumentTypeCount = await db.DocumentTypes.CountAsync(t => !t.IsRetired, ct),
             HouseholdMemberCount = await db.Users.CountAsync(u => u.HouseholdId == current.HouseholdId, ct),
-            Areas = await BuildAreaCountsAsync(ct),
+            Nav = await BuildNavCountsAsync(ct),
             Security = new SecuritySummaryDto
             {
                 TwoFactorEnabled = security?.TwoFactorEnabled ?? false,
@@ -77,14 +77,14 @@ public sealed class OverviewService(
     /// darum keine, während das Dashboard eine Bildschirmbreite daneben „7 offene Vorgänge“
     /// nannte.
     /// </remarks>
-    private async Task<AreaCountsDto> BuildAreaCountsAsync(CancellationToken ct)
+    private async Task<NavCountsDto> BuildNavCountsAsync(CancellationToken ct)
     {
         var page = await documents.GetPageAsync(ct: ct);
         var work = await tasks.GetSummaryAsync(ct);
         var wealth = await dashboard.GetAsync(ct);
         var trend = await reports.GetCostTrendAsync(new CostTrendRequest(), ct);
 
-        return new AreaCountsDto
+        return new NavCountsDto
         {
             DocumentCount = page.TotalCount,
             MissingFileCount = page.MissingFileCount,

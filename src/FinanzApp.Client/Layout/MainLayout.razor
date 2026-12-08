@@ -79,7 +79,7 @@
     private bool captureOpen;
 
     /// <summary>Kennzahlen der Seitennavigation — die Zahl rechts an jedem Eintrag.</summary>
-    private AreaCountsDto? counts;
+    private NavCountsDto? counts;
     private int? memberCount;
     private int? categoryCount;
     private int? ruleCount;
@@ -118,8 +118,8 @@
 
         try
         {
-            var overview = await Api.GetMoreOverviewAsync();
-            counts = overview.Areas;
+            var overview = await Api.GetAppOverviewAsync();
+            counts = overview.Nav;
             memberCount = overview.HouseholdMemberCount;
             categoryCount = overview.CategoryCount;
             ruleCount = overview.RuleCount;

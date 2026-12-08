@@ -453,7 +453,7 @@ public sealed class ImportService(
             .OrderBy(f => f)
             .ToListAsync(ct);
 
-        // „CAMT.053“ und „CSV“ werden auf der Sammelseite als „CAMT & CSV“ genannt.
+        // „CAMT.053“ und „CSV“ stehen in der Einstellungszeile „Importprofile“ als „CAMT & CSV“.
         return string.Join(" & ", formats.Select(f => f.Split('.')[0]));
     }
 
