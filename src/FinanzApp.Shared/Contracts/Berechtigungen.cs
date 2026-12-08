@@ -54,6 +54,10 @@ public enum AccessLevel
 /// Eigenschaft — und die Einzahlungssollbeträge gingen mit. Am 14.11.2026 ist genau das
 /// passiert. Seit Abschnitt 7.3 entschieden ist, trägt <c>Account.IsJointAccount</c> die
 /// fachliche Aussage, und diese Aufzählung trägt nur noch den Zugriff.</para>
+/// <para><b><see cref="Private"/> ist eigentümerrelativ</b> und darf nie global ausgewertet
+/// werden: Die Sichtbarkeit entscheidet sich immer am angemeldeten Benutzer. Der Satz stand
+/// bis zum 08.12.2026 am Erklärblock der gelöschten Kontoaufzählung — und wäre, als sie
+/// fiel, beinahe mit ihr verschwunden.</para>
 /// <para><b>Seit 08.12.2026 liegt sie in sieben Tabellen</b> — Versicherung, Fahrzeug, Darlehen,
 /// Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Darum stehen die Zahlenwerte jetzt
 /// ausgeschrieben da: Wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme

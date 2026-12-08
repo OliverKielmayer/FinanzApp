@@ -29,13 +29,6 @@ public enum CategoryDirection
 }
 
 /// <summary>
-/// Wer ein Konto sehen darf.
-/// </summary>
-/// <remarks>
-/// „Nur ich“ ist eigentümerrelativ und darf nie global ausgewertet werden: die Sichtbarkeit
-/// entscheidet sich immer am angemeldeten Benutzer.
-/// </remarks>
-/// <summary>
 /// Woher ein Kontrollpunkt stammt.
 /// </summary>
 /// <remarks>
