@@ -64,9 +64,75 @@ internal static class Protokoll
 
         // Hier ist nur ein Teil der Zeile ein Recht. Ein Konto oder einen Beleg anzulegen und zu
         // löschen ist Alltag; seine Freigabe oder seinen Eigentümer umzustellen nicht.
+        //
+        // Die sieben darunter kamen am 08.12.2026 dazu, und das war eine Lücke: Stufe 5 gab
+        // ihnen Eigentümer und Freigabestufe, diese Liste blieb bei Konto und Beleg stehen.
+        // Zweierlei folgte daraus, beides unbemerkt — ein Vertrag wechselte den Eigentümer,
+        // ohne dass eine Zeile davon blieb, und der Wächter verlangte dafür nur Schreibrecht
+        // statt Verwalten. Aufgefallen ist es erst, als es eine Bedienung dafür geben sollte.
         [typeof(Account)] = (false, [nameof(Account.Sharing), nameof(Account.OwnerUserId)]),
         [typeof(Document)] = (false, [nameof(Document.Sharing), nameof(Document.OwnerUserId)]),
+        [typeof(Policy)] = (false, [nameof(Policy.Sharing), nameof(Policy.OwnerUserId)]),
+        [typeof(Vehicle)] = (false, [nameof(Vehicle.Sharing), nameof(Vehicle.OwnerUserId)]),
+        [typeof(Loan)] = (false, [nameof(Loan.Sharing), nameof(Loan.OwnerUserId)]),
+        [typeof(Depot)] = (false, [nameof(Depot.Sharing), nameof(Depot.OwnerUserId)]),
+        [typeof(Purchase)] = (false, [nameof(Purchase.Sharing), nameof(Purchase.OwnerUserId)]),
+        [typeof(Employment)] = (false, [nameof(Employment.Sharing), nameof(Employment.OwnerUserId)]),
+        [typeof(MedicalBill)] = (false, [nameof(MedicalBill.Sharing), nameof(MedicalBill.OwnerUserId)]),
     };
+
+    /// <summary>
+    /// Die Tabellennamen in Worten.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Sie steht hier, weil sie <see cref="Beobachtet"/> decken muss.</b> Was
+    /// protokolliert wird, erscheint auf einem Schirm, und dort will niemand wissen, wie die
+    /// Tabelle heißt. Stünde die Liste in einem Dienst, liefe sie von dieser hier weg; so
+    /// liegen beide nebeneinander, und eine Prüfung hält sie gegeneinander.</para>
+    /// <para><b>Sie beschriftet auch die Absagen des Wächters.</b> „Freigaben für Policy zu
+    /// ändern ist dem Verwalten vorbehalten" stand bis zum 08.12.2026 so da — der Wächter
+    /// kannte nur Konto und Beleg und gab sonst den Klassennamen aus. Das fiel erst auf, als
+    /// es für die sieben Sachen aus Stufe 5 eine Bedienung geben sollte, die genau diese
+    /// Absage auslösen kann.</para>
+    /// <para><b>Ein unbekannter Name bleibt stehen, wie er ist</b> — falsch raten wäre
+    /// schlechter als roh anzeigen.</para>
+    /// </remarks>
+    public static readonly IReadOnlyDictionary<string, string> Namen =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [nameof(ModulePermission)] = "Modulrecht",
+
+            // Jede Sache hat ihre eigene Freigabeliste — und darum trägt jede hier ihren Namen.
+            [nameof(AccountShare)] = "Kontofreigabe",
+            [nameof(PropertyShare)] = "Objektfreigabe",
+            [nameof(DocumentShare)] = "Belegfreigabe",
+            [nameof(PolicyShare)] = "Vertragsfreigabe",
+            [nameof(VehicleShare)] = "Fahrzeugfreigabe",
+            [nameof(LoanShare)] = "Darlehensfreigabe",
+            [nameof(DepotShare)] = "Depotfreigabe",
+            [nameof(PurchaseShare)] = "Anschaffungsfreigabe",
+            [nameof(EmploymentShare)] = "Freigabe des Arbeitsverhältnisses",
+            [nameof(MedicalBillShare)] = "Freigabe einer Arztrechnung",
+
+            [nameof(Account)] = "Konto",
+            [nameof(Document)] = "Beleg",
+            [nameof(Policy)] = "Vertrag",
+            [nameof(Vehicle)] = "Fahrzeug",
+            [nameof(Loan)] = "Darlehen",
+            [nameof(Depot)] = "Depot",
+            [nameof(Purchase)] = "Anschaffung",
+            [nameof(Employment)] = "Arbeitsverhältnis",
+            [nameof(MedicalBill)] = "Arztrechnung",
+        };
+
+    /// <summary>Der Tabellenname in Worten — oder roh, wenn er nicht in der Liste steht.</summary>
+    /// <remarks>
+    /// Gefragt wird mit dem Namen und nicht mit dem Typ, weil das Protokoll in der Datenbank
+    /// nur den Namen führt: Eine gelöschte Klasse hinterlässt dort Zeilen, die weiter lesbar
+    /// bleiben sollen.
+    /// </remarks>
+    public static string Benennen(string subjekt)
+        => Namen.TryGetValue(subjekt, out var name) ? name : subjekt;
 
     /// <summary>Die Tabellen, bei denen schon das Anlegen und Löschen ein Recht ändert.</summary>
     public static IReadOnlyCollection<Type> GanzeZeile

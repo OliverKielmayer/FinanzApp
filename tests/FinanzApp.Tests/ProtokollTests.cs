@@ -136,6 +136,68 @@ public sealed class ProtokollTests : IDisposable
     }
 
     /// <summary>
+    /// Den Eigentümer eines Vertrags zu wechseln steht im Protokoll.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Bis zum 08.12.2026 stand es dort nicht.</b> Stufe 5 gab sieben Sachen einen
+    /// Eigentümer und eine Freigabestufe — Vertrag, Fahrzeug, Darlehen, Depot, Anschaffung,
+    /// Arbeitsverhältnis, Arztrechnung —, und die Beobachtungsliste blieb bei Konto und Beleg
+    /// stehen. Ein Vertrag konnte den Eigentümer wechseln, ohne eine Spur zu hinterlassen.</para>
+    /// <para>Geprüft wird am Vertrag und nicht an allen sieben: Sie stehen in derselben Liste
+    /// mit denselben zwei Feldern, und die Zählung in
+    /// <see cref="Im_Protokoll_stehen_nur_Kennungen_und_Stufen"/> hält fest, dass keine fehlt.
+    /// Sieben gleiche Prüfungen nebeneinander sagten nichts, was diese beiden nicht sagen.</para>
+    /// </remarks>
+    [Fact]
+    public void Wird_der_Eigentuemer_eines_Vertrags_gewechselt_steht_es_im_Protokoll()
+    {
+        var vertrag = VertragAnlegen();
+
+        using (var c = Schreiben(eigner))
+        {
+            c.Policies.Single(v => v.Id == vertrag).OwnerUserId = mitglied;
+            c.SaveChanges();
+        }
+
+        var eintrag = Assert.Single(Protokoll());
+
+        Assert.Equal(AuditAction.Changed, eintrag.Action);
+        Assert.Equal(nameof(Policy), eintrag.Subject);
+        Assert.Equal(vertrag, eintrag.SubjectId);
+        Assert.Equal($"OwnerUserId: {eigner} → {mitglied}", eintrag.Detail);
+    }
+
+    /// <summary>
+    /// Den Eigentümer eines Vertrags zu wechseln verlangt Verwalten.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die zweite Hälfte derselben Lücke, und die gefährlichere: Dieselbe Liste sagt dem
+    /// Wächter, welche Änderung <see cref="AccessLevel.Manage"/> verlangt. Solange der Vertrag
+    /// nicht darin stand, genügte Schreibrecht — ein Mitglied konnte sich einen Vertrag
+    /// zueignen, den es nur sehen durfte.</para>
+    /// <para>Die Absage nennt die Sache beim deutschen Namen. Bis zum 08.12.2026 stand dort
+    /// „Policy": Der Wächter kannte nur Konto und Beleg.</para>
+    /// </remarks>
+    [Fact]
+    public void Den_Eigentuemer_eines_Vertrags_zu_wechseln_verlangt_Verwalten()
+    {
+        var vertrag = VertragAnlegen();
+
+        using (var c = Schreiben(mitglied, HouseholdRole.Member))
+        {
+            c.Policies.Single(v => v.Id == vertrag).OwnerUserId = mitglied;
+
+            var fehler = Assert.Throws<RuleViolationException>(() => c.SaveChanges());
+            Assert.StartsWith("Vertrag:", fehler.Message);
+            Assert.Contains("Verwalten", fehler.Message);
+        }
+
+        using var danach = db.Context(haushalt, eigner, HouseholdRole.Owner);
+        Assert.Equal(eigner, danach.Policies.Single(v => v.Id == vertrag).OwnerUserId);
+        Assert.Empty(Protokoll());
+    }
+
+    /// <summary>
     /// Zwei Änderungen in einem Speichervorgang ergeben zwei Einträge.
     /// </summary>
     /// <remarks>
@@ -282,11 +344,13 @@ public sealed class ProtokollTests : IDisposable
             }
         }
 
-        // Elf Tabellen, 36 Felder: neun Freigabelisten mit Sache, Zugang und Stufe (die
+        // Zwanzig Tabellen, 50 Felder: neun Freigabelisten mit Sache, Zugang und Stufe (die
         // Objektfreigabe ohne Stufe, sie trägt Eigentumsanteile und keine Rechte), das
-        // Modulrecht mit dreien, Konto und Beleg mit je zweien. Die Zahl steht hier, damit eine
-        // neue Tabelle auffällt, auch wenn ihre Felder zufällig unbedenklich sind.
-        Assert.Equal(36, geprüft);
+        // Modulrecht mit dreien, und neun Sachen mit je Freigabe und Eigentümer. Die Zahl steht
+        // hier, damit eine neue Tabelle auffällt, auch wenn ihre Felder zufällig unbedenklich
+        // sind. Am 08.12.2026 war sie 36: Die sieben Sachen aus Stufe 5 fehlten, und darum war
+        // ihr Eigentümerwechsel weder protokolliert noch an „Verwalten" gebunden.
+        Assert.Equal(50, geprüft);
     }
 
     /// <summary>
@@ -491,15 +555,17 @@ public sealed class ProtokollTests : IDisposable
     /// <para>Gemessen wird gegen die Liste im Protokoll selbst und nicht gegen eine
     /// zweite Aufzählung: Wer eine Tabelle ins Protokoll aufnimmt, muss sie benennen, und wer
     /// sie herausnimmt, braucht hier nichts zu tun.</para>
-    /// <para><b>Ein unbenannter Name bleibt roh stehen</b>, statt geraten zu werden — darum
-    /// erkennt die Prüfung ihn daran, dass die Benennung den Namen unverändert zurückgibt.</para>
+    /// <para><b>Gefragt wird nach dem Eintrag, nicht nach dem Ergebnis.</b> Die erste Fassung
+    /// erkannte einen fehlenden Namen daran, dass die Benennung den Namen unverändert
+    /// zurückgab — und wurde an „Depot" rot, dessen deutscher Name derselbe ist. Seither steht
+    /// die Zuordnung als Liste da und die Prüfung fragt sie ab.</para>
     /// </remarks>
     [Fact]
     public void Jede_protokollierte_Tabelle_hat_einen_deutschen_Namen()
     {
         var ohneNamen = FinanzApp.Api.Data.Protokoll.Protokollierte.Keys
             .Select(art => art.Name)
-            .Where(name => AuditService.Benennen(name) == name)
+            .Where(name => !FinanzApp.Api.Data.Protokoll.Namen.ContainsKey(name))
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
 
@@ -508,7 +574,8 @@ public sealed class ProtokollTests : IDisposable
 
     // ── Handreichungen ─────────────────────────────────────────────────────────────────────
 
-    private FinanzAppDbContext Schreiben(int? benutzer = null)
+    private FinanzAppDbContext Schreiben(
+        int? benutzer = null, HouseholdRole rolle = HouseholdRole.Owner)
         => new(db.Options)
         {
             CurrentHouseholdId = haushalt,
@@ -516,7 +583,7 @@ public sealed class ProtokollTests : IDisposable
 
             // Ohne Benutzer auch keine Rolle. So ist es im Betrieb: Einrichtung, Wanderung und
             // Hintergrunddienste arbeiten ungeprüft, eine Anfrage aus dem Netz nie.
-            CurrentUserRole = benutzer is null ? null : HouseholdRole.Owner,
+            CurrentUserRole = benutzer is null ? null : rolle,
             Jetzt = () => Zeitpunkt,
         };
 
@@ -546,6 +613,22 @@ public sealed class ProtokollTests : IDisposable
         c.Accounts.Add(konto);
         c.SaveChanges();
         return konto.Id;
+    }
+
+    private int VertragAnlegen()
+    {
+        using var c = Schreiben();
+        var vertrag = new Policy
+        {
+            Name = "Hausrat",
+            Provider = "Prüfversicherung",
+            OwnerUserId = eigner,
+            Sharing = SharingMode.Household,
+        };
+
+        c.Policies.Add(vertrag);
+        c.SaveChanges();
+        return vertrag.Id;
     }
 
     private User Benutzer(string name, string email, HouseholdRole rolle) => new()

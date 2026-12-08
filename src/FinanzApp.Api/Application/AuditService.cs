@@ -47,7 +47,7 @@ public sealed class AuditService(FinanzAppDbContext db)
             At = a.At,
             Actor = a.ActorUserId is { } wer && namen.TryGetValue(wer, out var name) ? name : null,
             Action = Benennen(a.Action),
-            Subject = Benennen(a.Subject),
+            Subject = Protokoll.Benennen(a.Subject),
             SubjectId = a.SubjectId,
             Detail = a.Detail,
         })];
@@ -59,37 +59,5 @@ public sealed class AuditService(FinanzAppDbContext db)
         AuditAction.Changed => "geändert",
         AuditAction.Removed => "gelöscht",
         _ => aktion.ToString(),
-    };
-
-    /// <summary>
-    /// Der Tabellenname in Worten.
-    /// </summary>
-    /// <remarks>
-    /// <para>Wer ins Protokoll sieht, will nicht wissen, wie die Tabelle heißt. Ein unbekannter
-    /// Name bleibt stehen, wie er ist — falsch raten wäre schlechter als roh anzeigen.</para>
-    /// <para><b>Die Liste muss alles decken, was <c>Protokoll</c> schreibt.</b> Sonst stünde
-    /// auf dem Screen „MedicalBillShare", und die Zeile wäre für den Haushalt wertlos. Eine
-    /// Prüfung hält beide Listen gegeneinander; sie ist der Grund, warum hier nichts fehlen
-    /// kann, ohne aufzufallen.</para>
-    /// </remarks>
-    internal static string Benennen(string subjekt) => subjekt switch
-    {
-        nameof(ModulePermission) => "Modulrecht",
-
-        // Jede Sache hat ihre eigene Freigabeliste — und darum trägt jede hier ihren Namen.
-        nameof(AccountShare) => "Kontofreigabe",
-        nameof(PropertyShare) => "Objektfreigabe",
-        nameof(DocumentShare) => "Belegfreigabe",
-        nameof(PolicyShare) => "Vertragsfreigabe",
-        nameof(VehicleShare) => "Fahrzeugfreigabe",
-        nameof(LoanShare) => "Darlehensfreigabe",
-        nameof(DepotShare) => "Depotfreigabe",
-        nameof(PurchaseShare) => "Anschaffungsfreigabe",
-        nameof(EmploymentShare) => "Freigabe des Arbeitsverhältnisses",
-        nameof(MedicalBillShare) => "Freigabe einer Arztrechnung",
-
-        nameof(Account) => "Konto",
-        nameof(Document) => "Beleg",
-        _ => subjekt,
     };
 }

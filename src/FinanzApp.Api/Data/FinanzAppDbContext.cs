@@ -1446,9 +1446,13 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
                 if (hat < frage.Mindestens)
                 {
+                    // Der Name steht vorn und ohne Artikel: „diesen Beleg" ginge noch, aber
+                    // „diesen Anschaffung" nicht, und das Geschlecht steht nirgends. Dieselbe
+                    // Form benutzen die Meldungen auf den Screens.
                     throw new RuleViolationException(frage.Mindestens == AccessLevel.Manage
-                        ? $"Freigaben für {Benennen(gruppe.Key)} zu ändern ist dem Verwalten vorbehalten."
-                        : $"Keine Schreibberechtigung für {Benennen(gruppe.Key)}.");
+                        ? $"{Protokoll.Benennen(gruppe.Key.Name)}: Freigaben zu ändern ist dem "
+                          + "Verwalten vorbehalten."
+                        : $"{Protokoll.Benennen(gruppe.Key.Name)}: keine Schreibberechtigung.");
                 }
             }
         }
@@ -1487,10 +1491,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     }
 
     /// <summary>Der Name einer Ressourcenart, wie er in einer Meldung steht.</summary>
-    private static string Benennen(Type ressource) => ressource == typeof(Account) ? "dieses Konto"
-        : ressource == typeof(Document) ? "diesen Beleg"
-        : ressource.Name;
-
     /// <summary>
     /// Die anstehenden Rechteaenderungen, bevor gespeichert wird.
     /// </summary>
