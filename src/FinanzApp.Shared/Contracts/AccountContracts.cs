@@ -158,17 +158,6 @@ public sealed record UncountedBookingsDto
 // ── Bankabruf ─────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Was der Umsatzabruf braucht: die PIN und wahlweise einen Zeitraum.
-/// </summary>
-/// <remarks>
-/// <para>Der Zeitraum ist freiwillig. Ohne ihn fragt der Abruf die letzten neunzig Tage ab —
-/// weiter geben die meisten Banken ohnehin nicht her, und was doppelt kommt, erkennt die
-/// Duplikatprüfung.</para>
-/// <para>Eine eigene Anfrage und nicht dieselbe wie beim Saldo: Der Saldo kennt keinen
-/// Zeitraum, und ein gemeinsames Feld, das bei der einen Hälfte der Aufrufe leer bleibt, sagt
-/// niemandem mehr, wozu es da ist.</para>
-/// </remarks>
-/// <summary>
 /// Was für eine Überweisung gebraucht wird.
 /// </summary>
 /// <remarks>
@@ -259,6 +248,17 @@ public sealed record IbanSuggestionDto
     public required bool FromHistory { get; init; }
 }
 
+/// <summary>
+/// Was der Umsatzabruf braucht: die PIN und wahlweise einen Zeitraum.
+/// </summary>
+/// <remarks>
+/// <para>Der Zeitraum ist freiwillig. Ohne ihn fragt der Abruf die letzten neunzig Tage ab —
+/// weiter geben die meisten Banken ohnehin nicht her, und was doppelt kommt, erkennt die
+/// Duplikatprüfung.</para>
+/// <para>Eine eigene Anfrage und nicht dieselbe wie beim Saldo: Der Saldo kennt keinen
+/// Zeitraum, und ein gemeinsames Feld, das bei der einen Hälfte der Aufrufe leer bleibt, sagt
+/// niemandem mehr, wozu es da ist.</para>
+/// </remarks>
 public sealed record StatementFetchRequest
 {
     public required string Pin { get; init; }

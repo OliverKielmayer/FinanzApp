@@ -243,8 +243,6 @@ public sealed record DocumentRepeatRule
     public DocumentCheck? RowCheck { get; init; }
 }
 
-/// <summary>Woran ein Dokument seinem Typ zugeordnet wird.</summary>
-/// <param name="Text">Zeichenfolge, die im Dokument vorkommen muss.</param>
 /// <summary>
 /// Ein Kennzeichen, an dem eine Dokumentart erkannt wird.
 /// </summary>
@@ -822,20 +820,6 @@ public static class DocumentKindLibrary
     };
 
     /// <summary>
-    /// Quartalsaufstellung MiFID II — Abschnitt 14.4, acht Felder.
-    /// </summary>
-    /// <remarks>
-    /// <para>Sie <em>belegt</em> den Depotbestand zum Stichtag und ersetzt ihn nicht: der
-    /// Depotwert entsteht weiter aus den importierten Ausführungen. Die Aufstellung geht in den
-    /// Bestandsabgleich aus Abschnitt 11.3, der beide Seiten je ISIN gegenüberstellt.</para>
-    /// <para><b>Eine Position je Aufstellung.</b> Die Feldliste beschreibt eine Bestandszeile,
-    /// und der Extraktor nimmt je Feld den ersten Treffer — ein Depot mit drei Fonds läse nur
-    /// den ersten. Für mehrere Positionen bräuchte der Typ eine Wiederholgruppe; das ist
-    /// vorgesehen, aber nicht gebaut, weil das reale Beispiel eine Position führt. Bis dahin
-    /// bleibt die Erfassung von Hand aus Abschnitt 11.2 der Weg für Aufstellungen mit
-    /// mehreren Werten.</para>
-    /// </remarks>
-    /// <summary>
     /// Statusreport einer staatlich geförderten Altersvorsorge (Riester).
     /// </summary>
     /// <remarks>
@@ -1156,6 +1140,20 @@ public static class DocumentKindLibrary
         ],
     };
 
+    /// <summary>
+    /// Quartalsaufstellung MiFID II — Abschnitt 14.4, acht Felder.
+    /// </summary>
+    /// <remarks>
+    /// <para>Sie <em>belegt</em> den Depotbestand zum Stichtag und ersetzt ihn nicht: der
+    /// Depotwert entsteht weiter aus den importierten Ausführungen. Die Aufstellung geht in den
+    /// Bestandsabgleich aus Abschnitt 11.3, der beide Seiten je ISIN gegenüberstellt.</para>
+    /// <para><b>Eine Position je Aufstellung.</b> Die Feldliste beschreibt eine Bestandszeile,
+    /// und der Extraktor nimmt je Feld den ersten Treffer — ein Depot mit drei Fonds läse nur
+    /// den ersten. Für mehrere Positionen bräuchte der Typ eine Wiederholgruppe; das ist
+    /// vorgesehen, aber nicht gebaut, weil das reale Beispiel eine Position führt. Bis dahin
+    /// bleibt die Erfassung von Hand aus Abschnitt 11.2 der Weg für Aufstellungen mit
+    /// mehreren Werten.</para>
+    /// </remarks>
     public static readonly DocumentKind QuarterlyStatement = new()
     {
         Key = "quartalsaufstellung",
@@ -1303,12 +1301,6 @@ public static class DocumentKindLibrary
         ],
     };
 
-    /// <remarks>
-    /// Die klassische Art steht vor der fondsgebundenen: beide führen „Statusreport“, und der
-    /// klassische Bericht verlangt zusätzlich „Wert der Versicherung“, den der fondsgebundene
-    /// nicht kennt. Die Kennzeichen schließen sich also aus — die Reihenfolge ist trotzdem
-    /// festgelegt, damit die Zuordnung nicht davon abhängt, welche Art zufällig zuerst steht.
-    /// </remarks>
     /// <summary>
     /// Die ausgeschriebenen Monatsnamen als Regelteil.
     /// </summary>
@@ -1505,6 +1497,21 @@ public static class DocumentKindLibrary
         ],
     };
 
+    /// <summary>Die Zahl eines Preises, deutsch geschrieben.</summary>
+    /// <remarks>
+    /// Nachkommastellen dürfen fehlen und dürfen bis zu vier sein: Ein Grundpreis steht mit
+    /// zweien da, ein Arbeitspreis in Euro mit vieren.
+    /// </remarks>
+    private const string Preiszahl = @"(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,4})?)";
+
+    /// <summary>„Grundpreis Euro/Monat 12,00“ — Beschriftung, Einheit, Wert.</summary>
+    private static string Grundpreis(string zeitraum)
+        => @"Grundpreis\s+(?:Euro|EUR|€)\s?/\s?" + zeitraum + @"\s+" + Preiszahl;
+
+    /// <summary>„Verbrauchspreis Cent/kWh 24,00“ — dieselbe Form, andere Wörter.</summary>
+    private static string Arbeitspreis(string einheit)
+        => @"(?:Verbrauchspreis|Arbeitspreis)\s+(?:" + einheit + @")\s?/\s?kWh\s+" + Preiszahl;
+
     /// <summary>
     /// Ein Stromliefervertrag — das Schreiben, mit dem ein Versorger die Lieferung bestätigt.
     /// </summary>
@@ -1527,21 +1534,6 @@ public static class DocumentKindLibrary
     /// stehen deshalb da, beide dürfen fehlen; welches getroffen hat, entscheidet die
     /// Übernahme. Geraten wird nichts — wo keines greift, bleibt die Kennzahl leer.</para>
     /// </remarks>
-    /// <summary>Die Zahl eines Preises, deutsch geschrieben.</summary>
-    /// <remarks>
-    /// Nachkommastellen dürfen fehlen und dürfen bis zu vier sein: Ein Grundpreis steht mit
-    /// zweien da, ein Arbeitspreis in Euro mit vieren.
-    /// </remarks>
-    private const string Preiszahl = @"(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,4})?)";
-
-    /// <summary>„Grundpreis Euro/Monat 12,00“ — Beschriftung, Einheit, Wert.</summary>
-    private static string Grundpreis(string zeitraum)
-        => @"Grundpreis\s+(?:Euro|EUR|€)\s?/\s?" + zeitraum + @"\s+" + Preiszahl;
-
-    /// <summary>„Verbrauchspreis Cent/kWh 24,00“ — dieselbe Form, andere Wörter.</summary>
-    private static string Arbeitspreis(string einheit)
-        => @"(?:Verbrauchspreis|Arbeitspreis)\s+(?:" + einheit + @")\s?/\s?kWh\s+" + Preiszahl;
-
     public static readonly DocumentKind PowerContract = new()
     {
         Key = "stromvertrag",
@@ -1689,6 +1681,13 @@ public static class DocumentKindLibrary
         ],
     };
 
+    /// <summary>Alle Arten in der Rangfolge, in der die Zuordnung sie probiert.</summary>
+    /// <remarks>
+    /// Die klassische Art steht vor der fondsgebundenen: beide führen „Statusreport“, und der
+    /// klassische Bericht verlangt zusätzlich „Wert der Versicherung“, den der fondsgebundene
+    /// nicht kennt. Die Kennzeichen schließen sich also aus — die Reihenfolge ist trotzdem
+    /// festgelegt, damit die Zuordnung nicht davon abhängt, welche Art zufällig zuerst steht.
+    /// </remarks>
     public static readonly IReadOnlyList<DocumentKind> All =
     [
         // Die Reihenfolge ist die Rangfolge. Der Riester-Bericht nennt in einem Nebensatz auch
@@ -2506,14 +2505,12 @@ public sealed class DocumentFieldExtractor
     /// Macht aus dem Rohtext einen Wert der erwarteten Art — oder nichts.
     /// </summary>
     /// <remarks>
-    /// Öffentlich, weil die Übernahme dieselbe Regel braucht: ein von Hand berichtigter Betrag
-    /// muss genauso gelesen werden wie ein erkannter, sonst hinge das Ergebnis daran, wer ihn
-    /// eingetragen hat.
-    /// </remarks>
-    /// <remarks>
-    /// Dass eine Zahl auch als Zahl lesbar sein muss, ist die zweite Sicherung neben der
+    /// <para>Öffentlich, weil die Übernahme dieselbe Regel braucht: ein von Hand berichtigter
+    /// Betrag muss genauso gelesen werden wie ein erkannter, sonst hinge das Ergebnis daran, wer
+    /// ihn eingetragen hat.</para>
+    /// <para>Dass eine Zahl auch als Zahl lesbar sein muss, ist die zweite Sicherung neben der
     /// Rechenprobe: eine Beschriftung, hinter der Fließtext steht, liefert keinen Betrag und
-    /// damit auch keinen falschen.
+    /// damit auch keinen falschen.</para>
     /// </remarks>
     public static ReadValue? Read(DocumentFieldRule regel, string roh)
     {

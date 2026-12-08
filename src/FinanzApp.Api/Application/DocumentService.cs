@@ -736,7 +736,6 @@ public sealed class DocumentService(
         return neu;
     }
 
-    /// <summary>Hängt ein Dokument an ein Fachobjekt. Prüft, dass das Ziel im Haushalt existiert.</summary>
     /// <summary>
     /// Der Name eines Verknüpfungsziels — <c>null</c>, wenn es das Objekt nicht (mehr) gibt.
     /// </summary>
@@ -749,6 +748,7 @@ public sealed class DocumentService(
         LinkTargetType type, int targetId, CancellationToken ct = default)
         => labels.ResolveAsync(type, targetId, ct);
 
+    /// <summary>Hängt ein Dokument an ein Fachobjekt. Prüft, dass das Ziel im Haushalt existiert.</summary>
     public async Task<DocumentLinkDto?> LinkAsync(
         int documentId, LinkTargetType type, int targetId, CancellationToken ct = default)
     {

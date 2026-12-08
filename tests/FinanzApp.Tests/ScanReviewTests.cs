@@ -350,9 +350,8 @@ public sealed class ScanReviewTests : IDisposable
             vorher, prüfung.DocumentExtractions.Count(x => x.DocumentId == eingeliefert.DocumentId));
     }
 
-    /// <summary>Ohne erkannte Art gibt es nichts zu übernehmen — und die Meldung sagt das.</summary>
     /// <summary>
-    /// Was auch heute keine Art hergibt, lässt sich nicht übernehmen.
+    /// Was auch heute keine Art hergibt, lässt sich nicht übernehmen — und die Meldung sagt das.
     /// </summary>
     /// <remarks>
     /// Entscheidend ist die <em>Datei</em> und nicht der gespeicherte Abdruck: die Nachschau

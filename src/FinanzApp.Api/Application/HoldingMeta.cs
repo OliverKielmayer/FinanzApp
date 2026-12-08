@@ -74,13 +74,6 @@ public static class HoldingMeta
             contract.NoticeToDate is { } termin ? $"zum {GermanFormat.Date(termin)}" : null);
 
     /// <summary>
-    /// Ohne Kennzeichen: das steht neben dem Namen, nicht im Untertitel.
-    /// </summary>
-    /// <remarks>
-    /// Die Fahrzeugliste zeigt „Opel Astra · HD-AB 123“ als Titel. Das Kennzeichen hier noch
-    /// einmal zu nennen hieße, dieselbe Angabe zweimal in dieselbe Zeile zu setzen.
-    /// </remarks>
-    /// <summary>
     /// Eine Anschaffung — Händler, Kaufdatum, Garantie.
     /// </summary>
     /// <remarks>
@@ -93,6 +86,13 @@ public static class HoldingMeta
             $"gekauft {GermanFormat.Date(purchase.PurchaseDate)}",
             purchase.WarrantyUntil is { } bis ? $"Garantie bis {GermanFormat.Date(bis)}" : null);
 
+    /// <summary>
+    /// Ohne Kennzeichen: das steht neben dem Namen, nicht im Untertitel.
+    /// </summary>
+    /// <remarks>
+    /// Die Fahrzeugliste zeigt „Opel Astra · HD-AB 123“ als Titel. Das Kennzeichen hier noch
+    /// einmal zu nennen hieße, dieselbe Angabe zweimal in dieselbe Zeile zu setzen.
+    /// </remarks>
     public static string ForVehicle(Vehicle vehicle)
         => Join(
             vehicle.Usage,

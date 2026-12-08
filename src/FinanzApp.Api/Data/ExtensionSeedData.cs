@@ -685,17 +685,6 @@ public static class ExtensionSeedData
     }
 
     /// <summary>
-    /// Die drei Fahrzeuge aus Handoff v4, Abschnitt 5 — samt der Buchungen, aus denen sich ihre
-    /// Kosten rechnen.
-    /// </summary>
-    /// <remarks>
-    /// Die Kosten werden nicht gepflegt, sondern aus echten Buchungen gerechnet. Damit die Zahlen
-    /// des Prototyps herauskommen (Passat 2.816 €, Fabia 1.475 €), liegen hier Steuer, Werkstatt
-    /// und Tanken — alle in der Vorgeschichte März bis Juli, damit der August und seine
-    /// kalibrierten Monatssummen unberührt bleiben. Das Kennzeichen steht in der Notiz: daran
-    /// findet der Dienst sie wieder.
-    /// </remarks>
-    /// <summary>
     /// Arbeit &amp; Beruf: zwei Verhältnisse, vier Abrechnungen, zwei Vereinbarungen.
     /// </summary>
     /// <remarks>
@@ -805,6 +794,17 @@ public static class ExtensionSeedData
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Die drei Fahrzeuge aus Handoff v4, Abschnitt 5 — samt der Buchungen, aus denen sich ihre
+    /// Kosten rechnen.
+    /// </summary>
+    /// <remarks>
+    /// Die Kosten werden nicht gepflegt, sondern aus echten Buchungen gerechnet. Damit die Zahlen
+    /// des Prototyps herauskommen (Passat 2.816 €, Fabia 1.475 €), liegen hier Steuer, Werkstatt
+    /// und Tanken — alle in der Vorgeschichte März bis Juli, damit der August und seine
+    /// kalibrierten Monatssummen unberührt bleiben. Das Kennzeichen steht in der Notiz: daran
+    /// findet der Dienst sie wieder.
+    /// </remarks>
     private static async Task SeedVehiclesAsync(
         FinanzAppDbContext db, Dictionary<string, Policy> policies, CancellationToken ct)
     {

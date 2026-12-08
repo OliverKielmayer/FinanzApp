@@ -145,10 +145,8 @@ public sealed class TestDatabase : IDisposable
     /// Ein <see cref="CurrentUser"/> mit oder ohne Anmeldung.
     /// </summary>
     /// <remarks>
-    /// Gespeicherte Ansichten gehören einem Benutzer. Ohne einen angemeldeten fällt die
-    /// Zuordnung auf 0 — genau wie im Betrieb, und genau das soll prüfbar sein.
-    /// </remarks>
-    /// <remarks>
+    /// <para>Gespeicherte Ansichten gehören einem Benutzer. Ohne einen angemeldeten fällt die
+    /// Zuordnung auf 0 — genau wie im Betrieb, und genau das soll prüfbar sein.</para>
     /// <para>Haushalt und Rolle sind freiwillig: Die meisten Prüfungen brauchen nur die Kennung.
     /// Wer einen Dienst prüft, der den Haushalt aus dem Anmeldeschein liest — die Rechtetafel
     /// etwa —, gibt ihn mit; sonst sieht der Dienst niemanden.</para>

@@ -673,19 +673,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     }
 
     /// <summary>
-    /// Die Menschen des Haushalts — mit oder ohne Zugang.
-    /// </summary>
-    /// <remarks>
-    /// <para>Steht bewusst <em>hinter</em> <see cref="ConfigureAuth"/>: Eine Person darf auf
-    /// einen Benutzer zeigen, nie umgekehrt. Wer den Pfeil andersherum zöge, könnte einen Zugang
-    /// nicht mehr löschen, ohne die Krankengeschichte mitzunehmen.</para>
-    /// <para><c>DeleteBehavior.SetNull</c> aus demselben Grund: Verliert jemand seinen Zugang,
-    /// bleibt er als Person bestehen. Seine Arztrechnungen gehören weiter ihm.</para>
-    /// <para>Zum Haushalt führt dagegen <em>keine</em> Beziehung, nur die blosse Kennung — so
-    /// hält es jede Fachentität hier. Die Trennung besorgen der Mandantenfilter und
-    /// <c>StampHousehold</c>, nicht ein Fremdschlüssel.</para>
-    /// </remarks>
-    /// <summary>
     /// Modulrechte: je Benutzer und Modul hoechstens eines.
     /// </summary>
     /// <remarks>
@@ -727,6 +714,19 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         });
     }
 
+    /// <summary>
+    /// Die Menschen des Haushalts — mit oder ohne Zugang.
+    /// </summary>
+    /// <remarks>
+    /// <para>Steht bewusst <em>hinter</em> <see cref="ConfigureAuth"/>: Eine Person darf auf
+    /// einen Benutzer zeigen, nie umgekehrt. Wer den Pfeil andersherum zöge, könnte einen Zugang
+    /// nicht mehr löschen, ohne die Krankengeschichte mitzunehmen.</para>
+    /// <para><c>DeleteBehavior.SetNull</c> aus demselben Grund: Verliert jemand seinen Zugang,
+    /// bleibt er als Person bestehen. Seine Arztrechnungen gehören weiter ihm.</para>
+    /// <para>Zum Haushalt führt dagegen <em>keine</em> Beziehung, nur die blosse Kennung — so
+    /// hält es jede Fachentität hier. Die Trennung besorgen der Mandantenfilter und
+    /// <c>StampHousehold</c>, nicht ein Fremdschlüssel.</para>
+    /// </remarks>
     private static void ConfigurePeople(ModelBuilder b)
     {
         b.Entity<Person>(e =>
@@ -1577,7 +1577,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         return wert is int id && id > 0 ? id : null;
     }
 
-    /// <summary>Der Name einer Ressourcenart, wie er in einer Meldung steht.</summary>
     /// <summary>
     /// Die anstehenden Rechteaenderungen, bevor gespeichert wird.
     /// </summary>

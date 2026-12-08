@@ -77,14 +77,6 @@ public sealed class HealthBalanceService(FinanzAppDbContext db, IClock clock)
     // ── Die drei Teile ─────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Rechnungssumme in ausgezahlt, erwartet und Eigenanteil.
-    /// </summary>
-    /// <remarks>
-    /// Erwartet ist der <em>offene</em> Anspruch, also die erwartete Erstattung abzüglich dessen,
-    /// was schon kam. Ein abgelehnter oder abgeschlossener Vorgang hat keinen offenen Anspruch
-    /// mehr — was dort nicht gezahlt wurde, ist kein Erwarten, sondern eine Absage.
-    /// </remarks>
-    /// <summary>
     /// Der Stand der Arztrechnungen, wie er am Krankenversicherungsvertrag steht.
     /// </summary>
     /// <remarks>
@@ -131,6 +123,14 @@ public sealed class HealthBalanceService(FinanzAppDbContext db, IClock clock)
         };
     }
 
+    /// <summary>
+    /// Rechnungssumme in ausgezahlt, erwartet und Eigenanteil.
+    /// </summary>
+    /// <remarks>
+    /// Erwartet ist der <em>offene</em> Anspruch, also die erwartete Erstattung abzüglich dessen,
+    /// was schon kam. Ein abgelehnter oder abgeschlossener Vorgang hat keinen offenen Anspruch
+    /// mehr — was dort nicht gezahlt wurde, ist kein Erwarten, sondern eine Absage.
+    /// </remarks>
     private static HealthSplitDto Split(List<MedicalBill> bills)
     {
         var gezahlt = bills.Sum(b => b.ActualReimbursement ?? 0m);

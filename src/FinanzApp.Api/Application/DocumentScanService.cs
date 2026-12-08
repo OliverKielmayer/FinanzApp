@@ -921,14 +921,6 @@ public sealed class DocumentScanService(
         return string.Join(" · ", teile);
     }
 
-    /// <summary>
-    /// Legt die Aufstellung als Bestandsnachweis zum Stichtag an.
-    /// </summary>
-    /// <remarks>
-    /// Sie <em>belegt</em> den Depotwert und ersetzt ihn nicht: gerechnet wird weiter aus den
-    /// importierten Ausführungen. Was hier entsteht, ist die Gegenseite des Bestandsabgleichs
-    /// aus Abschnitt 11.3.
-    /// </remarks>
     /// <summary>Liest die Zeilen der Wiederholgruppe erneut aus der abgelegten Datei.</summary>
     /// <remarks>
     /// Kein zweiter Vorschlag: nur die Zeilen. Sie unverändert wiederzufinden ist der Sinn der
@@ -1013,6 +1005,14 @@ public sealed class DocumentScanService(
             }
             : null;
 
+    /// <summary>
+    /// Legt die Aufstellung als Bestandsnachweis zum Stichtag an.
+    /// </summary>
+    /// <remarks>
+    /// Sie <em>belegt</em> den Depotwert und ersetzt ihn nicht: gerechnet wird weiter aus den
+    /// importierten Ausführungen. Was hier entsteht, ist die Gegenseite des Bestandsabgleichs
+    /// aus Abschnitt 11.3.
+    /// </remarks>
     private async Task<ScanResultDto> ApplyDepotAsync(
         DocumentKind art,
         Document dokument,

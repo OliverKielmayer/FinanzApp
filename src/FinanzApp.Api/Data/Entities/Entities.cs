@@ -565,16 +565,6 @@ public class PortfolioPosition : IHouseholdOwned
 }
 
 /// <summary>
-/// Eine ausgeführte Order im Depot — v5-Handoff, Abschnitt 11.1.
-/// </summary>
-/// <remarks>
-/// <para>Sie ist die Quelle des Depots: Positionen werden daraus <b>abgeleitet</b> und nicht
-/// gepflegt. Der Prototyp führte beides nebeneinander und wies dieselbe ISIN mit drei
-/// verschiedenen Stückzahlen aus — der falsche Depotwert lief über das Finanzvermögen bis ins
-/// Gesamtvermögen netto.</para>
-/// <para>Gespeichert wird, was tatsächlich ausgeführt wurde, nicht was bestellt war.</para>
-/// </remarks>
-/// <summary>
 /// Ein Kurs eines Wertpapiers an einem Tag — v5-Handoff, Abschnitt 16.5.
 /// </summary>
 /// <remarks>
@@ -643,6 +633,16 @@ public class QuoteRun : IHouseholdOwned
     public bool Manual { get; set; }
 }
 
+/// <summary>
+/// Eine ausgeführte Order im Depot — v5-Handoff, Abschnitt 11.1.
+/// </summary>
+/// <remarks>
+/// <para>Sie ist die Quelle des Depots: Positionen werden daraus <b>abgeleitet</b> und nicht
+/// gepflegt. Der Prototyp führte beides nebeneinander und wies dieselbe ISIN mit drei
+/// verschiedenen Stückzahlen aus — der falsche Depotwert lief über das Finanzvermögen bis ins
+/// Gesamtvermögen netto.</para>
+/// <para>Gespeichert wird, was tatsächlich ausgeführt wurde, nicht was bestellt war.</para>
+/// </remarks>
 public class DepotTrade : IHouseholdOwned
 {
     public int Id { get; set; }

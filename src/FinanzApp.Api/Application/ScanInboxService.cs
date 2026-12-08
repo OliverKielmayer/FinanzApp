@@ -243,6 +243,18 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
     }
 
     /// <summary>
+    /// Was der Text vermuten lässt — nur, wenn keine Leseregel gegriffen hat.
+    /// </summary>
+    /// <remarks>
+    /// Gerechnet statt gespeichert. Der Text steht ohnehin am Dokument; eine zweite Spalte für
+    /// die Vermutung liefe den Regeln davon, sobald jemand eine ändert.
+    /// </remarks>
+    private static FilingSuggestion? Vorschlag(Document? dokument)
+        => dokument is { ScanKind: null }
+            ? FilingSuggestions.For(dokument.ContentText)
+            : null;
+
+    /// <summary>
     /// Trägt Typ und Objekt nach und räumt den Beleg damit weg.
     /// </summary>
     /// <remarks>
@@ -259,18 +271,6 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
     /// <exception cref="ArgumentException">
     /// Der Dokumenttyp oder das Zielobjekt gibt es im eigenen Haushalt nicht.
     /// </exception>
-    /// <summary>
-    /// Was der Text vermuten lässt — nur, wenn keine Leseregel gegriffen hat.
-    /// </summary>
-    /// <remarks>
-    /// Gerechnet statt gespeichert. Der Text steht ohnehin am Dokument; eine zweite Spalte für
-    /// die Vermutung liefe den Regeln davon, sobald jemand eine ändert.
-    /// </remarks>
-    private static FilingSuggestion? Vorschlag(Document? dokument)
-        => dokument is { ScanKind: null }
-            ? FilingSuggestions.For(dokument.ContentText)
-            : null;
-
     public async Task<bool> AssignAsync(
         int id, AssignScanInboxRequest request, CancellationToken ct = default)
     {

@@ -379,18 +379,15 @@ public sealed class PolicyService(FinanzAppDbContext db, DocumentService documen
     }
 
     /// <summary>
-    /// Eine Nummer ohne ihre Schreibweise.
-    /// </summary>
-    /// <remarks>
-    /// „10020030-01“, „10020030 01“ und „10020030/01“ sind dieselbe Vertragsnummer. Ohne diesen
-    /// Schritt fände die Zuordnung nur die eine Schreibweise, die die Bank gerade verwendet.
-    /// </remarks>
-    /// <summary>
     /// Eine Vertragsnummer auf ihren Kern: nur Buchstaben und Ziffern, groß geschrieben.
     /// </summary>
     /// <remarks>
-    /// Öffentlich, weil der Vorsorgebericht dieselbe Zuordnung braucht. Zwei Fassungen desselben
-    /// Vergleichs hießen, dass ein Vertrag je nach Bildschirm andere Buchungen trägt.
+    /// <para>„10020030-01“, „10020030 01“ und „10020030/01“ sind dieselbe Vertragsnummer. Ohne
+    /// diesen Schritt fände die Zuordnung nur die eine Schreibweise, die die Bank gerade
+    /// verwendet.</para>
+    /// <para>Öffentlich, weil der Vorsorgebericht dieselbe Zuordnung braucht. Zwei Fassungen
+    /// desselben Vergleichs hießen, dass ein Vertrag je nach Bildschirm andere Buchungen
+    /// trägt.</para>
     /// </remarks>
     public static string? Normalise(string? text)
         => text is not { Length: > 0 }
@@ -417,9 +414,9 @@ public sealed class PolicyService(FinanzAppDbContext db, DocumentService documen
         NoticeIsDue = NoticeIsDue(policy),
     };
 
-    /// <summary>Zweite Zeile der Liste: Vertragsart, dann das Kennzeichnende.</summary>
     /// <summary>
-    /// Der Untertitel kommt aus dem gemeinsamen Builder.
+    /// Der Untertitel kommt aus dem gemeinsamen Builder — zweite Zeile der Liste: Vertragsart,
+    /// dann das Kennzeichnende.
     /// </summary>
     /// <remarks>
     /// Er nannte früher nur Vertragsart und Notiz. Die Bestandsliste zeigte für dasselbe

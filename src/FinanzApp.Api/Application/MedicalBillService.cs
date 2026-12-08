@@ -167,8 +167,8 @@ public sealed class MedicalBillService(
     /// Die Selbstbeteiligungsregel des Haushalts und was in einem Jahr schon angefallen ist.
     /// </summary>
     /// <remarks>
-    /// <para>Die Regel steht am Krankenversicherungsvertrag und nicht im Code: Zehn Prozent bis
-    /// vierhundert Euro ist die Regel eines Tarifs, nicht die der Welt. Ist keiner gepflegt,
+    /// <para>Die Regel steht am Krankenversicherungsvertrag und nicht im Code: Ein Anteil bis zu
+    /// einem Jahresdeckel ist die Regel eines Tarifs, nicht die der Welt. Ist keiner gepflegt,
     /// kommt <c>null</c> zurück und die Maske schlägt nichts vor.</para>
     /// <para><b>Zahnbehandlungen zählen nicht mit.</b> Wo sie aus dem Deckel herausfallen,
     /// dürfen sie ihn auch nicht aufbrauchen — sonst wäre er nach zwei Zahnarztrechnungen
@@ -176,10 +176,8 @@ public sealed class MedicalBillService(
     /// <para>Das Jahr kommt von außen, weil es das Jahr der Rechnung ist und nicht das
     /// heutige. Eine im Dezember eingereichte Rechnung vom Januar zählt gegen den Deckel des
     /// Januars.</para>
-    /// </remarks>
-    /// <remarks>
-    /// Die Abfrage selbst steht in <see cref="OwnShareLedger"/>: Der Vertrag fragt sie
-    /// ebenfalls, um zu sagen, ob der Jahresdeckel voll ist.
+    /// <para>Die Abfrage selbst steht in <see cref="OwnShareLedger"/>: Der Vertrag fragt sie
+    /// ebenfalls, um zu sagen, ob der Jahresdeckel voll ist.</para>
     /// </remarks>
     public Task<OwnShareRuleDto?> OwnShareRuleAsync(int year, CancellationToken ct = default)
         => OwnShareLedger.RuleAsync(db, year, ct);

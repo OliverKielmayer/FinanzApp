@@ -2176,15 +2176,6 @@ public sealed class CreateFormService(
     // ── Fahrzeug ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Das Formular einer Anschaffung.
-    /// </summary>
-    /// <remarks>
-    /// Fünf Felder, von denen zwei Pflicht sind. Was ein Lieferschein hergibt, steht darauf:
-    /// was es ist, wann es kam, von wem, was es kostete. Die Garantiefrist wird gefragt und
-    /// nicht gerechnet — zwei Jahre sind die Regel, aber Verlängerungen und Gebrauchtkäufe
-    /// sind es auch, und eine gerechnete Frist sähe aus wie eine abgelesene.
-    /// </remarks>
-    /// <summary>
     /// Das Formular eines offenen Postens.
     /// </summary>
     /// <remarks>
@@ -2298,6 +2289,15 @@ public sealed class CreateFormService(
         return Ok(invoice.Id, $"/rechnungen/{invoice.Id}");
     }
 
+    /// <summary>
+    /// Das Formular einer Anschaffung.
+    /// </summary>
+    /// <remarks>
+    /// Fünf Felder, von denen zwei Pflicht sind. Was ein Lieferschein hergibt, steht darauf:
+    /// was es ist, wann es kam, von wem, was es kostete. Die Garantiefrist wird gefragt und
+    /// nicht gerechnet — zwei Jahre sind die Regel, aber Verlängerungen und Gebrauchtkäufe
+    /// sind es auch, und eine gerechnete Frist sähe aus wie eine abgelesene.
+    /// </remarks>
     private async Task<CreateFormDto> PurchaseFormAsync(CancellationToken ct) => new()
     {
         Type = CreateObjectType.Purchase,

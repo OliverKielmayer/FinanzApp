@@ -360,7 +360,6 @@ public static class ExtensionEndpoints
         }).RequireAuthorization(AuthPolicies.Write);
     }
 
-    /// <summary>Fahrzeuge — dieselbe Form wie Immobilien, weil es dieselbe Art Objekt ist.</summary>
     /// <summary>
     /// Arbeit &amp; Beruf. Die Zuordnung schlägt vor; bestätigt wird sie von Hand, und sie ist
     /// wieder lösbar — dieselbe Mechanik wie bei PKV-Vorgängen und Rechnungen.
@@ -521,6 +520,7 @@ public static class ExtensionEndpoints
         });
     }
 
+    /// <summary>Fahrzeuge — dieselbe Form wie Immobilien, weil es dieselbe Art Objekt ist.</summary>
     private static void MapVehicles(IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api/vehicles").WithTags("Fahrzeuge").RequireAuthorization();
