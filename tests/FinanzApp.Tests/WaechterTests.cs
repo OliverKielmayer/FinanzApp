@@ -444,6 +444,47 @@ public sealed class WaechterTests : IDisposable
     }
 
     /// <summary>
+    /// Beide Listen hängen eine Zeile an dieselbe Sache.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Prüfung darüber fragt, <em>ob</em> eine Zeilenart in beiden Listen steht. Sie
+    /// fragt nicht, <em>woran</em> sie dort jeweils hängt — und das ist eine zweite Lücke
+    /// derselben Art. Eine Buchung, die beim Lesen dem Konto folgt und beim Schreiben dem
+    /// Beleg, wäre in beiden Listen und trotzdem falsch.</para>
+    /// <para><b>Gemessen am 08.12.2026, und sie war stumm.</b> Beim Umhängen des Ladestroms
+    /// (Entwurf 7.2) wurde probeweise nur der Wächter ans Fahrzeug zurückgehängt, während der
+    /// Lesefilter am Arbeitsverhältnis blieb: 1.802 grün, keine einzige Prüfung rot. Wer eine
+    /// Stelle umhängt und die andere vergisst, bekam kein Wort darüber.</para>
+    /// <para>Haushaltsweite Zeilenarten hängen an nichts und stehen darum nicht zur Frage —
+    /// die neun Freigabelisten etwa, die der Wächter regiert und der Lesefilter offen
+    /// lässt.</para>
+    /// </remarks>
+    [Fact]
+    public void Beide_Listen_haengen_an_derselben_Sache()
+    {
+        using var c = db.Context();
+        var einordnung = c.Einordnung();
+
+        var geprueft = Zugriffswaechter.Regierte
+            .Where(t => einordnung.Eltern(t) is not null)
+            .ToList();
+
+        // Ohne diese Schranke spräche die Prüfung auch dann, wenn die Liste leer bliebe.
+        Assert.True(geprueft.Count >= 10, $"Nur {geprueft.Count} Zeilenarten — zählt das noch?");
+
+        // Die Namen und nicht die Anzahl: Fällt die Prüfung, soll dastehen, welche auseinander
+        // läuft und wohin die beiden Listen jeweils zeigen.
+        var auseinander = geprueft
+            .Where(t => Zugriffswaechter.Regierung(t)!.Value.Ressource != einordnung.Eltern(t))
+            .Select(t => $"{t.Name}: Lesen folgt {einordnung.Eltern(t)!.Name}, "
+                + $"Schreiben folgt {Zugriffswaechter.Regierung(t)!.Value.Ressource.Name}")
+            .OrderBy(z => z, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(auseinander);
+    }
+
+    /// <summary>
     /// Zu jeder regierenden Ressource weiß der Wächter, in welches Fachmodul sie gehört.
     /// </summary>
     /// <remarks>

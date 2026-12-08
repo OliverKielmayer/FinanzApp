@@ -1222,7 +1222,9 @@ public class WorkAgreement : IHouseholdOwned
 /// <para><b>Am Arbeitsverhältnis und nicht am Fahrzeug.</b> Erstattet wird vom Arbeitgeber,
 /// und der Zähler hängt an der Wand: Ein Wechsel des Dienstwagens bricht die Reihe der
 /// Stände nicht. Welches Fahrzeug geladen wurde, steht als Angabe daneben — es gehört auf die
-/// Abrechnung, trägt die Reihe aber nicht.</para>
+/// Abrechnung, trägt die Reihe aber nicht. <em>Die Sichtbarkeitsregel sagte bis zum
+/// 08.12.2026 das Gegenteil</em> und hängte die Ablesung ans Fahrzeug; seit Entwurf 7.2
+/// entschieden ist, sagen beide dasselbe.</para>
 /// <para><b>Nichts rechnet sich aus dem Kalender.</b> Ein Monat läuft von Ablesung zu
 /// Ablesung, nicht vom Ersten zum Letzten: Niemand steht um Mitternacht am Zähler. Ein
 /// Zeitraum, der sich am Kalender festmachte, verschenkte oder erfand die Tage dazwischen.</para>

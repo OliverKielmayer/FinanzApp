@@ -210,6 +210,62 @@ public sealed class FreigabeTests : IDisposable
         Assert.Null(uebrig.EmploymentId);
     }
 
+    /// <summary>
+    /// Ladestrom hängt am Arbeitsverhältnis und nicht am Fahrzeug.
+    /// </summary>
+    /// <remarks>
+    /// <para>An Ablesung und Abrechnung stehen beide Verweise, und bis zum 08.12.2026 trug sie
+    /// der falsche. Der Zähler hängt an der Wand und nicht im Auto: Ein Wechsel des
+    /// Dienstwagens bricht die Reihe der Stände nicht, und erstattet wird vom Arbeitgeber.
+    /// Entwurf 7.2.</para>
+    /// <para><b>Beide Hälften, und die erste ist die wichtigere.</b> Dass etwas verschwindet,
+    /// wenn man irgendetwas verschließt, belegt nichts — es belegt erst etwas, wenn das
+    /// <em>falsche</em> Schloss nichts bewirkt. Darum wird zuerst das Fahrzeug verschlossen und
+    /// nachgezählt, dass alles dasteht.</para>
+    /// <para>Der Satz zieht mit. Er stand bei den Stammdaten des Haushalts, bis auffiel, dass
+    /// ein Satz je Kilowattstunde mit Geltungstag und Arbeitgeber daneben sagt, was jemand
+    /// vereinbart hat.</para>
+    /// </remarks>
+    [Fact]
+    public void Ladestrom_haengt_am_Arbeitsverhaeltnis_und_nicht_am_Fahrzeug()
+    {
+        var stelle = Arbeitsverhaeltnis();
+        var wagen = Fahrzeug();
+
+        using (var c = Ungeprueft())
+        {
+            c.ChargingReadings.Add(Ablesung(stelle, wagen, 1000m));
+            c.ChargingReadings.Add(Ablesung(null, wagen, 1100m));
+            c.ChargingStatements.Add(Abrechnung(stelle, wagen));
+            c.ChargingRates.Add(new ChargingRate
+            {
+                EmploymentId = stelle, ValidFrom = new DateOnly(2026, 1, 1),
+                EuroPerKwh = 0.2635m, CreatedAt = new DateTime(2026, 1, 1),
+            });
+            c.SaveChanges();
+        }
+
+        // Das falsche Schloss: Das Fahrzeug ist zu, der Ladestrom steht weiter da.
+        Privat<Vehicle>(wagen, eigner);
+        using (var fremd = Als(mitglied, HouseholdRole.Member))
+        {
+            Assert.Empty(fremd.Vehicles);
+            Assert.Equal(2, fremd.ChargingReadings.Count());
+            Assert.Single(fremd.ChargingStatements);
+            Assert.Single(fremd.ChargingRates);
+        }
+
+        // Das richtige: Die Stelle ist zu, und alles mit Verweis geht mit.
+        Privat<Employment>(stelle, eigner);
+        using (var fremd = Als(mitglied, HouseholdRole.Member))
+        {
+            var ohneVerweis = fremd.ChargingReadings.Single();
+            Assert.Null(ohneVerweis.EmploymentId);
+            Assert.Empty(fremd.ChargingStatements);
+            Assert.Empty(fremd.ChargingRates);
+        }
+    }
+
     // ── Ändern ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -478,4 +534,30 @@ public sealed class FreigabeTests : IDisposable
         c.SaveChanges();
         return rechnung.Id;
     }
+
+    private int Fahrzeug()
+    {
+        using var c = Ungeprueft();
+        var wagen = new Vehicle { Name = "Prüfwagen", Plate = "HD-PW 1" };
+        c.Vehicles.Add(wagen);
+        c.SaveChanges();
+        return wagen.Id;
+    }
+
+    private static ChargingReading Ablesung(int? stelle, int wagen, decimal stand) => new()
+    {
+        EmploymentId = stelle, VehicleId = wagen,
+        ReadOn = new DateOnly(2026, 11, 1), MeterKwh = stand,
+        CreatedAt = new DateTime(2026, 11, 1),
+    };
+
+    private static ChargingStatement Abrechnung(int stelle, int wagen) => new()
+    {
+        EmploymentId = stelle, VehicleId = wagen,
+        FromOn = new DateOnly(2026, 10, 1), FromMeterKwh = 900m,
+        ToOn = new DateOnly(2026, 11, 1), ToMeterKwh = 1000m,
+        Kwh = 100m, EuroPerKwh = 0.2635m, Amount = 26.35m,
+        Status = ChargingStatementStatus.Recorded,
+        CreatedAt = new DateTime(2026, 11, 1),
+    };
 }

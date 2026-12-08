@@ -401,10 +401,35 @@ umgeht.
 > Gesundheitsressource stehen — also vor Stufe 5 aus Abschnitt 9, nicht danach. Ohne es wäre
 > die Entscheidung eine andere als die hier getroffene.
 
-### 7.2 Woran hängt der Ladestrom?
+### 7.2 Woran hängt der Ladestrom? — **am 08.12.2026 entschieden: am Arbeitsverhältnis**
 
 `ChargingReading` und `ChargingStatement` betreffen Wallbox und Fahrzeug zugleich. Erben sie von
-der Immobilie oder vom Fahrzeug? **Offen.**
+der Immobilie oder vom Fahrzeug?
+
+**Von keinem von beiden.** Die Frage war falsch gestellt, und das Nachsehen zeigte es: Eine
+Spalte für die Immobilie gibt es an beiden Tabellen gar nicht — sie tragen `EmploymentId` und
+`VehicleId`, sonst nichts. Die Immobilie wäre erst eine Spalte und eine Wanderung.
+
+**Der Quelltext hatte die Antwort schon.** Am `ChargingReading` steht seit jeher: *„Am
+Arbeitsverhältnis und nicht am Fahrzeug. Erstattet wird vom Arbeitgeber, und der Zähler hängt an
+der Wand: Ein Wechsel des Dienstwagens bricht die Reihe der Stände nicht.“* Die
+Sichtbarkeitsregel sagte das Gegenteil und hängte beide Tabellen ans Fahrzeug.
+
+**Der Satz zieht mit.** `ChargingRate` stand bei den Stammdaten des Haushalts, und der Verweis
+auf das Arbeitsverhältnis galt dort als bloße Herkunftsangabe. Das hält nicht: Ein Satz je
+Kilowattstunde, ein Geltungstag und der Arbeitgeber daneben sagen, was jemand mit seinem
+Arbeitgeber vereinbart hat.
+
+**Es sind zwei Türen, nicht eine.** Der Wächter hängte den Ladestrom ebenfalls ans Fahrzeug —
+dieselbe Annahme an einer zweiten Stelle, und beim Aufschreiben der Frage ist sie niemandem
+aufgefallen. Beide ziehen jetzt um. **Dass es zwei sind, hat eine Prüfung gesagt und kein
+Mensch:** Weil der Satz mitkam, stand er danach eingeschränkt sichtbar und ungeprüft beim
+Schreiben da, und `Die_beiden_Listen_laufen_nicht_auseinander` wurde rot. Wäre der Satz
+liegengeblieben, hätten Lesen und Schreiben stillschweigend auseinandergelaufen: die eine Tür
+am Arbeitsverhältnis, die andere am Fahrzeug.
+
+Damit hängen drei Tabellen über einen freiwilligen Verweis am Arbeitsverhältnis. Ohne Verweis
+bleiben sie sichtbar — sonst wäre es kein Schutz, sondern ein Verschwinden.
 
 ### 7.3 Wird `AccountSharing.Shared` aufgeteilt?
 
@@ -939,6 +964,10 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 | Versicherungen aus `Finanzen` gelöst | ein eigenes Modul, die Police zieht um. 1.801 grün — **keine neue Prüfung, keine gestrichene**: Zwei vorhandene Zählprüfungen gingen von fünf auf sechs belegte Module, und genau das ist der Nachweis. Der Umzug ist eine Zeile im Wächter; dass er nirgends sonst durchschlägt, sagen die 1.801 |
 | Warum erst jetzt | 7.7 stand seit dem Bau von Stufe 5 offen und war verzeihlich, solange ein Modulrecht nur das Ändern nahm. **7.6 hat die Frage dringend gemacht**, nicht neu |
 | Zwei Türen, zwei Module | Beim Eichen gemessen und **älter als dieser Umzug**: Nennt der *Lesefilter* ein anderes Modul als der *Wächter*, bleiben alle 1.801 grün. Ein Recht nähme dann das Ändern an der einen Tür und das Sehen an der anderen, und niemand sähe es. `Jede_Ressource_mit_Modul_fragt_das_Modulrecht` fragt seither nicht mehr nur, **ob** ein Modul gefragt wird, sondern **welches** — danach: richtig 1.801 grün, mit dem Fehler eine rot |
+| Ladestrom ans Arbeitsverhältnis | 1.803 grün (zwei neue). Die erste Prüfung hat zwei Hälften, und die erste Hälfte ist die wichtigere: Erst wird das **Fahrzeug** verschlossen und nachgezählt, dass alles dasteht. Dass etwas verschwindet, wenn man irgendetwas zudreht, belegt nichts — es belegt erst etwas, wenn das *falsche* Schloss nichts bewirkt |
+| Zwei Türen, und nur eine war gemeint | Der Wächter hängte den Ladestrom ebenfalls ans Fahrzeug. **Gesagt hat das eine Prüfung, kein Mensch**: Weil `ChargingRate` mitkam, stand er eingeschränkt sichtbar und ungeprüft beim Schreiben da, und `Die_beiden_Listen_laufen_nicht_auseinander` wurde rot. Ohne den Satz wäre der Umzug halb geblieben, ohne dass es aufgefallen wäre |
+| Eichung von 7.2 | fünf Fehler eingebaut, **vier** rot: Ablesung ans Fahrzeug, Abrechnung ans Fahrzeug, Satz wieder haushaltsweit (zwei rot), Verweis pflichtig gemacht. Der fünfte blieb **stumm** |
+| Der fünfte: zwei Listen, zwei Sachen | Nur den *Wächter* ans Fahrzeug zurückgehängt und den Lesefilter am Arbeitsverhältnis gelassen: **1.802 grün.** `Die_beiden_Listen_laufen_nicht_auseinander` fragt, *ob* eine Zeilenart in beiden Listen steht, nicht *woran* sie dort hängt. Dafür kam `Beide_Listen_haengen_an_derselben_Sache` dazu: Sie geht die vierzehn regierten Zeilenarten durch, die an einer Sache hängen, und nennt bei einem Treffer beide Seiten mit Namen. Mit dem Fehler: rot |
 | Die Prüfung war zuerst selbst falsch | Der erste Versuch verglich den **Wortlaut** der Bedingung und war in beide Richtungen rot: Im `ToString()` steht die Aufzählung als **Zahl**, nie als Name. Gelesen wird das Modul jetzt aus dem Ausdruck, mit abgezogenen `Convert`-Hüllen. Eine Prüfung, die immer rot ist, misst so wenig wie eine, die immer schweigt — welche von beiden man hatte, sagte erst die Eichung |
 | Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
@@ -951,9 +980,9 @@ Prüfungen rot"; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quellte
 
 ## 10. Was jetzt entschieden werden muss
 
-**7.1 ist am 07.12.2026 entschieden**, **7.4a, 7.5 (teilweise), 7.6 und 7.7 am 08.12.2026**
-(siehe jeweils dort). Offen bleiben 7.2, 7.3 und die Hauptfrage von 7.4; alle drei lassen sich
-während der Umsetzung klären.
+**7.1 ist am 07.12.2026 entschieden**, **7.2, 7.4a, 7.5 (teilweise), 7.6 und 7.7 am
+08.12.2026** (siehe jeweils dort). Offen bleiben **7.3** und die Hauptfrage von **7.4**; beide
+lassen sich während der Umsetzung klären.
 
 **Freigabe nach Abschnitt 15 des Auftrags: am 07.12.2026 erteilt für die Stufen 1 und 2.** Beide
 ändern nichts am Verhalten; der Nachweis ist mechanisch (Prüfungen grün, Zählung unverändert).

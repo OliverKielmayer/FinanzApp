@@ -379,13 +379,22 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // und gelten dann wie bisher für den ganzen Haushalt. Sie fest einzuordnen hieße, jede
         // Zeile ohne Verweis verschwinden zu lassen; das wäre kein Schutz.
         //
-        // Ladestrom hängt hier am Fahrzeug und nicht am Arbeitsverhältnis, obwohl beide Verweise
-        // dastehen: Was geladen wurde, ist eine Aussage über das Fahrzeug. Dass der Arbeitgeber
-        // es erstattet, steht am Arbeitsverhältnis. Entwurf 7.2 fragt dasselbe von der anderen
-        // Seite und ist offen.
+        // Ladestrom hing bis zum 08.12.2026 am Fahrzeug, obwohl beide Verweise dastehen. Der
+        // Kommentar an der Ablesung sagte die ganze Zeit das Gegenteil, und er hat recht: Der
+        // Zähler hängt an der Wand, nicht im Auto. Ein Wechsel des Dienstwagens bricht die Reihe
+        // der Stände nicht, und abgerechnet wird gegenüber dem Arbeitgeber. Welches Fahrzeug
+        // geladen wurde, ist eine Angabe auf dem Blatt — sie gehört dorthin, trägt die Zeile
+        // aber nicht. Entwurf 7.2, am 08.12.2026 entschieden.
+        //
+        // Der Satz zieht mit. Er stand bei den Stammdaten des Haushalts, und der Verweis auf
+        // das Arbeitsverhältnis galt dort als bloße Herkunftsangabe. Das hält nicht mehr: Ein
+        // Satz je Kilowattstunde, ein Geltungstag und der Arbeitgeber daneben sagen, was
+        // jemand mit seinem Arbeitgeber vereinbart hat. Steht die Stelle auf „nur ich“, soll
+        // das nicht über den Tarif danebenstehen.
         s.AbhaengigWennGesetzt<Payslip, Employment>(z => z.Employment!, z => z.EmploymentId);
-        s.AbhaengigWennGesetzt<ChargingReading, Vehicle>(l => l.Vehicle!, l => l.VehicleId);
-        s.AbhaengigWennGesetzt<ChargingStatement, Vehicle>(a => a.Vehicle!, a => a.VehicleId);
+        s.AbhaengigWennGesetzt<ChargingReading, Employment>(l => l.Employment!, l => l.EmploymentId);
+        s.AbhaengigWennGesetzt<ChargingStatement, Employment>(a => a.Employment!, a => a.EmploymentId);
+        s.AbhaengigWennGesetzt<ChargingRate, Employment>(t => t.Employment!, t => t.EmploymentId);
 
         // ── Haushaltsweit, aber auffällig ──────────────────────────────────────────────────
         //
@@ -409,10 +418,10 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // ReportView — und ist noch am selben Tag entschieden worden; sie steht jetzt weiter
         // unten bei den Rechten, mit eigener Regel.
         //
-        // Dazu zwei, die an einer einschränkbaren Sache hängen und trotzdem offen bleiben:
+        // Von den beiden, die an einer einschränkbaren Sache hingen und trotzdem offen blieben,
+        // ist eine am 08.12.2026 umgezogen — der Ladestromsatz, oben bei den freiwilligen
+        // Verweisen. Eine bleibt:
         //
-        //   ChargingRate  ein Tarif, Stammdaten des Haushalts; der Verweis auf das
-        //                 Arbeitsverhältnis sagt, wer erstattet, nicht wem der Tarif gehört
         //   Property      verweist freiwillig auf ein Darlehen; das Haus ist die größere Sache,
         //                 nicht das Darlehen. Eine eigene Freigabetabelle für Objekte gehört zu
         //                 7.5 und ist nicht entschieden
@@ -470,7 +479,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<Budget>();
         s.Haushaltsweit<CategorizationRule>();
         s.Haushaltsweit<Category>();
-        s.Haushaltsweit<ChargingRate>();
         s.Haushaltsweit<DocumentType>();
         s.Haushaltsweit<FilingRule>();
         s.Haushaltsweit<ImportProfile>();

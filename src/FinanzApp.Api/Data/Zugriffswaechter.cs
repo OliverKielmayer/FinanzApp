@@ -61,9 +61,18 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(PortfolioPosition)] = (typeof(Depot), nameof(PortfolioPosition.DepotId)),
 
         // ── Was freiwillig an einer hängt ──────────────────────────────────────────────────
+        //
+        // Der Ladestrom hing hier am Fahrzeug, genau wie im Lesefilter, und zieht am
+        // 08.12.2026 mit ihm ans Arbeitsverhältnis um (Entwurf 7.2). Dass es zwei Stellen
+        // sind, fiel erst auf, als der Satz dazukam: Er stand danach eingeschränkt sichtbar
+        // und ungeprüft beim Schreiben da, und
+        // <c>Die_beiden_Listen_laufen_nicht_auseinander</c> wurde rot. Hätte der Satz bloß
+        // gefehlt, wären Lesen und Schreiben stillschweigend auseinandergelaufen — die eine
+        // Tür am Arbeitsverhältnis, die andere am Fahrzeug.
         [typeof(Payslip)] = (typeof(Employment), nameof(Payslip.EmploymentId)),
-        [typeof(ChargingReading)] = (typeof(Vehicle), nameof(ChargingReading.VehicleId)),
-        [typeof(ChargingStatement)] = (typeof(Vehicle), nameof(ChargingStatement.VehicleId)),
+        [typeof(ChargingReading)] = (typeof(Employment), nameof(ChargingReading.EmploymentId)),
+        [typeof(ChargingStatement)] = (typeof(Employment), nameof(ChargingStatement.EmploymentId)),
+        [typeof(ChargingRate)] = (typeof(Employment), nameof(ChargingRate.EmploymentId)),
 
         // ── Die Freigabelisten ─────────────────────────────────────────────────────────────
         //

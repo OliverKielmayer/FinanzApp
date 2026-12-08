@@ -167,6 +167,19 @@ internal sealed class Sichtbarkeit
     /// </summary>
     public LambdaExpression? Bedingung(Type art) => Bedingung(art, []);
 
+    /// <summary>
+    /// Woran eine Zeilenart hängt — oder <c>null</c>, wenn sie an nichts hängt.
+    /// </summary>
+    /// <remarks>
+    /// Für den Abgleich mit dem Wächter: Beide sagen, an welcher Sache eine Zeile hängt, und
+    /// beide können sich ändern. Ob ein Verweis pflichtig ist oder freiwillig, spielt dafür
+    /// keine Rolle — gefragt ist die Sache, nicht die Art des Verweises.
+    /// </remarks>
+    public Type? Eltern(Type art)
+        => abgeleitete.TryGetValue(art, out var fest) ? fest.Eltern
+            : bedingte.TryGetValue(art, out var wahlweise) ? wahlweise.Eltern
+            : null;
+
     private LambdaExpression? Bedingung(Type art, HashSet<Type> unterwegs)
     {
         if (eigene.TryGetValue(art, out var eigen))
