@@ -9,8 +9,8 @@ namespace FinanzApp.Shared.Contracts;
 /// einmal dieselben Zähler. Darum heißt der Typ nach dem, was er führt, und nicht nach einem
 /// seiner beiden Leser — ein Name, der auf einen von zweien zeigt, ist in der anderen Hälfte
 /// des Hauses eine Fehlauskunft.</para>
-/// <para>Bis zum 08.12.2026 hießen Datei und Typ nach der Sammelseite „Mehr“, die es seit dem
-/// 08.12.2026 nicht mehr gibt — ein Name, der auf nichts zeigt, ist eine Fährte.</para>
+/// <para>Davor hießen Datei und Typ nach der Sammelseite „Mehr“. Die ist am 08.12.2026
+/// entfallen, die Zahlen blieben — und ein Name, der auf nichts zeigt, ist eine Fährte.</para>
 /// </remarks>
 public sealed record AppOverviewDto
 {
@@ -33,11 +33,13 @@ public sealed record AppOverviewDto
 
 /// <summary>Die Zahlen rechts an den Einträgen der Seitennavigation.</summary>
 /// <remarks>
-/// Nicht zu verwechseln mit <see cref="DocumentTypeOverviewDto.Areas"/>: das sind die
-/// Dokumentbereiche. Dieser Typ hieß bis zum 08.12.2026 <c>AreaCountsDto</c> und trug damit
-/// das Wort der entfallenen <c>ScreenCatalog.Areas</c> weiter.
-/// Einzige Ausnahme vom Namen: die Einstellungsseite leiht sich <see cref="DocumentCount"/>
-/// für ihre Zeile „Dokumentablage“ — dieselbe Zahl, zweimal gezeigt, nicht zweimal gerechnet.
+/// <para>Einzige Ausnahme vom Namen: die Einstellungsseite leiht sich
+/// <see cref="DocumentCount"/> für ihre Zeile „Dokumentablage“ — dieselbe Zahl, zweimal
+/// gezeigt, nicht zweimal gerechnet.</para>
+/// <para>Hieß bis zum 08.12.2026 <c>AreaCountsDto</c> und trug damit das Wort der am selben
+/// Tag entfernten <c>ScreenCatalog.Areas</c> weiter — gleichlautend mit
+/// <see cref="DocumentTypeOverviewDto.Areas"/>, das lebt und die Dokumentbereiche
+/// führt.</para>
 /// </remarks>
 public sealed record NavCountsDto
 {
