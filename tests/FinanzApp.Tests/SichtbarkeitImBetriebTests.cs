@@ -231,8 +231,9 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 ["Data/ExtensionSeedData.cs"] = 12,
 
                 // Entscheidet gerade erst, wer etwas darf — er muss die Sache sehen, über die
-                // er urteilt, sonst hielte er jede fremde für nicht vorhanden.
-                ["Data/Zugriffswaechter.cs"] = 9,
+                // er urteilt, sonst hielte er jede fremde für nicht vorhanden. Elf seit dem
+                // 08.12.2026: Immobilie und Vorgang kamen als Ressourcen dazu.
+                ["Data/Zugriffswaechter.cs"] = 11,
 
                 // Zählt für den Inhaber, wie viele Konten jedes Mitglied sieht. Über die
                 // sichtbaren gerechnet stünde dort, was der Betrachter sieht, nicht das

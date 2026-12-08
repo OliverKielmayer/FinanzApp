@@ -333,6 +333,19 @@ public sealed class TaskService(
     /// </summary>
     private async Task SynchroniseAsync(CancellationToken ct)
     {
+        // **Das Lesen dieser Liste schreibt.** Die Ableitung legt an, benennt um und schließt
+        // ab, und sie läuft vor jeder Liste. Wer Vorgänge nur lesen darf — ein Steuerbüro etwa,
+        // oder wessen Modul auf „Lesen“ steht —, bekäme sonst statt der Seite eine Absage, und
+        // zwar nicht immer, sondern genau dann, wenn gerade etwas abzuschließen war. Er sieht
+        // die Liste jetzt so, wie sie steht; das ist für einen Lesenden das Richtige.
+        //
+        // Gefragt wird vorher und nicht im Fehlerfall: Eine abgefangene Absage verschlänge auch
+        // die, die ein echter Fehler ist.
+        if (!db.DarfSchreiben(typeof(TaskItem)))
+        {
+            return;
+        }
+
         var today = clock.Today;
         var existing = await db.TaskItems.ToListAsync(ct);
 

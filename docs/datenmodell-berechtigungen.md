@@ -964,10 +964,11 @@ nichts“. Stünde nur ein Schalter da, ließe sich ein einmal vergebenes Recht 
 sondern nur auf Null stellen — und das sperrte das Modul in dem Moment, in dem jemand es
 freigeben will. Herausnehmen **löscht** darum die Zeile.
 
-*Fünf Module sind leer.* Wohnen, Steuern, Aufgaben, Auswertungen und System stehen hinter keiner
-Ressource. Ein Recht darauf bewirkt nichts, und das steht an der Zeile. Hergeleitet aus
+~~*Fünf Module sind leer.* Wohnen, Steuern, Aufgaben, Auswertungen und System stehen hinter
+keiner Ressource.~~ **Seit dem 08.12.2026 sind es drei** — Steuern, Auswertungen, System. Ein
+Recht darauf bewirkt nichts, und das steht an der Zeile. Hergeleitet aus
 `Zugriffswaechter.Module`, nicht aufgeschrieben: Wer eine Ressource einhängt, braucht nichts
-nachzutragen.
+nachzutragen — und genau das ist dann auch passiert.
 
 *Eine Stufe entscheidet über das Ändern.* Siehe Abschnitt 7.6 — was jemand **sieht**, hängt
 weiter an der Freigabe der einzelnen Sache.
@@ -1121,6 +1122,45 @@ Prüfung blieb ohne ihn grün. Und die Bemerkung an der Einordnungsprüfung sagt
 Prüfungen rot“; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quelltext.
 
 ---
+
+### Wohnen und Aufgaben waren Schalter ohne Draht
+
+**Am 08.12.2026, beim Schnitt nach Fachmodulen.** Hinter beiden Modulen stand durchaus ein
+Inhalt — die Immobilien und die Vorgänge —, er war nur nirgends eingehängt: In der Einordnung
+standen beide als `Haushaltsweit`. Die Rechtetafel bot die Schalter an und schrieb ehrlich
+daran, dass sie nichts bewirken. Zugedreht änderte sich dann auch nichts.
+
+**Ein eigener Begriff dafür war nicht nötig.** Eine haushaltsweite Sache ist eine Ressource, die
+*niemandem* gehört und *allen* offensteht. Setzt man sie so in die Kaskade aus Abschnitt 4 ein,
+fallen die Regeln 2 bis 5 durch, und es entscheiden Modulrecht und Rolle — genau das, was
+gemeint ist. Im Wächter steht darum `(null, Household, null)` und sonst nichts Neues.
+
+**Mit dem Haus verschwindet jetzt auch, wem es gehört.** `PropertyShare` hing pflichtig am
+Objekt und war haushaltsweit sichtbar — dieselbe Form wie die Lücken aus 7.5. Bei zugedrehtem
+Wohnen hätte der verborgene Besitz samt Prozentsatz und eingebrachtem Eigenkapital in der
+Nebentabelle offen dagestanden.
+
+**Zwei Befunde, die erst der Umbau zutage gefördert hat:**
+
+*Die Forderung am Eigentumsanteil lief ins Leere.* `PropertyShare` steht im Protokoll als Zeile,
+die selbst ein Recht ist, und dieselbe Liste verlangt dafür *Verwalten*. Nur fragt der Wächter
+zuerst, **wer** über eine Zeile bestimmt — und für den Eigentumsanteil bestimmte niemand. Die
+Antwort war leer, die Prüfung wurde übersprungen, bevor die Stufe zur Sprache kam. Wer schreiben
+durfte, konnte verschieben, wem das Haus gehört. Die Grenze steht jetzt in zwei Prüfungen: Wer
+in der Liste steht, ist ein Recht; wie hoch sein Anteil ist, ist eine Zahl über Eigentum.
+
+*Das Lesen der Vorgänge schreibt.* Die Ableitung läuft vor jeder Liste und legt an, benennt um
+und schließt ab. Solange über den Vorgang niemand bestimmte, fiel das nicht auf; unter einem
+Modul fragt der Wächter beim Speichern, und für einen Zugang mit *Lesen* ist die Antwort Nein.
+Im Demo-Haushalt sitzt ein Steuerbüro mit genau dieser Rolle: Es hätte die Seite als Absage
+gesehen, und zwar nicht immer, sondern genau dann, wenn gerade etwas abzuschließen war. Der
+Abgleich fragt jetzt vorher — `Hausstufe` beantwortet die Frage ohne eine Zeile zu kennen, denn
+für eine haushaltsweite Sache ist sie für jede Zeile dieselbe.
+
+**Offen geblieben: Vertrag und Rechnung.** Beide stehen weiter haushaltsweit. Für die Immobilie
+heißt das Modul *Wohnen* und für den Vorgang *Aufgaben*; für einen laufenden Vertrag — Strom,
+Internet, Wartung — gibt es keinen solchen Namen in der Liste, und im Bestand hängt ein Teil von
+ihnen an einer Immobilie und der Rest an nichts. Das ist eine Entscheidung und keine Ableitung.
 
 ## 10. Was jetzt entschieden werden muss
 

@@ -48,6 +48,13 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(Employment)] = (typeof(Employment), null),
         [typeof(MedicalBill)] = (typeof(MedicalBill), null),
 
+        // Haushaltsweit und trotzdem Ressourcen: Sie gehören niemandem und stehen allen
+        // offen, und damit entscheidet die Kaskade über sie allein nach Modulrecht und
+        // Rolle. Genau das ist gemeint — ein eigener Begriff dafür wäre derselbe Begriff
+        // mit zwei leeren Feldern.
+        [typeof(Property)] = (typeof(Property), null),
+        [typeof(TaskItem)] = (typeof(TaskItem), null),
+
         // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
         [typeof(BalanceCheckpoint)] = (typeof(Account), nameof(BalanceCheckpoint.AccountId)),
@@ -88,6 +95,18 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(PurchaseShare)] = (typeof(Purchase), nameof(PurchaseShare.PurchaseId)),
         [typeof(EmploymentShare)] = (typeof(Employment), nameof(EmploymentShare.EmploymentId)),
         [typeof(MedicalBillShare)] = (typeof(MedicalBill), nameof(MedicalBillShare.MedicalBillId)),
+
+        // ── Der Eigentumsanteil ────────────────────────────────────────────────────────
+        //
+        // Keine Freigabe: Er trägt Prozentsatz und eingebrachtes Eigenkapital. Er steht
+        // trotzdem in derselben Liste wie die Freigaben, und zwar im Protokoll — wer ihn
+        // ändert, verschiebt, wem das Haus gehört, und dafür ist Verwalten verlangt.
+        //
+        // **Die Forderung lief bis zum 08.12.2026 ins Leere.** Der Wächter fragt zuerst,
+        // wer über eine Zeile bestimmt; für den Eigentumsanteil bestimmte niemand, die
+        // Antwort war leer, und die Prüfung wurde übersprungen, bevor die Stufe zur
+        // Sprache kam. Wer schreiben durfte, konnte Besitz verschieben.
+        [typeof(PropertyShare)] = (typeof(Property), nameof(PropertyShare.PropertyId)),
     };
 
     /// <summary>
@@ -117,6 +136,11 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(Purchase)] = AppModule.Finanzen,
         [typeof(Employment)] = AppModule.Beruf,
         [typeof(MedicalBill)] = AppModule.Gesundheit,
+
+        // Seit 08.12.2026: Wohnen und Aufgaben standen hinter nichts. Beide hatten einen
+        // Inhalt, er war nur nirgends eingehängt — wer sie zudrehte, drehte nichts zu.
+        [typeof(Property)] = AppModule.Wohnen,
+        [typeof(TaskItem)] = AppModule.Aufgaben,
     };
 
     private Dictionary<AppModule, AccessLevel>? modulrechte;
@@ -125,8 +149,8 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// Die Module, hinter denen heute wirklich eine Ressource steht.
     /// </summary>
     /// <remarks>
-    /// Fünf der zehn Module sind heute leer — Wohnen, Steuern, Aufgaben, Auswertungen, System.
-    /// Ein Recht darauf zu vergeben ändert nichts, und das muss dastehen, wo es vergeben wird.
+    /// Drei der elf Module sind heute leer — Steuern, Auswertungen, System. Ein Recht darauf
+    /// zu vergeben ändert nichts, und das muss dastehen, wo es vergeben wird.
     /// Hergeleitet statt aufgeschrieben: Wer eine Ressource einhängt, braucht nichts
     /// nachzutragen.
     /// </remarks>
@@ -248,6 +272,24 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
                 ressource);
         }
 
+        // Die beiden haushaltsweiten: kein Eigentümer, keine Freigabeliste, allen offen.
+        // Damit fällt die Kaskade bis zum Modulrecht durch und, fehlt auch das, bis zur
+        // Rolle. Die Zeile wird trotzdem gelesen — sie sagt, in welchem Haushalt die Sache
+        // liegt, und ohne diese Antwort könnte ein Nachbar sie ändern.
+        if (ressource == typeof(Property))
+        {
+            return Werten(db.Properties.IgnoreQueryFilters().Where(p => ids.Contains(p.Id))
+                .Select(p => new Zeile(p.Id, p.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
+        if (ressource == typeof(TaskItem))
+        {
+            return Werten(db.TaskItems.IgnoreQueryFilters().Where(v => ids.Contains(v.Id))
+                .Select(v => new Zeile(v.Id, v.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
         throw new InvalidOperationException(
             $"Für {ressource.Name} ist nicht hinterlegt, wie sich die Zugriffsstufe ergibt.");
     }
@@ -273,6 +315,33 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
             Modulrecht = Modulrecht(Module[ressource]),
             Rolle = db.CurrentUserRole ?? default,
         }));
+
+    /// <summary>
+    /// Die Stufe an einer Sache, die dem Haushalt als Ganzem gehört — ohne eine Zeile zu kennen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für die Frage <em>vor</em> dem Schreiben: Darf ich hier überhaupt etwas ändern?
+    /// <see cref="Stufen"/> beantwortet das je Zeile, und das geht nicht, solange die Zeile
+    /// noch nicht existiert — oder solange man wissen will, ob man sie anlegen soll.</para>
+    /// <para>Eine haushaltsweite Sache gehört niemandem und steht allen offen. Die Kaskade
+    /// fällt damit bis zum Modulrecht durch und, fehlt auch das, bis zur Rolle; die drei
+    /// Angaben darüber sind für jede ihrer Zeilen dieselben. Darum ist die Antwort ohne Zeile
+    /// vollständig und keine Näherung.</para>
+    /// </remarks>
+    /// <exception cref="KeyNotFoundException">
+    /// Für eine Ressource ohne Fachmodul. Die Frage hätte dort keine Antwort, und eine
+    /// erfundene wäre „darf alles“.
+    /// </exception>
+    public AccessLevel Hausstufe(Type ressource)
+        => Zugriff.Aufloesen(new Zugriffslage
+        {
+            ImHaushalt = true,
+            Freigabe = null,
+            IstEigentuemer = false,
+            Freigabestufe = SharingMode.Household,
+            Modulrecht = Modulrecht(Module[ressource]),
+            Rolle = db.CurrentUserRole ?? default,
+        });
 
     /// <summary>Das Modulrecht des angemeldeten Benutzers — einmal geholt, dann gemerkt.</summary>
     private AccessLevel? Modulrecht(AppModule modul)

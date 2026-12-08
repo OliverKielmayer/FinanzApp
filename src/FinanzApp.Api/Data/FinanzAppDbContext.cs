@@ -234,6 +234,17 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// und wer Zeilen verschwinden lässt, muss vorher wissen, welche Seite dann leer bleibt.
     /// </para>
     /// </remarks>
+    /// <summary>
+    /// Ob der Angemeldete an einer haushaltsweiten Sache überhaupt schreiben darf.
+    /// </summary>
+    /// <remarks>
+    /// Für einen Dienst, dessen <em>Lesen</em> schreibt. Er soll das nicht versuchen und an der
+    /// Absage zerbrechen, sondern es lassen — die Absage gehört an den Knopf, den jemand
+    /// gedrückt hat, und nicht an eine Seite, die sich bloß aufbaut.
+    /// </remarks>
+    internal bool DarfSchreiben(Type ressource)
+        => new Zugriffswaechter(this).Hausstufe(ressource) >= AccessLevel.Write;
+
     internal Sichtbarkeit Einordnung()
     {
         var s = new Sichtbarkeit();
@@ -362,6 +373,32 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
                                                && m.Module == AppModule.Gesundheit
                                                && m.Level == AccessLevel.None)));
 
+        // ── Allen offen, aber hinter einem Modul ───────────────────────────────────────────
+        //
+        // Zwei Sachen gehören dem Haushalt als Ganzem: Niemand ist ihr Eigentümer, und eine
+        // Freigabeliste gibt es nicht. Die Bedingung besteht deshalb nur aus dem Modul, und
+        // der Haushalt steht ohnehin davor.
+        //
+        // **Bis zum 08.12.2026 standen beide als haushaltsweit da**, und damit waren Wohnen
+        // und Aufgaben zwei Schalter ohne Draht: Die Rechtetafel bot sie an, der Inhaber
+        // drehte sie zu, und es änderte sich nichts.
+
+        // Eine Immobilie gehört dem Haushalt. Ein Anteil daran ist Eigentum und kein Recht
+        // (siehe PropertyShare), er macht also niemanden zum Berechtigten — zu entscheiden
+        // bleibt allein das Modul.
+        s.Ressource<Property>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Wohnen
+                                        && m.Level == AccessLevel.None));
+
+        // Ein Vorgang gehört dem Haushalt. Was er von der Sache dahinter verrät, hängt daran
+        // und nicht hier: Der abgeleitete Vorgang erbt die Sichtbarkeit seiner Quelle, und das
+        // steht im TaskService. Hier steht die zweite, gröbere Tür.
+        s.Ressource<TaskItem>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Aufgaben
+                                        && m.Level == AccessLevel.None));
+
         // ── Geerbte Regel ──────────────────────────────────────────────────────────────────
 
         // Eine Buchung ist eine Aussage über ein Konto, ein Kontrollpunkt ebenso. Beide trugen
@@ -379,6 +416,12 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Abhaengig<DepotStatementPosition, DepotStatement>(p => p.Statement!);
         s.Abhaengig<DepotTrade, Depot>(g => g.Depot!);
         s.Abhaengig<PortfolioPosition, Depot>(p => p.Depot!);
+
+        // Der Eigentumsanteil hängt pflichtig am Objekt und trägt Prozentsatz und
+        // eingebrachtes Eigenkapital. Bliebe er haushaltsweit, stünde bei zugedrehtem
+        // Wohnen der verborgene Besitz in der Nebentabelle offen da — dieselbe Form wie
+        // die Lücken aus Abschnitt 7.5.
+        s.Abhaengig<PropertyShare, Property>(a => a.Property!);
 
         // ── Geerbte Regel, wenn der Verweis gesetzt ist ────────────────────────────────────
         //
@@ -494,12 +537,9 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<Contract>();
         s.Haushaltsweit<ContractFact>();
         s.Haushaltsweit<Invoice>();
-        s.Haushaltsweit<Property>();
-        s.Haushaltsweit<PropertyShare>();
         s.Haushaltsweit<Quote>();
         s.Haushaltsweit<QuoteRun>();
         s.Haushaltsweit<ScanInboxItem>();
-        s.Haushaltsweit<TaskItem>();
 
         // ── Geldanlage ─────────────────────────────────────────────────────────────────────
         s.Haushaltsweit<NetWorthSnapshot>();

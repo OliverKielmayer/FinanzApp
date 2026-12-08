@@ -99,8 +99,8 @@ public sealed class SichtbarkeitTests
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(6, Zugriffswaechter.BelegteModule.Count);
-        Assert.Equal(9, mitModul.Count);
+        Assert.Equal(8, Zugriffswaechter.BelegteModule.Count);
+        Assert.Equal(11, mitModul.Count);
 
         // Die Namen und nicht die Anzahl: Fällt die Prüfung, soll dastehen, welche es ist.
         var ohneBedingung = mitModul
