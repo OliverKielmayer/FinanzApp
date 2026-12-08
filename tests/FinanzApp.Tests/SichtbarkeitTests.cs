@@ -65,6 +65,48 @@ public sealed class SichtbarkeitTests
     }
 
     /// <summary>
+    /// Jede Ressource mit einem Fachmodul fragt das Modulrecht auch beim Lesen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Seit 08.12.2026 nimmt ein Modulrecht „Nichts“ auch das Sehen.</b> Neun
+    /// Ressourcen tragen die Bedingung; käme eine zehnte dazu und bekäme sie nicht, stünde ihre
+    /// Zeile weiter für jeden da, und niemand bemerkte es. Dass ein Modul vergeben ist, sagt
+    /// der Wächter — hier wird gefragt, ob der Lesefilter dasselbe weiß.</para>
+    /// <para>Gefragt wird der Wortlaut der Bedingung und nicht ihr Ergebnis. Das ist eine grobe
+    /// Probe, und sie soll grob sein: Sie bewacht nicht die Wirkung — das tun
+    /// <c>RechtetafelTests.Ein_Modulrecht_Nichts_nimmt_auch_das_Sehen</c> und seine Gegenprobe
+    /// — sondern dass niemand sie beim Anlegen einer neuen Ressource schlicht vergisst.</para>
+    /// <para>Die untere Schranke sichert gegen die stillste Art des Versagens: Eine Aufzählung,
+    /// die nichts findet, meldet auch nichts Vergessenes.</para>
+    /// </remarks>
+    [Fact]
+    public void Jede_Ressource_mit_Modul_fragt_das_Modulrecht()
+    {
+        using var db = new TestDatabase();
+        using var c = db.Context();
+        var einordnung = c.Einordnung();
+
+        var mitModul = c.Model.GetEntityTypes()
+            .Select(t => t.ClrType)
+            .Distinct()
+            .Where(t => Zugriffswaechter.Modul(t) is not null)
+            .OrderBy(t => t.Name, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(5, Zugriffswaechter.BelegteModule.Count);
+        Assert.Equal(9, mitModul.Count);
+
+        // Die Namen und nicht die Anzahl: Fällt die Prüfung, soll dastehen, welche es ist.
+        var ohneBedingung = mitModul
+            .Where(t => einordnung.Bedingung(t)?.ToString()
+                .Contains(nameof(ModulePermission), StringComparison.Ordinal) != true)
+            .Select(t => t.Name)
+            .ToList();
+
+        Assert.Empty(ohneBedingung);
+    }
+
+    /// <summary>
     /// Dieselbe Sache zweimal einzuordnen geht nicht.
     /// </summary>
     /// <remarks>

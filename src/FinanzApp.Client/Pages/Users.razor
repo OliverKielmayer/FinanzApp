@@ -45,13 +45,21 @@
                 <div class="rights-panel">
                     @*
                         Was die Tafel wirklich bewirkt, steht über ihr und nicht in einem
-                        Handbuch: Eine Stufe entscheidet heute über das Ändern. Wer das nicht
-                        liest, hält eine Sache für verborgen, die weiterhin dasteht.
+                        Handbuch. Bis zum 08.12.2026 stand hier, eine Stufe entscheide über das
+                        Ändern — damals stimmte das. Seither verbirgt „Nichts“ die Sache auch.
+
+                        Der zweite Satz ist der wichtigere: Was jemandem gehört oder namentlich
+                        freigegeben ist, bleibt ihm. Sonst nähme ein zugedrehtes Modul jemandem
+                        die eigene Arztrechnung aus dem Blick.
                     *@
                     <span class="meta">
                         Ohne Eintrag gilt die Rolle — @Berechtigungsnamen.Name(tafel.RoleLevel).
-                        Eine Stufe hier entscheidet darüber, was @tafel.Name <b>ändern</b> darf.
-                        Was jemand <b>sieht</b>, hängt an der Freigabe der einzelnen Sache.
+                        <b>Nichts</b> verbirgt den Bereich für @tafel.Name; jede Stufe darüber
+                        entscheidet, was @(tafel.Name) darin <b>ändern</b> darf.
+                    </span>
+                    <span class="meta">
+                        Was @tafel.Name gehört oder namentlich freigegeben ist, bleibt sichtbar —
+                        auch bei <b>Nichts</b>.
                     </span>
 
                     @if (tafel.UserId == Auth.User?.Id)

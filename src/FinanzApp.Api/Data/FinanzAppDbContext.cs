@@ -239,6 +239,25 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         var s = new Sichtbarkeit();
 
         // ── Eigene Regel ───────────────────────────────────────────────────────────────────
+        //
+        // Neun Regeln, alle nach derselben Ordnung, und die Reihenfolge ist die der Kaskade aus
+        // Abschnitt 4 des Entwurfs:
+        //
+        //   1. Eigentum         — wer die Sache besitzt, sieht sie immer
+        //   2. Einzelfreigabe   — wer namentlich benannt ist, auch
+        //   3. dem Haushalt offen — und das Fachmodul diesem Zugang nicht ganz verschlossen
+        //
+        // Die dritte Zeile kam am 08.12.2026 dazu. Bis dahin nahm ein Modulrecht „Nichts“ das
+        // Ändern und nicht das Sehen: Die Kaskade ruft nur der Wächter, und der sitzt im
+        // Speichern. Abschnitt 4 verspricht etwas anderes, und der Haushalt hat entschieden,
+        // dass das Versprechen gelten soll.
+        //
+        // Gefragt wird die Tabelle und kein mitgeführter Wert. Ein vierter Wert neben Haushalt,
+        // Benutzer und Rolle müsste überall gesetzt werden, und wer ihn vergisst, bekäme „sieht
+        // alles" — genau die Richtung, in die hier nie geirrt werden darf.
+        //
+        // Nur „Nichts“ verbirgt. „Lesen“ und darüber sehen ohnehin; dort entscheidet weiter der
+        // Wächter über das Schreiben.
 
         // Sichtbar ist ein Konto, wenn der angemeldete Benutzer Eigentümer ist, die Freigabe auf
         // „Haushalt“ steht oder er namentlich benannt ist. Namentlich und Gemeinschaft teilen die
@@ -246,9 +265,12 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Einzahlungssoll, nicht im Zugriff.
         s.Ressource<Account>(a =>
             a.OwnerUserId == CurrentUserId
-            || a.Sharing == AccountSharing.Household
             || ((a.Sharing == AccountSharing.Named || a.Sharing == AccountSharing.Shared)
-                && a.Shares.Any(x => x.UserId == CurrentUserId)));
+                && a.Shares.Any(x => x.UserId == CurrentUserId))
+            || (a.Sharing == AccountSharing.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Finanzen
+                                               && m.Level == AccessLevel.None)));
 
         // Ein Dokument gehört dem Haushalt, solange niemand es auf „nur ich“ gestellt hat.
         // Danach ist es eigentümerrelativ wie ein privates Konto — und darf aus demselben Grund
@@ -260,54 +282,78 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // keinen Weg gab, eine solche Zeile anzulegen — der Schirm machte die Liste füllbar und
         // damit aus einer stillen Lücke eine Einstellung, die nichts tat.
         s.Ressource<Document>(d =>
-            d.Sharing == DocumentSharing.Household
-            || d.OwnerUserId == CurrentUserId
-            || d.Shares.Any(x => x.UserId == CurrentUserId));
+            d.OwnerUserId == CurrentUserId
+            || d.Shares.Any(x => x.UserId == CurrentUserId)
+            || (d.Sharing == DocumentSharing.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Dokumente
+                                               && m.Level == AccessLevel.None)));
 
         // Seit 08.12.2026, Stufe 5: dieselbe Regel für sieben weitere Ressourcenarten. Alle
         // vorhandenen Zeilen stehen auf „Haushalt" und ohne Eigentümer — der Filter lässt damit
         // genau dieselben durch wie vorher. Erst wer etwas einträgt, schränkt ein.
         // Eine Versicherung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Policy>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Finanzen
+                                               && m.Level == AccessLevel.None)));
 
         // Ein Fahrzeug sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Vehicle>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Fahrzeuge
+                                               && m.Level == AccessLevel.None)));
 
         // Ein Darlehen sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Loan>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Finanzen
+                                               && m.Level == AccessLevel.None)));
 
         // Ein Depot sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Depot>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Finanzen
+                                               && m.Level == AccessLevel.None)));
 
         // Eine Anschaffung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Purchase>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Finanzen
+                                               && m.Level == AccessLevel.None)));
 
         // Ein Arbeitsverhältnis sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Employment>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Beruf
+                                               && m.Level == AccessLevel.None)));
 
         // Eine Arztrechnung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<MedicalBill>(r =>
-            r.Sharing == SharingMode.Household
-            || r.OwnerUserId == CurrentUserId
-            || r.Shares.Any(x => x.UserId == CurrentUserId));
+            r.OwnerUserId == CurrentUserId
+            || r.Shares.Any(x => x.UserId == CurrentUserId)
+            || (r.Sharing == SharingMode.Household
+                && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                               && m.Module == AppModule.Gesundheit
+                                               && m.Level == AccessLevel.None)));
 
         // ── Geerbte Regel ──────────────────────────────────────────────────────────────────
 

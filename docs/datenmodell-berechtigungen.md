@@ -523,9 +523,31 @@ die Modulrechte des Angemeldeten einmal laden und wie `CurrentUserId` in den Aus
 aber es ändert, **was Menschen sehen**, und zwar rückwirkend für jeden bereits vergebenen
 Eintrag. Das ist eine Entscheidung des Haushalts und keine des Umbaus.
 
-**Bis dahin steht es dort, wo es gebraucht wird:** über der Rechtetafel auf dem Benutzerscreen,
-in einem Satz. Und `RechtetafelTests.Ein_Modulrecht_nimmt_nicht_das_Sehen` hält es fest — wer
-die Lücke schließt, macht diese Prüfung rot und muss sich erklären.
+**Bis dahin stand es dort, wo es gebraucht wird:** über der Rechtetafel auf dem
+Benutzerscreen, in einem Satz. Und `RechtetafelTests.Ein_Modulrecht_nimmt_nicht_das_Sehen` hielt
+es fest.
+
+> **Am 08.12.2026 entschieden: `Nichts` nimmt auch das Sehen.** Die Prüfung wurde rot und hat
+> danach gefragt — genau dafür stand sie da. Was sich dabei herausstellte:
+>
+> **Die Reihenfolge der Kaskade musste mit.** Ein schlichtes „und das Modul ist offen“ hätte
+> jemandem die **eigene** Arztrechnung genommen, weil ein anderer ihm ein Modul zudreht.
+> Eigentum und Einzelfreigabe stehen davor, wie in Abschnitt 4; das Modulrecht entscheidet nur
+> im Zweig „dem Haushalt offen“. Nur `None` verbirgt — `Read` und darüber sehen ohnehin, und
+> dort entscheidet weiter der Wächter.
+>
+> **Gefragt wird die Tabelle, nicht ein mitgeführter Wert.** Ein vierter Wert am Kontext neben
+> Haushalt, Benutzer und Rolle wäre billiger, müsste aber überall gesetzt werden — und wer ihn
+> vergäße, bekäme „sieht alles“. Das ist die Richtung, in die hier nie geirrt werden darf. Der
+> Filter stellt stattdessen eine Unterabfrage auf `ModulePermissions`.
+>
+> **Die Absage wandert.** Wer eine Sache nicht mehr sieht, kommt zum Schreibverbot nicht mehr
+> hin. Die Prüfung dafür misst deshalb jetzt die Stufe `Read`: Dort bleibt die Sache sichtbar,
+> und erst im Speichern fällt die Absage. Sonst stünde sie für den Wächter gerade, ohne ihn zu
+> prüfen.
+>
+> **Rückwirkend ändert sich nichts.** Im Bestand ist noch kein einziges Modulrecht vergeben —
+> die Tabelle gibt es dort noch gar nicht, die Wanderungen dieser Woche stehen aus.
 
 ### 7.7 Versicherungen haben kein eigenes Modul
 
@@ -898,6 +920,10 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 | Freigabelisten umhängen | **geht nicht.** Alle neun auf einmal: Stapelüberlauf. `AccountShare` allein: Stapelüberlauf nach 209 Prüfungen. `DocumentShare` allein: läuft durch, 1.798 Prüfungen, **eine** rot — und das war die Anti-Drift-Prüfung, keine leere Seite. Der Unterschied erklärt den Kreis: Der Beleg fragte seine Liste als einziger nicht |
 | Befund daraus | **Der Beleg fragte seine Freigabeliste nicht** — siehe 7.4a. Die Prüfung dazu entstand vor der Behebung und war rot. Geeicht mit vier Fehlern, alle vier rot; drei davon trafen genau diese eine Prüfung, auf drei verschiedenen Wegen |
 | Prüfungen danach | 1.799 grün (eine neue) |
+| Modulrecht nimmt auch das Sehen | neun Sichtbarkeitsregeln bekamen eine Unterabfrage auf die Modulrechte. 1.801 grün (drei neue) |
+| Eichung davon | fünf Fehler eingebaut, **alle fünf** rot — Modul nicht gefragt, Kaskade verdreht, falsche Stufe, falsches Modul, und: wessen Recht |
+| Der fünfte war zuerst stumm | `m.UserId == CurrentUserId` wegzunehmen hieße, dass das `Nichts` **einer** Person die Sache **allen** nimmt — und keine Prüfung wurde rot. Jetzt fragt `Ein_Modulrecht_Nichts_nimmt_auch_das_Sehen` eine dritte Hälfte: Die Inhaberin, die kein Recht bekommen hat, sieht weiter |
+| Im Bestand nachgesehen | auf einer Kopie, die echte Datei unangetastet: kein einziges Modulrecht vergeben, die Tabelle existiert dort noch nicht. Rückwirkend ändert sich also nichts |
 | Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der

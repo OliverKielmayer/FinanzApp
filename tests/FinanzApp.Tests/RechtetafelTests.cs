@@ -15,11 +15,14 @@ namespace FinanzApp.Tests;
 /// Nur anlegen ließ sich kein Eintrag: Der Knopf „Rechte" auf dem Benutzerscreen zeigte einen
 /// Hinweis an. Diese Prüfungen hängen am Dienst dahinter und nicht am Modell — ein Modell, das
 /// stimmt, und ein Dienst, der es nicht benutzt, sind zusammen immer noch nichts.</para>
-/// <para><b>Die beiden letzten Prüfungen halten eine Grenze fest, keine Leistung.</b> Ein
-/// Modulrecht nimmt heute das Schreiben und nicht das Sehen. Das steht so in Abschnitt 7.6 des
-/// Entwurfs und auf dem Screen über der Tafel. Wer die Grenze verschiebt, macht
-/// <see cref="Ein_Modulrecht_nimmt_nicht_das_Sehen"/> rot — und soll das dann entscheiden und
-/// nicht nebenbei tun.</para>
+/// <para><b>Die beiden letzten Prüfungen hielten bis zum 08.12.2026 eine Grenze fest: Ein
+/// Modulrecht nahm das Schreiben und nicht das Sehen.</b> Die Grenze ist an jenem Tag
+/// verschoben worden, und zwar als Entscheidung — <c>Ein_Modulrecht_nimmt_nicht_das_Sehen</c>
+/// wurde rot und hat danach gefragt. Genau dafür stand sie da.</para>
+/// <para><b>Jetzt halten sie zwei verschiedene Dinge fest.</b> „Nichts“ verbirgt die Sache; wer
+/// sie nicht sieht, kommt zum Schreibverbot gar nicht erst. Dass der Wächter trotzdem
+/// gebraucht wird, zeigt die Stufe „Lesen“: Dort bleibt die Sache sichtbar, und erst im
+/// Speichern fällt die Absage.</para>
 /// </remarks>
 public sealed class RechtetafelTests : IDisposable
 {
@@ -263,38 +266,89 @@ public sealed class RechtetafelTests : IDisposable
     // ── Was ein Modulrecht heute wirklich tut ──────────────────────────────────────────────
 
     /// <summary>
-    /// Ein Modulrecht <see cref="AccessLevel.None"/> nimmt das Schreiben.
+    /// Ein Modulrecht <see cref="AccessLevel.Read"/> nimmt das Schreiben.
     /// </summary>
     /// <remarks>
-    /// Die Prüfung, die den ganzen Screen rechtfertigt. Beide Hälften, denn eine Absage allein
-    /// könnte auch daher kommen, dass dieser Benutzer die Rechnung ohnehin nicht ändern darf:
-    /// ohne Eintrag geht es, mit Eintrag nicht.
+    /// <para>Die Prüfung, die den ganzen Screen rechtfertigt. Beide Hälften, denn eine Absage
+    /// allein könnte auch daher kommen, dass dieser Benutzer die Rechnung ohnehin nicht ändern
+    /// darf: ohne Eintrag geht es, mit Eintrag nicht.</para>
+    /// <para><b>Gemessen wird „Lesen“ und nicht mehr „Nichts“.</b> Seit dem 08.12.2026 verbirgt
+    /// „Nichts“ die Sache — dann gäbe es nichts mehr zu ändern, und die Absage käme nicht mehr
+    /// vom Wächter, sondern vom leeren Ergebnis. Das stünde dann für den Wächter gerade, ohne
+    /// ihn zu prüfen.</para>
     /// </remarks>
     [Fact]
-    public async Task Ein_Modulrecht_Nichts_nimmt_das_Schreiben()
+    public async Task Ein_Modulrecht_Lesen_nimmt_das_Schreiben()
     {
         Aendern(mitglied, "Vorher");
 
         await Tafel(inhaber)
-            .SetAsync(mitglied, AppModule.Gesundheit, AccessLevel.None, CancellationToken.None);
+            .SetAsync(mitglied, AppModule.Gesundheit, AccessLevel.Read, CancellationToken.None);
 
         var fehler = Assert.Throws<RuleViolationException>(() => Aendern(mitglied, "Nachher"));
         Assert.Contains("Schreibberechtigung", fehler.Message);
     }
 
     /// <summary>
-    /// Ein Modulrecht <see cref="AccessLevel.None"/> nimmt <b>nicht</b> das Sehen.
+    /// Ein Modulrecht <see cref="AccessLevel.None"/> nimmt auch das Sehen.
     /// </summary>
     /// <remarks>
-    /// <para>Festgehalten wird hier eine Grenze und keine Leistung: Der Abfragefilter kennt
-    /// weder Modulrecht noch Kaskade, er fragt Haushalt, Eigentum und Einzelfreigabe. Darum
-    /// steht über der Rechtetafel, dass eine Stufe über das Ändern entscheidet.</para>
-    /// <para>Wird die Lücke geschlossen, geht diese Prüfung rot. Das ist gewollt — dann ist es
-    /// eine Entscheidung und kein Nebenwirkung.</para>
+    /// <para><b>Seit 08.12.2026.</b> Vorher hielt hier eine Prüfung die Gegenrichtung fest: Der
+    /// Abfragefilter kannte kein Modulrecht, er fragte Haushalt, Eigentum und Einzelfreigabe.
+    /// Abschnitt 4 des Entwurfs versprach etwas anderes, und der Haushalt hat entschieden, dass
+    /// das Versprechen gelten soll.</para>
+    /// <para>Drei Hälften, genauer gesagt: ohne Eintrag sichtbar, mit Eintrag nicht — und für
+    /// <em>die andere</em> weiter sichtbar. Ohne die erste spräche die Prüfung auch dann, wenn
+    /// der Filter für alle gleich leer wäre; ohne die dritte auch dann, wenn ein Recht für
+    /// jeden gälte statt für den, auf dessen Namen es steht.</para>
+    /// <para><b>Die dritte kam aus der Eichung.</b> Am 08.12.2026 wurde probeweise
+    /// <c>m.UserId == CurrentUserId</c> aus der Regel genommen — ein Modulrecht hätte die
+    /// Arztrechnung dann dem ganzen Haushalt genommen, und <em>keine</em> Prüfung wurde
+    /// rot.</para>
     /// </remarks>
     [Fact]
-    public async Task Ein_Modulrecht_nimmt_nicht_das_Sehen()
+    public async Task Ein_Modulrecht_Nichts_nimmt_auch_das_Sehen()
     {
+        using (var vorher = db.Context(haushalt, mitglied, HouseholdRole.Member))
+        {
+            Assert.Single(vorher.MedicalBills);
+        }
+
+        await Tafel(inhaber)
+            .SetAsync(mitglied, AppModule.Gesundheit, AccessLevel.None, CancellationToken.None);
+
+        using (var c = db.Context(haushalt, mitglied, HouseholdRole.Member))
+        {
+            Assert.Empty(c.MedicalBills);
+        }
+
+        // Ein Recht steht auf einen Namen. Die Inhaberin hat keines bekommen und sieht weiter.
+        using var andere = db.Context(haushalt, inhaber, HouseholdRole.Owner);
+        Assert.Single(andere.MedicalBills);
+    }
+
+    /// <summary>
+    /// Die eigene Sache bleibt sichtbar, auch wenn das Modul verschlossen ist.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Kaskade aus Abschnitt 4 stellt Eigentum <em>vor</em> das Modulrecht, und der
+    /// Filter hält sich daran. Täte er es nicht, verlöre jemand seine eigene Arztrechnung aus
+    /// dem Blick, weil ihm jemand anderes ein Modul zugedreht hat — das wäre keine
+    /// Einschränkung, sondern ein Verlust.</para>
+    /// <para>Dieselbe Reihenfolge gilt für die namentliche Freigabe. Wer ausdrücklich benannt
+    /// ist, wurde ausdrücklich gemeint.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_eigene_Sache_bleibt_trotz_verschlossenem_Modul_sichtbar()
+    {
+        using (var eigen = db.Context(haushalt, inhaber, HouseholdRole.Owner))
+        {
+            var meine = eigen.MedicalBills.Single(r => r.Id == rechnung);
+            meine.Sharing = SharingMode.Private;
+            meine.OwnerUserId = mitglied;
+            eigen.SaveChanges();
+        }
+
         await Tafel(inhaber)
             .SetAsync(mitglied, AppModule.Gesundheit, AccessLevel.None, CancellationToken.None);
 

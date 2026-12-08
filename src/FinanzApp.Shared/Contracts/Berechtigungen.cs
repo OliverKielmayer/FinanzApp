@@ -12,12 +12,14 @@ namespace FinanzApp.Shared.Contracts;
 /// lässt sich jemandem eine Sache entziehen, die er über seine Rolle sonst sähe. Ein fehlender
 /// Eintrag bedeutet dagegen „hier steht nichts, frag weiter oben“ — siehe die Kaskade in
 /// <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 4.</para>
-/// <para><b>Woran die Stufe heute wirklich hängt.</b> Sie entscheidet über das <em>Ändern</em>:
-/// Der Wächter in <c>SaveChanges</c> fragt die Kaskade, bevor er eine Änderung durchlässt. Was
-/// jemand <em>sieht</em>, entscheidet dagegen allein der Abfragefilter — Haushalt, Eigentum,
-/// Freigabe an der einzelnen Sache. Ein Modulrecht <see cref="None"/> nimmt heute also das
-/// Schreiben und nicht das Sehen. Der Unterschied ist in
-/// <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 7.6 festgehalten.</para>
+/// <para><b>Woran die Stufe hängt.</b> Oberhalb von <see cref="None"/> entscheidet sie über
+/// das <em>Ändern</em>: Der Wächter in <c>SaveChanges</c> fragt die Kaskade, bevor er eine
+/// Änderung durchlässt. <see cref="None"/> nimmt seit dem 08.12.2026 auch das <em>Sehen</em> —
+/// der Abfragefilter fragt die Modulrechte mit.</para>
+/// <para><b>Eigentum und Einzelfreigabe stehen davor</b>, wie in der Kaskade: Was jemandem
+/// gehört oder ausdrücklich freigegeben ist, bleibt ihm auch bei einem verschlossenen Modul.
+/// Bis zum 08.12.2026 nahm <see cref="None"/> nur das Schreiben; der Unterschied und seine
+/// Auflösung stehen in <c>docs/datenmodell-berechtigungen.md</c>, Abschnitt 7.6.</para>
 /// <para>Die Zahlenwerte sind festgeschrieben, weil sie in der Datenbank liegen.</para>
 /// <para><b>Warum sie hier und nicht bei den Entitäten steht.</b> Seit es eine Bedienung für
 /// Modulrechte gibt, steht die Stufe im Vertrag zwischen Server und Oberfläche. Zwei
