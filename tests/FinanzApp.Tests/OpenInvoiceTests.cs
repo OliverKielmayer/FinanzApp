@@ -44,7 +44,7 @@ public sealed class OpenInvoiceTests : IDisposable
         => new(context, Documents(context), clock,
             new ParticipationService(context, TestDatabase.SignedIn(null)));
 
-    private TaskService Tasks(FinanzAppDbContext context) => new(context, clock);
+    private TaskService Tasks(FinanzAppDbContext context) => new(context, clock, new ObjectLabelService(context));
 
     private static Dictionary<string, string?> Felder(
         string faellig = "2026-08-14", string? empfaenger = "Musterelektro Handels GmbH")

@@ -17,7 +17,8 @@ namespace FinanzApp.Api.Application;
 /// <para>Der Erzeugungsgrund steht mit in der Aufgabe. Ohne ihn stünde im Vorgänge-Tab eine Zeile,
 /// die niemand angelegt hat und deren Herkunft niemand erklären kann.</para>
 /// </remarks>
-public sealed class TaskService(FinanzAppDbContext db, IClock clock)
+public sealed class TaskService(
+    FinanzAppDbContext db, IClock clock, ObjectLabelService labels)
 {
     /// <summary>Wie früh vor einer Kündigungsfrist erinnert wird.</summary>
     private const int NoticeLeadDays = 90;
@@ -57,7 +58,9 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
         await SynchroniseAsync(ct);
 
         var today = clock.Today;
-        var rows = await db.TaskItems.AsNoTracking().ToListAsync(ct);
+        var rows = await NurSichtbareAsync(
+            await db.TaskItems.AsNoTracking().ToListAsync(ct), ct);
+
         var amounts = await LoadAmountsAsync(rows, ct);
 
         // Was nach dem Abgleich offen blieb: Treffer, die sich nicht von allein entscheiden
@@ -104,9 +107,11 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
         await SynchroniseAsync(ct);
 
         var today = clock.Today;
-        var open = await db.TaskItems.AsNoTracking()
-            .Where(t => t.State != TaskState.Done)
-            .ToListAsync(ct);
+        var open = await NurSichtbareAsync(
+            await db.TaskItems.AsNoTracking()
+                .Where(t => t.State != TaskState.Done)
+                .ToListAsync(ct),
+            ct);
 
         var expected = (await db.MedicalBills.AsNoTracking()
                 .Where(b => b.Status != MedicalBillStatus.Completed && b.Status != MedicalBillStatus.Rejected)
@@ -224,6 +229,13 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
             return false;
         }
 
+        // Dieselbe Tür wie beim Lesen. Ein Filter, der nur die Liste kürzt, ist eine halbe:
+        // Die Kennung steht in jedem Verweis, und wer sie hat, käme sonst weiter.
+        if (!await SichtbarAsync(item, ct: ct))
+        {
+            return false;
+        }
+
         item.Title = sauber;
         item.TitleEdited = true;
 
@@ -234,7 +246,15 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
     public async Task<bool> SetStateAsync(int id, TaskState state, CancellationToken ct = default)
     {
         var item = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == id, ct);
+
         if (item is null)
+        {
+            return false;
+        }
+
+        // Dieselbe Tür wie beim Lesen. Ein Filter, der nur die Liste kürzt, ist eine halbe:
+        // Die Kennung steht in jedem Verweis, und wer sie hat, käme sonst weiter.
+        if (!await SichtbarAsync(item, ct: ct))
         {
             return false;
         }
@@ -243,6 +263,69 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
         item.CompletedAt = state == TaskState.Done ? clock.Now : null;
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Von den Vorgängen die, deren Quelle der Angemeldete sehen darf.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ein abgeleiteter Vorgang erbt die Sichtbarkeit seiner Quelle.</b> Die Ableitung
+    /// läuft vor jedem Lesen der Liste, als der Lesende, und schreibt den Namen der Sache in den
+    /// Titel — „Arztrechnung“ und den Anbieter dahinter. Die Zeile selbst liegt haushaltsweit.
+    /// Ohne diesen Schritt genügte es, dass der Eigentümer seine Liste <em>einmal</em> öffnet;
+    /// danach stand seine private Arztrechnung im Titel eines Vorgangs für alle da.</para>
+    /// <para>Dieselbe Form wie die drei Lücken aus Abschnitt 7.5 des Entwurfs: Der Filter an der
+    /// Sache steht richtig, und ein Dienst trägt ihren Inhalt an ihm vorbei. Gefunden wurde sie
+    /// am 08.12.2026 nicht durch Nachdenken, sondern durch die Probe, die danach fragte.</para>
+    /// <para><b>Gefragt wird je Ziel, nicht je Zeile</b> — zwei Vorgänge zur selben Rechnung
+    /// kosten eine Abfrage. Dass nicht je <em>Art</em> gefragt wird, ist Absicht:
+    /// <see cref="ObjectLabelService"/> führt die Zuordnung von Art zu Tabelle an einer Stelle,
+    /// und eine zweite daneben liefe eines Tages von ihr weg.</para>
+    /// </remarks>
+    private async Task<List<TaskItem>> NurSichtbareAsync(
+        IReadOnlyList<TaskItem> vorgaenge, CancellationToken ct)
+    {
+        var gemerkt = new Dictionary<(LinkTargetType, int), bool>();
+        var sichtbar = new List<TaskItem>(vorgaenge.Count);
+
+        foreach (var vorgang in vorgaenge)
+        {
+            if (await SichtbarAsync(vorgang, gemerkt, ct))
+            {
+                sichtbar.Add(vorgang);
+            }
+        }
+
+        return sichtbar;
+    }
+
+    /// <summary>Ob dieser eine Vorgang gezeigt — und angefasst — werden darf.</summary>
+    /// <remarks>
+    /// Ein von Hand angelegter Vorgang hängt an nichts und gehört dem Haushalt. Nur das
+    /// Abgeleitete erbt; sonst verschwände die eigene Merkliste vor den eigenen Augen.
+    /// </remarks>
+    private async Task<bool> SichtbarAsync(
+        TaskItem vorgang,
+        Dictionary<(LinkTargetType, int), bool>? gemerkt = null,
+        CancellationToken ct = default)
+    {
+        if (vorgang.SourceType is not { } art || vorgang.SourceId is not { } kennung)
+        {
+            return true;
+        }
+
+        if (gemerkt is not null && gemerkt.TryGetValue((art, kennung), out var bekannt))
+        {
+            return bekannt;
+        }
+
+        // „Fort“ heißt: Die Sache ist gelöscht. Der Vorgang dazu steht als erledigt in der
+        // Liste und bleibt dort — er ist die Spur einer Arbeit, die einmal auf dem Tisch lag.
+        // Nur „Verborgen“ nimmt ihn weg.
+        var sichtbar = await labels.StandAsync(art, kennung, ct) is not Zielstand.Verborgen;
+
+        gemerkt?.Add((art, kennung), sichtbar);
+        return sichtbar;
     }
 
     /// <summary>
@@ -566,11 +649,13 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
     /// </remarks>
     private async Task MatchPaymentsAsync(CancellationToken ct)
     {
-        var offene = await db.TaskItems
-            .Where(t => t.Source == TaskSource.DocumentAction
-                        && t.State != TaskState.Done
-                        && t.SourceId != null)
-            .ToListAsync(ct);
+        var offene = await NurSichtbareAsync(
+            await db.TaskItems
+                .Where(t => t.Source == TaskSource.DocumentAction
+                            && t.State != TaskState.Done
+                            && t.SourceId != null)
+                .ToListAsync(ct),
+            ct);
 
         if (offene.Count == 0)
         {
@@ -762,6 +847,12 @@ public sealed class TaskService(FinanzAppDbContext db, IClock clock)
             t => t.Id == taskId && t.State != TaskState.Done, ct);
 
         if (vorgang is null || vorgang.Source != TaskSource.DocumentAction || vorgang.SourceId is null)
+        {
+            return false;
+        }
+
+        // Wer den Beleg nicht sehen darf, ordnet ihm auch keine Zahlung zu.
+        if (!await SichtbarAsync(vorgang, ct: ct))
         {
             return false;
         }

@@ -163,13 +163,13 @@ public sealed class TaskCompletionTests : IDisposable
     private async Task<bool> AbhakenAsync(int id)
     {
         using var context = database.Context();
-        return await new TaskService(context, clock).SetStateAsync(id, TaskState.Done);
+        return await new TaskService(context, clock, new ObjectLabelService(context)).SetStateAsync(id, TaskState.Done);
     }
 
     private async Task<IReadOnlyList<TaskItemDto>> MitZustandAsync(TaskState zustand)
     {
         using var context = database.Context();
-        var liste = await new TaskService(context, clock).GetListAsync(zustand);
+        var liste = await new TaskService(context, clock, new ObjectLabelService(context)).GetListAsync(zustand);
 
         return [.. liste.Items.Where(i => i.Source == TaskSource.DocumentAction)];
     }

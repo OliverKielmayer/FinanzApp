@@ -316,7 +316,7 @@ public sealed class TaskPaymentMatchTests : IDisposable
 
         using (var context = database.Context())
         {
-            Assert.True(await new TaskService(context, clock).AssignPaymentAsync(vorgang.Id, zahlung));
+            Assert.True(await new TaskService(context, clock, new ObjectLabelService(context)).AssignPaymentAsync(vorgang.Id, zahlung));
         }
 
         Assert.Equal(zahlung, await BuchungAmBelegAsync(beleg));
@@ -341,7 +341,7 @@ public sealed class TaskPaymentMatchTests : IDisposable
 
         using var context = database.Context();
 
-        Assert.False(await new TaskService(context, clock).AssignPaymentAsync(vorgang.Id, fremde));
+        Assert.False(await new TaskService(context, clock, new ObjectLabelService(context)).AssignPaymentAsync(vorgang.Id, fremde));
         Assert.NotEqual(TaskState.Done, context.TaskItems.Single(t => t.Id == vorgang.Id).State);
     }
 
@@ -400,7 +400,7 @@ public sealed class TaskPaymentMatchTests : IDisposable
     private async Task<IReadOnlyList<TaskItemDto>> ListeLesenAsync()
     {
         using var context = database.Context();
-        var liste = await new TaskService(context, clock).GetListAsync();
+        var liste = await new TaskService(context, clock, new ObjectLabelService(context)).GetListAsync();
 
         return [.. liste.Items.Where(i => i.Source == TaskSource.DocumentAction)];
     }

@@ -23,7 +23,7 @@ public sealed class TaskRenameTests : IDisposable
     private readonly TestDatabase database = new();
     private readonly IClock clock = TestDatabase.ClockAt(2026, 11, 21);
 
-    private TaskService Dienst(FinanzAppDbContext context) => new(context, clock);
+    private TaskService Dienst(FinanzAppDbContext context) => new(context, clock, new ObjectLabelService(context));
 
     /// <summary>
     /// Eine Absicherung mit Vertragsende und Kündigungsfrist — daraus leitet der Abgleich einen Vorgang ab.

@@ -186,7 +186,7 @@ public sealed class MedicalBillTests : IDisposable
 
         using (var context = database.Context())
         {
-            var liste = await new TaskService(context, clock).GetListAsync();
+            var liste = await new TaskService(context, clock, new ObjectLabelService(context)).GetListAsync();
             Assert.Contains(liste.Items, i => i.SourceType == LinkTargetType.MedicalBill
                                               && i.SourceId == bill.Id);
         }
@@ -195,7 +195,7 @@ public sealed class MedicalBillTests : IDisposable
 
         using (var context = database.Context())
         {
-            var liste = await new TaskService(context, clock).GetListAsync();
+            var liste = await new TaskService(context, clock, new ObjectLabelService(context)).GetListAsync();
             Assert.DoesNotContain(liste.Items, i => i.SourceType == LinkTargetType.MedicalBill
                                                     && i.SourceId == bill.Id);
         }

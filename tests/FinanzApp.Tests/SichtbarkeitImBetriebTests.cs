@@ -254,6 +254,16 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 // Einordnung innerhalb des eigenen Haushalts, und auch die erst, nachdem der
                 // Wächter die Änderung durchgelassen hat.
                 ["Application/FreigabeService.cs"] = 1,
+
+                // Beantwortet für einen abgeleiteten Vorgang, wie seine Quelle dasteht:
+                // vorhanden, verborgen oder fort. Ein Blick <em>nur</em> durch den Filter
+                // beantwortet das nicht — er sagt zu beidem dasselbe, und die beiden Antworten
+                // sind entgegengesetzt: Der Vorgang zu einem gelöschten Beleg soll bleiben, der
+                // zu einer fremden, privaten Sache muss weg. Der Haushalt steht in derselben
+                // Abfrage ausgeschrieben, gelesen wird nur <c>Any</c>, und das Ergebnis wird
+                // ausschließlich zum Verbergen benutzt, nie zum Zeigen. Zwei Zeilen: der
+                // Aufruf und die Bemerkung darüber, die ihn beim Namen nennt.
+                ["Application/ObjectLabelService.cs"] = 2,
             },
             gefunden);
     }
@@ -288,6 +298,37 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
             $"src/FinanzApp.Api nicht gefunden — gesucht ab {hier} aufwärts.");
     }
 
+    /// <summary>
+    /// Der abgeleitete Vorgang verrät die private Arztrechnung nicht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dieselbe Form wie die drei Lücken aus 7.5, eine Ebene weiter: Die Rechnung selbst
+    /// ist eingeschränkt, der Dienst liest sie durch den Filter — und schreibt daraus einen
+    /// Vorgang, der <em>haushaltsweit</em> liegt und den Namen der Praxis im Titel trägt.</para>
+    /// <para>Die Ableitung läuft vor jedem Lesen der Liste, als der Lesende. Es genügt also,
+    /// dass der Eigentümer seine Vorgänge einmal öffnet; danach steht der Vorgang für alle da.
+    /// Der Filter an der Rechnung stimmt, und trotzdem ist sie verraten.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_abgeleiteter_Vorgang_verraet_die_private_Arztrechnung_nicht()
+    {
+        // Der Eigentümer öffnet seine Liste. Dabei leitet der Dienst die Vorgänge aus dem
+        // Bestand ab — und sieht dabei seine eigene, private Rechnung.
+        await Vorgaenge(eigner).GetListAsync();
+
+        var fremd = await Vorgaenge(mitglied).GetListAsync();
+
+        var verraeter = fremd.Items
+            .Where(v => (v.Title + " " + v.Detail).Contains("Prüfpraxis", StringComparison.Ordinal))
+            .Select(v => v.Title)
+            .ToList();
+
+        Assert.True(
+            verraeter.Count == 0,
+            "Das Mitglied sieht einen Vorgang zur privaten Arztrechnung: "
+                + string.Join(", ", verraeter));
+    }
+
     private FinanzAppDbContext Als(int benutzer)
         => db.Context(haushalt, benutzer, HouseholdRole.Member);
 
@@ -299,6 +340,15 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
             c, TestDatabase.PathService(ablage), new ObjectLabelService(c),
             TestDatabase.ClockAt(2026, 12, 8), new PdfPigTextReader(),
             NullLogger<DocumentService>.Instance);
+    }
+
+    private TaskService Vorgaenge(int benutzer)
+    {
+        // Derselbe Kontext für beide: Der Dienst fragt über die Zuordnung, und die muss durch
+        // dieselbe Tür sehen wie er.
+        var c = Als(benutzer);
+
+        return new TaskService(c, TestDatabase.ClockAt(2026, 12, 8), new ObjectLabelService(c));
     }
 
     private User Benutzer(string name, string email, HouseholdRole rolle) => new()
@@ -335,6 +385,19 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
             OwnerUserId = eigner, Sharing = SharingMode.Private,
         };
         c.Accounts.Add(konto);
+
+        // Ohne Betrag, wie der Beleg daneben: Der Zahlencheck vor jedem Push vergleicht jede
+        // neue Zeile mit dem echten Bestand. Für die Frage hier spielt die Summe keine Rolle —
+        // der abgeleitete Vorgang trägt den Namen des Anbieters, nicht den Betrag.
+        c.MedicalBills.Add(new MedicalBill
+        {
+            Provider = "Prüfpraxis",
+            BillDate = new DateOnly(2026, 11, 2),
+            Status = MedicalBillStatus.Recorded,
+            OwnerUserId = eigner,
+            Sharing = SharingMode.Private,
+        });
+
         c.SaveChanges();
 
         privaterBeleg = privat.Id;

@@ -443,7 +443,7 @@ public sealed class DocumentActionTaskTests : IDisposable
     private async Task<IReadOnlyList<TaskItemDto>> VorgaengeAsync()
     {
         using var context = database.Context();
-        var liste = await new TaskService(context, clock).GetListAsync();
+        var liste = await new TaskService(context, clock, new ObjectLabelService(context)).GetListAsync();
 
         return [.. liste.Items.Where(i => i.Source == TaskSource.DocumentAction)];
     }
