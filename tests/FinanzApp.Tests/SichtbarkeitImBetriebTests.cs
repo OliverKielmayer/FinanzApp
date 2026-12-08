@@ -330,6 +330,56 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 + string.Join(", ", verraeter));
     }
 
+    /// <summary>
+    /// Ein Fremder, der die Liste öffnet, hakt keinen fremden Vorgang ab.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Älter als die Sichtbarkeit der Vorgänge und von ihr nicht erfasst.</b> Dort ging
+    /// es ums Zeigen; hier schreibt der Abgleich. Geschlossen wird bei den Belegen über die
+    /// vorhandenen Vorgänge und nicht über die Belege — richtig, denn ein gelöschter Beleg
+    /// käme in keiner Schleife über Belege mehr vor, und sein Vorgang bliebe für immer offen.
+    /// Nur fragt diese Schleife durch den Lesefilter, und der sagt zu „gelöscht“ und „nicht für
+    /// dich“ dasselbe.</para>
+    /// <para>Es genügte also, dass ein Mitglied die Vorgänge einmal öffnet: Der Vorgang zum
+    /// privaten Beleg des Eigners stand danach auf erledigt — und erledigt bleibt er, denn eine
+    /// erledigte Aufgabe wird nicht wiederbelebt. Der Eigner verlor sie, ohne dass jemand etwas
+    /// anklickte.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_fremder_Blick_hakt_den_eigenen_Vorgang_nicht_ab()
+    {
+        using (var c = Als(eigner))
+        {
+            c.DocumentExtractions.Add(new DocumentExtraction
+            {
+                HouseholdId = haushalt,
+                DocumentId = privaterBeleg,
+                FieldKey = "feld",
+                Label = "Feld",
+                Value = "x",
+                Confirmed = false,
+                CreatedAt = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc),
+            });
+
+            c.SaveChanges();
+        }
+
+        var meiner = Assert.Single(
+            (await Vorgaenge(eigner).GetListAsync()).Items
+                .Where(v => v.Source == TaskSource.DocumentValuesOpen));
+
+        Assert.Equal(TaskState.Open, meiner.State);
+
+        // Das Mitglied sieht den Beleg nicht — und soll daraus nichts schließen.
+        await Vorgaenge(mitglied).GetListAsync();
+
+        var danach = Assert.Single(
+            (await Vorgaenge(eigner).GetListAsync()).Items
+                .Where(v => v.Source == TaskSource.DocumentValuesOpen));
+
+        Assert.Equal(TaskState.Open, danach.State);
+    }
+
     private FinanzAppDbContext Als(int benutzer)
         => db.Context(haushalt, benutzer, HouseholdRole.Member);
 

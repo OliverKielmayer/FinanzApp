@@ -329,6 +329,36 @@ public sealed class TaskService(
     }
 
     /// <summary>
+    /// Die Quellen, die es gibt, die der Angemeldete aber nicht sehen darf.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für den Abgleich, nicht für die Anzeige. Beim Zeigen genügt „zeig ihn nicht“;
+    /// beim Abgleich geht es um einen <em>Schreibvorgang</em>, und der trifft die Zeile des
+    /// anderen. Darum wird hier nach „verborgen“ gefragt und nicht nach „sichtbar“: Ein
+    /// gelöschter Beleg soll weiter abgehakt werden, ein fremder nie.</para>
+    /// <para>Je Quelle eine Frage, nicht je Vorgang — zwei Vorgänge zu demselben Beleg kosten
+    /// eine.</para>
+    /// </remarks>
+    private async Task<HashSet<(LinkTargetType, int)>> VerborgeneQuellenAsync(
+        IReadOnlyList<TaskItem> vorgaenge, CancellationToken ct)
+    {
+        HashSet<(LinkTargetType, int)> verborgen = [];
+
+        foreach (var quelle in vorgaenge
+                     .Where(t => t.SourceType is not null && t.SourceId is not null)
+                     .Select(t => (Art: t.SourceType!.Value, Kennung: t.SourceId!.Value))
+                     .Distinct())
+        {
+            if (await labels.StandAsync(quelle.Art, quelle.Kennung, ct) is Zielstand.Verborgen)
+            {
+                verborgen.Add(quelle);
+            }
+        }
+
+        return verborgen;
+    }
+
+    /// <summary>
     /// Leitet Aufgaben aus dem Bestand ab und hält sie aktuell. Läuft vor jedem Lesen der Liste.
     /// </summary>
     private async Task SynchroniseAsync(CancellationToken ct)
@@ -348,6 +378,7 @@ public sealed class TaskService(
 
         var today = clock.Today;
         var existing = await db.TaskItems.ToListAsync(ct);
+        var verborgen = await VerborgeneQuellenAsync(existing, ct);
 
         TaskItem? Find(TaskSource source, LinkTargetType type, int id)
             => existing.FirstOrDefault(t => t.Source == source && t.SourceType == type && t.SourceId == id);
@@ -401,6 +432,14 @@ public sealed class TaskService(
 
         void Close(TaskSource source, LinkTargetType type, int id)
         {
+            // Was der Lesende nicht sehen darf, hat er auch nicht erledigt. Die Schleifen über
+            // die Belege fragen durch den Lesefilter, und der sagt zu „gelöscht“ und „nicht für
+            // dich“ dasselbe — ohne diese Zeile hakt ein fremder Blick den fremden Vorgang ab.
+            if (verborgen.Contains((type, id)))
+            {
+                return;
+            }
+
             var item = Find(source, type, id);
             if (item is { State: not TaskState.Done })
             {
