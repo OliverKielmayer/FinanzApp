@@ -246,6 +246,14 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
 
                 // Nur im Text einer Bemerkung: „Hier steht deshalb kein IgnoreQueryFilters."
                 ["Application/ReportService.cs"] = 1,
+
+                // Liest <em>eine</em> Sache zurück, unmittelbar nachdem der Angemeldete sie
+                // selbst geändert hat — und nur, weil derselbe Handgriff sie ihm genommen haben
+                // kann: Wer einen fremden Vertrag verschließt, sieht ihn danach nicht mehr. Der
+                // Haushalt steht in derselben Abfrage ausgeschrieben; aufgehoben ist nur die
+                // Einordnung innerhalb des eigenen Haushalts, und auch die erst, nachdem der
+                // Wächter die Änderung durchgelassen hat.
+                ["Application/FreigabeService.cs"] = 1,
             },
             gefunden);
     }

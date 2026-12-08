@@ -123,6 +123,7 @@ public static class ScreenCatalog
         new("/dokumenttypen", "Ordnung", "Dokumenttypen", IsDetail: true),
         new("/kategorieregeln", "Ordnung", "Kategorieregeln", IsDetail: true),
         new("/benutzer", "Konto", "Benutzer & Anmeldung", IsDetail: true),
+        new("/freigaben", "Konto", "Freigaben", IsDetail: true),
         new("/protokoll", "Konto", "Protokoll", IsDetail: true),
 
         // Detailscreens, die aus einem Bereich heraus geöffnet werden.

@@ -25,6 +25,61 @@ public static class ApiEndpoints
             Results.Ok(await service.GetAsync(menge, ct)))
             .RequireAuthorization(AuthPolicies.ManageUsers);
 
+        // ── Der Freigabeschirm ────────────────────────────────────────────────────────────
+        //
+        // Acht Arten von Sachen, eine Bedienung. Lesen darf jeder Angemeldete: Der
+        // Abfragefilter hat laengst entschieden, was er zu sehen bekommt, und dieselbe
+        // Entscheidung traegt den Schirm. Aendern verlangt Schreibrecht am Endpunkt — und am
+        // Ende des Weges verlangt der Waechter im Speichern Verwalten an der einzelnen Sache.
+        api.MapGet("/freigaben", async (FreigabeService service, CancellationToken ct)
+            => Results.Ok(await service.GetAsync(ct)));
+
+        // Fuer wen die Sache grundsaetzlich offensteht.
+        api.MapPut("/freigaben/{art}/{id:int}/sichtbarkeit", async (
+            Ressourcenart art, int id, FreigabestufeRequest request, FreigabeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetSharingAsync(art, id, request.Sharing, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        // Wem sie gehoert — mit null: niemandem mehr.
+        api.MapPut("/freigaben/{art}/{id:int}/eigentuemer", async (
+            Ressourcenart art, int id, EigentuemerRequest request, FreigabeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetOwnerAsync(art, id, request.UserId, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        // Wer namentlich heran darf, und wie weit. Mit Level = null: heraus aus der Liste.
+        api.MapPut("/freigaben/{art}/{id:int}/benannt", async (
+            Ressourcenart art, int id, BenannteFreigabeRequest request, FreigabeService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(
+                    await service.SetShareAsync(art, id, request.UserId, request.Level, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
         api.MapGet("/dashboard", async (DashboardService service, CancellationToken ct)
             => Results.Ok(await service.GetAsync(ct)));
 

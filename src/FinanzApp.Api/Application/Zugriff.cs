@@ -167,8 +167,14 @@ public static class Zugriff
     /// Die Zugriffsdimension eines Belegs.
     /// </summary>
     /// <remarks>
-    /// Belege kennen bisher keine namentliche Freigabe — die Liste dazu gibt es noch nicht
-    /// (Stufe 5). Bis dahin bleiben es die beiden Werte, die es wirklich gibt.
+    /// <para>Belege führen zwei Werte, nicht drei, und das bleibt so: <c>Named</c> hätte
+    /// keine eigene Wirkung. In der Kaskade steht die ausdrückliche Freigabe <em>vor</em> der
+    /// Regel für „privat“ — ein Beleg auf „“ mit einer Zeile in der Freigabeliste ist
+    /// genau einer Person zusätzlich freigegeben.</para>
+    /// <para>Dieselbe Umrechnung steht ein zweites Mal an <c>Document</c> selbst, für das
+    /// Ändern, und ein drittes Mal ausgeschrieben im <c>FreigabeService</c>, weil eine
+    /// Projektion, die nur im Speicher läuft, sich nicht weiter filtern ließe. Dass alle drei
+    /// dasselbe sagen, hält eine Prüfung fest.</para>
     /// </remarks>
     public static SharingMode Modus(DocumentSharing sharing) => sharing switch
     {

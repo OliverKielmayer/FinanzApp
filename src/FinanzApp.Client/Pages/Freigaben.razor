@@ -1,0 +1,368 @@
+@page "/freigaben"
+@attribute [Authorize]
+@inherits AppPage
+@inject FinanzAppAuthStateProvider Auth
+
+<PageTitle>Freigaben — FinanzApp</PageTitle>
+
+@*
+    Wem was gehört und wer heran darf — für die acht Sachen, die seit Stufe 5 einen Eigentümer
+    und eine Freigabe tragen. Die Spalten lagen seither da, der Wächter setzte sie durch, und
+    einstellen ließ sich keine davon: Es gab keinen Weg außer der Datenbank.
+
+    Das Konto steht nicht hier, sondern unter „“. Es kennt zwei Dinge, die
+    keine andere Sache kennt — das Gemeinschaftskonto und einen Freigabe-Tag, der für Eigentümer
+    und Freigegebenen verschieden lautet. Beides hier nachzubauen hieße, es an zwei Stellen zu
+    pflegen, und eine davon würde irgendwann anders antworten.
+*@
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    <div class="household-head">
+        <span class="label-muted">Freigaben</span>
+        <span class="household-name">Wem gehört was</span>
+        <span class="household-sub">
+            @Zusammenfassung
+            ·
+            @* Dieselbe Auskunft, die der Schirm über sich selbst schuldig ist. *@
+            Konten stehen unter <a href="/benutzer">Benutzer &amp; Freigaben</a>
+        </span>
+    </div>
+
+    @foreach (var block in bloecke)
+    {
+        <div class="section-head">
+            <span class="label-strong">@block.Name</span>
+            <span class="meta">
+                @(block.Gesamt == 0
+                    ? "keine"
+                    : block.Gesamt > block.Sachen.Count
+                        ? $"die jüngsten {block.Sachen.Count} von {block.Gesamt}"
+                        : block.Gesamt == 1 ? "eine" : $"{block.Gesamt}")
+            </span>
+        </div>
+
+        @foreach (var sache in block.Sachen)
+        {
+            var was = sache;
+            var aufgeklappt = offen == (was.Art, was.Id);
+
+            <div class="member-row">
+                <div class="stack">
+                    <span class="member-name">@was.Bezeichnung</span>
+                    <span class="meta">@Lage(was)</span>
+                </div>
+
+                <button type="button" class="btn btn-secondary" disabled="@busy"
+                        @onclick="() => Umschalten(was)">
+                    @(aufgeklappt ? "Schließen" : "Freigabe")
+                </button>
+            </div>
+
+            @if (aufgeklappt && !was.DarfVerwalten)
+            {
+                @* Der Schalter stünde sonst da und führte in eine Absage. Die Auskunft kommt
+                   aus derselben Kaskade, die der Server beim Speichern fragt. *@
+                <div class="share-level">
+                    <span class="meta">
+                        Einstellen darf das nur, wem @Ressourcennamen.Einzahl(was.Art).ToLowerInvariant()
+                        gehört oder wer ihn ausdrücklich verwalten darf.
+                    </span>
+                </div>
+            }
+
+            @if (aufgeklappt && was.DarfVerwalten)
+            {
+                <div class="share-level">
+                    <span class="meta">steht offen</span>
+
+                    <button type="button"
+                            class="chip chip-small @(was.Sharing == SharingMode.Household ? "active" : null)"
+                            disabled="@busy"
+                            @onclick="() => SichtbarkeitAsync(was, SharingMode.Household)">
+                        dem Haushalt
+                    </button>
+
+                    <button type="button"
+                            class="chip chip-small @(was.Sharing != SharingMode.Household ? "active" : null)"
+                            disabled="@busy"
+                            @onclick="() => SichtbarkeitAsync(was, SharingMode.Private)">
+                        nur @(was.OwnerName ?? "dem Eigentümer")
+                    </button>
+                </div>
+
+                <div class="share-level">
+                    <span class="meta">gehört</span>
+
+                    @* „“ geht nur, solange die Sache dem Haushalt offensteht — sonst
+                       bliebe sie verschlossen und ohne Eigentümer zurück. *@
+                    <button type="button"
+                            class="chip chip-small @(was.OwnerUserId is null ? "active" : null)"
+                            disabled="@(busy || was.Sharing != SharingMode.Household)"
+                            @onclick="() => EigentuemerAsync(was, null)">
+                        niemandem
+                    </button>
+
+                    @foreach (var wer in Mitglieder)
+                    {
+                        var mitglied = wer;
+                        <button type="button"
+                                class="chip chip-small @(was.OwnerUserId == mitglied.Id ? "active" : null)"
+                                disabled="@busy"
+                                @onclick="() => EigentuemerAsync(was, mitglied.Id)">
+                            @mitglied.Name
+                        </button>
+                    }
+                </div>
+
+                <div class="share-level">
+                    <span class="meta">dürfen außerdem</span>
+
+                    @if (Andere(was).Count == 0)
+                    {
+                        <span class="meta">niemand sonst — der Haushalt hat nur einen Zugang</span>
+                    }
+
+                    @foreach (var wer in Andere(was))
+                    {
+                        var mitglied = wer;
+                        <button type="button"
+                                class="chip chip-small @(Benannt(was, mitglied.Id) ? "active" : null)"
+                                disabled="@busy"
+                                @onclick="() => BenanntAsync(was, mitglied.Id)">
+                            @mitglied.Name
+                        </button>
+                    }
+                </div>
+
+                @foreach (var freigabe in was.Shares)
+                {
+                    var wen = freigabe;
+
+                    <div class="share-level">
+                        <span class="meta">@wen.Name darf</span>
+
+                        @foreach (var stufe in Freigabestufen)
+                        {
+                            var welche = stufe;
+                            <button type="button"
+                                    class="chip chip-small @(wen.Level == welche ? "active" : null)"
+                                    disabled="@busy"
+                                    @onclick="() => StufeAsync(was, wen.UserId, welche)">
+                                @Berechtigungsnamen.Name(welche).ToLowerInvariant()
+                            </button>
+                        }
+                    </div>
+                }
+            }
+        }
+    }
+
+    <div class="spacer"></div>
+</AsyncView>
+
+@code {
+    /// <summary>
+    /// Die Stufen, die an einer Einzelfreigabe zur Wahl stehen — ohne „“.
+    /// </summary>
+    /// <remarks>
+    /// Wer nichts darf, gehört aus der Liste heraus; dafür ist der Namenschip darüber da. Der
+    /// Server weist „“ darum auch ab.
+    /// </remarks>
+    private static readonly AccessLevel[] Freigabestufen =
+        [AccessLevel.Read, AccessLevel.Write, AccessLevel.Manage];
+
+    /// <summary>
+    /// Eine Art mit ihren Sachen — veränderlich, weil jeder Handgriff eine davon ersetzt.
+    /// </summary>
+    /// <remarks>
+    /// Der Server gibt die geänderte Sache zurück, und sie tritt an die Stelle der alten. Die
+    /// Oberfläche rechnet nichts nach: Was sie zeigt, hat der Server gesagt.
+    /// </remarks>
+    private sealed class Block
+    {
+        public required Ressourcenart Art { get; init; }
+        public required string Name { get; init; }
+        public required List<SacheDto> Sachen { get; init; }
+
+        /// <summary>Wie viele es gibt — veränderlich, weil eine Sache verschwinden kann.</summary>
+        public required int Gesamt { get; set; }
+    }
+
+    private List<Block> bloecke = [];
+    private HouseholdOverviewDto? haushalt;
+    private (Ressourcenart Art, int Id)? offen;
+    private bool busy;
+
+    private IEnumerable<HouseholdMemberDto> Mitglieder => haushalt?.Members ?? [];
+
+    private string Zusammenfassung
+    {
+        get
+        {
+            var sachen = bloecke.Sum(b => b.Gesamt);
+            var verschlossen = bloecke.Sum(b => b.Sachen.Count(s => s.Sharing != SharingMode.Household));
+
+            return sachen == 0
+                ? "noch nichts angelegt"
+                : $"{sachen} {(sachen == 1 ? "Sache" : "Sachen")} · "
+                  + (verschlossen == 0 ? "alle dem Haushalt offen" : $"{verschlossen} verschlossen");
+        }
+    }
+
+    protected override async Task LoadAsync()
+    {
+        var daten = await Api.GetFreigabenAsync();
+        haushalt = await Api.GetHouseholdAsync();
+
+        bloecke =
+        [
+            .. daten.Arten.Select(a => new Block
+            {
+                Art = a.Art,
+                Name = a.Name,
+                Gesamt = a.Gesamt,
+                Sachen = [.. a.Sachen],
+            }),
+        ];
+    }
+
+    /// <summary>Was mit der Sache ist — in einem Satz, ohne Rohwerte.</summary>
+    private string Lage(SacheDto sache)
+    {
+        var gehoert = sache.OwnerName is { Length: > 0 } wer ? $"gehört {wer}" : "gehört niemandem";
+        var offenFuer = sache.Sharing == SharingMode.Household ? "dem Haushalt offen" : "verschlossen";
+        var benannt = sache.Shares.Count switch
+        {
+            0 => string.Empty,
+            1 => $" · {sache.Shares[0].Name} darf heran",
+            var n => $" · {n} benannt",
+        };
+
+        return $"{gehoert} · {offenFuer}{benannt}";
+    }
+
+    private bool Benannt(SacheDto sache, int userId)
+        => sache.Shares.Any(s => s.UserId == userId);
+
+    /// <summary>
+    /// Wer außer dem Eigentümer benannt werden kann.
+    /// </summary>
+    /// <remarks>
+    /// Der Eigentümer sieht seine Sache ohnehin; ein Chip mit seinem Namen wäre wirkungslos
+    /// oder eine zweite Schreibweise für dasselbe.
+    /// </remarks>
+    private List<HouseholdMemberDto> Andere(SacheDto sache)
+        => [.. Mitglieder.Where(m => m.Id != sache.OwnerUserId)];
+
+    private void Umschalten(SacheDto sache)
+        => offen = offen == (sache.Art, sache.Id) ? null : (sache.Art, sache.Id);
+
+    private Task SichtbarkeitAsync(SacheDto sache, SharingMode modus) => HandgriffAsync(
+        () => Api.SetSichtbarkeitAsync(sache.Art, sache.Id, modus),
+        geaendert => geaendert.Sharing == SharingMode.Household
+            ? $"{geaendert.Bezeichnung} steht dem Haushalt offen"
+            : $"{geaendert.Bezeichnung} ist verschlossen");
+
+    private Task EigentuemerAsync(SacheDto sache, int? userId) => HandgriffAsync(
+        () => Api.SetEigentuemerAsync(sache.Art, sache.Id, userId),
+        geaendert => geaendert.OwnerName is { Length: > 0 } wer
+            ? $"{geaendert.Bezeichnung} gehört jetzt {wer}"
+            : $"{geaendert.Bezeichnung} gehört niemandem mehr");
+
+    /// <summary>
+    /// Jemanden benennen oder wieder austragen.
+    /// </summary>
+    /// <remarks>
+    /// Eine neue Freigabe beginnt beim Lesen. Wer jemanden benennt, will ihn in aller Regel
+    /// mitlesen lassen; alles darüber soll man hinschreiben müssen — die Stufenzeile darunter
+    /// ist dafür da.
+    /// </remarks>
+    private Task BenanntAsync(SacheDto sache, int userId)
+    {
+        var raus = Benannt(sache, userId);
+
+        return HandgriffAsync(
+            () => Api.SetBenannteFreigabeAsync(
+                sache.Art, sache.Id, userId, raus ? null : AccessLevel.Read),
+            geaendert =>
+            {
+                var name = Mitglieder.FirstOrDefault(m => m.Id == userId)?.Name ?? "Der Zugang";
+                return raus
+                    ? $"{geaendert.Bezeichnung}: {name} darf nicht mehr heran"
+                    : $"{geaendert.Bezeichnung}: {name} darf lesen";
+            });
+    }
+
+    private Task StufeAsync(SacheDto sache, int userId, AccessLevel stufe) => HandgriffAsync(
+        () => Api.SetBenannteFreigabeAsync(sache.Art, sache.Id, userId, stufe),
+        geaendert =>
+        {
+            var name = geaendert.Shares.FirstOrDefault(s => s.UserId == userId)?.Name
+                       ?? "Der Berechtigte";
+            return $"{geaendert.Bezeichnung}: {name} darf "
+                   + Berechtigungsnamen.Name(stufe).ToLowerInvariant();
+        });
+
+    /// <summary>
+    /// Ein Handgriff: rufen, die Antwort an die Stelle der alten setzen, melden.
+    /// </summary>
+    /// <remarks>
+    /// Vier Handgriffe, ein Ablauf. Vier Abschriften desselben Ablaufs liefen auseinander — die
+    /// dritte vergäße das Zurücksetzen von <c>busy</c>, und niemand sähe es.
+    /// </remarks>
+    private Task HandgriffAsync(Func<Task<SacheDto>> handgriff, Func<SacheDto, string> meldung)
+        => RunAsync(async () =>
+        {
+            busy = true;
+            try
+            {
+                var geaendert = await handgriff();
+                var satz = meldung(geaendert);
+
+                // Wer eine fremde Sache verschließt oder weitergibt, sieht sie danach selbst
+                // nicht mehr. Sie stehenzulassen wäre die bequemere Anzeige und die falsche:
+                // Beim nächsten Laden wäre sie fort, und niemand wüsste, warum.
+                if (geaendert.Sichtbar)
+                {
+                    Ersetzen(geaendert);
+                }
+                else
+                {
+                    Fortnehmen(geaendert);
+                    satz += " — und ist für dich nicht mehr sichtbar";
+                }
+
+                Toasts.Show(satz, ToastKind.Saved);
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
+
+    /// <summary>Die Sache aus dem Schirm nehmen — samt der Zahl in der Überschrift.</summary>
+    private void Fortnehmen(SacheDto geaendert)
+    {
+        if (bloecke.FirstOrDefault(b => b.Art == geaendert.Art) is not { } block)
+        {
+            return;
+        }
+
+        if (block.Sachen.RemoveAll(s => s.Id == geaendert.Id) > 0)
+        {
+            block.Gesamt--;
+        }
+
+        offen = null;
+    }
+
+    private void Ersetzen(SacheDto geaendert)
+    {
+        var block = bloecke.FirstOrDefault(b => b.Art == geaendert.Art);
+        var stelle = block?.Sachen.FindIndex(s => s.Id == geaendert.Id) ?? -1;
+
+        if (block is not null && stelle >= 0)
+        {
+            block.Sachen[stelle] = geaendert;
+        }
+    }
+}

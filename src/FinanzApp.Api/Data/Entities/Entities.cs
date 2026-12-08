@@ -464,7 +464,7 @@ public class Budget : IHouseholdOwned
     public Category? Category { get; set; }
 }
 
-public class Depot : IHouseholdOwned
+public class Depot : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -752,7 +752,7 @@ public class DepotStatementPosition : IHouseholdOwned
     public string? Depository { get; set; }
 }
 
-public class Loan : IHouseholdOwned
+public class Loan : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }

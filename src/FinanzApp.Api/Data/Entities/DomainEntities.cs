@@ -16,7 +16,7 @@ namespace FinanzApp.Api.Data.Entities;
 /// <para>Geldbewegungen bleiben Buchungen: die Erstattung und der Eigenanteil verweisen auf
 /// vorhandene <see cref="Transaction"/>-Sätze und werden nicht doppelt geführt.</para>
 /// </remarks>
-public class MedicalBill : IHouseholdOwned
+public class MedicalBill : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -108,7 +108,7 @@ public class MedicalBill : IHouseholdOwned
 /// Todesfall, er ist kein Guthaben. Genau daran ist die alte Sammelkategorie
 /// „Versicherungen“ gescheitert.</para>
 /// </remarks>
-public class Policy : IHouseholdOwned
+public class Policy : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -825,7 +825,7 @@ public class PolicyReport : IHouseholdOwned
 /// <em>verknüpft</em>, nicht kopiert — sie steht weiter unter Absicherung, genau wie der
 /// Stromvertrag weiter unter Wohnen steht.
 /// </remarks>
-public class Vehicle : IHouseholdOwned
+public class Vehicle : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -911,7 +911,7 @@ public class Vehicle : IHouseholdOwned
 /// Inventarverwaltung, und die hat niemand verlangt. Die Garantiefrist steht dabei, weil sie
 /// der Grund ist, warum man einen Lieferschein überhaupt aufhebt.</para>
 /// </remarks>
-public class Purchase : IHouseholdOwned
+public class Purchase : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -1051,7 +1051,7 @@ public class ScanInboxItem : IHouseholdOwned
 /// Es liefert die Einnahmenseite, die den Auswertungen bisher fehlte: die Lohnabrechnungen
 /// hängen daran, und ihre Auszahlung verweist auf eine vorhandene Buchung.
 /// </remarks>
-public class Employment : IHouseholdOwned
+public class Employment : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }

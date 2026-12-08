@@ -3,32 +3,31 @@ using FinanzApp.Shared.Contracts;
 namespace FinanzApp.Api.Data.Entities;
 
 /// <summary>
-/// Für wen eine Sache grundsätzlich offensteht — die Zugriffsdimension.
+/// Eine Sache, die jemandem gehören und einzeln freigegeben werden kann.
 /// </summary>
 /// <remarks>
-/// <para><b>Warum das nicht <c>AccountSharing</c> ist.</b> Jene Aufzählung trägt einen vierten
-/// Wert <c>Shared</c>, und der bedeutet <em>Gemeinschaftskonto</em>: eine fachliche Aussage über
-/// das Einzahlungssoll, keine über den Zugriff. Im Filter verhält er sich wie
-/// <see cref="Named"/>. Die beiden Begriffe auseinanderzuziehen ist vorgeschlagen, aber noch
-/// nicht entschieden — siehe Abschnitt 7.3 des Entwurfs. Bis dahin ist dies hier die
-/// Zugriffsdimension, und <c>AccountSharing</c> bleibt unangetastet in Gebrauch; den Übergang
-/// macht <c>Zugriff.Modus</c>.</para>
-/// <para><b>Seit 08.12.2026 liegt sie in sieben Tabellen</b> — Versicherung, Fahrzeug, Darlehen,
-/// Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Darum stehen die Zahlenwerte jetzt
-/// ausgeschrieben da: Wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme
-/// davon etwas mit. <see cref="Household"/> bleibt die 0, damit eine Spalte, die mit 0 angelegt
-/// wird, „der ganze Haushalt“ heißt und nicht versehentlich eine Sperre.</para>
+/// <para><b>Wofür sie da ist.</b> Acht Sachen tragen inzwischen Eigentümer und Freigabe —
+/// Vertrag, Fahrzeug, Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung und Beleg.
+/// Ohne gemeinsame Sprache schriebe eine Bedienung für alle acht dieselben vier Handgriffe
+/// achtmal nebeneinander, und beim neunten schriebe sie jemand ein neuntes Mal.</para>
+/// <para><b>Der Beleg führt sie nur hinter vorgehaltener Hand.</b> Seine eigene Aufzählung
+/// <c>DocumentSharing</c> kennt zwei Werte, nicht drei, und sie bleibt so: Sie steht in der
+/// Datenbank. Darum setzt er <see cref="Sharing"/> ausdrücklich um — die Umrechnung steht bei
+/// ihm und nicht beim Leser.</para>
+/// <para><b><see cref="SharingMode.Named"/> wird beim Beleg zu <see cref="SharingMode.Private"/>.</b>
+/// Das ist keine stille Umdeutung, sondern dieselbe Wirkung: In der Kaskade steht die
+/// ausdrückliche Freigabe <em>vor</em> der Regel für „“. Wer gesetzt wird, steht in der
+/// Freigabeliste — bei allen acht.</para>
 /// </remarks>
-public enum SharingMode
+public interface IGeteilteSache : IHouseholdOwned
 {
-    /// <summary>Alle im Haushalt. Die Stufe ergibt sich aus Modulrecht oder Rolle.</summary>
-    Household = 0,
+    int Id { get; set; }
 
-    /// <summary>Nur der Eigentümer — und wer ausdrücklich freigegeben wurde.</summary>
-    Private = 1,
+    /// <summary>Wem sie gehört — leer heißt „“.</summary>
+    int? OwnerUserId { get; set; }
 
-    /// <summary>Nur, wer in der Freigabetabelle steht.</summary>
-    Named = 2,
+    /// <summary>Für wen sie grundsätzlich offensteht.</summary>
+    SharingMode Sharing { get; set; }
 }
 
 /// <summary>

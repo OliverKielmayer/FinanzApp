@@ -750,10 +750,69 @@ der einzige der elf Fehler, den keine Prüfung rot machte.
 
 Die beiden letzten Prüfungen halten keine Leistung fest, sondern die Grenze aus 7.6.
 
-**Was weiter fehlt:** eine Bedienung für die acht neuen Freigabelisten (Versicherung, Fahrzeug,
-Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung, Beleg) und für die Stufe an einer
-Einzelfreigabe. `AccountShare.Level` steht seit Stufe 4 in der Tabelle und ist nirgends
-einstellbar — jede Kontofreigabe ist stillschweigend *Ändern*.
+### Die Stufe an einer Kontofreigabe
+
+`AccountShare.Level` lag seit Stufe 4 in der Tabelle, der Wächter setzte sie seit damals durch,
+und einstellen ließ sie sich nirgends. **Jede Kontofreigabe hieß damit stillschweigend
+*Ändern*:** Wer ein Konto freigab, gab das Buchen mit frei, ohne gefragt zu werden.
+
+Unter den Namenschips steht jetzt je Freigegebenem eine Zeile mit drei Stufen — *lesen*,
+*ändern*, *verwalten*. **„Nichts“ steht nicht zur Wahl**, und der Dienst weist es ab: Wer nichts
+darf, gehört aus der Liste heraus, und dafür ist der Namenschip darüber da. Eine Zeile, die
+„nichts“ sagt, stünde in jeder Aufzählung der Freigaben mit drin und sähe aus wie eine.
+
+Die **Vorbelegung bleibt `Write`**. Das ist kein Versehen, sondern was eine Freigabe bis zum
+07.12.2026 bedeutete; eine neue Voreinstellung hätte jede bestehende stillschweigend umgedeutet.
+
+### Der Freigabeschirm (die Bedienung für Stufe 5)
+
+Stufe 5 gab sieben weiteren Sachen Eigentümer und Freigabe — Vertrag, Fahrzeug, Darlehen, Depot,
+Anschaffung, Arbeitsverhältnis, Arztrechnung —, und der Beleg kannte „Haushalt“ und „nur ich“
+ohne jede namentliche Freigabe. Acht Freigabelisten standen da, und **keine ließ sich füllen
+außer über die Datenbank.**
+
+`/freigaben` zeigt sie alle. Je Art eine Überschrift, je Sache eine Zeile mit einem Satz dazu
+(„gehört Oliver · verschlossen · 2 benannt“), und wer sie verwaltet, klappt vier Chipreihen auf:
+*steht offen*, *gehört*, *dürfen außerdem*, und je Benanntem die Stufe.
+
+| | |
+|---|---|
+| Vertrag | `FreigabeContracts.cs` in `FinanzApp.Shared` — `Ressourcenart`, `SacheDto`, `ArtDto`. `SharingMode` ist aus den Entitäten in den Vertrag gezogen, wie zuvor `AccessLevel` |
+| Schnittstelle | `IGeteilteSache` — Kennung, Eigentümer, Freigabe. Acht Entitäten tragen sie; ohne sie stünden dieselben vier Handgriffe achtmal nebeneinander |
+| Dienst | `FreigabeService` — lesen, Sichtbarkeit, Eigentümer, namentliche Freigabe. Keine eigene Rechteschranke: die steht im Speichern |
+| Endpunkte | vier unter `/api/freigaben`; lesen darf jeder Angemeldete, ändern verlangt `Write` — und am Ende des Weges verlangt der Wächter `Manage` an der einzelnen Sache |
+| Bedienung | `/freigaben`, erreichbar aus den Einstellungen; das Konto bleibt unter *Benutzer & Freigaben* |
+
+**Vier Dinge, die der Schirm ausdrücklich sagt oder verweigert:**
+
+*Es gibt zwei Zustände, nicht drei.* `Named` wäre ein dritter ohne dritte Wirkung: Der
+Abfragefilter dieser acht fragt „Haushalt? Eigentümer? benannt?“, und für die letzten beiden
+Fälle antwortet er gleich. Der Dienst weist `Named` ab. Wer benannt ist, steht in der
+Freigabeliste — dort ist der Unterschied sichtbar und nachprüfbar.
+
+*Eine Sache ohne Eigentümer lässt sich nicht verschließen, und eine verschlossene gibt den
+Eigentümer nicht ab.* Beides zusammen ergäbe eine Sache, die niemandem gehört und niemandem
+offensteht; gibt es keine namentliche Freigabe, verschwände sie für alle, und niemand könnte sie
+zurückholen.
+
+*Der Schalter steht nur da, wo er auch wirkt.* `DarfVerwalten` kommt aus derselben Kaskade, die
+der Wächter beim Speichern fragt, und wird in der Oberfläche nicht nachgerechnet. Ein Schalter,
+den der Server danach abweist, ist schlimmer als keiner.
+
+*Die Liste schneidet ab und sagt es.* Fünfzig je Art, jüngste zuerst, mit der Gesamtzahl daneben.
+Belege gibt es tausende; eine Liste, die stillschweigend abschneidet, wäre bei Rechten das Letzte.
+
+*Ein Handgriff kann die Sache dem Handelnden nehmen.* Wer einen fremden Vertrag auf „nur der
+Eigentümer" stellt, sieht ihn danach selbst nicht mehr — der Abfragefilter fragt Haushalt,
+Eigentum und Freigabe, und auf keines davon trifft er noch zu. Das ist erlaubt und richtig; nur
+erfahren muss man es. Die Antwort trägt deshalb ein Feld `Sichtbar`, und der Schirm nimmt die
+Zeile fort und sagt, warum.
+
+**Eine Lücke fiel dabei auf und wurde zuerst geschlossen.** `Protokoll.Beobachtet` kannte für
+`Sharing` und `OwnerUserId` nur Konto und Beleg. Die sieben Sachen aus Stufe 5 standen nicht
+darin — ihr Eigentümerwechsel war weder protokolliert noch an `Manage` gebunden, und ein
+Mitglied hätte sich einen Vertrag zueignen können, den es nur sehen durfte. Vorher brauchte es
+niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 
 ### Was Stufe 1 bis 3 gemessen ergaben
 
@@ -784,6 +843,17 @@ einstellbar — jede Kontofreigabe ist stillschweigend *Ändern*.
 | Eichung von Stufe 6 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot |
 | Folgen des Schließens | drei Befunde umgehängt → **kein** bestehender Test außer dem Abgleich zwischen Wächter und Einordnung wurde rot |
 | Probelauf Stufe 5 | gegen eine frische Kopie der echten Ablage: 51 Tabellen wurden 62, von den alten änderte außer dem Wanderungsbuch keine ihre Zeilenzahl. Alle neuen Freigabelisten leer; 44 Zeilen in den sieben Ressourcen, **alle** auf `Household` und ohne Eigentümer |
+| Prüfungen nach der Stufe an der Kontofreigabe | 1.776 grün (fünf neue) |
+| Eichung der Stufe | sechs Fehler eingebaut; fünf machten die erwartete Prüfung rot. Der sechste **zu Recht nicht**: Ob das Anlegen einer Zeile für sich ein Recht ändert, entscheidet beim Ändern nicht die ganze Zeile, sondern die Feldliste. Der Fehler, der dort wirklich trifft — die Stufe aus der Feldliste nehmen —, wurde rot |
+| Prüfungen nach dem Schließen der Protokolllücke | 1.778 grün (zwei neue) |
+| Eichung der Lücke | fünf Fehler eingebaut, **alle fünf** rot — darunter der entfernte deutsche Name „Depot“, den die vorige Fassung jener Prüfung nicht hätte sehen können: Sie erkannte einen fehlenden Namen daran, dass die Benennung den Namen unverändert zurückgab, und „Depot“ heißt auf Deutsch ebenso. Aus dem `switch` wurde darum eine Liste, und die Prüfung fragt sie ab |
+| Prüfungen nach dem Freigabeschirm | 1.798 grün (20 neue) |
+| Eichung des Freigabeschirms | 21 Fehler eingebaut, **20** rot; 18 der 20 Prüfungen wurden dabei von mindestens einem getroffen. Die beiden übrigen halten fest, was anderswo durchgesetzt wird — der Wächter und der Abfragefilter haben ihre eigene Eichung |
+| Probelauf des Schirms | gegen eine Wegwerf-Datenbank mit dem Beispielbestand: 49 Sachen über acht Arten, Freigeben, Stufe heraufsetzen und Verschließen am Bildschirm durchgespielt. Die Protokollzeilen standen danach da, mit Urheber |
+| Befund aus dem Probelauf | **Ein Handgriff kann dem Handelnden die Sache nehmen, und die erste Fassung log darüber.** Einen fremden Vertrag zu verschließen schrieb die Änderung — und antwortete dann „Diese Sache gibt es nicht“, weil der Rückblick durch denselben Abfragefilter ging, den die Änderung gerade geschlossen hatte. Auf dem Schirm stand eine Absage und der alte Zustand; in der Datenbank stand der neue. **Keine der 18 Prüfungen sah das**, weil in allen der Angemeldete die Sache hinterher noch sah |
+| Nachgebessert | zwei Prüfungen und ein Feld `Sichtbar`; der Rückblick liest einmal durch den Filter und einmal daran vorbei, innerhalb desselben Haushalts. Drei weitere Fehler eingebaut, alle drei rot. Der vierte — den Haushalt aus der zweiten Abfrage nehmen — blieb stumm und ist es noch: Er ist Gürtel neben Hosenträgern, denn vor dem Rückblick hat der gefilterte Zugriff die Sache bereits gefunden |
+| Die benannten Stellen am Filter vorbei | von 9 auf 10. Dass es auffiel, war keine Umsicht: `Nur_die_benannten_Stellen_lesen_am_Filter_vorbei` wurde rot und verlangte die Begründung |
+| Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die

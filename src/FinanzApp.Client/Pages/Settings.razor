@@ -87,6 +87,15 @@
             + (overview.HouseholdMemberCount == 1 ? "Benutzer" : "Benutzer"),
             "/benutzer");
 
+        // Steht fuer jeden da, auch fuer das Mitglied: Es sieht dort, was ihm gehoert und
+        // was ihm freigegeben ist. Einstellen kann es nur, was es auch verwaltet — das sagt
+        // der Schirm je Sache, und zwar aus derselben Kaskade, die beim Speichern gilt.
+        yield return new SettingRow(
+            "Freigaben",
+            "Verträge, Fahrzeuge, Darlehen, Depots, Anschaffungen, Arbeit, Arztrechnungen, Belege",
+            "wem gehört was",
+            "/freigaben");
+
         // Nur fuer den Inhaber: Der Endpunkt weist jeden anderen ab, und eine Zeile, die in
         // eine Absage fuehrt, ist schlechter als keine.
         if (darf)

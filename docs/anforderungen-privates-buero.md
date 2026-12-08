@@ -316,14 +316,25 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 > Dabei kamen zwei Dinge heraus, die vorher niemand aufgeschrieben hatte: Ein Modulrecht nimmt
 > heute das **Ändern** und nicht das **Sehen** (7.6), und fünf der zehn Module stehen hinter
 > keiner Ressource — das steht jetzt an der Zeile, damit niemand einen Schalter umlegt, der
-> nichts bewirkt. **Noch ohne Bedienung:** die acht neuen Freigabelisten und die Stufe an einer
-> Einzelfreigabe (`AccountShare.Level` ist stillschweigend *Ändern*).
+> nichts bewirkt.
 >
 > Dazu ist das **Protokoll** sichtbar geworden. Es wurde seit dem 07.12.2026 geschrieben, der
 > Endpunkt stand, eine Seite nicht — niemand im Haushalt konnte nachlesen, wer eine Freigabe
 > vergeben hat. Beim Bauen fiel auf, dass acht der dreizehn protokollierten Tabellen gar keinen
 > deutschen Namen hatten; sie wären als `MedicalBillShare` dagestanden. Eine Prüfung hält jetzt
 > beide Listen gegeneinander.
+>
+> **Stand 08.12.2026, Abschluss der Bedienung:** Jetzt lässt sich **jede** Freigabe einstellen,
+> die das Modell kennt. Zweierlei kam dazu: die **Stufe an einer Kontofreigabe** — sie lag seit
+> Stufe 4 in der Tabelle, der Wächter setzte sie durch, und jede Freigabe hieß stillschweigend
+> *Ändern* — und der **Freigabeschirm** `/freigaben` für die acht Sachen aus Stufe 5: Vertrag,
+> Fahrzeug, Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung, Beleg.
+>
+> Beim Entwurf des Schirms fiel eine Lücke auf, die vorher niemand bemerken konnte: Die
+> Beobachtungsliste des Protokolls kannte für Eigentümer und Freigabe nur Konto und Beleg. Die
+> sieben Sachen aus Stufe 5 standen nicht darin — ihr Eigentümerwechsel war weder protokolliert
+> noch an *Verwalten* gebunden. Niemand hatte ihn je ausführen können, außer über die Datenbank;
+> der Schirm hätte ihn als erster angeboten. Geschlossen, bevor er es tat.
 
 ### 4.2 Was der Auftrag verlangt
 
@@ -486,7 +497,7 @@ teurer wird:
 
 | Schritt | Inhalt | Warum hier |
 |---|---|---|
-| **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.7 | Wächst mit jedem Modul; blockiert den Assistenten. **Alle sechs Stufen fertig 07./08.12.2026**, Modulrechte seitdem auch bedienbar. Offen: die Bedienung der acht neuen Freigabelisten |
+| ~~**1**~~ | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.7 | Wächst mit jedem Modul; blockierte den Assistenten. **Alle sechs Stufen fertig 07./08.12.2026**, und seit dem 08.12.2026 ist jede Freigabe auch bedienbar: Modulrechte, die Stufe an einer Kontofreigabe und der Freigabeschirm für die acht Sachen aus Stufe 5. Offen bleiben nur die Entscheidungen 7.2 bis 7.7 |
 | ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |

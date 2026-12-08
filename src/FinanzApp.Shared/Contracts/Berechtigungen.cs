@@ -39,6 +39,39 @@ public enum AccessLevel
 }
 
 /// <summary>
+/// Für wen eine Sache grundsätzlich offensteht — die Zugriffsdimension.
+/// </summary>
+/// <remarks>
+/// <para><b>Warum das nicht <c>AccountSharing</c> ist.</b> Jene Aufzählung trägt einen vierten
+/// Wert <c>Shared</c>, und der bedeutet <em>Gemeinschaftskonto</em>: eine fachliche Aussage über
+/// das Einzahlungssoll, keine über den Zugriff. Im Filter verhält er sich wie
+/// <see cref="Named"/>. Die beiden Begriffe auseinanderzuziehen ist vorgeschlagen, aber noch
+/// nicht entschieden — siehe Abschnitt 7.3 des Entwurfs. Bis dahin ist dies hier die
+/// Zugriffsdimension, und <c>AccountSharing</c> bleibt unangetastet in Gebrauch; den Übergang
+/// macht <c>Zugriff.Modus</c>.</para>
+/// <para><b>Seit 08.12.2026 liegt sie in sieben Tabellen</b> — Versicherung, Fahrzeug, Darlehen,
+/// Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Darum stehen die Zahlenwerte jetzt
+/// ausgeschrieben da: Wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme
+/// davon etwas mit. <see cref="Household"/> bleibt die 0, damit eine Spalte, die mit 0 angelegt
+/// wird, „der ganze Haushalt“ heißt und nicht versehentlich eine Sperre.</para>
+/// <para><b>Warum sie hier und nicht bei den Entitäten steht.</b> Dieselbe Begründung wie bei
+/// <see cref="AccessLevel"/>: Seit es eine Bedienung für die Freigabe dieser sieben Sachen
+/// gibt, steht der Modus im Vertrag zwischen Server und Oberfläche. Eine zweite Aufzählung
+/// daneben wäre eine zweite Wahrheit.</para>
+/// </remarks>
+public enum SharingMode
+{
+    /// <summary>Alle im Haushalt. Die Stufe ergibt sich aus Modulrecht oder Rolle.</summary>
+    Household = 0,
+
+    /// <summary>Nur der Eigentümer — und wer ausdrücklich freigegeben wurde.</summary>
+    Private = 1,
+
+    /// <summary>Nur, wer in der Freigabetabelle steht.</summary>
+    Named = 2,
+}
+
+/// <summary>
 /// Die Fachmodule, für die sich ein Recht getrennt vergeben lässt.
 /// </summary>
 /// <remarks>

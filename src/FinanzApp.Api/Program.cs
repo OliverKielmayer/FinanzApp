@@ -145,6 +145,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<HouseholdService>();
 builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<AuditService>();
+builder.Services.AddScoped<FreigabeService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<TransactionService>();
 builder.Services.AddScoped<BudgetService>();

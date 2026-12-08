@@ -183,6 +183,37 @@ public sealed class FinanzAppApi(HttpClient http)
         => SendAsync<ShareLevelRequest, AccountDto>(
             HttpMethod.Put, $"api/accounts/{id}/sharing/{userId}", new ShareLevelRequest(level), ct);
 
+    // ── Der Freigabeschirm ────────────────────────────────────────────────────────────────
+    //
+    // Acht Arten von Sachen, eine Bedienung. Jeder Handgriff gibt die geaenderte Sache zurueck,
+    // und die Oberflaeche setzt sie an die Stelle der alten — sie rechnet nichts nach. Was der
+    // Server sagt, gilt; was er abweist, stand nie auf dem Schirm.
+
+    /// <summary>Alles, was der Angemeldete sieht, nach Art geordnet.</summary>
+    public Task<FreigabenDto> GetFreigabenAsync(CancellationToken ct = default)
+        => GetAsync<FreigabenDto>("api/freigaben", ct);
+
+    /// <summary>Für wen die Sache grundsätzlich offensteht.</summary>
+    public Task<SacheDto> SetSichtbarkeitAsync(
+        Ressourcenart art, int id, SharingMode modus, CancellationToken ct = default)
+        => SendAsync<FreigabestufeRequest, SacheDto>(
+            HttpMethod.Put, $"api/freigaben/{art}/{id}/sichtbarkeit",
+            new FreigabestufeRequest(modus), ct);
+
+    /// <summary>Wem die Sache gehört — mit <c>null</c>: niemandem mehr.</summary>
+    public Task<SacheDto> SetEigentuemerAsync(
+        Ressourcenart art, int id, int? userId, CancellationToken ct = default)
+        => SendAsync<EigentuemerRequest, SacheDto>(
+            HttpMethod.Put, $"api/freigaben/{art}/{id}/eigentuemer",
+            new EigentuemerRequest(userId), ct);
+
+    /// <summary>Wer namentlich heran darf. Mit <c>stufe = null</c>: heraus aus der Liste.</summary>
+    public Task<SacheDto> SetBenannteFreigabeAsync(
+        Ressourcenart art, int id, int userId, AccessLevel? stufe, CancellationToken ct = default)
+        => SendAsync<BenannteFreigabeRequest, SacheDto>(
+            HttpMethod.Put, $"api/freigaben/{art}/{id}/benannt",
+            new BenannteFreigabeRequest(userId, stufe), ct);
+
     /// <summary>Buchungsliste mit Suche und Filtern. Leere Filter bleiben aus der Adresse weg.</summary>
     public Task<TransactionPageDto> GetTransactionsAsync(
         string? search = null,

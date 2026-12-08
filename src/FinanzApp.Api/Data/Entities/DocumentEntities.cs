@@ -33,7 +33,7 @@ public class DocumentType : IHouseholdOwned
 /// <summary>
 /// Ein abgelegtes Dokument. Das zentrale Modell — alle Bereiche hängen ihre Dateien hier an.
 /// </summary>
-public class Document : IHouseholdOwned
+public class Document : IHouseholdOwned, IGeteilteSache
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -180,6 +180,25 @@ public class Document : IHouseholdOwned
     /// Werten: In der Kaskade steht die ausdrückliche Freigabe vor der Regel für „nur ich“.
     /// </remarks>
     public ICollection<DocumentShare> Shares { get; set; } = [];
+
+    /// <summary>
+    /// Dieselbe Freigabe, in der Sprache der anderen sieben Sachen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ausdrücklich umgesetzt und darum für EF unsichtbar: Gespeichert wird weiter
+    /// <see cref="Sharing"/> mit seinen zwei Werten. Ein zweites Feld daneben wäre eine zweite
+    /// Wahrheit über denselben Belang.</para>
+    /// <para><c>Named</c> wird zu <c>Private</c>, und das ist keine Umdeutung: Die
+    /// ausdrückliche Freigabe steht in der Kaskade vor der Regel für „“. Wer benannt ist,
+    /// steht in <see cref="Shares"/>.</para>
+    /// </remarks>
+    SharingMode IGeteilteSache.Sharing
+    {
+        get => Sharing == DocumentSharing.Private ? SharingMode.Private : SharingMode.Household;
+        set => Sharing = value == SharingMode.Household
+            ? DocumentSharing.Household
+            : DocumentSharing.Private;
+    }
 
     /// <summary>
     /// Der beim Einlesen erkannte Dokumenttyp, etwa <c>statusreport-lv</c>.
