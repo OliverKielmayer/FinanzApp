@@ -525,6 +525,60 @@ eingetragen ist, hätte zwei Handgriffe aus einem gemacht.
 | Stufe fällt nicht | Die behaltene Zeile behält `Write` | rot |
 | Benannte neu anlegen | Wer bleibt, bekommt eine frische Zeile | rot |
 
+#### Schritt 3 — der Bildschirmweg
+
+**Es gab ihn nie.** `AccountShare.MonthlyTarget` wurde außerhalb der Beispieldaten an keiner
+Stelle gesetzt. Die *Anzeige* stand dagegen seit dem Handoff „Gemeinsame Immobilie“
+vollständig da: Soll gegen Eingang je Person, Jahresstand, Termin, Abweichung, Farbe bei
+Rückstand. Die beiden Beträge im Bestand müssen von Hand in die Datenbank geschrieben worden
+sein.
+
+> **Eine fertige Anzeige verbirgt einen fehlenden Eingabeweg vollständig**, solange die Daten
+> einmal dastehen. Aufgefallen ist es erst, als sie weg waren. Das ist die Umkehrung des
+> üblichen Falls, in dem die Funktion da ist und nur der Knopf fehlt.
+
+Dazu kommen zwei Endpunkte und ihre Masken auf `/benutzer`, bei den Kontofreigaben:
+
+| Weg | was er tut |
+|---|---|
+| `PUT /accounts/{id}/gemeinschaft` | das Merkmal setzen oder nehmen |
+| `PUT /accounts/{id}/beitrag/{userId}` | Soll und Fälligkeitstag setzen; beides leer löscht |
+
+**Der Schalter steht ausdrücklich nicht in der Chip-Reihe der Freigabe**, sondern in einer
+eigenen Zeile darunter. Genau diese Vermischung war das Problem: „wer kommt heran“ und „wie
+wird das Konto geführt“ sind zwei Fragen, und sie als vierten Chip nebeneinanderzustellen
+hieße, den Fehler in der Oberfläche zu wiederholen, nachdem er im Modell behoben ist.
+
+**Der Eigentümer steht mit in der Beitragsliste.** Im echten Bestand war sein Soll das höhere
+der beiden. Ihn wegzulassen — wie es die Namensliste darüber tut, wo er sich selbst nicht
+benennen muss — hieße, die Hälfte der Vereinbarung nicht eintragen zu können.
+
+Drei Regeln, die der Dienst durchsetzt:
+
+1. **Ein Soll gibt es nur am Gemeinschaftskonto.** Sonst stünde im Bestand ein vereinbarter
+   Betrag an einem Konto, das ihn nirgends anzeigt.
+2. **Null ist keine Vereinbarung.** Leer heißt *nichts vereinbart*, null hieße *vereinbart,
+   und zwar nichts* — der Schirm zöge daraus eine erfüllte Vereinbarung, wo keine besteht.
+3. **Wer einzahlt, bekommt eine Zeile auf `Read`.** Sie muss entstehen, damit die Person das
+   Konto sieht, auf das sie einzahlt. Sie darf nicht auf `Write` stehen: Ein Einzahlungssoll
+   ist keine Vollmacht, und niemand hätte sie vergeben.
+
+**Eichung:** sechs Proben gegen 1.817 grüne Prüfungen.
+
+| Probe | Was sie kaputt macht | Ergebnis |
+|---|---|---|
+| Zeile auf schreiben | Wer einzahlt, bekommt `Write` statt `Read` | rot |
+| Merkmal löscht Soll | Das Merkmal abzuschalten nimmt die Zeilen mit | rot |
+| Ohne Gemeinschaftszwang | Ein Soll geht an jedem Konto | rot |
+| Null ist Vereinbarung | 0 € zählt als vereinbart | rot |
+| Haushalt fällt weg | Ein Fremder bekommt ein Soll | rot |
+| Soll nicht im DTO | `MonthlyTarget` kommt nicht bis zum Schirm | rot |
+
+**Die letzte ist dieselbe Probe, die in Schritt 1 geschwiegen hat.** Damals deckte nichts den
+Weg vom Modell zum Bildschirm ab; jetzt fangen sie zwei Prüfungen. Dieselbe Lücke zweimal zu
+messen hat sie beim zweiten Mal geschlossen gefunden — und das ist der einzige Beleg dafür,
+dass die Prüfung aus Schritt 1 wirklich etwas misst.
+
 ### 7.4 Sieht ein `ReadOnly` die Freigaben anderer?
 
 Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:

@@ -1,9 +1,19 @@
 namespace FinanzApp.Shared.Contracts;
 
+/// <summary>
+/// Eine Zeile an einem Konto: ein Name, seine Stufe und — am Gemeinschaftskonto — sein
+/// Einzahlungssoll.
+/// </summary>
 /// <param name="UserId">Der Berechtigte.</param>
 /// <param name="Name">Sein Name, für die Klartextfolge der Freigabe.</param>
 /// <param name="Level">
 /// Wie weit er darf.
+/// </param>
+/// <param name="MonthlyTarget">
+/// Sein Monatsbetrag am Gemeinschaftskonto — <c>null</c> heißt: nichts vereinbart.
+/// </param>
+/// <param name="DueDay">
+/// Der Tag im Monat, an dem er fällig ist — <c>null</c> heißt: kein Termin vereinbart.
 /// </param>
 /// <remarks>
 /// <para><b>Die Stufe steht seit Stufe 4 in der Tabelle und war bis zum 08.12.2026 nirgends
@@ -12,8 +22,30 @@ namespace FinanzApp.Shared.Contracts;
 /// <para><see cref="AccessLevel.None"/> kommt hier nicht vor: Wer nichts darf, steht nicht in
 /// der Liste. Eine Freigabe auf „nichts“ wäre nur ein umständlicher Weg, jemanden
 /// auszutragen — und sie sähe in der Zeile aus wie eine Freigabe.</para>
+/// <para><b>Zweierlei in einer Zeile</b>, und das ist Absicht: Beides hängt an derselben
+/// Person am selben Konto. Getrennte Tabellen hätten zwei Wahrheiten darüber ergeben, wer an
+/// diesem Konto hängt. Seit Entwurf 7.3 heißt eine Zeile in jedem Fall „diese Person sieht
+/// das Konto“ — wer einzahlt, sieht es.</para>
 /// </remarks>
-public sealed record SharedWithDto(int UserId, string Name, AccessLevel Level);
+public sealed record SharedWithDto(
+    int UserId, string Name, AccessLevel Level, decimal? MonthlyTarget = null, int? DueDay = null);
+
+/// <summary>Ob ein Konto ein Gemeinschaftskonto ist.</summary>
+public sealed record JointAccountRequest(bool IsJointAccount);
+
+/// <summary>
+/// Das Einzahlungssoll einer Person an einem Gemeinschaftskonto.
+/// </summary>
+/// <param name="MonthlyTarget">Der Monatsbetrag — <c>null</c> heißt: nichts vereinbart.</param>
+/// <param name="DueDay">Tag im Monat, 1 bis 31 — <c>null</c> heißt: kein Termin vereinbart.</param>
+/// <remarks>
+/// <b>Es gab diesen Weg bis zum 08.12.2026 nicht.</b> Die Anzeige stand seit dem Handoff
+/// „Gemeinsame Immobilie“ vollständig da — Soll gegen Eingang, Jahresstand, Termin —, aber
+/// gesetzt wurde das Soll nur in den Beispieldaten. Die beiden Beträge, die im Bestand standen,
+/// müssen von Hand in die Datenbank geschrieben worden sein; als sie am 14.11.2026 verloren
+/// gingen, gab es keinen Weg zurück.
+/// </remarks>
+public sealed record ContributionRequest(decimal? MonthlyTarget, int? DueDay);
 
 /// <summary>Die Stufe einer bestehenden Freigabe ändern.</summary>
 /// <remarks>

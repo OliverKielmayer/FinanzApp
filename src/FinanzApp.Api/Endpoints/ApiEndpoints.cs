@@ -253,6 +253,41 @@ public static class ApiEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
+        // Ob ein Konto ein Gemeinschaftskonto ist. Eigener Endpunkt und nicht Teil der
+        // Freigabe: Das eine sagt, wer herankommt, das andere, wie das Konto gefuehrt wird.
+        // Bis zum 08.12.2026 war beides derselbe Wert - und darum hat ein Klick auf die
+        // Freigabe Einzahlungssollbetraege geloescht (Entwurf 7.3).
+        api.MapPut("/accounts/{id:int}/gemeinschaft", async (
+            int id, JointAccountRequest request, AccountService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetJointAccountAsync(id, request.IsJointAccount, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        // Das Einzahlungssoll einer Person. Den Weg gab es bis zum 08.12.2026 nicht: Die
+        // Anzeige stand vollstaendig da, gesetzt wurde der Wert nur in den Beispieldaten.
+        api.MapPut("/accounts/{id:int}/beitrag/{userId:int}", async (
+            int id, int userId, ContributionRequest request, AccountService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetContributionAsync(
+                    id, userId, request.MonthlyTarget, request.DueDay, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
         // Administration: der Pflegescreen gehört hinter dieselbe Schranke wie die
         // Benutzerverwaltung. Lesen darf jeder — die Typen stehen ohnehin an jedem Dokument.
         api.MapGet("/document-types", async (DocumentTypeService service, CancellationToken ct)

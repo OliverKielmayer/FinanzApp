@@ -233,6 +233,70 @@
                                     }
                                 </div>
                             }
+
+                            @*
+                                Gemeinschaftskonto — eine eigene Zeile und ausdrücklich kein
+                                vierter Chip oben. Genau diese Vermischung bestand bis zum
+                                08.12.2026: „Gemeinschaftskonto“ war der vierte Wert der
+                                Freigabe, und ein Klick auf „Haushalt“ hat damit die
+                                Einzahlungssollbeträge gelöscht (Entwurf 7.3). Die Frage
+                                „wer kommt heran“ und die Frage „wie wird das Konto geführt“
+                                stehen deshalb getrennt.
+                            *@
+                            <div class="share-level">
+                                <span class="meta">Gemeinschaftskonto</span>
+
+                                <button type="button"
+                                        class="chip chip-small @(konto.IsJointAccount ? "active" : null)"
+                                        disabled="@busy"
+                                        @onclick="() => SetJointAsync(konto, !konto.IsJointAccount)">
+                                    @(konto.IsJointAccount ? "ja" : "nein")
+                                </button>
+                            </div>
+
+                            @if (konto.IsJointAccount)
+                            {
+                                @*
+                                    Der Eigentümer steht mit in der Liste. Er zahlt auf sein
+                                    Gemeinschaftskonto ebenso ein wie die anderen — im echten
+                                    Bestand stand sein Soll sogar höher als das der zweiten
+                                    Person. Ihn hier wegzulassen hieße, die Hälfte der
+                                    Vereinbarung nicht eintragen zu können.
+                                *@
+                                @foreach (var mitglied in household.Members)
+                                {
+                                    var wer = mitglied;
+                                    var beitrag = konto.SharedWith.FirstOrDefault(s => s.UserId == wer.Id);
+
+                                    <div class="share-level">
+                                        <span class="meta">@wer.Name zahlt monatlich</span>
+
+                                        @*
+                                            Der Schlüssel ändert sich bei jedem Handgriff, auch
+                                            bei einem abgewiesenen. Ohne ihn bliebe ein
+                                            zurückgewiesener Wert im Feld stehen: Blazor fasst
+                                            das DOM nur an, wenn sich der gerenderte Wert
+                                            geändert hat — und nach einer Absage ist er
+                                            derselbe wie vorher, während im Feld etwas anderes
+                                            steht.
+                                        *@
+                                        <input @key="(wer.Id, formstand, 1)"
+                                               class="input num" type="number" step="0.01" min="0"
+                                               placeholder="Soll (€)" aria-label="@(wer.Name + ": Einzahlungssoll in Euro")"
+                                               value="@Zahl(beitrag?.MonthlyTarget)"
+                                               disabled="@busy"
+                                               @onchange="e => SetContributionAsync(konto, wer.Id, Betrag(e.Value), beitrag?.DueDay)" />
+
+                                        <input @key="(wer.Id, formstand, 2)"
+                                               class="input num" type="number" min="1" max="31" step="1"
+                                               placeholder="am" aria-label="@(wer.Name + ": Tag im Monat")"
+                                               value="@beitrag?.DueDay"
+                                               disabled="@busy"
+                                               @onchange="e => SetContributionAsync(konto, wer.Id, beitrag?.MonthlyTarget, Tag(e.Value))" />
+                                    </div>
+                                }
+                            }
+
                         </AuthorizeView>
                     </div>
                 }
@@ -474,6 +538,99 @@
 
         return member.Role == HouseholdRole.ReadOnly ? text + " · nur lesend" : text;
     }
+
+    /// <summary>
+    /// Ein Konto zum Gemeinschaftskonto machen — oder wieder nicht.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="ApplyAsync"/>, weil es eine andere Frage ist. Dass beides
+    /// bis zum 08.12.2026 derselbe Wert war, hat im Bestand zwei vereinbarte Monatsbeiträge
+    /// gekostet.
+    /// </remarks>
+    private Task SetJointAsync(AccountDto account, bool istGemeinschaft)
+        => SpeichernAsync(
+            () => Api.SetJointAccountAsync(account.Id, istGemeinschaft),
+            geaendert => geaendert.IsJointAccount
+                ? $"{geaendert.Name}: Gemeinschaftskonto"
+                : $"{geaendert.Name}: kein Gemeinschaftskonto mehr");
+
+    /// <summary>
+    /// Das Einzahlungssoll einer Person setzen oder löschen.
+    /// </summary>
+    /// <remarks>
+    /// <b>Diesen Weg gab es bis zum 08.12.2026 nicht.</b> Der Block unter <em>Konten</em>
+    /// stellte Soll und Eingang seit jeher gegenüber, aber gesetzt wurde das Soll nur in den
+    /// Beispieldaten — die Zahlen im Bestand müssen von Hand in die Datenbank geschrieben
+    /// worden sein. Als sie verloren gingen, gab es keinen Weg zurück.
+    /// </remarks>
+    private Task SetContributionAsync(AccountDto account, int userId, decimal? soll, int? tag)
+        => SpeichernAsync(
+            () => Api.SetContributionAsync(account.Id, userId, soll, tag),
+            geaendert =>
+            {
+                var zeile = geaendert.SharedWith.FirstOrDefault(s => s.UserId == userId);
+                var name = zeile?.Name ?? "Soll";
+
+                return zeile?.MonthlyTarget is { } betrag
+                    ? $"{name}: {State.Euro(betrag)} monatlich"
+                    : $"{name}: kein Soll vereinbart";
+            });
+
+    /// <summary>Einen Handgriff am Konto speichern und die eine Zeile ersetzen.</summary>
+    /// <remarks>
+    /// Dieselbe Mechanik wie in <see cref="ApplyAsync"/>: Die Liste neu zu laden setzte die
+    /// Ansicht zurück, obwohl sich genau ein Konto geändert hat.
+    /// </remarks>
+    private Task SpeichernAsync(Func<Task<AccountDto>> handgriff, Func<AccountDto, string> meldung)
+        => RunAsync(async () =>
+        {
+            busy = true;
+            try
+            {
+                var geaendert = await handgriff();
+
+                accounts = [.. accounts.Select(a => a.Id == geaendert.Id ? geaendert : a)];
+                Recount();
+
+                Toasts.Show(meldung(geaendert), ToastKind.Saved);
+            }
+            finally
+            {
+                busy = false;
+
+                // Auch bei einer Absage: Die Felder sollen zeigen, was gespeichert ist.
+                formstand++;
+            }
+        });
+
+    /// <summary>
+    /// Zählt die Handgriffe an den Beitragsfeldern — nur, um sie neu zeichnen zu lassen.
+    /// </summary>
+    private int formstand;
+
+    /// <summary>
+    /// Ein Betrag, wie ein Zahlenfeld im Browser ihn versteht: mit Punkt.
+    /// </summary>
+    /// <remarks>
+    /// Mit deutschem Komma lehnt das Feld den Wert ab und steht leer da, während im
+    /// Hintergrund eine Zahl steht — dieselbe Falle wie auf dem Belegschirm.
+    /// </remarks>
+    private static string? Zahl(decimal? wert)
+        => wert?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Ein eingegebener Betrag — leer heißt: nichts vereinbart, nicht null Euro.</summary>
+    private static decimal? Betrag(object? wert)
+        => decimal.TryParse(
+            wert?.ToString(),
+            System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var gelesen)
+            ? gelesen
+            : null;
+
+    /// <summary>Ein eingegebener Tag im Monat — leer heißt: kein Termin vereinbart.</summary>
+    private static int? Tag(object? wert)
+        => int.TryParse(wert?.ToString(), out var gelesen) ? gelesen : null;
 
     private Task ShareAsync(AccountDto account, SharingMode sharing, IReadOnlyList<int> userIds)
         => ApplyAsync(account, sharing, userIds);

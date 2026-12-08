@@ -569,6 +569,20 @@
                     }
                 </div>
 
+                @*
+                    Ein Gemeinschaftskonto ohne Beteiligte zeigte sonst eine Überschrift und
+                    darunter nichts. Der Hinweis sagt, wo es herkommt — bis zum 08.12.2026
+                    hätte er nirgendwohin geführt: Einen Weg, ein Einzahlungssoll einzutragen,
+                    gab es nicht (Entwurf 7.3).
+                *@
+                @if (gemeinschaft.Contributors.Count == 0)
+                {
+                    <div class="tx-totals-note">
+                        Noch niemand zahlt hier ein. Soll und Fälligkeitstag stehen unter
+                        <a href="/benutzer">Benutzer</a>, bei den Kontofreigaben.
+                    </div>
+                }
+
                 @foreach (var person in gemeinschaft.Contributors)
                 {
                     <div class="row joint-row">

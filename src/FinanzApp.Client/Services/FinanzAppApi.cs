@@ -183,6 +183,20 @@ public sealed class FinanzAppApi(HttpClient http)
         => SendAsync<ShareLevelRequest, AccountDto>(
             HttpMethod.Put, $"api/accounts/{id}/sharing/{userId}", new ShareLevelRequest(level), ct);
 
+    /// <summary>Ob ein Konto ein Gemeinschaftskonto ist.</summary>
+    public Task<AccountDto> SetJointAccountAsync(
+        int id, bool isJointAccount, CancellationToken ct = default)
+        => SendAsync<JointAccountRequest, AccountDto>(
+            HttpMethod.Put, $"api/accounts/{id}/gemeinschaft",
+            new JointAccountRequest(isJointAccount), ct);
+
+    /// <summary>Das Einzahlungssoll einer Person — beides leer loescht es.</summary>
+    public Task<AccountDto> SetContributionAsync(
+        int id, int userId, decimal? monthlyTarget, int? dueDay, CancellationToken ct = default)
+        => SendAsync<ContributionRequest, AccountDto>(
+            HttpMethod.Put, $"api/accounts/{id}/beitrag/{userId}",
+            new ContributionRequest(monthlyTarget, dueDay), ct);
+
     // ── Der Freigabeschirm ────────────────────────────────────────────────────────────────
     //
     // Acht Arten von Sachen, eine Bedienung. Jeder Handgriff gibt die geaenderte Sache zurueck,

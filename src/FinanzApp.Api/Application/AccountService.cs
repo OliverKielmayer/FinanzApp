@@ -44,7 +44,8 @@ public sealed class AccountService(FinanzAppDbContext db)
             IsJointAccount = a.IsJointAccount,
             SharedWith = [.. a.Shares
                 .Where(s => s.User != null)
-                .Select(s => new SharedWithDto(s.UserId, s.User!.Name, s.Level))
+                .Select(s => new SharedWithDto(
+                    s.UserId, s.User!.Name, s.Level, s.MonthlyTarget, s.DueDay))
                 .OrderBy(s => s.Name, StringComparer.CurrentCulture)],
         })];
     }
@@ -79,18 +80,7 @@ public sealed class AccountService(FinanzAppDbContext db)
     public async Task<AccountDto> SetSharingAsync(
         int id, SharingMode sharing, IReadOnlyList<int> userIds, CancellationToken ct = default)
     {
-        var account = await db.Accounts
-                          .Include(a => a.Shares)
-                          .FirstOrDefaultAsync(a => a.Id == id, ct)
-                      ?? throw new RuleViolationException("Dieses Konto gibt es nicht.");
-
-        if (account.OwnerUserId != db.CurrentUserId)
-        {
-            throw new RuleViolationException(
-                account.OwnerUserId is null
-                    ? "Dieses Konto hat keinen Eigentümer und bleibt beim Haushalt."
-                    : "Die Freigabe verwaltet der Eigentümer des Kontos.");
-        }
+        var account = await Eigenes(id, ct);
 
         account.Sharing = sharing;
 
@@ -129,6 +119,128 @@ public sealed class AccountService(FinanzAppDbContext db)
         await db.SaveChangesAsync(ct);
 
         return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
+    }
+
+    /// <summary>
+    /// Ein Konto zum Gemeinschaftskonto machen — oder wieder nicht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine fachliche Aussage, keine über den Zugriff: Ein Gemeinschaftskonto kann dem
+    /// Haushalt offenstehen, benannt sein oder privat. Bis zum 08.12.2026 war beides derselbe
+    /// Wert, und darum gab es für diese Aussage überhaupt keinen Schalter — sie ließ sich nur
+    /// setzen, indem man die Freigabe umstellte (Entwurf 7.3).</para>
+    /// <para><b>Das Merkmal abzuschalten löscht nichts.</b> Die Einzahlungssollbeträge bleiben
+    /// an ihren Zeilen stehen; wer es wieder anschaltet, findet sie vor. Das ist das Gegenteil
+    /// dessen, was am 14.11.2026 geschah.</para>
+    /// </remarks>
+    public async Task<AccountDto> SetJointAccountAsync(
+        int id, bool isJointAccount, CancellationToken ct = default)
+    {
+        var account = await Eigenes(id, ct);
+        account.IsJointAccount = isJointAccount;
+
+        await db.SaveChangesAsync(ct);
+
+        return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
+    }
+
+    /// <summary>
+    /// Das Einzahlungssoll einer Person an einem Gemeinschaftskonto setzen oder löschen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Weg, den es nie gab.</b> <see cref="AccountShare.MonthlyTarget"/> wurde
+    /// außerhalb der Beispieldaten nirgends gesetzt — die Anzeige stand vollständig da, das
+    /// Eintragen fehlte. Aufgefallen ist das erst, als die Beträge im Bestand verloren waren
+    /// und sich zeigte, dass sie sich nicht wieder eintragen ließen.</para>
+    /// <para><b>Die Zeile entsteht hier, wenn es noch keine gibt</b>, und beginnt auf
+    /// <see cref="AccessLevel.Read"/>. Damit sieht die Person das Konto, auf das sie einzahlt —
+    /// alles andere wäre eine Zahlung ins Dunkle. Ändern darf sie es nicht: Dafür gibt es die
+    /// Freigabe, und die ist eine eigene Entscheidung des Eigentümers.</para>
+    /// <para>Beides leer räumt die Zeile wieder ab — es sei denn, sie ist zugleich eine
+    /// Freigabe. Am benannten Konto steht sie dann weiter in der Namensliste.</para>
+    /// </remarks>
+    public async Task<AccountDto> SetContributionAsync(
+        int id, int userId, decimal? monthlyTarget, int? dueDay, CancellationToken ct = default)
+    {
+        if (monthlyTarget is <= 0m)
+        {
+            throw new RuleViolationException(
+                "Ein Einzahlungssoll von null oder weniger ist keine Vereinbarung. "
+                + "Lass das Feld leer, wenn nichts vereinbart ist.");
+        }
+
+        if (dueDay is < 1 or > 31)
+        {
+            throw new RuleViolationException("Der Tag im Monat liegt zwischen 1 und 31.");
+        }
+
+        var account = await Eigenes(id, ct);
+
+        if (!account.IsJointAccount && (monthlyTarget is not null || dueDay is not null))
+        {
+            throw new RuleViolationException(
+                "Ein Einzahlungssoll gibt es nur am Gemeinschaftskonto. "
+                + "Stell das Konto zuerst darauf um.");
+        }
+
+        // Der Haushalt gehört in die Frage. Benutzer sind nicht haushaltsgefiltert — ohne ihn
+        // ließe sich eine Zeile an einen Fremden hängen, und der Fremdschlüssel hielte sie.
+        if (!await db.Users.AnyAsync(
+                u => u.Id == userId && u.HouseholdId == db.CurrentHouseholdId, ct))
+        {
+            throw new RuleViolationException("Diesen Benutzer gibt es in deinem Haushalt nicht.");
+        }
+
+        var zeile = account.Shares.FirstOrDefault(s => s.UserId == userId);
+
+        if (zeile is null)
+        {
+            if (monthlyTarget is null && dueDay is null)
+            {
+                // Nichts zu löschen und nichts einzutragen.
+                return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
+            }
+
+            zeile = new AccountShare
+            {
+                AccountId = id, UserId = userId, Level = AccessLevel.Read,
+            };
+
+            db.AccountShares.Add(zeile);
+        }
+
+        zeile.MonthlyTarget = monthlyTarget;
+        zeile.DueDay = dueDay;
+
+        // Ohne Soll und ohne Termin trägt die Zeile nichts mehr — außer sie ist zugleich die
+        // Freigabe. Dieselbe Unterscheidung wie beim Umstellen der Freigabe.
+        if (monthlyTarget is null && dueDay is null && account.Sharing != SharingMode.Named)
+        {
+            db.AccountShares.Remove(zeile);
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
+    }
+
+    /// <summary>Das eigene Konto holen — oder die Absage, die überall dieselbe ist.</summary>
+    private async Task<Account> Eigenes(int id, CancellationToken ct)
+    {
+        var account = await db.Accounts
+                          .Include(a => a.Shares)
+                          .FirstOrDefaultAsync(a => a.Id == id, ct)
+                      ?? throw new RuleViolationException("Dieses Konto gibt es nicht.");
+
+        if (account.OwnerUserId != db.CurrentUserId)
+        {
+            throw new RuleViolationException(
+                account.OwnerUserId is null
+                    ? "Dieses Konto hat keinen Eigentümer und bleibt beim Haushalt."
+                    : "Die Freigabe verwaltet der Eigentümer des Kontos.");
+        }
+
+        return account;
     }
 
     /// <summary>
