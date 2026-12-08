@@ -21,7 +21,7 @@
             <span class="label-accent">Druckvorschau</span>
             <span class="meta">@Meta()</span>
 
-            @* Die Maske „Beträge verbergen" gilt für den Bildschirm. Ein Blatt mit •••••• wäre
+            @* Die Maske „Beträge verbergen“ gilt für den Bildschirm. Ein Blatt mit •••••• wäre
                kein Beleg — also stehen hier die Zahlen, und das wird gesagt statt unterschlagen. *@
             @if (State.AmountsHidden)
             {
@@ -75,7 +75,7 @@
                     @foreach (var position in abschnitt.Positions)
                     {
                         @* Der Belegbezug steht als zweite Zeile unter der Position. Eine feste
-                           Spalte dafür hatte „aus der PKV-Bilanz" mitten im Wort getrennt und
+                           Spalte dafür hatte „aus der PKV-Bilanz“ mitten im Wort getrennt und
                            die Zeilenhöhe verdoppelt. *@
                         <div class="sheet-row">
                             <span class="stack">

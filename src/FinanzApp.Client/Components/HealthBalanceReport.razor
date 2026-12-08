@@ -5,7 +5,7 @@
 
     Zwei Regeln tragen den Bericht.
 
-    Anspruch ist nicht Auszahlung. „Ausgezahlt" meint Geld, das eingegangen ist, „erwartet" den
+    Anspruch ist nicht Auszahlung. „Ausgezahlt“ meint Geld, das eingegangen ist, „erwartet“ den
     offenen Anspruch. Der Balken hat darum drei Segmente und nicht zwei — eines wegzulassen
     hieße, Zahlungen zu behaupten, die nicht stattgefunden haben.
 
@@ -49,7 +49,7 @@
 <section class="kpi">
     <div class="kpi-cell">
         @* Gerechnet aus Einreich- und Zahldatum, nicht gesetzt. Derselbe Wert entscheidet
-           unten, welcher Vorgang „über dem Schnitt" wartet. *@
+           unten, welcher Vorgang „über dem Schnitt“ wartet. *@
         <span class="label-muted">Ø Bearbeitung</span>
         <span class="kpi-value num">
             @(Data.AverageDays is { } tage ? $"{GermanFormat.Quantity(tage)} Tage" : "—")
@@ -141,7 +141,7 @@
     }
 }
 
-@* Der Einstieg ins spätere Steuerjahr-Paket. „Potenziell" ist kein Füllwort: ob und wie viel
+@* Der Einstieg ins spätere Steuerjahr-Paket. „Potenziell“ ist kein Füllwort: ob und wie viel
    zählt, entscheidet die Steuererklärung. Ohne Jahresbezug entfällt der Block — Eigenanteile
    mehrerer Jahre plus ein Jahresbeitrag ergäben keine Zahl. *@
 @if (Data.Deductible is { } absetzbar && Data.YearlyPremium is { } jahresbeitrag)
