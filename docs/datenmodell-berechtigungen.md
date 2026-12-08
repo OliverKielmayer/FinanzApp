@@ -455,8 +455,17 @@ macht die Prüfung rot und muss die Frage beantworten, statt sie zu übergehen. 
 Stufe 5 für die neun Freigabelisten — sie stehen alle gleich, damit eine Entscheidung eine
 Stelle betrifft und nicht neun.
 
-**Gehört zu Stufe 6**, zusammen mit Suche, Vorschau und Auswertungen — dort geht es um dieselbe
-Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?
+~~**Gehört zu Stufe 6**, zusammen mit Suche, Vorschau und Auswertungen — dort geht es um dieselbe
+Frage: Wo taucht etwas auf, das gar nicht auftauchen dürfte?~~
+
+> **Am 08.12.2026 geschlossen: `BankTransfer`, `DocumentExtraction`, `DocumentLink`.** Kein
+> bestehender Test wurde davon rot — es blieb also keine Seite leer, und das alte Verhalten war
+> durch nichts gedeckt.
+>
+> **Offen: `AccountShare` und `ReportView`.** Die Freigabeliste zu verbergen hieße, dem Eigner
+> die Rechte zu verbergen, die er einstellen soll — das ist 7.4 und gehört dem Haushalt. Bei
+> `ReportView` ist die Frage, ob zwei Menschen in einem Haushalt die Auswertungen des anderen
+> sehen sollen; der Kommentar an der Entität sagt nein, der Umbau entscheidet das nicht.
 
 ---
 
@@ -494,7 +503,7 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 | ~~**3**~~ | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | **fertig 07.12.2026** |
 | ~~**4**~~ | Wächter am Schreibweg — ~~`IAccessGuard` in allen ändernden Diensten~~ **im Speichern** | **fertig 08.12.2026.** Abnahme nicht „jeder Dienst ruft", sondern: keine Zeilenart ist sichtbar eingeschränkt und beim Schreiben ungeprüft |
 | ~~**5**~~ | Neue Freigabetabellen je Ressourcenart | **fertig 08.12.2026.** Zählprüfung gleich geblieben — und eine zweite Abnahme kam dazu: Was an einer eingeschränkten Sache hängt, verschwindet mit ihr |
-| **6** | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | fremde private Ressourcen fehlen in jeder Liste |
+| ~~**6**~~ | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | **fertig 08.12.2026.** Geprüft an den Diensten selbst, nicht am Modell — und drei der fünf Befunde aus 7.5 sind dabei geschlossen worden |
 
 ~~**Audit-Protokoll** (Schritt 2 des übergeordneten Plans) gehört **vor** Stufe 4 hier hinein:
 Ab da vergibt jemand Rechte, und wer das tat, muss nachlesbar sein.~~
@@ -626,6 +635,39 @@ gegeneinander hält:
 | `DepotStatementPosition` | liegt zwei Schritte vom Depot entfernt (über den Auszug). Der Lesefilter folgt der Kette, der Wächter schlägt nur einen Schritt nach — **lesen** ist eingeschränkt, **schreiben** nicht |
 | die neun Freigabelisten | haushaltsweit sichtbar, beim Schreiben regiert. Dass alle neun gleich stehen, ist Absicht: Eine Entscheidung zu 7.4 soll eine Stelle betreffen und nicht neun |
 
+### Suche, Vorschau, Auswertung (Stufe 6)
+
+Ein Abfragefilter kann richtig stehen und trotzdem wirkungslos sein. Es genügt ein Dienst, der
+an ihm vorbeiliest, und eine Liste, die aus einer Tabelle kommt, an der die Einschränkung gar
+nicht hängt. Stufe 6 fragt darum nicht mehr das Modell, sondern `DocumentService` und
+`ReportService` selbst — mit demselben Aufbau, den die Schnittstelle benutzt.
+
+**Drei Befunde aus 7.5 sind geschlossen**, und sie waren der eigentliche Inhalt von R-3:
+
+| | vorher | jetzt |
+|---|---|---|
+| `DocumentExtraction` | der aus einem privaten Beleg ausgelesene Betrag, das Datum, die Vertragsnummer standen haushaltsweit da | hängt am Beleg |
+| `DocumentLink` | woran ein privater Beleg hängt — Vertrag, Rechnung, Objekt | hängt am Beleg |
+| `BankTransfer` | Empfänger, Betrag und Zweck einer Überweisung von einem privaten Konto | hängt am Konto |
+
+Gemessen: **kein einziger** bestehender Test wurde davon rot außer dem, der die Liste des
+Wächters gegen die Einordnung hält. Das heißt zweierlei — keine Seite bleibt leer, und das
+Verhalten war vorher durch nichts gedeckt. Die Prüfungen dazu kamen deshalb jetzt.
+
+**Die Volltextsuche war nie das Leck.** Sie liest `Document.ContentText`, und der Beleg selbst
+ist seit jeher eingeschränkt. Was danebenlag — die ausgelesenen Einzelwerte — war es.
+
+**Was `IgnoreQueryFilters` ruft, steht jetzt namentlich fest.** Ein Aufruf davon hebt die ganze
+Einordnung auf; richtig ist das beim Einrichten, in Hintergrunddiensten und im Wächter selbst.
+Überall sonst ist es das Ende jeder Einschränkung, und es fällt niemandem auf: Die Abfrage
+läuft, sie gibt nur mehr zurück, als sie darf. Eine Prüfung zählt die Vorkommen je Datei im
+Quelltext und hält sie gegen eine Liste mit Begründung. Wer eine neue Stelle einbaut, muss sie
+eintragen — und dabei sagen, warum sie dazugehört.
+
+**Was offenbleibt:** die beiden übrigen Befunde aus 7.5 (`AccountShare` samt den acht neuen
+Freigabelisten → 7.4, und `ReportView`), die KI-Antworten aus R-3 — es gibt bisher keinen
+Assistenten, der antwortet — und die Bedienung, mit der sich überhaupt etwas freigeben ließe.
+
 ### Was Stufe 1 bis 3 gemessen ergaben
 
 | | |
@@ -649,6 +691,9 @@ gegeneinander hält:
 | Eichung der Protokollfelder | das Soll wieder als Recht eingetragen → beide neuen Prüfungen rot; wieder die ganze Zeile geschrieben → eine rot |
 | Prüfungen nach Stufe 5 | 1.752 grün (77 neue seit Beginn, keine gestrichene) |
 | Eichung von Stufe 5 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot, keine war ungedeckt |
+| Prüfungen nach Stufe 6 | 1.758 grün (83 neue seit Beginn, keine gestrichene) |
+| Eichung von Stufe 6 | sieben Zusicherungen einzeln gebrochen; **jede** machte genau die erwarteten Prüfungen rot |
+| Folgen des Schließens | drei Befunde umgehängt → **kein** bestehender Test außer dem Abgleich zwischen Wächter und Einordnung wurde rot |
 | Probelauf Stufe 5 | gegen eine frische Kopie der echten Ablage: 51 Tabellen wurden 62, von den alten änderte außer dem Wanderungsbuch keine ihre Zeilenzahl. Alle neuen Freigabelisten leer; 44 Zeilen in den sieben Ressourcen, **alle** auf `Household` und ohne Eigentümer |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der

@@ -347,9 +347,9 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Sie als Abhaengig einzuordnen wäre eine Zeile Arbeit und eine Verhaltensänderung:
         // Zeilen, die heute auf Seiten stehen, verschwänden. Darum hier nur vermerkt.
         s.Haushaltsweit<AccountShare>();
-        s.Haushaltsweit<BankTransfer>();
-        s.Haushaltsweit<DocumentExtraction>();
-        s.Haushaltsweit<DocumentLink>();
+        s.Abhaengig<BankTransfer, Account>(u => u.Account!);
+        s.Abhaengig<DocumentExtraction, Document>(a => a.Document!);
+        s.Abhaengig<DocumentLink, Document>(v => v.Document!);
 
         // Fünftens, aufgefallen am 08.12.2026 beim Einordnen der neuen Ressourcen:
         //

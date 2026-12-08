@@ -51,6 +51,9 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
         [typeof(BalanceCheckpoint)] = (typeof(Account), nameof(BalanceCheckpoint.AccountId)),
+        [typeof(BankTransfer)] = (typeof(Account), nameof(BankTransfer.AccountId)),
+        [typeof(DocumentExtraction)] = (typeof(Document), nameof(DocumentExtraction.DocumentId)),
+        [typeof(DocumentLink)] = (typeof(Document), nameof(DocumentLink.DocumentId)),
         [typeof(PolicyReport)] = (typeof(Policy), nameof(PolicyReport.PolicyId)),
         [typeof(WorkAgreement)] = (typeof(Employment), nameof(WorkAgreement.EmploymentId)),
         [typeof(DepotStatement)] = (typeof(Depot), nameof(DepotStatement.DepotId)),

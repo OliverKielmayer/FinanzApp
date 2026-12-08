@@ -206,8 +206,14 @@ public sealed class ZaehlpruefungTests : IDisposable
     /// <para><b>Das ist heutiges Verhalten und kein gewünschtes.</b> Eine Freigabeliste hängt über
     /// einen Pflichtverweis am Konto, ist aber selbst haushaltsweit sichtbar. Wer sie liest,
     /// erfährt, dass es ein Konto gibt, das er nicht sehen darf, und wer es sehen darf.</para>
-    /// <para>Genauso verhalten sich heute Überweisungen eines Kontos sowie der ausgelesene Text
-    /// und die Verknüpfungen eines Belegs, der auf „nur ich“ steht.</para>
+    /// <para><b>Drei der vier sind am 08.12.2026 geschlossen worden</b> — Überweisungen eines
+    /// Kontos sowie der ausgelesene Text und die Verknüpfungen eines Belegs hängen jetzt an der
+    /// Sache, zu der sie gehören. Was sie jetzt tun, steht in
+    /// <see cref="SichtbarkeitImBetriebTests"/>.</para>
+    /// <para>Die Freigabeliste blieb als einzige stehen, und das ist kein Versäumnis: Wer Rechte
+    /// einstellen soll, muss sie sehen. Die Frage ist Abschnitt 7.4 des Entwurfs und gehört dem
+    /// Haushalt, nicht dem Umbau. Seit Stufe 5 stehen neun Freigabelisten gleich — eine
+    /// Entscheidung betrifft damit eine Stelle und nicht neun.</para>
     /// <para>Die Zahl steht hier, damit die Änderung eine bewusste wird: Wer die Liste an das
     /// Konto hängt, macht diesen Test rot und muss dann sagen, welche Seite dadurch leer bleibt.
     /// Aufgefallen am 07.12.2026 beim Aufschreiben der Einordnung.</para>

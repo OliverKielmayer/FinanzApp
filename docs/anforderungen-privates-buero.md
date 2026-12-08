@@ -273,7 +273,7 @@ sagen, welche Werte aus welcher Quelle stammen.
 | **Audit-Protokollierung** | **teilweise** | seit 07.12.2026: `AuditEntry` hält jede Rechteänderung fest. Lesezugriffe werden nicht protokolliert — siehe R-2 |
 | Backup und Restore | teilweise | Datei kopieren genügt; kein dokumentierter Rückweg |
 | Lösch- und Exportprozesse | **fehlt** | — |
-| Volltextsuche legt nichts offen | **ungeprüft** | siehe R-3 |
+| Volltextsuche legt nichts offen | **geprüft seit 08.12.2026** | an `DocumentService` selbst, nicht am Modell |
 
 ---
 
@@ -306,7 +306,10 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 >
 > **Stand 08.12.2026, abends:** Stufe 5 steht ebenfalls — sieben weitere Ressourcenarten
 > lassen sich einschränken, und was an ihnen hängt, folgt ihnen. Eingetragen ist nichts:
-> Es fehlt die Bedienung, um eine Freigabe zu vergeben. Offen bleibt Stufe 6 (R-3).
+> Es fehlt die Bedienung, um eine Freigabe zu vergeben. Stufe 6 steht ebenfalls: Suche,
+> Vorschau und Auswertung sind an den Diensten selbst geprüft, und drei alte Lecks sind
+> dabei geschlossen worden. **Damit sind alle sechs Stufen gebaut.** Was bleibt, sind zwei
+> Entscheidungen des Haushalts (7.1 bis 7.5) und die Bedienung.
 
 ### 4.2 Was der Auftrag verlangt
 
@@ -453,7 +456,7 @@ und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
 |---|---|---|---|
 | **R-1** | **Kein TLS.** Die Anmeldung läuft über ungeschütztes http. | Das Sitzungs-Cookie geht offen über die Leitung; Service Worker und PWA-Installation sind nicht verfügbar. | Heute durch den WireGuard-Tunnel abgedeckt. Vor jedem Betrieb außerhalb des Tunnels: Zertifikat. |
 | **R-2** | **Protokoll nur für Rechteänderungen.** Seit 07.12.2026 hält `AuditEntry` fest, wer wann welche Freigabe, welches Modulrecht und welche Freigabestufe geändert hat — geschrieben beim Speichern, nicht von den Diensten. **Lesezugriffe stehen nicht darin.** | Wer eine Gesundheitsakte freigegeben hat, ist nachlesbar. Wer sie gelesen hat, nicht. | Lesezugriffe zu protokollieren ist eine eigene Entscheidung mit eigenen Kosten: Jede Abfrage schriebe eine Zeile. Erst entscheiden, dann bauen. |
-| **R-3** | **Suche, Vorschau und KI-Antworten sind nie gegen Rechte geprüft worden.** | Eine Volltextsuche kann Treffer aus privaten Dokumenten anderer zeigen. | Mit dem Berechtigungsmodell zusammen prüfen, mit geeichten Prüfungen. |
+| **R-3** | **Suche, Vorschau und Auswertung sind seit 08.12.2026 geprüft** — an den Diensten selbst, mit geeichten Prüfungen. Dabei kam heraus: Die Volltextsuche war nie das Leck (sie liest den Beleg, und der ist eingeschränkt); die daneben liegenden **ausgelesenen Einzelwerte** waren es, ebenso die Verknüpfungen eines Belegs und die Überweisungen eines Kontos. Alle drei hängen jetzt an ihrer Sache. **KI-Antworten bleiben offen** — es gibt noch keinen Assistenten. | Ein Beleg auf „nur ich" verriet seinen Betrag und sein Datum an jeden im Haushalt. | Bleibt zu tun, sobald der Assistent kommt: Er muss durch dieselben Filter lesen. |
 | **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
 | **R-5** | **Informationsarchitektur hinkt den Modulen hinterher.** Am 07.12.2026 gemessen: Die Seitennavigation führt 16 Einträge, am Telefon ist sie ausgeblendet, und zwei davon (*Auswertungen*, *Gesundheit & PKV*) sind über keinen Knopf erreichbar. Eine „Mehr“-Seite war geplant; `ScreenCatalog.Areas` und `InAreaList` stehen ungenutzt im Quelltext, die Route fehlt. | Gebaute Funktionen sind unbenutzbar. | Billigste Reparatur im ganzen Plan — siehe Schritt 3. |
 | **R-6** | Der Graph der Vermögensentwicklung zeichnet im laufenden Monat keine Reihe. | Sieht nach einem Fehler aus, wo eine waagerechte Linie richtig wäre. | Kleine Korrektur, unabhängig vom Rest. |
@@ -472,7 +475,7 @@ teurer wird:
 | **1** | **Berechtigungs- und Ressourcenmodell** (4.3), vorher die Entscheidungen 7.1 bis 7.5 | Wächst mit jedem Modul; blockiert den Assistenten. **Stufen 1–4 fertig 07./08.12.2026**, 5 und 6 offen |
 | ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | **3** | **Navigation ordnen**, „Mehr“-Seite (R-5) | Billigste Wirkung; macht Gebautes wieder erreichbar |
-| **4** | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | Erst nach Schritt 1 sinnvoll |
+| ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |
 | **5** | **Schnitt nach Fachmodulen** | Mechanisch, in Etappen, ohne Stillstand |
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | Entsperrt die Wartungsplanung |
 | **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Braucht Schritt 6 |
