@@ -36,8 +36,6 @@ internal static class Protokoll
         // geschrieben werden trotzdem nur die genannten Felder, nie das Soll daneben.
         [typeof(AccountShare)] = (true,
             [nameof(AccountShare.AccountId), nameof(AccountShare.UserId), nameof(AccountShare.Level)]),
-        [typeof(PropertyShare)] = (true,
-            [nameof(PropertyShare.PropertyId), nameof(PropertyShare.UserId)]),
         [typeof(ModulePermission)] = (true,
             [nameof(ModulePermission.UserId), nameof(ModulePermission.Module), nameof(ModulePermission.Level)]),
 
@@ -61,6 +59,14 @@ internal static class Protokoll
             [nameof(EmploymentShare.EmploymentId), nameof(EmploymentShare.UserId), nameof(EmploymentShare.Level)]),
         [typeof(MedicalBillShare)] = (true,
             [nameof(MedicalBillShare.MedicalBillId), nameof(MedicalBillShare.UserId), nameof(MedicalBillShare.Level)]),
+
+        // Keine Freigabe, sondern ein Eigentumsanteil: Prozent und eingebrachtes Eigenkapital,
+        // und keine Stufe. Er steht trotzdem hier, und das soll so bleiben — wer ihn ändert,
+        // verschiebt, wem das Objekt gehört, und dieselbe Liste verlangt dafür Verwalten statt
+        // bloßem Schreiben. Ihn herauszunehmen, weil er oben nicht hingehört, wäre eine
+        // Lockerung und keine Aufräumung.
+        [typeof(PropertyShare)] = (true,
+            [nameof(PropertyShare.PropertyId), nameof(PropertyShare.UserId)]),
 
         // Hier ist nur ein Teil der Zeile ein Recht. Ein Konto oder einen Beleg anzulegen und zu
         // löschen ist Alltag; seine Freigabe oder seinen Eigentümer umzustellen nicht.
@@ -104,7 +110,6 @@ internal static class Protokoll
 
             // Jede Sache hat ihre eigene Freigabeliste — und darum trägt jede hier ihren Namen.
             [nameof(AccountShare)] = "Kontofreigabe",
-            [nameof(PropertyShare)] = "Objektfreigabe",
             [nameof(DocumentShare)] = "Belegfreigabe",
             [nameof(PolicyShare)] = "Vertragsfreigabe",
             [nameof(VehicleShare)] = "Fahrzeugfreigabe",
@@ -113,6 +118,12 @@ internal static class Protokoll
             [nameof(PurchaseShare)] = "Anschaffungsfreigabe",
             [nameof(EmploymentShare)] = "Freigabe des Arbeitsverhältnisses",
             [nameof(MedicalBillShare)] = "Freigabe einer Arztrechnung",
+
+            // Kein Freigabename: Der Objektanteil sagt, wem wie viel vom Objekt gehört —
+            // nicht, wer es sehen darf. Bis zum 08.12.2026 hieß er „Objektfreigabe“ und stand
+            // zwischen den Freigabelisten. Wer im Protokoll las, jemand habe eine
+            // Objektfreigabe geändert, las etwas, das nie geschehen war.
+            [nameof(PropertyShare)] = "Eigentumsanteil",
 
             [nameof(Account)] = "Konto",
             [nameof(Document)] = "Beleg",

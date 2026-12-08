@@ -303,6 +303,35 @@ public sealed class ProtokollTests : IDisposable
             Protokoll_GanzeZeile());
 
     /// <summary>
+    /// Was keine Stufe vergibt, heißt im Protokoll nicht „Freigabe“.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Objektanteil hieß bis zum 08.12.2026 „Objektfreigabe“ und stand zwischen den
+    /// Freigabelisten. Er führt aber Prozent und eingebrachtes Eigenkapital und keine Stufe:
+    /// Er sagt, wem wie viel vom Objekt gehört, nicht wer es sehen darf. Wer im Protokoll las,
+    /// jemand habe eine Objektfreigabe geändert, las etwas, das nie geschehen war — und das in
+    /// genau dem Protokoll, das Rechteänderungen nachlesbar machen soll.</para>
+    /// <para>Geprüft wird die Regel, nicht der eine Name: Eine Freigabe vergibt eine Stufe.
+    /// Was keine vergibt, ist keine. Die Liste darüber nagelt fest, <em>dass</em> der Anteil
+    /// beobachtet bleibt — ihn herauszunehmen nähme dem Wächter die Schranke, die Verwalten
+    /// statt bloßes Schreiben verlangt.</para>
+    /// </remarks>
+    [Fact]
+    public void Was_keine_Stufe_vergibt_heisst_nicht_Freigabe()
+    {
+        var falsch = Api.Data.Protokoll.Protokollierte
+            .Where(p => !p.Value.Contains("Level"))
+            .Select(p => Api.Data.Protokoll.Benennen(p.Key.Name))
+            .Where(name => name.Contains("reigabe", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.True(
+            falsch.Count == 0,
+            "Heißt „Freigabe“, vergibt aber keine Stufe: " + string.Join(", ", falsch));
+    }
+
+    /// <summary>
     /// Im Protokoll stehen nur Kennungen, Stufen und Daten — kein Betrag, kein Freitext.
     /// </summary>
     /// <remarks>
