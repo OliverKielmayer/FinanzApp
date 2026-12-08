@@ -119,7 +119,7 @@ Panel-Geometrie und die feste Position des Erfassen-Knopfes stimmen.
 ## Bewusst offen geblieben
 
 - ~~**Formular am Stück ab Tablet**~~ — mit Schritt 4 erledigt, siehe unten.
-- **Kennzahlen an allen Bereichen.** Geliefert werden die, die `AreaCountsDto` schon führt
+- **Kennzahlen an allen Bereichen.** Geliefert werden die, die `NavCountsDto` schon führt
   (Dokumente, Vorgänge, PKV, Objekte, Benutzer). Konten, Budgets, Depot, Darlehen und Import
   bekommen ihre, wenn die zugehörigen Zahlen bereitstehen. Lieber keine Zahl als eine erfundene.
 - **Vier Navigationseinträge fehlen** — Vorsorge & Kapital, Absicherung (Schritt 3), Scaneingang,

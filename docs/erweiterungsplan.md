@@ -49,6 +49,15 @@ Reine Navigationsänderung, kein neues Datenmodell.
 Betroffen: `ScreenCatalog`, `TabBar`, `SideNav`, `MainLayout`, `More.razor`, neu `CaptureSheet`,
 `Pages/Tasks.razor`, `MoreContracts`, `OverviewService`.
 
+> **Nachtrag 08.12.2026.** „Mehr“ ist entfallen — der `ScreenCatalog` verwirft die
+> Sammelseite ausdrücklich. Die Kennzahlen blieben, sie stehen heute rechts an den
+> Einträgen der Seitennavigation und auf der Einstellungsseite. Was der Schritt oben
+> `MoreContracts` und `MoreOverviewDto` nennt, heißt seitdem
+> [`OverviewContracts.cs`](../src/FinanzApp.Shared/Contracts/OverviewContracts.cs) mit
+> `AppOverviewDto` und `NavCountsDto`; der Endpunkt heißt `GET /api/overview`. Der
+> Plantext bleibt stehen, wie er geschrieben wurde — er hält fest, was geplant war,
+> nicht, was daraus wurde.
+
 ## Schritt 2 — Dokumentmodell
 
 Das Fundament, an dem alle folgenden Bereiche hängen.
