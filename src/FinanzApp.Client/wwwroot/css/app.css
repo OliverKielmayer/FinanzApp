@@ -3073,6 +3073,22 @@ body {
   cursor: pointer;
 }
 
+/* Die Stufenzeile haengt am Namenschip darueber: eine Zeile je Freigegebenem,
+   eingerueckt, mit kleineren Chips — sie waehlt innerhalb dessen, was oben
+   schon entschieden ist. */
+.share-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 14px;
+}
+
+.chip.chip-small {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
 /* Die Rechtetafel haengt an der Mitgliederzeile darueber: eingerueckt und leicht
    abgesetzt, damit sie als deren Inhalt zu lesen ist und nicht als naechster Abschnitt. */
 .rights-panel {

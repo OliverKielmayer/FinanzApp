@@ -182,6 +182,22 @@ public static class ApiEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
+        // Wie weit ein namentlich Berechtigter darf. Getrennt vom Endpunkt darüber: Jener
+        // sagt, wer herankommt, dieser, wie weit.
+        api.MapPut("/accounts/{id:int}/sharing/{userId:int}", async (
+            int id, int userId, ShareLevelRequest request, AccountService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SetShareLevelAsync(id, userId, request.Level, ct));
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
         // Administration: der Pflegescreen gehört hinter dieselbe Schranke wie die
         // Benutzerverwaltung. Lesen darf jeder — die Typen stehen ohnehin an jedem Dokument.
         api.MapGet("/document-types", async (DocumentTypeService service, CancellationToken ct)

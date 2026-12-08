@@ -199,6 +199,32 @@
                                     </button>
                                 }
                             </div>
+
+                            @*
+                                Die Stufe steht erst da, wenn jemand freigegeben ist — vorher
+                                wäre sie eine Frage ohne Gegenstand. Sie war seit Stufe 4 in
+                                der Tabelle und nirgends einstellbar: Jede Freigabe hieß
+                                stillschweigend „darf ändern".
+                            *@
+                            @foreach (var freigabe in konto.SharedWith)
+                            {
+                                var wen = freigabe;
+
+                                <div class="share-level">
+                                    <span class="meta">@wen.Name darf</span>
+
+                                    @foreach (var stufe in Freigabestufen)
+                                    {
+                                        var welche = stufe;
+                                        <button type="button"
+                                                class="chip chip-small @(wen.Level == welche ? "active" : null)"
+                                                disabled="@busy"
+                                                @onclick="() => SetLevelAsync(konto, wen.UserId, welche)">
+                                            @Berechtigungsnamen.Name(welche).ToLowerInvariant()
+                                        </button>
+                                    }
+                                </div>
+                            }
                         </AuthorizeView>
                     </div>
                 }
@@ -294,6 +320,17 @@
     /// </remarks>
     private static readonly AccessLevel[] Stufen =
         [AccessLevel.None, AccessLevel.Read, AccessLevel.Write, AccessLevel.Manage];
+
+    /// <summary>
+    /// Die Stufen, die an einer Einzelfreigabe zur Wahl stehen — ohne „Nichts".
+    /// </summary>
+    /// <remarks>
+    /// Wer nichts darf, gehört aus der Liste heraus; dafür ist der Namenschip darüber da. Eine
+    /// Freigabe auf „nichts" wäre ein umständlicher Weg, jemanden auszutragen, und sie sähe in
+    /// der Zeile aus wie eine Freigabe.
+    /// </remarks>
+    private static readonly AccessLevel[] Freigabestufen =
+        [AccessLevel.Read, AccessLevel.Write, AccessLevel.Manage];
 
     private bool changing;
     private string currentPassword = string.Empty;
@@ -532,6 +569,31 @@
             busy = false;
         }
     });
+
+    /// <summary>Wie weit ein namentlich Berechtigter an diesem Konto darf.</summary>
+    private Task SetLevelAsync(AccountDto account, int userId, AccessLevel stufe)
+        => RunAsync(async () =>
+        {
+            busy = true;
+            try
+            {
+                var geaendert = await Api.SetAccountShareLevelAsync(account.Id, userId, stufe);
+
+                accounts = [.. accounts.Select(a => a.Id == geaendert.Id ? geaendert : a)];
+                Recount();
+
+                var name = geaendert.SharedWith.FirstOrDefault(s => s.UserId == userId)?.Name
+                           ?? "Der Berechtigte";
+
+                Toasts.Show(
+                    $"{geaendert.Name}: {name} darf {Berechtigungsnamen.Name(stufe).ToLowerInvariant()}",
+                    ToastKind.Saved);
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
 
     private Task NewInviteAsync() => RunAsync(async () =>
     {

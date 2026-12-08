@@ -2,7 +2,25 @@ namespace FinanzApp.Shared.Contracts;
 
 /// <param name="UserId">Der Berechtigte.</param>
 /// <param name="Name">Sein Name, für die Klartextfolge der Freigabe.</param>
-public sealed record SharedWithDto(int UserId, string Name);
+/// <param name="Level">
+/// Wie weit er darf.
+/// </param>
+/// <remarks>
+/// <para><b>Die Stufe steht seit Stufe 4 in der Tabelle und war bis zum 08.12.2026 nirgends
+/// einstellbar</b> — jede Kontofreigabe war stillschweigend <c>Write</c>. Wer ein Konto
+/// freigab, gab damit auch das Buchen frei, ohne gefragt zu werden.</para>
+/// <para><see cref="AccessLevel.None"/> kommt hier nicht vor: Wer nichts darf, steht nicht in
+/// der Liste. Eine Freigabe auf „nichts" wäre nur ein umständlicher Weg, jemanden
+/// auszutragen — und sie sähe in der Zeile aus wie eine Freigabe.</para>
+/// </remarks>
+public sealed record SharedWithDto(int UserId, string Name, AccessLevel Level);
+
+/// <summary>Die Stufe einer bestehenden Freigabe ändern.</summary>
+/// <remarks>
+/// Eine Freigabe je Aufruf, wie bei den Modulrechten ein Modul je Aufruf. Die Antwort trägt
+/// das ganze Konto zurück, und damit ist die Oberfläche nie im Ungewissen darüber, was gilt.
+/// </remarks>
+public sealed record ShareLevelRequest(AccessLevel Level);
 
 /// <summary>Eine geänderte Freigabe.</summary>
 /// <param name="Sharing">Die Stufe.</param>

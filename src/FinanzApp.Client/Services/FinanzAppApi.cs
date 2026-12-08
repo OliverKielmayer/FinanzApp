@@ -177,6 +177,12 @@ public sealed class FinanzAppApi(HttpClient http)
         => SendAsync<AccountSharingRequest, AccountDto>(
             HttpMethod.Put, $"api/accounts/{id}/sharing", new AccountSharingRequest(sharing, userIds), ct);
 
+    /// <summary>Wie weit ein namentlich Berechtigter an einem Konto darf.</summary>
+    public Task<AccountDto> SetAccountShareLevelAsync(
+        int id, int userId, AccessLevel level, CancellationToken ct = default)
+        => SendAsync<ShareLevelRequest, AccountDto>(
+            HttpMethod.Put, $"api/accounts/{id}/sharing/{userId}", new ShareLevelRequest(level), ct);
+
     /// <summary>Buchungsliste mit Suche und Filtern. Leere Filter bleiben aus der Adresse weg.</summary>
     public Task<TransactionPageDto> GetTransactionsAsync(
         string? search = null,

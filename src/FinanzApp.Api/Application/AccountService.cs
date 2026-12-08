@@ -43,7 +43,7 @@ public sealed class AccountService(FinanzAppDbContext db)
             Sharing = a.Sharing,
             SharedWith = [.. a.Shares
                 .Where(s => s.User != null)
-                .Select(s => new SharedWithDto(s.UserId, s.User!.Name))
+                .Select(s => new SharedWithDto(s.UserId, s.User!.Name, s.Level))
                 .OrderBy(s => s.Name, StringComparer.CurrentCulture)],
         })];
     }
@@ -86,6 +86,41 @@ public sealed class AccountService(FinanzAppDbContext db)
             }
         }
 
+        await db.SaveChangesAsync(ct);
+
+        return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
+    }
+
+    /// <summary>
+    /// Die Stufe einer bestehenden Freigabe ändern.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Getrennt vom Umstellen der Freigabestufe</b>, und das ist Absicht: Jenes legt
+    /// fest, <em>wer</em> herankommt, dieses <em>wie weit</em>. Zusammengelegt müsste jeder
+    /// Klick auf einen Namen auch eine Stufe mitschicken, und die erste Freigabe trüge dann
+    /// eine Stufe, die niemand gewählt hat.</para>
+    /// <para><see cref="AccessLevel.None"/> wird abgewiesen. Wer nichts darf, gehört aus der
+    /// Liste heraus — eine Zeile, die „nichts" sagt, sähe in jeder Aufzählung aus wie eine
+    /// Freigabe.</para>
+    /// </remarks>
+    public async Task<AccountDto> SetShareLevelAsync(
+        int id, int userId, AccessLevel level, CancellationToken ct = default)
+    {
+        if (level == AccessLevel.None)
+        {
+            throw new RuleViolationException(
+                "Wer nichts darf, gehört aus der Freigabe heraus — nicht auf die Stufe „nichts“.");
+        }
+
+        var share = await db.AccountShares
+                        .FirstOrDefaultAsync(s => s.AccountId == id && s.UserId == userId, ct)
+                    ?? throw new RuleViolationException(
+                        "Für diesen Benutzer gibt es an diesem Konto keine Freigabe.");
+
+        share.Level = level;
+
+        // Die Schranke steht im Speichern: Eine Freigabezeile zu ändern verlangt Manage am
+        // Konto. Hier noch einmal nachzufragen hiesse, dieselbe Regel zweimal zu pflegen.
         await db.SaveChangesAsync(ct);
 
         return (await GetAccountsAsync(ct)).Single(a => a.Id == id);
