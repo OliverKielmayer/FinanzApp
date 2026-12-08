@@ -365,8 +365,8 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
         }
 
         var meiner = Assert.Single(
-            (await Vorgaenge(eigner).GetListAsync()).Items
-                .Where(v => v.Source == TaskSource.DocumentValuesOpen));
+            (await Vorgaenge(eigner).GetListAsync()).Items,
+            v => v.Source == TaskSource.DocumentValuesOpen);
 
         Assert.Equal(TaskState.Open, meiner.State);
 
@@ -374,8 +374,8 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
         await Vorgaenge(mitglied).GetListAsync();
 
         var danach = Assert.Single(
-            (await Vorgaenge(eigner).GetListAsync()).Items
-                .Where(v => v.Source == TaskSource.DocumentValuesOpen));
+            (await Vorgaenge(eigner).GetListAsync()).Items,
+            v => v.Source == TaskSource.DocumentValuesOpen);
 
         Assert.Equal(TaskState.Open, danach.State);
     }
