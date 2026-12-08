@@ -59,10 +59,14 @@ public class VehicleShare : Freigabe
 /// Freigabe eines Belegs.
 /// </summary>
 /// <remarks>
-/// <see cref="DocumentSharing"/> kennt nur „Haushalt" und „nur ich" und bleibt so. Es braucht
-/// keinen dritten Wert: In der Kaskade steht die ausdrückliche Freigabe <em>vor</em> der Regel
-/// für „privat". Ein Beleg auf „nur ich" mit einer Zeile hier ist genau einer Person zusätzlich
-/// freigegeben — „privat" heißt „niemand von allein", nicht „niemand".
+/// <para><see cref="DocumentSharing"/> kennt nur „Haushalt“ und „nur ich“ und bleibt so. Es
+/// braucht keinen dritten Wert: In der Kaskade steht die ausdrückliche Freigabe <em>vor</em> der
+/// Regel für „privat“. Ein Beleg auf „nur ich“ mit einer Zeile hier ist genau einer Person
+/// zusätzlich freigegeben — „privat“ heißt „niemand von allein“, nicht „niemand“.</para>
+/// <para><b>Bis zum 08.12.2026 stimmte dieser Absatz nur zur Hälfte.</b> Der Wächter ließ den
+/// Benannten heran, der Abfragefilter des Belegs fragte diese Liste aber gar nicht — er sah den
+/// Beleg also nie. Das fiel erst auf, als der Freigabeschirm die Liste füllbar machte:
+/// <c>FreigabeTests.Wer_an_einem_Beleg_benannt_ist_sieht_ihn</c> hält es seither fest.</para>
 /// </remarks>
 public class DocumentShare : Freigabe
 {

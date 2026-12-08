@@ -413,7 +413,38 @@ Siehe 3.3. Betrifft eine Aufzählung in Gebrauch.
 ### 7.4 Sieht ein `ReadOnly` die Freigaben anderer?
 
 Also: Darf jemand sehen, *dass* es eine Ressource gibt, die er nicht sehen darf? **Vorschlag:
-nein** — was `None` ist, existiert für den Benutzer nicht. **Offen.**
+nein** — was `None` ist, existiert für den Benutzer nicht.
+
+**Am 08.12.2026 gemessen, und die Frage hat eine andere Antwort als erwartet: Sie lässt sich so
+nicht stellen.** Eine Freigabeliste an ihre Sache zu hängen geht nicht, denn die
+Sichtbarkeitsregel der Sache fragt die Liste bereits (`Shares.Any(…)`). Die Liste fragte dann
+die Regel, und die Regel wieder die Liste — ein Kreis, den EF beim Auflösen der Abfragefilter in
+einen Stapelüberlauf läuft. Gemessen: `AccountShare` allein umgehängt, der Lauf brach nach 209
+Prüfungen ab; alle neun zusammen ebenso.
+
+Zu schließen wären die Listen nur, wenn jede Freigabezeile Eigentümer und Freigabestufe ihrer
+Sache als eigene Spalten mitführte — eine zweite Wahrheit über dieselbe Sache. Damit ist dies
+keine Entscheidung mehr über eine Zeile Arbeit, sondern über ein Stück Datenmodell. **Offen,
+aber jetzt mit einem Preisschild.**
+
+Erreichbar ist die Lücke heute über keinen Bildschirm: Die neun Listen werden an genau zwei
+Stellen gelesen — im Freigabeschirm, dort nur zu Sachen, die der Angemeldete ohnehin sieht, und
+in `AccountService` für eine einzelne Zeile, deren Änderung der Wächter prüft.
+
+### 7.4a Der Beleg fragte seine Freigabeliste nicht
+
+**Beim Messen von 7.4 aufgefallen, am 08.12.2026 — einen Tag nach dem Freigabeschirm.** Die
+sieben Sachen aus Stufe 5 enden alle auf `Shares.Any(x => x.UserId == CurrentUserId)`. Der Beleg
+als einziger nicht: Seine Regel kannte nur Haushalt und Eigentümer.
+
+Die Folge war eine Einstellung, die nichts tat. Der Wächter ließ einen Benannten beim Schreiben
+heran, die Entität sagte in ihrem eigenen Kommentar „privat heißt niemand von allein, nicht
+niemand“ — und gesehen hat er den Beleg trotzdem nie. **Aufgefallen ist es nie, weil es keinen
+Weg gab, eine solche Zeile anzulegen.** Die Liste stand seit Stufe 5 leer da; erst der
+Freigabeschirm machte sie füllbar.
+
+Behoben: Die dritte Zeile steht jetzt in der Regel. Die Prüfung dazu wurde **vor** der Behebung
+geschrieben und war rot (`Expected: ["Auf mich benannt"], Actual: []`).
 
 ### 7.5 Fünf Stellen, die heute mehr zeigen, als sie sollten
 
@@ -864,6 +895,9 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 | Zwei Proben blieben stumm, und das ist der Beleg | Dem Dienst die Eignerbedingung zu nehmen — beim Auflisten wie beim Löschen — ändert **nichts**. Der Abfragefilter trägt den Schutz jetzt allein; die Bedingungen im Dienst sind seither Gürtel neben Hosenträgern |
 | Eine Eins ist kein Name | Beim Eichen fiel auf: Stünde die Bedingung verkehrt herum, sähe jeder genau *eine* Ansicht — die des anderen. `Assert.Single` wäre grün geblieben. Die beiden Zahlen fragen darum nach dem **Namen** |
 | Die begründeten Ausnahmen beim Wächter | von zwei auf drei. Dass es auffiel, war keine Umsicht: `Die_beiden_Listen_laufen_nicht_auseinander` wurde rot und verlangte die Begründung — eine gespeicherte Ansicht trägt kein Recht, und eine fremde ist nicht mehr ladbar |
+| Freigabelisten umhängen | **geht nicht.** Alle neun auf einmal: Stapelüberlauf. `AccountShare` allein: Stapelüberlauf nach 209 Prüfungen. `DocumentShare` allein: läuft durch, 1.798 Prüfungen, **eine** rot — und das war die Anti-Drift-Prüfung, keine leere Seite. Der Unterschied erklärt den Kreis: Der Beleg fragte seine Liste als einziger nicht |
+| Befund daraus | **Der Beleg fragte seine Freigabeliste nicht** — siehe 7.4a. Die Prüfung dazu entstand vor der Behebung und war rot. Geeicht mit vier Fehlern, alle vier rot; drei davon trafen genau diese eine Prüfung, auf drei verschiedenen Wegen |
+| Prüfungen danach | 1.799 grün (eine neue) |
 | Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der

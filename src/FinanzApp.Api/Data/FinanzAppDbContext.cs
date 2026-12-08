@@ -253,8 +253,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Ein Dokument gehört dem Haushalt, solange niemand es auf „nur ich“ gestellt hat.
         // Danach ist es eigentümerrelativ wie ein privates Konto — und darf aus demselben Grund
         // nie global ausgewertet werden.
+        //
+        // Die dritte Zeile kam am 08.12.2026 dazu, einen Tag nach dem Freigabeschirm. Bis dahin
+        // fragte der Beleg als einziger seine Freigabeliste nicht: Wer benannt war, kam beim
+        // Schreiben heran und sah den Beleg trotzdem nicht. Aufgefallen ist es nie, weil es
+        // keinen Weg gab, eine solche Zeile anzulegen — der Schirm machte die Liste füllbar und
+        // damit aus einer stillen Lücke eine Einstellung, die nichts tat.
         s.Ressource<Document>(d =>
-            d.Sharing == DocumentSharing.Household || d.OwnerUserId == CurrentUserId);
+            d.Sharing == DocumentSharing.Household
+            || d.OwnerUserId == CurrentUserId
+            || d.Shares.Any(x => x.UserId == CurrentUserId));
 
         // Seit 08.12.2026, Stufe 5: dieselbe Regel für sieben weitere Ressourcenarten. Alle
         // vorhandenen Zeilen stehen auf „Haushalt" und ohne Eigentümer — der Filter lässt damit
@@ -366,6 +374,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Die acht neuen Freigabelisten stehen hier aus demselben Grund wie AccountShare: Wer
         // Rechte einstellen soll, muss sie sehen. Neun Tabellen mit derselben Einordnung sind
         // eine Entscheidung an einer Stelle; Entwurf 7.4 fragt sie.
+        //
+        // Am 08.12.2026 gemessen, und der Befund ist schärfer als „noch nicht entschieden“:
+        // Eine Freigabeliste kann gar nicht an ihrer Sache hängen. Die Sichtbarkeitsregel der
+        // Sache fragt die Liste selbst (Shares.Any), die Liste fragte dann die Regel der Sache
+        // — ein Kreis, den EF beim Auflösen der Filter in einen Stapelüberlauf läuft. Probe:
+        // AccountShare allein umgehängt, Lauf nach 209 Prüfungen abgebrochen.
+        //
+        // Zu schließen wären sie nur, wenn die Freigabezeile Eigentümer und Freigabestufe ihrer
+        // Sache als eigene Spalten mitführte. Das ist eine zweite Wahrheit über dieselbe Sache,
+        // und die läuft irgendwann auseinander.
         s.Haushaltsweit<PolicyShare>();
         s.Haushaltsweit<VehicleShare>();
         s.Haushaltsweit<DocumentShare>();

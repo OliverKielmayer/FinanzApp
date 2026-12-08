@@ -262,6 +262,46 @@ public sealed class FreigabeTests : IDisposable
         Assert.Throws<RuleViolationException>(() => c.SaveChanges());
     }
 
+    // ── Der Beleg, der seine Liste als einziger nicht fragt ───────────────────────────────
+
+    /// <summary>
+    /// Wer an einem Beleg namentlich benannt ist, sieht ihn auch.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Aufgefallen am 08.12.2026, einen Tag nach dem Freigabeschirm.</b> Die Entität
+    /// sagt es selbst: „privat“ heißt „niemand von allein“, nicht „niemand“ — eine Zeile in
+    /// <see cref="DocumentShare"/> gibt den Beleg genau einer Person zusätzlich frei. Die sieben
+    /// Sachen aus Stufe 5 halten das; ihre Sichtbarkeitsregel endet auf
+    /// <c>Shares.Any(x =&gt; x.UserId == CurrentUserId)</c>. Der Beleg als einziger nicht.</para>
+    /// <para><b>Warum es so lange niemandem auffiel.</b> Es gab keinen Weg, eine solche Zeile
+    /// anzulegen — die Liste stand seit Stufe 5 leer da. Erst der Freigabeschirm macht sie
+    /// füllbar, und damit wurde aus einer stillen Lücke eine Einstellung, die nichts tut.</para>
+    /// <para>Zwei Belege stehen da, beide auf „nur ich“ und beide dem Eigner gehörend, und
+    /// <em>beide</em> mit einer Freigabezeile — die eine auf das Mitglied, die andere auf den
+    /// Eigner selbst. Gefragt wird der Titel. So fällt die Prüfung in beide Richtungen um: wenn
+    /// die Regel die Liste gar nicht fragt, und ebenso, wenn sie sie fragt, ohne auf den Namen
+    /// zu sehen.</para>
+    /// </remarks>
+    [Fact]
+    public void Wer_an_einem_Beleg_benannt_ist_sieht_ihn()
+    {
+        using (var c = Ungeprueft())
+        {
+            var meiner = Beleg("Auf mich benannt");
+            var fremder = Beleg("Auf einen anderen benannt");
+            c.Documents.AddRange(meiner, fremder);
+            c.SaveChanges();
+
+            c.DocumentShares.AddRange(
+                Freigabezeile(meiner.Id, mitglied),
+                Freigabezeile(fremder.Id, eigner));
+            c.SaveChanges();
+        }
+
+        using var m = Als(mitglied, HouseholdRole.Member);
+        Assert.Equal(["Auf mich benannt"], m.Documents.Select(d => d.Title).ToList());
+    }
+
     // ── Dass nichts halb eingebaut bleibt ──────────────────────────────────────────────────
 
     /// <summary>
@@ -382,6 +422,26 @@ public sealed class FreigabeTests : IDisposable
 
         return depot.Id;
     }
+
+    private static DocumentShare Freigabezeile(int beleg, int benannter) => new()
+    {
+        DocumentId = beleg,
+        UserId = benannter,
+        Level = AccessLevel.Read,
+        GrantedAt = new DateTime(2026, 12, 8),
+    };
+
+    /// <summary>Ein Beleg auf „nur ich“, dem Eigner gehörend.</summary>
+    private Document Beleg(string titel) => new()
+    {
+        Title = titel,
+        RelativePath = "pruefung/" + titel + ".pdf",
+        FileName = titel + ".pdf",
+        Area = DocumentArea.Other,
+        Sharing = DocumentSharing.Private,
+        OwnerUserId = eigner,
+        CreatedAt = new DateTime(2026, 12, 8),
+    };
 
     private int Police()
     {
