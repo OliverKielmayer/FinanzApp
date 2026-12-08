@@ -910,15 +910,6 @@
     ];
 
     /// <summary>
-    /// Setzt die Seite auf den Stand, den sie beim Verlassen hatte.
-    /// </summary>
-    /// <remarks>
-    /// Ein begonnener Import geht der leeren Stufe vor: seine Vorschau ist dieselbe, die der
-    /// Server noch vorhält, und die Zuordnungen darauf sind die Arbeit, die nicht verloren gehen
-    /// soll. Ist er abgelaufen, steht das da — stillschweigend zurückzusetzen sähe aus, als hätte
-    /// die Anwendung ihn schlicht vergessen.
-    /// </remarks>
-    /// <summary>
     /// Der Beleg, auf den der Import angesetzt wird — aus dem Scaneingang.
     /// </summary>
     /// <remarks>
@@ -928,6 +919,15 @@
     /// </remarks>
     [Parameter] public int? DocumentId { get; set; }
 
+    /// <summary>
+    /// Setzt die Seite auf den Stand, den sie beim Verlassen hatte.
+    /// </summary>
+    /// <remarks>
+    /// Ein begonnener Import geht der leeren Stufe vor: seine Vorschau ist dieselbe, die der
+    /// Server noch vorhält, und die Zuordnungen darauf sind die Arbeit, die nicht verloren gehen
+    /// soll. Ist er abgelaufen, steht das da — stillschweigend zurückzusetzen sähe aus, als hätte
+    /// die Anwendung ihn schlicht vergessen.
+    /// </remarks>
     protected override async Task LoadAsync()
     {
         // Die Chips im Empfänger-Akkordeon brauchen die Kategorien; ohne sie stünde die Gruppe

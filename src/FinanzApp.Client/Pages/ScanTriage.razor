@@ -1097,17 +1097,6 @@
     }
 
     /// <summary>
-    /// Legt ab — mit Objekt, wenn eines gewählt ist — und geht weiter.
-    /// </summary>
-    /// <remarks>
-    /// <para>Das Ziel steht vor dem Aufruf fest. Danach ist der Beleg aus dem Eingang
-    /// verschwunden, und „der nächste“ wäre aus einer Liste zu holen, in der er nicht mehr
-    /// steht.</para>
-    /// <para>Die Meldung nennt beim Namen, was geschehen ist. „Liegt jetzt bei X“ für einen
-    /// zugeordneten Beleg, „abgelegt, noch ohne Objekt“ für den anderen — eine Meldung, die
-    /// beides gleich nennt, verschweigt genau den Unterschied, auf den es ankommt.</para>
-    /// </remarks>
-    /// <summary>
     /// Löscht den Dokumenteintrag und geht weiter.
     /// </summary>
     /// <remarks>
@@ -1151,6 +1140,17 @@
         }
     }
 
+    /// <summary>
+    /// Legt ab — mit Objekt, wenn eines gewählt ist — und geht weiter.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das Ziel steht vor dem Aufruf fest. Danach ist der Beleg aus dem Eingang
+    /// verschwunden, und „der nächste“ wäre aus einer Liste zu holen, in der er nicht mehr
+    /// steht.</para>
+    /// <para>Die Meldung nennt beim Namen, was geschehen ist. „Liegt jetzt bei X“ für einen
+    /// zugeordneten Beleg, „abgelegt, noch ohne Objekt“ für den anderen — eine Meldung, die
+    /// beides gleich nennt, verschweigt genau den Unterschied, auf den es ankommt.</para>
+    /// </remarks>
     private async Task AssignAsync()
     {
         if (Aktueller is not { } beleg || typeId is not { } type)

@@ -659,6 +659,10 @@ else if (step == Step.Done && result is { } fertig)
     private string Shown(ScanFieldDto feld)
         => feld is { IsMoney: true, Number: { } betrag } ? State.Euro(betrag) : feld.Display;
 
+    /// <summary>Der Zeilenwert zum Eintragen — unmaskiert, im Format des Belegs.</summary>
+    private static string RowRaw(ScanRowDto zeile)
+        => zeile.Value is { } wert ? GermanFormat.Decimal2(wert) : string.Empty;
+
     /// <summary>
     /// Der Wert zum Korrigieren — unmaskiert und im Format des Dokuments.
     /// </summary>
@@ -666,10 +670,6 @@ else if (step == Step.Done && result is { } fertig)
     /// In ein Eingabefeld gehört die Zahl und nicht ihre Maskierung: wer korrigiert, hat den
     /// Beleg vor sich und will sehen, was dort steht.
     /// </remarks>
-    /// <summary>Der Zeilenwert zum Eintragen — unmaskiert, im Format des Belegs.</summary>
-    private static string RowRaw(ScanRowDto zeile)
-        => zeile.Value is { } wert ? GermanFormat.Decimal2(wert) : string.Empty;
-
     private static string Raw(ScanFieldDto feld)
         => feld is { IsMoney: true, Number: { } betrag }
             ? GermanFormat.Decimal2(betrag)

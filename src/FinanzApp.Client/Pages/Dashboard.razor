@@ -230,13 +230,6 @@
     }
 
     /// <summary>
-    /// „3 Immobilien · Marktwert“ — woher der Sachwert kommt.
-    /// </summary>
-    /// <remarks>
-    /// Eine Zahl in einer Bilanz ohne Herkunft ist eine Behauptung. Und „Marktwert“ gehört
-    /// dazu: es ist eine Schätzung, kein Kontostand.
-    /// </remarks>
-    /// <summary>
     /// Wovon der Haftungsanteil ein Anteil ist — nur wenn er einer ist.
     /// </summary>
     /// <remarks>
@@ -266,9 +259,11 @@
     /// Was die Sachwerte ausmacht — und ob dort ein Anteil steht statt des ganzen Werts.
     /// </summary>
     /// <remarks>
-    /// Gehört ein Objekt mehreren, zählt hier der eigene Anteil. Ohne diesen Satz stünde in der
-    /// Bilanz die Hälfte des Marktwerts, und der Objektschirm nennt daneben den ganzen — zwei
-    /// Zahlen, die einander widersprechen, obwohl beide stimmen.
+    /// <para>Gehört ein Objekt mehreren, zählt hier der eigene Anteil. Ohne diesen Satz stünde
+    /// in der Bilanz die Hälfte des Marktwerts, und der Objektschirm nennt daneben den ganzen —
+    /// zwei Zahlen, die einander widersprechen, obwohl beide stimmen.</para>
+    /// <para>Die Herkunft steht mit dabei, und „Marktwert“ gehört dazu: Eine Zahl in einer
+    /// Bilanz ohne Herkunft ist eine Behauptung, und eine Schätzung ist kein Kontostand.</para>
     /// </remarks>
     private string TangibleNote(NetWorthDto vermoegen)
     {

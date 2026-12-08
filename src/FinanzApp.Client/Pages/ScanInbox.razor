@@ -196,13 +196,6 @@
         => data = await Api.GetScanInboxAsync();
 
     /// <summary>
-    /// Räumt einen erkannten Beleg weg.
-    /// </summary>
-    /// <remarks>
-    /// Der Server prüft trotzdem, ob Typ und Objekt wirklich stehen. „Erkannt“ ist die Zusage der
-    /// Einlieferung, nicht der Beweis — dazwischen kann jemand den Vertrag gelöscht haben.
-    /// </remarks>
-    /// <summary>
     /// Wegräumen — mit Rückfrage, wo Werte offen sind.
     /// </summary>
     /// <remarks>
@@ -221,6 +214,13 @@
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Räumt einen erkannten Beleg weg.
+    /// </summary>
+    /// <remarks>
+    /// Der Server prüft trotzdem, ob Typ und Objekt wirklich stehen. „Erkannt“ ist die Zusage der
+    /// Einlieferung, nicht der Beweis — dazwischen kann jemand den Vertrag gelöscht haben.
+    /// </remarks>
     private Task FileAsync(ScanInboxItemDto item) => RunAsync(async () =>
     {
         wegraeumen = null;

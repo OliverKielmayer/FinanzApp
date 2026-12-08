@@ -138,6 +138,9 @@
         return (92m - 6m - anteil * (92m - 12m)).ToString("0.0", Invariant);
     }
 
+    /// <summary>Der waagerechte Rand, damit die Randmessungen nicht auf der Kante liegen.</summary>
+    private const decimal Rand = 6m;
+
     /// <summary>
     /// Die waagerechte Lage eines Punktes — nach seinem <b>Datum</b>, nicht nach seiner Nummer.
     /// </summary>
@@ -146,9 +149,6 @@
     /// Ausführungen und Bestandsnachweisen. Vier Punkte über zwei Jahre sind der Normalfall.
     /// Gleichmäßig verteilt sähe ein Sprung von zwei Jahren aus wie einer von zwei Tagen.
     /// </remarks>
-    /// <summary>Der waagerechte Rand, damit die Randmessungen nicht auf der Kante liegen.</summary>
-    private const decimal Rand = 6m;
-
     private string X(DateOnly tag)
     {
         var von = Data.Points[0].Date.DayNumber;
