@@ -254,7 +254,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         //
         // Gefragt wird die Tabelle und kein mitgeführter Wert. Ein vierter Wert neben Haushalt,
         // Benutzer und Rolle müsste überall gesetzt werden, und wer ihn vergisst, bekäme „sieht
-        // alles" — genau die Richtung, in die hier nie geirrt werden darf.
+        // alles“ — genau die Richtung, in die hier nie geirrt werden darf.
         //
         // Nur „Nichts“ verbirgt. „Lesen“ und darüber sehen ohnehin; dort entscheidet weiter der
         // Wächter über das Schreiben.
@@ -297,7 +297,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
                                                && m.Level == AccessLevel.None)));
 
         // Seit 08.12.2026, Stufe 5: dieselbe Regel für sieben weitere Ressourcenarten. Alle
-        // vorhandenen Zeilen stehen auf „Haushalt" und ohne Eigentümer — der Filter lässt damit
+        // vorhandenen Zeilen stehen auf „Haushalt“ und ohne Eigentümer — der Filter lässt damit
         // genau dieselben durch wie vorher. Erst wer etwas einträgt, schränkt ein.
         // Eine Versicherung sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.
         s.Ressource<Policy>(r =>
@@ -372,7 +372,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Abhaengig<BalanceCheckpoint, Account>(k => k.Account!);
 
         // Seit Stufe 5. Wer eine Sache einschränkbar macht, muss im selben Zug sagen, was an ihr
-        // hängt — sonst stellt jemand ein Depot auf „nur ich" und seine Posten stehen weiter da.
+        // hängt — sonst stellt jemand ein Depot auf „nur ich“ und seine Posten stehen weiter da.
         s.Abhaengig<PolicyReport, Policy>(r => r.Policy!);
         s.Abhaengig<WorkAgreement, Employment>(v => v.Employment!);
         s.Abhaengig<DepotStatement, Depot>(a => a.Depot!);
@@ -1533,8 +1533,8 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
                 if (hat < frage.Mindestens)
                 {
-                    // Der Name steht vorn und ohne Artikel: „diesen Beleg" ginge noch, aber
-                    // „diesen Anschaffung" nicht, und das Geschlecht steht nirgends. Dieselbe
+                    // Der Name steht vorn und ohne Artikel: „diesen Beleg“ ginge noch, aber
+                    // „diesen Anschaffung“ nicht, und das Geschlecht steht nirgends. Dieselbe
                     // Form benutzen die Meldungen auf den Screens.
                     throw new RuleViolationException(frage.Mindestens == AccessLevel.Manage
                         ? $"{Protokoll.Benennen(gruppe.Key.Name)}: Freigaben zu ändern ist dem "

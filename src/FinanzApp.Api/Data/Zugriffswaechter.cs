@@ -255,7 +255,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// <summary>Eine Ressourcenzeile, auf das Wesentliche heruntergeholt.</summary>
     /// <remarks>
     /// Die Freigabe steht als <c>null</c>, wenn keine eingetragen ist — das heißt „nichts
-    /// eingetragen, frag weiter" und nicht „nichts erlaubt".
+    /// eingetragen, frag weiter“ und nicht „nichts erlaubt“.
     /// </remarks>
     private sealed record Zeile(
         int Id, int Haushalt, int? Eigentuemer, SharingMode Freigabestufe, AccessLevel? Freigabe);
@@ -266,7 +266,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
             ImHaushalt = z.Haushalt == db.CurrentHouseholdId,
             Freigabe = z.Freigabe,
 
-            // Die 0 steht für „niemand angemeldet". Eine Sache ohne Eigentümer gehört dann nicht
+            // Die 0 steht für „niemand angemeldet“. Eine Sache ohne Eigentümer gehört dann nicht
             // etwa dem Niemand, sondern niemandem.
             IstEigentuemer = db.CurrentUserId != 0 && z.Eigentuemer == db.CurrentUserId,
             Freigabestufe = z.Freigabestufe,

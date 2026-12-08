@@ -109,7 +109,7 @@
         darf = Auth.User?.CanManageUsers == true;
 
         // Nicht fragen, wenn die Antwort ohnehin eine Absage wäre: Ein Fehlerbanner, das nur
-        // sagt „darfst du nicht", ist schlechter als ein Satz, der erklärt, warum.
+        // sagt „darfst du nicht“, ist schlechter als ein Satz, der erklärt, warum.
         eintraege = darf ? await Api.GetAuditAsync(geholt) : [];
     }
 

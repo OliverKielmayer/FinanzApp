@@ -21,7 +21,7 @@ namespace FinanzApp.Tests;
 /// <para><b>Drei Lücken aus Abschnitt 7.5 sind dafür geschlossen worden:</b> Überweisungen
 /// eines Kontos, der ausgelesene Inhalt eines Belegs und seine Verknüpfungen hängen jetzt an
 /// der Sache, zu der sie gehören. Vorher sah sie jeder im Haushalt — der Beleg war auf „nur
-/// ich" gestellt, sein ausgelesenes Datum und sein Betrag standen trotzdem für alle da.</para>
+/// ich“ gestellt, sein ausgelesenes Datum und sein Betrag standen trotzdem für alle da.</para>
 /// </remarks>
 public sealed class SichtbarkeitImBetriebTests : IDisposable
 {
@@ -244,7 +244,7 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 ["Infrastructure/QuoteRefreshWorker.cs"] = 1,
                 ["Infrastructure/QuoteStartup.cs"] = 1,
 
-                // Nur im Text einer Bemerkung: „Hier steht deshalb kein IgnoreQueryFilters."
+                // Nur im Text einer Bemerkung: „Hier steht deshalb kein IgnoreQueryFilters.“
                 ["Application/ReportService.cs"] = 1,
 
                 // Liest <em>eine</em> Sache zurück, unmittelbar nachdem der Angemeldete sie

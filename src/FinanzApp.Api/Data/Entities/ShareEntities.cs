@@ -7,7 +7,7 @@ namespace FinanzApp.Api.Data.Entities;
 /// </summary>
 /// <remarks>
 /// <para><b>Je Ressourcenart eine eigene Tabelle</b>, alle nach demselben Zuschnitt. Eine
-/// gemeinsame Tabelle mit „Art und Kennung" wäre kürzer und hätte keinen einzigen echten
+/// gemeinsame Tabelle mit „Art und Kennung“ wäre kürzer und hätte keinen einzigen echten
 /// Fremdschlüssel: Nichts hielte eine Freigabe davon ab, auf eine gelöschte Sache zu zeigen,
 /// und nichts räumte sie mit auf.</para>
 /// <para><b>Die Freigabe zeigt auf den Zugang, nicht auf die Person.</b> Sie ist eine Aussage

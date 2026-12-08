@@ -79,7 +79,7 @@ Vergleich. Zwei davon betreffen mehrere Konten:
 über der Liste. Die erste Frage lautet *wofür geht das Geld, was könnte weg*, die zweite
 *von wo geht es ab, welches Konto muss gedeckt sein*. Jede Zeile nennt dabei die jeweils
 andere Angabe. Das Konto tragen Sie am Vertrag, an der Police und am Darlehen ein; wo keines
-steht, sammelt die Gruppe **„Ohne Konto"** am Ende der Liste — geraten wird keines.
+steht, sammelt die Gruppe **„Ohne Konto“** am Ende der Liste — geraten wird keines.
 
 **Haushaltskonto** zeigt ein Gemeinschaftskonto: oben **Eingebracht** und **Abgeflossen**,
 darunter je Person, wer wie viel beigetragen hat, dann die Abflüsse nach Kategorie und
@@ -89,7 +89,7 @@ oben eine Auswahl.
 Damit eine Zahlung als Beitrag zählt, muss sie einer Person zugeordnet sein — entweder an
 der Buchung (**Einlage von …**) oder über eine Einnahmekategorie mit eingetragener Person
 (siehe Punkt 9). Am Namen des Zahlers erkennt die App nichts. Was offen bleibt, steht als
-**„noch nicht zugeordnet"** mit Anzahl und Betrag unter den Anteilen; solange dort etwas
+**„noch nicht zugeordnet“** mit Anzahl und Betrag unter den Anteilen; solange dort etwas
 steht, sind die Anteile darüber eine Teilauskunft.
 
 ### Aus einer Buchung eine Anschaffung machen
@@ -266,7 +266,7 @@ Unter jeder Zeile stehen die beiden Schalter, mit denen der Beleg den Eingang ve
   nach und bietet „Werte übernehmen“ daneben an.
 
 Gibt es das Objekt in der App noch nicht, **legen Sie es vom Prüfplatz aus an**: unter der
-Objektsuche steht *„Gibt es das Objekt noch nicht, hier anlegen"* mit einer Reihe von Chips —
+Objektsuche steht *„Gibt es das Objekt noch nicht, hier anlegen“* mit einer Reihe von Chips —
 Offener Posten, Immobilie, Vertrag, Fahrzeug, Anschaffung, Versicherung, Vorsorge, Konto,
 Darlehen. Die Maske öffnet sich an Ort und Stelle, mit dem Beleg daneben; wer dafür die Seite
 verlassen müsste, käme mit dem Beleg im Kopf zurück oder gar nicht.
@@ -463,23 +463,23 @@ ist der Schalter damit immer erreichbar.
 Gefragt wird **je Empfänger**, nicht je Buchung — wer fünfmal beim selben Laden war,
 beantwortet das einmal. Unter **Gruppen** (Standard) stehen drei Blöcke:
 
-- **„N Empfänger zuordnen"** — antippen klappt die Zeile auf. Sie wählen eine Kategorie, und
-  sie gilt für alle Sätze dieses Empfängers. Das Kästchen **„Regel merken"** ist angehakt:
+- **„N Empfänger zuordnen“** — antippen klappt die Zeile auf. Sie wählen eine Kategorie, und
+  sie gilt für alle Sätze dieses Empfängers. Das Kästchen **„Regel merken“** ist angehakt:
   dann ordnet die App denselben Empfänger künftig von allein zu.
-- Darunter zwei Auswege: **„Alle N als ‚Sonstiges‘"** (ohne Regel) und **„Später zuordnen"**.
+- Darunter zwei Auswege: **„Alle N als ‚Sonstiges‘“** (ohne Regel) und **„Später zuordnen“**.
   Beim zweiten wandern die Buchungen ohne Kategorie in den Bestand — die Leiste sagt Ihnen
   das auch, sie behauptet nie, alles sei zugeordnet.
-- **„Automatisch zugeordnet"** zeigt, was die Regeln schon erledigt haben, je Kategorie eine
+- **„Automatisch zugeordnet“** zeigt, was die Regeln schon erledigt haben, je Kategorie eine
   Zeile. Der Block fehlt, wenn nichts automatisch zugeordnet wurde.
 
 **Alle Zeilen** ist die flache Liste — dafür, einen einzelnen Satz ab- oder zuzuschalten.
 
 Ist an der Datei nichts Neues, steht das statt leerer Blöcke da: „Nichts Neues in dieser
-Datei — N Sätze erkannt, keiner neu."
+Datei — N Sätze erkannt, keiner neu.“
 
 ### Gelernte Regeln ansehen
 
-Unter **Mehr → Kategorien & Regeln** (oder über „Regeln ansehen" im Import) stehen alle
+Unter **Mehr → Kategorien & Regeln** (oder über „Regeln ansehen“ im Import) stehen alle
 Regeln: Muster, Kategorie und Herkunft. Was die App beim Import gelernt hat, steht im Akzent
 mit Datum; der Rest war von Anfang an dabei. Jede Zeile lässt sich löschen — der erste Tipp
 fragt nach, der zweite löscht.
@@ -508,7 +508,7 @@ Der Bericht **Auswertungen → Haushaltskonto** liest es, und die gelernten Rege
 an jede künftige Buchung weiter — Sie tragen es einmal ein, nicht jeden Monat neu.
 
 Eine Ausgabenkategorie nimmt es nicht an: Wer vom gemeinsamen Konto einkauft, bringt nichts
-ein, er gibt aus. **„niemand"** nimmt die Person wieder heraus.
+ein, er gibt aus. **„niemand“** nimmt die Person wieder heraus.
 
 ### Was im Auszug stand
 

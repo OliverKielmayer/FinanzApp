@@ -9,13 +9,13 @@ namespace FinanzApp.Tests;
 /// Der Auszug, den die Krankenversicherung über ihre Arztrechnungen zeigt.
 /// </summary>
 /// <remarks>
-/// <para>Die Frage, die der Vertrag beantworten soll, ist nicht „was kostet er", sondern:
+/// <para>Die Frage, die der Vertrag beantworten soll, ist nicht „was kostet er“, sondern:
 /// Was ist eingereicht, was steht noch aus, und ist der Jahresdeckel des Eigenanteils voll?
-/// Die Rechnungen liegen unter „Gesundheit &amp; PKV", ihre Bilanz in den Auswertungen — vom
+/// Die Rechnungen liegen unter „Gesundheit &amp; PKV“, ihre Bilanz in den Auswertungen — vom
 /// Vertrag aus war beides unsichtbar.</para>
 /// <para><b>Die Falle steckt im Deckel.</b> Gegen ihn zählen nur Rechnungen <em>ohne</em>
 /// Zahnbehandlung: Zahn hat seinen eigenen Satz und dürfte den Deckel nicht aufbrauchen.
-/// „Eigenanteil" in der Aufteilung und „verbraucht" am Deckel sind deshalb zwei Zahlen, und
+/// „Eigenanteil“ in der Aufteilung und „verbraucht“ am Deckel sind deshalb zwei Zahlen, und
 /// der Test hier hält sie auseinander.</para>
 /// </remarks>
 public sealed class PolicyHealthTests : IDisposable
@@ -103,7 +103,7 @@ public sealed class PolicyHealthTests : IDisposable
     }
 
     /// <summary>
-    /// Die Grenze liegt bei „erreicht", nicht bei „überschritten": Ein Cent darunter ist
+    /// Die Grenze liegt bei „erreicht“, nicht bei „überschritten“: Ein Cent darunter ist
     /// nicht voll, und genau dort wird die Zeile falsch, wenn jemand das Zeichen dreht.
     /// </summary>
     [Fact]
@@ -146,7 +146,7 @@ public sealed class PolicyHealthTests : IDisposable
     /// <summary>
     /// Aus der echten Ablage abgelesen: Eine Rechnung kann erstattet und abgeschlossen sein,
     /// ohne dass je ein Einreichdatum gesetzt wurde — wer die Zahlung von Hand zuordnet,
-    /// lässt es leer. „Noch nicht eingereicht" über einen bezahlten Vorgang zu melden, wäre
+    /// lässt es leer. „Noch nicht eingereicht“ über einen bezahlten Vorgang zu melden, wäre
     /// eine Aufforderung zu etwas, das erledigt ist.
     /// </summary>
     [Fact]

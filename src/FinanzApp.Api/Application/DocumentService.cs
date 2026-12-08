@@ -840,7 +840,7 @@ public sealed class DocumentService(
 
         // Die Erweiterung ist nicht immer gepflegt — Belege aus dem Scaneingang kamen ohne.
         // Ohne den Rückfall auf den Dateinamen ginge ein sichtbares PDF als
-        // „application/octet-stream" hinaus, und der Browser lüde es herunter statt es zu zeigen.
+        // „application/octet-stream“ hinaus, und der Browser lüde es herunter statt es zu zeigen.
         var extension = document.Extension is { Length: > 0 } gepflegt
             ? gepflegt
             : Path.GetExtension(document.FileName);
@@ -863,7 +863,7 @@ public sealed class DocumentService(
     /// Dort ist die Tabellenkalkulation das Ziel, und die will den richtigen Typ.</para>
     /// <para><b>Und warum die Zeichensatzangabe nicht geraten wird:</b> Die
     /// Vermögensübersicht einer Bank kam in Windows-1252 — ohne Angabe las der Browser sie als
-    /// UTF-8, und aus „Vermögen in €" wurde eine Reihe von Fragezeichen. Geprüft wird deshalb
+    /// UTF-8, und aus „Vermögen in €“ wurde eine Reihe von Fragezeichen. Geprüft wird deshalb
     /// am Anfang der Datei, ob die Bytes als UTF-8 aufgehen; tun sie es nicht, ist es im
     /// deutschen Umfeld praktisch immer Windows-1252.</para>
     /// <para>Dass hier gelesen wird, kostet nichts Sichtbares: 64 KB vom Anfang genügen, und

@@ -17,7 +17,7 @@ namespace FinanzApp.Tests;
 /// auf <see cref="SharingMode.Household"/>; die erste Prüfung hält fest, dass sie damit weiter
 /// jeder sieht. Erst wer etwas einträgt, schränkt ein — und dann muss das <em>auch an dem
 /// gelten, was daran hängt</em>. Das ist die eigentliche Falle dieser Stufe: Ein Depot auf
-/// „nur ich", dessen Auszüge weiter dastehen, ist keine Einschränkung, sondern eine, die
+/// „nur ich“, dessen Auszüge weiter dastehen, ist keine Einschränkung, sondern eine, die
 /// aussieht wie eine.</para>
 /// </remarks>
 public sealed class FreigabeTests : IDisposable
@@ -51,7 +51,7 @@ public sealed class FreigabeTests : IDisposable
     /// </summary>
     /// <remarks>
     /// Die Zählprüfung dieser Stufe. Sieben Ressourcenarten haben neue Spalten bekommen; stünde
-    /// dort etwas anderes als „Haushalt", verschwänden Zeilen von Seiten, ohne dass jemand etwas
+    /// dort etwas anderes als „Haushalt“, verschwänden Zeilen von Seiten, ohne dass jemand etwas
     /// eingestellt hätte. Gezählt wird aus zwei Augenpaaren, weil eine Zahl allein auch dann
     /// stimmte, wenn der Filter für alle gleich falsch wäre.
     /// </remarks>
@@ -80,7 +80,7 @@ public sealed class FreigabeTests : IDisposable
     // ── Einschränken ───────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Ein Depot auf „nur ich" nimmt auch seine Auszüge, Posten und Geschäfte mit.
+    /// Ein Depot auf „nur ich“ nimmt auch seine Auszüge, Posten und Geschäfte mit.
     /// </summary>
     /// <remarks>
     /// Die Prüfung, um die es in dieser Stufe geht. Die Einschränkung an der Sache allein wäre
@@ -144,7 +144,7 @@ public sealed class FreigabeTests : IDisposable
     /// </summary>
     /// <remarks>
     /// Regel 2 steht vor Regel 4: Wer eine private Sache ausdrücklich freigibt, hat sie
-    /// freigegeben. „Privat" heißt „niemand von allein", nicht „niemand". Ob Gesundheitsdaten
+    /// freigegeben. „Privat“ heißt „niemand von allein“, nicht „niemand“. Ob Gesundheitsdaten
     /// darüber hinaus eine eigene Stufe brauchen, ist offen (Entwurf 7.1) — diese Prüfung nimmt
     /// die Entscheidung nicht vorweg, sie zeigt nur, dass der Weg offensteht.
     /// </remarks>
@@ -479,7 +479,7 @@ public sealed class FreigabeTests : IDisposable
     private FinanzAppDbContext Als(int benutzer, HouseholdRole rolle)
         => db.Context(haushalt, benutzer, rolle);
 
-    /// <summary>Stellt eine Sache auf „nur ich" — ungeprüft, wie eine Einrichtung es täte.</summary>
+    /// <summary>Stellt eine Sache auf „nur ich“ — ungeprüft, wie eine Einrichtung es täte.</summary>
     private void Privat<T>(int id, int eigentuemer)
         where T : class
     {

@@ -10,7 +10,7 @@ namespace FinanzApp.Shared.Contracts;
 /// einstellbar</b> — jede Kontofreigabe war stillschweigend <c>Write</c>. Wer ein Konto
 /// freigab, gab damit auch das Buchen frei, ohne gefragt zu werden.</para>
 /// <para><see cref="AccessLevel.None"/> kommt hier nicht vor: Wer nichts darf, steht nicht in
-/// der Liste. Eine Freigabe auf „nichts" wäre nur ein umständlicher Weg, jemanden
+/// der Liste. Eine Freigabe auf „nichts“ wäre nur ein umständlicher Weg, jemanden
 /// auszutragen — und sie sähe in der Zeile aus wie eine Freigabe.</para>
 /// </remarks>
 public sealed record SharedWithDto(int UserId, string Name, AccessLevel Level);

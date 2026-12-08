@@ -48,7 +48,7 @@ Bedingung:
 Auch hierzu steht die tragende Einsicht schon im Quelltext:
 
 > „Sich darauf zu verlassen, dass EF den Filter über die Navigation mitzieht, wäre genau die
-> Annahme, an der so ein Leck entsteht."
+> Annahme, an der so ein Leck entsteht.“
 
 **Dieser Entwurf verallgemeinert dieses Muster.** Er erfindet nichts Neues; er macht aus vier
 handgeschriebenen Sonderfällen eine Regel, die jede Ressourcenart bedienen kann.
@@ -77,7 +77,7 @@ Alle am 07.12.2026 vom Auftraggeber getroffen (Begründungen in
 1. **`Person` wird eine eigene Entität**, getrennt vom Benutzer.
 2. **Je Ressourcenart eine eigene Freigabetabelle** — keine gemeinsame `Resource`-Tabelle.
 3. **`HouseholdRole` bleibt** und wird die Vorgabestufe.
-4. **Dokumentzustände bleiben getrennt**; „Fehlerhaft" kommt dazu *(nicht Teil dieses Entwurfs)*.
+4. **Dokumentzustände bleiben getrennt**; „Fehlerhaft“ kommt dazu *(nicht Teil dieses Entwurfs)*.
 5. **Die Umstellung ändert keine Sichtbarkeit** — niemand verliert etwas, niemand sieht Neues.
 
 ---
@@ -251,7 +251,7 @@ Der Auftrag verlangt in Abschnitt 5 ausdrücklich, diese Reihenfolge zu dokument
 - **Eigentum steht über dem Modulrecht, aber unter der Freigabe.** Wer etwas angelegt hat,
   verliert es nicht durch eine Modulbeschränkung — kann es aber ausdrücklich abgeben.
 - **`Private` ist nicht absolut.** Regel 2 steht davor: Wer eine private Sache ausdrücklich
-  freigibt, hat sie freigegeben. `Private` heißt „niemand automatisch", nicht „niemand".
+  freigibt, hat sie freigegeben. `Private` heißt „niemand automatisch“, nicht „niemand“.
 
 > **Gebaut am 07.12.2026** als `Zugriff.Aufloesen(Zugriffslage)` — eine reine Funktion ohne
 > Datenbank, Sitzung oder Entität. Darum lässt sie sich prüfen, ohne etwas aufzubauen, und darum
@@ -382,8 +382,8 @@ Die letzte ist die wichtigste und heute die einzige, die gar nicht existiert. Si
 
 ### 7.1 Gesundheitsdaten — eigene Stufe oder nur `Private`?
 
-Der Auftrag sagt: „Persönliche Gesundheitsakte: grundsätzlich nur für die betreffende Person"
-und „Die Gesundheitsdaten müssen besonders geschützt werden". Mit der Kaskade aus Abschnitt 4
+Der Auftrag sagt: „Persönliche Gesundheitsakte: grundsätzlich nur für die betreffende Person“
+und „Die Gesundheitsdaten müssen besonders geschützt werden“. Mit der Kaskade aus Abschnitt 4
 ließe sich das über `Sharing = Private` abbilden — aber Regel 2 erlaubt, sie einzeln freizugeben,
 und ein `Owner` könnte sich selbst eine Freigabe eintragen.
 
@@ -536,7 +536,7 @@ sichtbar:
 |---|---|---|
 | `AccountShare` | `Account` | dass es ein privates Konto gibt, und wer es sehen darf |
 | `BankTransfer` | `Account` | die Überweisungen eines Kontos, das er nicht sehen darf |
-| `DocumentExtraction` | `Document` | den ausgelesenen Text eines Belegs, der auf „nur ich" steht |
+| `DocumentExtraction` | `Document` | den ausgelesenen Text eines Belegs, der auf „nur ich“ steht |
 | `DocumentLink` | `Document` | woran ein solcher Beleg hängt — Vertrag, Rechnung, Objekt |
 
 **Die fünfte kam am 08.12.2026 dazu**, beim Einordnen der neuen Ressourcen — und sie hängt an
@@ -547,7 +547,7 @@ nichts, sie gehört schon jemandem:
 | `ReportView` | einem Benutzer (`OwnerUserId`) | die gespeicherten Auswertungen eines anderen — samt der Buchungen, die er ausgeschlossen hat |
 
 Der Kommentar an der Entität sagt es selbst: „Sie gehört einem **Benutzer**, nicht dem
-Haushalt." Eingeordnet ist sie trotzdem haushaltsweit. Sie umzuhängen wäre eine Zeile — und
+Haushalt.“ Eingeordnet ist sie trotzdem haushaltsweit. Sie umzuhängen wäre eine Zeile — und
 dieselbe Verhaltensänderung wie bei den vier darüber.
 
 Zwei weitere stehen bewusst offen und gehören **nicht** in diese Liste, weil sie keine fremde
@@ -666,7 +666,7 @@ Nach Entscheidung 5 darf die Umstellung **keine einzige Sichtbarkeit verändern*
 | 5 | **Keine** `ModulePermission` anlegen | leer heißt: Rolle gilt, also wie heute |
 | 6 | Neue Freigabetabellen bleiben leer | Ressourcen stehen auf `Household` und bleiben sichtbar |
 
-**Zu Schritt 3:** Eine Freigabe bedeutet heute „darf das Konto benutzen" — das entspricht `Write`.
+**Zu Schritt 3:** Eine Freigabe bedeutet heute „darf das Konto benutzen“ — das entspricht `Write`.
 Wer `Read` gemeint hatte, muss es nachtragen. Das ist die einzige Stelle, an der die Migration
 eine Annahme trifft; sie ist nach oben gerichtet und damit die, die auffällt statt stillzuschweigen.
 
@@ -685,7 +685,7 @@ Jede Stufe ist für sich lauffähig und prüfbar.
 | ~~**1**~~ | `AccessLevel`, `Person`, Migration Schritte 1–2 | **fertig 07.12.2026** |
 | ~~**2**~~ | Registrierungsmechanik (6.1), vier vorhandene Filter überführt | **fertig 07.12.2026** |
 | ~~**3**~~ | `ModulePermission` + Kaskade (Abschnitt 4), noch ohne neue Freigabetabellen | **fertig 07.12.2026** |
-| ~~**4**~~ | Wächter am Schreibweg — ~~`IAccessGuard` in allen ändernden Diensten~~ **im Speichern** | **fertig 08.12.2026.** Abnahme nicht „jeder Dienst ruft", sondern: keine Zeilenart ist sichtbar eingeschränkt und beim Schreiben ungeprüft |
+| ~~**4**~~ | Wächter am Schreibweg — ~~`IAccessGuard` in allen ändernden Diensten~~ **im Speichern** | **fertig 08.12.2026.** Abnahme nicht „jeder Dienst ruft“, sondern: keine Zeilenart ist sichtbar eingeschränkt und beim Schreiben ungeprüft |
 | ~~**5**~~ | Neue Freigabetabellen je Ressourcenart | **fertig 08.12.2026.** Zählprüfung gleich geblieben — und eine zweite Abnahme kam dazu: Was an einer eingeschränkten Sache hängt, verschwindet mit ihr |
 | ~~**6**~~ | Suche, Vorschau, Auswertungen gegen Rechte (R-3) | **fertig 08.12.2026.** Geprüft an den Diensten selbst, nicht am Modell — und drei der fünf Befunde aus 7.5 sind dabei geschlossen worden |
 
@@ -778,15 +778,15 @@ Sieben weitere Ressourcenarten lassen sich jetzt einschränken: Versicherung, Fa
 Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung. Sie bekommen `OwnerUserId` und `Sharing`
 (als `SharingMode`, nicht als eigene Aufzählung je Art) und je eine Freigabeliste. Belege
 bekommen ihre Liste nach; `DocumentSharing` bleibt bei zwei Werten, denn in der Kaskade steht die
-ausdrückliche Freigabe **vor** der Regel für „nur ich".
+ausdrückliche Freigabe **vor** der Regel für „nur ich“.
 
-**Alles steht auf „Haushalt", und darum ändert sich nichts.** Der Probelauf gegen eine Kopie der
+**Alles steht auf „Haushalt“, und darum ändert sich nichts.** Der Probelauf gegen eine Kopie der
 echten Ablage zeigt es Zeile für Zeile: 24 Versicherungen, 3 Fahrzeuge, 2 Darlehen, 2 Depots, 7
 Anschaffungen, 1 Arbeitsverhältnis, 5 Arztrechnungen — alle auf `Household`, keine mit
 Eigentümer. Der Filter lässt damit genau dieselben durch wie vorher.
 
 **Die eigentliche Arbeit war nicht die Liste, sondern das, was daran hängt.** Ein Depot auf „nur
-ich", dessen Auszüge, Posten und Geschäfte weiter dastehen, ist keine Einschränkung — es sieht
+ich“, dessen Auszüge, Posten und Geschäfte weiter dastehen, ist keine Einschränkung — es sieht
 nur aus wie eine. Sechs Zeilenarten hängen fest an einer der neuen Ressourcen und erben ihre
 Sichtbarkeit jetzt: Versicherungsbericht, Arbeitsvereinbarung, Depotauszug samt Posten,
 Depotgeschäft, Portfolioposten.
@@ -795,7 +795,7 @@ Depotgeschäft, Portfolioposten.
 `AbhaengigWennGesetzt`. Ein Lohnzettel gehört zu einem Arbeitsverhältnis, muss es aber nicht;
 steht dort nichts, hängt er an nichts. Fest eingeordnet verschwände jede solche Zeile — das wäre
 kein Schutz, sondern ein Verschwinden. Die Bedingung lautet darum „kein Verweis gesetzt **oder**
-die Eltern sind sichtbar". Betroffen: Lohnzettel, Ladezählerstand, Ladeabrechnung.
+die Eltern sind sichtbar“. Betroffen: Lohnzettel, Ladezählerstand, Ladeabrechnung.
 
 > Ladestrom hängt dabei am **Fahrzeug** und nicht am Arbeitsverhältnis, obwohl beide Verweise
 > dastehen: Was geladen wurde, ist eine Aussage über das Fahrzeug; dass der Arbeitgeber es
@@ -804,11 +804,11 @@ die Eltern sind sichtbar". Betroffen: Lohnzettel, Ladezählerstand, Ladeabrechnu
 
 **`SharingMode` liegt jetzt in sieben Tabellen.** Die Zahlenwerte stehen deshalb ausgeschrieben
 da — wer die Reihenfolge ändert, deutet den Bestand um, und niemand bekäme etwas davon mit.
-`Household` bleibt die 0, damit eine Spalte, die mit 0 angelegt wird, „der ganze Haushalt" heißt
+`Household` bleibt die 0, damit eine Spalte, die mit 0 angelegt wird, „der ganze Haushalt“ heißt
 und nicht versehentlich eine Sperre.
 
 **Was Stufe 5 ausdrücklich nicht tut:** Sie legt keine einzige Einschränkung an. Alle neun
-Freigabelisten sind leer, alle Spalten stehen auf „Haushalt". Erst wer etwas einträgt, schränkt
+Freigabelisten sind leer, alle Spalten stehen auf „Haushalt“. Erst wer etwas einträgt, schränkt
 ein — und dafür fehlt noch die Bedienung.
 
 **Zwei Stellen, die der Wächter nicht erreicht**, beide benannt in der Prüfung, die beide Listen
@@ -855,9 +855,9 @@ Assistenten, der antwortet — und die Bedienung, mit der sich überhaupt etwas 
 ### Die Rechtetafel (die Bedienung)
 
 Nach sechs Stufen stand das Modell und war zur Hälfte unerreichbar. Konten ließen sich freigeben,
-Belege auf „nur ich" stellen — **Modulrechte nicht**. Die Tabelle lag seit Stufe 3 da, der
+Belege auf „nur ich“ stellen — **Modulrechte nicht**. Die Tabelle lag seit Stufe 3 da, der
 Wächter las sie seit Stufe 4, das Protokoll schrieb jede Änderung mit, nur anlegen ließ sich
-kein Eintrag. Der Knopf „Rechte" auf dem Benutzerscreen zeigte dafür einen Hinweis an.
+kein Eintrag. Der Knopf „Rechte“ auf dem Benutzerscreen zeigte dafür einen Hinweis an.
 
 Was dazukam, ist wenig, weil fast alles schon dastand:
 
@@ -870,8 +870,8 @@ Was dazukam, ist wenig, weil fast alles schon dastand:
 
 **Drei Dinge, die die Tafel ausdrücklich sagt, weil sie sonst täuschte:**
 
-*„Rolle" ist nicht „Nichts".* Kein Eintrag heißt „frag weiter oben"; `None` heißt „ausdrücklich
-nichts". Stünde nur ein Schalter da, ließe sich ein einmal vergebenes Recht nie zurücknehmen,
+*„Rolle“ ist nicht „Nichts“.* Kein Eintrag heißt „frag weiter oben“; `None` heißt „ausdrücklich
+nichts“. Stünde nur ein Schalter da, ließe sich ein einmal vergebenes Recht nie zurücknehmen,
 sondern nur auf Null stellen — und das sperrte das Modul in dem Moment, in dem jemand es
 freigeben will. Herausnehmen **löscht** darum die Zeile.
 
@@ -887,7 +887,7 @@ weiter an der Freigabe der einzelnen Sache.
 jeder macht genau die erwartete Prüfung rot. Zwei Dinge kamen dabei heraus, die ohne Eichung
 durchgegangen wären:
 
-**Der Eichlauf selbst maß zuerst nichts.** Er meldete zwölfmal „nichts angeschlagen" und hatte
+**Der Eichlauf selbst maß zuerst nichts.** Er meldete zwölfmal „nichts angeschlagen“ und hatte
 keinen einzigen Test ausgeführt — aus drei voneinander unabhängigen Gründen, von denen jeder
 für sich wie ein Ergebnis aussah. Der hinterhältigste: Eine zurückgestellte Datei trug ihren
 alten Zeitstempel, also hielt MSBuild das Kompilat für aktuell und prüfte einen Stand, den es
@@ -955,7 +955,7 @@ den der Server danach abweist, ist schlimmer als keiner.
 Belege gibt es tausende; eine Liste, die stillschweigend abschneidet, wäre bei Rechten das Letzte.
 
 *Ein Handgriff kann die Sache dem Handelnden nehmen.* Wer einen fremden Vertrag auf „nur der
-Eigentümer" stellt, sieht ihn danach selbst nicht mehr — der Abfragefilter fragt Haushalt,
+Eigentümer“ stellt, sieht ihn danach selbst nicht mehr — der Abfragefilter fragt Haushalt,
 Eigentum und Freigabe, und auf keines davon trifft er noch zu. Das ist erlaubt und richtig; nur
 erfahren muss man es. Die Antwort trägt deshalb ein Feld `Sichtbar`, und der Schirm nimmt die
 Zeile fort und sagt, warum.
@@ -1029,7 +1029,7 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
 Filter mache die vielen Personen ohne Zugang erst möglich — auf SQLite stimmt das nicht, die
 Prüfung blieb ohne ihn grün. Und die Bemerkung an der Einordnungsprüfung sagte „dann gehen alle
-Prüfungen rot"; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quelltext.
+Prüfungen rot“; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quelltext.
 
 ---
 

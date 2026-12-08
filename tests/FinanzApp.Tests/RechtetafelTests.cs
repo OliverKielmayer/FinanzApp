@@ -12,7 +12,7 @@ namespace FinanzApp.Tests;
 /// <remarks>
 /// <para><b>Was es vorher gab und was fehlte.</b> Seit Stufe 3 liegt die Tabelle da, seit
 /// Stufe 4 liest der Wächter sie beim Speichern, und das Protokoll schreibt jede Änderung mit.
-/// Nur anlegen ließ sich kein Eintrag: Der Knopf „Rechte" auf dem Benutzerscreen zeigte einen
+/// Nur anlegen ließ sich kein Eintrag: Der Knopf „Rechte“ auf dem Benutzerscreen zeigte einen
 /// Hinweis an. Diese Prüfungen hängen am Dienst dahinter und nicht am Modell — ein Modell, das
 /// stimmt, und ein Dienst, der es nicht benutzt, sind zusammen immer noch nichts.</para>
 /// <para><b>Die beiden letzten Prüfungen hielten bis zum 08.12.2026 eine Grenze fest: Ein
@@ -100,7 +100,7 @@ public sealed class RechtetafelTests : IDisposable
     /// Ohne Eintrag steht in der Tafel, was stattdessen gilt.
     /// </summary>
     /// <remarks>
-    /// „Kein Eintrag" allein sagt nichts darüber, was jemand darf. Die Stufe kommt vom Server
+    /// „Kein Eintrag“ allein sagt nichts darüber, was jemand darf. Die Stufe kommt vom Server
     /// aus derselben Kaskade, die der Wächter benutzt — nicht aus einer zweiten Zuordnung in
     /// der Oberfläche.
     /// </remarks>
@@ -161,11 +161,11 @@ public sealed class RechtetafelTests : IDisposable
     /// Ein Recht herauszunehmen löscht die Zeile — es setzt sie nicht auf Null.
     /// </summary>
     /// <remarks>
-    /// Der Unterschied, an dem die ganze Kaskade hängt: Keine Zeile heißt „frag weiter",
-    /// <see cref="AccessLevel.None"/> heißt „ausdrücklich nichts" und beendet sie. Wer beim
+    /// Der Unterschied, an dem die ganze Kaskade hängt: Keine Zeile heißt „frag weiter“,
+    /// <see cref="AccessLevel.None"/> heißt „ausdrücklich nichts“ und beendet sie. Wer beim
     /// Herausnehmen <c>None</c> schriebe, sperrte das Modul in dem Moment, in dem er es
-    /// freigeben will — und niemand sähe den Unterschied in der Tafel, denn „Rolle" und
-    /// „Nichts" stehen dort als zwei Chips nebeneinander.
+    /// freigeben will — und niemand sähe den Unterschied in der Tafel, denn „Rolle“ und
+    /// „Nichts“ stehen dort als zwei Chips nebeneinander.
     /// </remarks>
     [Fact]
     public async Task Herausnehmen_loescht_die_Zeile_statt_sie_auf_Nichts_zu_setzen()

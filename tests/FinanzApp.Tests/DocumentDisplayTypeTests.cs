@@ -114,7 +114,7 @@ public sealed class DocumentDisplayTypeTests : IDisposable
 
     /// <summary>
     /// <b>Und Windows-1252 als Windows-1252.</b> Ohne diese Unterscheidung stünde in der
-    /// Vorschau „Verm?gen in ?" statt „Vermögen in €“.
+    /// Vorschau „Verm?gen in ?“ statt „Vermögen in €“.
     /// </summary>
     /// <remarks>
     /// Die Bytes sind von Hand gesetzt und keine Umwandlung: <c>0xF6</c> ist das ö,

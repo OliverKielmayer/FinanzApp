@@ -54,7 +54,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
     public void Dispose() => db.Dispose();
 
     /// <summary>
-    /// Eine frisch vergebene Freigabe steht auf „ändern".
+    /// Eine frisch vergebene Freigabe steht auf „ändern“.
     /// </summary>
     /// <remarks>
     /// Das Umstellen der Freigabestufe schickt keine Stufe mit — es sagt, <em>wer</em>
@@ -88,13 +88,13 @@ public sealed class KontofreigabeStufeTests : IDisposable
     }
 
     /// <summary>
-    /// „Nichts" wird abgewiesen, und die bestehende Stufe bleibt stehen.
+    /// „Nichts“ wird abgewiesen, und die bestehende Stufe bleibt stehen.
     /// </summary>
     /// <remarks>
     /// <para>Die zweite Hälfte ist die wichtigere: Eine Absage, die unterwegs schon geschrieben
     /// hat, ist schlimmer als keine.</para>
     /// <para>Warum überhaupt abgewiesen: Wer nichts darf, gehört aus der Liste heraus. Eine
-    /// Zeile, die „nichts" sagt, stünde in jeder Aufzählung der Freigaben mit drin und sähe
+    /// Zeile, die „nichts“ sagt, stünde in jeder Aufzählung der Freigaben mit drin und sähe
     /// aus wie eine. Entziehen geht über den Namenschip, nicht über die Stufe.</para>
     /// </remarks>
     [Fact]

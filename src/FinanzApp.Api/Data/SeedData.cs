@@ -521,7 +521,7 @@ public static class SeedData
                 PolicyNumber = "LV-4471-01",
 
                 // Die Bestandteile des erreichten Werts — daraus entsteht der Block „So
-                // entsteht der Wert" am Vertrag.
+                // entsteht der Wert“ am Vertrag.
                 BaseValue = 13240.55m,
                 AccruedBonus = 1486.25m,
                 CurrentValue = 14726.80m,
@@ -608,7 +608,7 @@ public static class SeedData
     /// Stichtag selbst — die Demodaten tun nicht so, als wäre der Bericht später erfasst
     /// worden.</para>
     /// <para>Die Bestandteile hängen am Bericht, weil der Vertrag seine aus dem neuesten nimmt.
-    /// Ohne sie verschwände der Block „So entsteht der Wert", sobald jemand den obersten Stand
+    /// Ohne sie verschwände der Block „So entsteht der Wert“, sobald jemand den obersten Stand
     /// entfernt.</para>
     /// </remarks>
     private static PolicyReport Report(

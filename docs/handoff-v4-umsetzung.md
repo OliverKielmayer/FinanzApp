@@ -9,7 +9,7 @@ Stand 26.08.2026: alle acht Schritte umgesetzt, dazu der **Nachtrag vom 26.08.**
 Entschieden: beim Umbau des Datenmodells in Schritt 3 wird **nicht migriert**, sondern neu
 aufgesetzt — bestehende `finanzapp.db` löschen. Damit muss die Schema-Prüfung beim Start
 (`SchemaStartup`) in Schritt 3 auch für diesen Fall etwas Sinnvolles sagen; heute kennt sie nur
-den Fall „Tabellen ohne Migrationshistorie".
+den Fall „Tabellen ohne Migrationshistorie“.
 
 ## Was der Handoff ersetzt
 
@@ -35,7 +35,7 @@ weiter. Die beiden Ordner bleiben deshalb liegen.
 Schritt 3 ist **kein** Neubau. Die Trennung existiert bereits als zwei halbe Modelle:
 
 - `InsurancePolicy` (Provider, `SurrenderValue`, `ValuationDate`) — das ist **Vorsorge & Kapital**,
-  speist heute schon die Kachel „Lebensversicherung" auf dem Dashboard.
+  speist heute schon die Kachel „Lebensversicherung“ auf dem Dashboard.
 - `Insurance` (Insurer, `Premium`, `PremiumInterval`, `EndsOn`, `NoticePeriodMonths`) — das ist
   **Absicherung**.
 
@@ -52,17 +52,17 @@ Neu anzulegen: `Vehicle`, Scaneingang (Posteingang), das Flag, die Feldlisten de
 
 Beide betreffen Schritt 1 und müssen entschieden sein, bevor `app.css` angefasst wird.
 
-**Radius.** Der Fließtext sagt „4px aus `--radius-*` (Tokens nutzen, nicht hart 0)". Die
+**Radius.** Der Fließtext sagt „4px aus `--radius-*` (Tokens nutzen, nicht hart 0)“. Die
 mitgelieferte `styles.css` setzt am Ende jedoch ausdrücklich
 
 ```css
 .card, .btn, .input, .tag, .seg, .dialog { border-radius: 0; }
 ```
 
-Da die CSS als „verbindliche Token- und Komponentenquelle" bezeichnet wird, gilt sie: diese sechs
+Da die CSS als „verbindliche Token- und Komponentenquelle“ bezeichnet wird, gilt sie: diese sechs
 Komponenten sind eckig, die Tokens greifen überall sonst. So umgesetzt, im Prototyp gegengeprüft.
 
-**Linksbündige Button-Labels.** Der Handoff führt sie unter „weiter gültig". Industrys `.btn-block`
+**Linksbündige Button-Labels.** Der Handoff führt sie unter „weiter gültig“. Industrys `.btn-block`
 hat `justify-content: flex-start; text-align: left` gegenüber Modernist aber **verloren**. Die
 Ausrichtung muss daher aus `app.css` kommen, nicht aus dem System.
 
@@ -74,7 +74,7 @@ dadurch, dass Risikoverträge nicht mehr ins Vermögen zählen (Abschnitt 4). Vo
 59.955 €, Absicherung auf 12.330 €/Jahr.
 
 Die Beispieldaten müssen also mit Schritt 3 nachgezogen werden — sonst zeigt die App weiter die
-alte Bilanz. „Bleibt übrig" bleibt bei 1.628 €.
+alte Bilanz. „Bleibt übrig“ bleibt bei 1.628 €.
 
 ## Nicht bauen, ohne zu fragen
 
@@ -124,7 +124,7 @@ Panel-Geometrie und die feste Position des Erfassen-Knopfes stimmen.
   bekommen ihre, wenn die zugehörigen Zahlen bereitstehen. Lieber keine Zahl als eine erfundene.
 - **Vier Navigationseinträge fehlen** — Vorsorge & Kapital, Absicherung (Schritt 3), Scaneingang,
   Fahrzeuge (Schritt 8). Ein Eintrag, der ins Leere führt, wäre schlechter als keiner.
-- **Dashboard-Reihenfolge** aus Abschnitt 10 („Bleibt übrig" zuoberst, Nettovermögen darunter)
+- **Dashboard-Reihenfolge** aus Abschnitt 10 („Bleibt übrig“ zuoberst, Nettovermögen darunter)
   gehört in keinen der acht Schritte. Vorschlag: zusammen mit Schritt 5.
 
 ## Was Schritt 3 geändert hat

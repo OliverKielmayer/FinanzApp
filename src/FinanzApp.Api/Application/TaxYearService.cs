@@ -297,7 +297,7 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
 
                     // Der Beleg heißt nach seinem Datum, nicht nach dem Empfänger: der steht
                     // schon in der Zeile darüber, und „fehlt: Rechnung Heizungswartung Grau
-                    // 2025" unter „Heizungswartung Grau" sagt dasselbe zweimal.
+                    // 2025“ unter „Heizungswartung Grau“ sagt dasselbe zweimal.
                     var wann = anzahl == 1
                         ? GermanFormat.MonthYear(g.First().BookingDate)
                         : jahr.ToString();

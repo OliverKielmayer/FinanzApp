@@ -225,7 +225,7 @@ ausführt und sie inzwischen gebaut sind — im Handoff stehengeblieben, hier ge
 
 | Punkt | Was fehlt |
 | --- | --- |
-| Zwei-Faktor-Anmeldung | Die Einstellungen zeigen „2FA aus" als Zustand an, es gibt nichts dahinter. |
+| Zwei-Faktor-Anmeldung | Die Einstellungen zeigen „2FA aus“ als Zustand an, es gibt nichts dahinter. |
 | Rechtematrix im Detail | Es gibt drei Rollen (Owner, Member, ReadOnly) und Kontofreigaben. Was genau jede Rolle je Bereich darf, ist nirgends niedergeschrieben. |
 | Split-Buchung | Eine Buchung auf mehrere Kategorien aufteilen. |
 | Sondertilgung | Beim Darlehen: außerplanmäßige Tilgung samt Wirkung auf Restschuld und Laufzeit. |
@@ -236,7 +236,7 @@ ausführt und sie inzwischen gebaut sind — im Handoff stehengeblieben, hier ge
 
 Gebaut sind Kostentrend, Fixkosten & vertragliche Bindung, Depot-G/V, Datenqualität, die
 PKV-Bilanz, das Steuerjahr, gespeicherte Ansichten, CSV und Druckansicht. Der Handoff markiert
-die folgenden drei als **„vor dem Bau anfragen"**:
+die folgenden drei als **„vor dem Bau anfragen“**:
 
 1. **Vermögensentwicklung nach Klasse** — mit dem Stichtagsproblem: Depotkurse sind
    tagesaktuell, Lebensversicherungswerte bis zu ein Jahr alt. Eine Kurve, die beides in einer
@@ -256,14 +256,14 @@ Umgesetzt ist nur §17.2 — die Wiederholgruppe. Offen und der Reihe nach das N
 
 - **§17.1 Vermögensentwicklung nach Klasse.** Der letzte große Bericht aus §10b: gestapelte
   Balken je Stichtag statt einer Linie, gestrichelte Oberkante für fortgeschriebene Werte, und
-  der Block „Wie belastbar ist diese Kurve?". Braucht eine gespeicherte Zeitreihe je Stichtag
+  der Block „Wie belastbar ist diese Kurve?“. Braucht eine gespeicherte Zeitreihe je Stichtag
   und Klasse mit dem Kennzeichen *gemessen* oder *fortgeschrieben* — ohne das lässt sich die
   gestrichelte Kante nicht zeichnen.
 - **§17.3 Ablage ändern.** Der Knopf im Vorschlagsschritt läuft weiter ins Leere. Gedacht sind
   drei Vorschläge als Chips plus ein freies Feld; nur der Ordner ist änderbar, nicht der
   Dateiname.
 - **§17.4 Gelernte Ablageregel speichern.** Die Bestätigungsseite zeigt „Absender X + Typ Y →
-  künftig automatisch hierher", ohne dass etwas gespeichert wird. Die Regel gehört in den
+  künftig automatisch hierher“, ohne dass etwas gespeichert wird. Die Regel gehört in den
   Kategorieregeln-Schirm, in einen eigenen Block, einzeln löschbar.
 - **§17.5** bleibt offen wie gemeldet: keine Texterkennung für reine Bilder.
 
@@ -292,7 +292,7 @@ Offen:
 - **Keine Zweitquelle und kein Kurs von Hand.** Beides ist als Implementierung derselben
   Schnittstelle vorgesehen und nicht gebaut. Für Papiere, die keine Quelle kennt — Anteile an
   geschlossenen Fonds, Belegschaftsaktien — bleibt es beim Kurs aus der erfassten Position.
-- **Die Einstellungszeile „Kursquelle" zeigt nur an.** Quelle wählen, Abrufzeit ändern und die
+- **Die Einstellungszeile „Kursquelle“ zeigt nur an.** Quelle wählen, Abrufzeit ändern und die
   Zweitquelle einrichten steht in der Konfigurationsdatei, nicht in der Oberfläche.
 - **Kein Intraday.** Gespeichert wird der letzte Kurs eines Tages. Für eine Vermögensübersicht
   ist alles darunter Rauschen.
@@ -319,7 +319,7 @@ steuerliche Einordnung im Kategorienschirm und Entfernung und Arbeitstage in der
 Bearbeitenmaske (§18.3), die Zahlungszuordnung über die Vertragsnummer samt Begründung,
 Gegenprobe und ehrlichem Leerzustand (§19.2), die Dokumentliste je Vertrag mit Typ-Tag (§19.3),
 das Bearbeiten vom Detailschirm aus mit allen Rohfeldern (§19.4) und der Block „So entsteht der
-Wert" samt Berichtsreihe (§19.5 bis §19.7). Zwei Dinge fielen dabei auf und wurden gleich
+Wert“ samt Berichtsreihe (§19.5 bis §19.7). Zwei Dinge fielen dabei auf und wurden gleich
 miterledigt: der Detailschirm lud nur beim Aufbau — von `/police/1` auf `/police/2` blieben die
 Zahlen des ersten Vertrags stehen —, und der Anlegeweg rechnete die Wertbestandteile nicht
 zusammen, während der Änderungsweg es tat.
@@ -336,7 +336,7 @@ Offen:
   einlesen.
 - **Der Verlauf beschriftet seine Punkte nicht.** Die Beträge stehen in der Liste darunter, die
   Linie zeigt weiter nur ihre beiden Enden.
-- **Nur der Vorsorge-Detailschirm führt „bearbeiten".** Immobilie, Fahrzeug und Vertrag haben
+- **Nur der Vorsorge-Detailschirm führt „bearbeiten“.** Immobilie, Fahrzeug und Vertrag haben
   denselben Aufbau und dieselbe Lücke — dort ist das Bearbeiten weiter nur aus der Liste
   erreichbar.
 

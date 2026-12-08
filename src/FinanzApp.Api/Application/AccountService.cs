@@ -101,7 +101,7 @@ public sealed class AccountService(FinanzAppDbContext db)
     /// Klick auf einen Namen auch eine Stufe mitschicken, und die erste Freigabe trüge dann
     /// eine Stufe, die niemand gewählt hat.</para>
     /// <para><see cref="AccessLevel.None"/> wird abgewiesen. Wer nichts darf, gehört aus der
-    /// Liste heraus — eine Zeile, die „nichts" sagt, sähe in jeder Aufzählung aus wie eine
+    /// Liste heraus — eine Zeile, die „nichts“ sagt, sähe in jeder Aufzählung aus wie eine
     /// Freigabe.</para>
     /// </remarks>
     public async Task<AccountDto> SetShareLevelAsync(

@@ -50,7 +50,7 @@ public sealed class FreigabeschirmTests : IDisposable
     /// </summary>
     /// <remarks>
     /// Eine Art, die erst erscheint, wenn es etwas davon gibt, beantwortet die Frage „ist meine
-    /// Arztrechnung freigegeben?" mit Schweigen — und Schweigen liest sich wie „“.
+    /// Arztrechnung freigegeben?“ mit Schweigen — und Schweigen liest sich wie „“.
     /// </remarks>
     [Fact]
     public async Task Jede_Art_steht_auf_dem_Schirm()

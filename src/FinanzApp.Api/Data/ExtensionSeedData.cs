@@ -919,7 +919,7 @@ public static class ExtensionSeedData
                 Area = DocumentArea.Other,
                 FileName = row.File,
 
-                // Ohne sie ginge der Beleg als „application/octet-stream" hinaus, und die
+                // Ohne sie ginge der Beleg als „application/octet-stream“ hinaus, und die
                 // Vorschau könnte ihn nicht zeigen.
                 Extension = Path.GetExtension(row.File).ToLowerInvariant(),
                 RelativePath = relativePath,

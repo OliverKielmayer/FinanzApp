@@ -122,7 +122,7 @@ public sealed class HealthBalanceService(FinanzAppDbContext db, IClock clock)
             // Ablage steht eine Rechnung, die erstattet und abgeschlossen ist, deren
             // Einreichdatum aber nie gesetzt wurde — bei Zuordnung einer Zahlung von Hand
             // bleibt es leer. Ohne diese Bedingung meldete der Vertrag „noch nicht
-            // eingereicht" über einen Vorgang, der längst bezahlt ist.
+            // eingereicht“ über einen Vorgang, der längst bezahlt ist.
             NotSubmittedCount = gezeigt.Count(b => b.SubmittedAt is null && !Abgeschlossen(b)),
 
             Split = Split(gezeigt),

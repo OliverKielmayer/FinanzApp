@@ -127,7 +127,7 @@ public static class Zugriff
     /// Was eine Rolle für sich allein erlaubt — die letzte Stufe der Kaskade.
     /// </summary>
     /// <remarks>
-    /// Eigens herausgezogen, weil die Rechtetafel dasselbe wissen muss: Neben „kein Eintrag"
+    /// Eigens herausgezogen, weil die Rechtetafel dasselbe wissen muss: Neben „kein Eintrag“
     /// soll dort stehen, was dann gilt. Stünde die Zuordnung zweimal da, zeigte die Tafel
     /// irgendwann etwas anderes an, als der Wächter tut.
     /// </remarks>

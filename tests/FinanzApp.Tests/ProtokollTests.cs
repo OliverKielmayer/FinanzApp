@@ -176,7 +176,7 @@ public sealed class ProtokollTests : IDisposable
     /// nicht darin stand, genügte Schreibrecht — ein Mitglied konnte sich einen Vertrag
     /// zueignen, den es nur sehen durfte.</para>
     /// <para>Die Absage nennt die Sache beim deutschen Namen. Bis zum 08.12.2026 stand dort
-    /// „Policy": Der Wächter kannte nur Konto und Beleg.</para>
+    /// „Policy“: Der Wächter kannte nur Konto und Beleg.</para>
     /// </remarks>
     [Fact]
     public void Den_Eigentuemer_eines_Vertrags_zu_wechseln_verlangt_Verwalten()
@@ -349,7 +349,7 @@ public sealed class ProtokollTests : IDisposable
         // Modulrecht mit dreien, und neun Sachen mit je Freigabe und Eigentümer. Die Zahl steht
         // hier, damit eine neue Tabelle auffällt, auch wenn ihre Felder zufällig unbedenklich
         // sind. Am 08.12.2026 war sie 36: Die sieben Sachen aus Stufe 5 fehlten, und darum war
-        // ihr Eigentümerwechsel weder protokolliert noch an „Verwalten" gebunden.
+        // ihr Eigentümerwechsel weder protokolliert noch an „Verwalten“ gebunden.
         Assert.Equal(50, geprüft);
     }
 
@@ -550,14 +550,14 @@ public sealed class ProtokollTests : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>Seit dem 08.12.2026 gibt es eine Seite, die das Protokoll anzeigt — vorher gab es
-    /// nur den Endpunkt, und niemandem wäre aufgefallen, dass dort „MedicalBillShare" stünde.
+    /// nur den Endpunkt, und niemandem wäre aufgefallen, dass dort „MedicalBillShare“ stünde.
     /// Jetzt fällt es auf, und zwar hier und nicht dem Haushalt.</para>
     /// <para>Gemessen wird gegen die Liste im Protokoll selbst und nicht gegen eine
     /// zweite Aufzählung: Wer eine Tabelle ins Protokoll aufnimmt, muss sie benennen, und wer
     /// sie herausnimmt, braucht hier nichts zu tun.</para>
     /// <para><b>Gefragt wird nach dem Eintrag, nicht nach dem Ergebnis.</b> Die erste Fassung
     /// erkannte einen fehlenden Namen daran, dass die Benennung den Namen unverändert
-    /// zurückgab — und wurde an „Depot" rot, dessen deutscher Name derselbe ist. Seither steht
+    /// zurückgab — und wurde an „Depot“ rot, dessen deutscher Name derselbe ist. Seither steht
     /// die Zuordnung als Liste da und die Prüfung fragt sie ab.</para>
     /// </remarks>
     [Fact]

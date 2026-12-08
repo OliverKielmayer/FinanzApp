@@ -13,7 +13,7 @@ namespace FinanzApp.Api.Application;
 /// <para><b>Modulrechte lagen seit Stufe 3 im Modell und waren bis heute nicht erreichbar.</b>
 /// Der Wächter liest sie beim Speichern, das Protokoll schreibt jede Änderung mit, und nur der
 /// Inhaber darf sie setzen — es fehlte allein der Weg, einen Eintrag anzulegen. Der Knopf
-/// „Rechte" auf dem Benutzerscreen zeigte dafür einen Hinweis an.</para>
+/// „Rechte“ auf dem Benutzerscreen zeigte dafür einen Hinweis an.</para>
 /// <para><b>Die Schranke steht nicht hier.</b> Dass nur der Inhaber Modulrechte ändert, prüft
 /// <c>FinanzAppDbContext.ZugriffPruefen</c> im Speichern — dort kommt kein Dienst vorbei. Was
 /// hier steht, ist das Vorzimmer: eine verständliche Absage, bevor es überhaupt so weit kommt.

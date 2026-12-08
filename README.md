@@ -161,7 +161,7 @@ Ein anderer Anbieter braucht zusätzlich `Mail:Host`, `Mail:Port` und ggf.
 ### Bankzugang (FinTS)
 
 Ein Konto mit Bankzugang bekommt auf der Kontenseite den Schalter **„Stand bei der Bank
-abfragen"**. Er holt den Saldo und stellt ihn neben den gerechneten. Mehr nicht: Der Abruf
+abfragen“**. Er holt den Saldo und stellt ihn neben den gerechneten. Mehr nicht: Der Abruf
 schreibt nichts, und der gerechnete Stand bleibt stehen, wie er ist.
 
 **Eine Abweichung ist der Befund, nicht der Fehler.** Sie heisst: Es fehlen Buchungen, oder
@@ -190,7 +190,7 @@ sie ist auf einen Betreiber registriert: Wer sie veröffentlicht, lässt fremde 
 seinem Namen anklopfen, und muss sich die Folgen zurechnen lassen. `ProductVersion` bleibt in
 `appsettings.json`; sie bezeichnet nur die eigene Fassung.
 
-**Die FinTS-Bibliothek protokolliert nicht mit.** Unterhalb von „Warnung" schreibt sie den
+**Die FinTS-Bibliothek protokolliert nicht mit.** Unterhalb von „Warnung“ schreibt sie den
 Nachrichtenstrom selbst, und darin steht die PIN. Der Filter dafür steht in `Program.cs` und
 nicht in der Konfiguration, damit ihn niemand versehentlich wegstellt. Dasselbe gilt für ihre
 Ausnahmen: Deren Text kommt weder auf den Bildschirm noch ins Protokoll — übernommen wird nur,

@@ -44,7 +44,7 @@ namespace FinanzApp.Api.Data.Migrations
             // Der erreichte Wert kommt ab jetzt aus dem neuesten Bericht. Verträge, deren Wert
             // vor dieser Reihe gepflegt wurde, haben keinen — sie stünden ohne Wert da. Also
             // bekommt jeder von ihnen seinen bisherigen Stand als ersten Bericht, mit seinem
-            // eigenen Stichtag und der Quelle „erfasst".
+            // eigenen Stichtag und der Quelle „erfasst“.
             migrationBuilder.Sql(
                 """
                 INSERT INTO PolicyReports

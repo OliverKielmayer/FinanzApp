@@ -290,7 +290,7 @@ Das Modell ist **uneinheitlich, aber weiter entwickelt als ein bloßer Haushalts
 | Rechte in der API | zwei Richtlinien: `write`, `manage-users` |
 | Konto | `AccountSharing`: `Household`, `Private`, **`Named`** + `AccountShare` je Benutzer, seit 08.12.2026 mit `Level` |
 | Immobilie | `PropertyShare` je Benutzer — fachliche Anteile, **keine** Zugriffsstufe |
-| Versicherung, Fahrzeug, Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung | seit 08.12.2026 `OwnerUserId` + `SharingMode` + je eine Freigabeliste; alle stehen auf „Haushalt" |
+| Versicherung, Fahrzeug, Darlehen, Depot, Anschaffung, Arbeitsverhältnis, Arztrechnung | seit 08.12.2026 `OwnerUserId` + `SharingMode` + je eine Freigabeliste; alle stehen auf „Haushalt“ |
 | Dokument | `DocumentSharing`: `Household`, `Private` |
 | Modul | seit 07.12.2026 `ModulePermission` je Benutzer und Fachgebiet |
 | Ändern | seit 08.12.2026 ein Wächter im Speichern: Wer eine Sache nicht ändern darf, ändert sie auch nicht über eine Zeile, die daran hängt |
@@ -311,7 +311,7 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 > dabei geschlossen worden. **Damit sind alle sechs Stufen gebaut.** Was bleibt, sind zwei
 > Entscheidungen des Haushalts (7.1 bis 7.5) und die Bedienung.
 >
-> **Stand 08.12.2026, spät:** Die **Modulrechte** sind bedienbar — der Knopf „Rechte" auf dem
+> **Stand 08.12.2026, spät:** Die **Modulrechte** sind bedienbar — der Knopf „Rechte“ auf dem
 > Benutzerscreen klappt eine Tafel auf, je Modul fünf Stufen, und der Inhaber vergibt sie dort.
 > Dabei kamen zwei Dinge heraus, die vorher niemand aufgeschrieben hatte: Ein Modulrecht nimmt
 > heute das **Ändern** und nicht das **Sehen** (7.6), und fünf der zehn Module stehen hinter
@@ -481,7 +481,7 @@ und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
 |---|---|---|---|
 | **R-1** | **Kein TLS.** Die Anmeldung läuft über ungeschütztes http. | Das Sitzungs-Cookie geht offen über die Leitung; Service Worker und PWA-Installation sind nicht verfügbar. | Heute durch den WireGuard-Tunnel abgedeckt. Vor jedem Betrieb außerhalb des Tunnels: Zertifikat. |
 | **R-2** | **Protokoll nur für Rechteänderungen.** Seit 07.12.2026 hält `AuditEntry` fest, wer wann welche Freigabe, welches Modulrecht und welche Freigabestufe geändert hat — geschrieben beim Speichern, nicht von den Diensten. **Seit 08.12.2026 auch lesbar:** die Seite `/protokoll`, nur für den Inhaber, erreichbar aus den Einstellungen. Vorher gab es den Endpunkt und keine Seite. **Lesezugriffe stehen nicht darin.** | Wer eine Gesundheitsakte freigegeben hat, ist nachlesbar. Wer sie gelesen hat, nicht. | Lesezugriffe zu protokollieren ist eine eigene Entscheidung mit eigenen Kosten: Jede Abfrage schriebe eine Zeile. Erst entscheiden, dann bauen. |
-| **R-3** | **Suche, Vorschau und Auswertung sind seit 08.12.2026 geprüft** — an den Diensten selbst, mit geeichten Prüfungen. Dabei kam heraus: Die Volltextsuche war nie das Leck (sie liest den Beleg, und der ist eingeschränkt); die daneben liegenden **ausgelesenen Einzelwerte** waren es, ebenso die Verknüpfungen eines Belegs und die Überweisungen eines Kontos. Alle drei hängen jetzt an ihrer Sache. **KI-Antworten bleiben offen** — es gibt noch keinen Assistenten. | Ein Beleg auf „nur ich" verriet seinen Betrag und sein Datum an jeden im Haushalt. | Bleibt zu tun, sobald der Assistent kommt: Er muss durch dieselben Filter lesen. |
+| **R-3** | **Suche, Vorschau und Auswertung sind seit 08.12.2026 geprüft** — an den Diensten selbst, mit geeichten Prüfungen. Dabei kam heraus: Die Volltextsuche war nie das Leck (sie liest den Beleg, und der ist eingeschränkt); die daneben liegenden **ausgelesenen Einzelwerte** waren es, ebenso die Verknüpfungen eines Belegs und die Überweisungen eines Kontos. Alle drei hängen jetzt an ihrer Sache. **KI-Antworten bleiben offen** — es gibt noch keinen Assistenten. | Ein Beleg auf „nur ich“ verriet seinen Betrag und sein Datum an jeden im Haushalt. | Bleibt zu tun, sobald der Assistent kommt: Er muss durch dieselben Filter lesen. |
 | **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
 | **R-5** | **Informationsarchitektur hinkt den Modulen hinterher.** Am 07.12.2026 gemessen: Die Seitennavigation führt 16 Einträge, am Telefon ist sie ausgeblendet, und zwei davon (*Auswertungen*, *Gesundheit & PKV*) sind über keinen Knopf erreichbar. Eine „Mehr“-Seite war geplant; `ScreenCatalog.Areas` und `InAreaList` stehen ungenutzt im Quelltext, die Route fehlt. | Gebaute Funktionen sind unbenutzbar. | Billigste Reparatur im ganzen Plan — siehe Schritt 3. |
 | **R-6** | Der Graph der Vermögensentwicklung zeichnet im laufenden Monat keine Reihe. | Sieht nach einem Fehler aus, wo eine waagerechte Linie richtig wäre. | Kleine Korrektur, unabhängig vom Rest. |

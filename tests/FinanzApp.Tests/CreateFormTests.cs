@@ -201,7 +201,7 @@ public sealed class CreateFormTests : IDisposable
     [Fact]
     public async Task Depot_im_Kontoformular_legt_kein_Konto_an()
     {
-        // Der Handoff: „Depot" im Konto-Formular verweist auf den Depot-Flow.
+        // Der Handoff: „Depot“ im Konto-Formular verweist auf den Depot-Flow.
         var form = await Service().GetFormAsync(CreateObjectType.Account);
         var depotOption = form!.Fields.Single(f => f.Key == "kind").Options!.Single(o => o.Value == "depot");
 

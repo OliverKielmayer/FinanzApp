@@ -4,7 +4,7 @@ using FinanzApp.Shared.Contracts;
 namespace FinanzApp.Tests;
 
 /// <summary>
-/// Die Regel, an der die alte Sammelkategorie „Versicherungen" gescheitert ist: nur ein
+/// Die Regel, an der die alte Sammelkategorie „Versicherungen“ gescheitert ist: nur ein
 /// kapitalbildender Vertrag trägt einen Wert. Sie steht deshalb hier als Test und nicht nur
 /// als Kommentar.
 /// </summary>

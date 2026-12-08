@@ -86,8 +86,8 @@ public static class ExtensionEndpoints
         // Liefert die Datei aus. Fehlt sie, ist das kein Serverfehler, sondern der gestaltete
         // Zustand „Datei nicht gefunden“ — der Client zeigt ihn im Detail an.
         //
-        // Ohne „download" geht sie zum **Anzeigen** hinaus: mit Dateinamen im Kopf der Antwort
-        // setzt ASP.NET „Content-Disposition: attachment", und dann lädt der Browser die Datei
+        // Ohne „download“ geht sie zum **Anzeigen** hinaus: mit Dateinamen im Kopf der Antwort
+        // setzt ASP.NET „Content-Disposition: attachment“, und dann lädt der Browser die Datei
         // herunter, statt sie zu zeigen — die Vorschau blieb dadurch leer. Der Download hat
         // seine eigene Adresse und behält den Dateinamen.
         api.MapGet("/{id:int}/file", async (

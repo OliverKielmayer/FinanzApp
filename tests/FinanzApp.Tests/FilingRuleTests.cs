@@ -154,8 +154,8 @@ public sealed class FilingRuleTests : IDisposable
     /// <remarks>
     /// <para>Hier stand zuerst das Gegenteil: Die zweite Zuordnung sollte die erste
     /// überschreiben, damit sich eine falsche Regel selbst heilt. An einer echten Ablage fiel
-    /// auf, dass sich die beiden Fälle nicht unterscheiden lassen. „Ich habe mich vertan" und
-    /// „dieser Absender bedient mehrere Objekte" sehen in den Daten gleich aus, und bei einem
+    /// auf, dass sich die beiden Fälle nicht unterscheiden lassen. „Ich habe mich vertan“ und
+    /// „dieser Absender bedient mehrere Objekte“ sehen in den Daten gleich aus, und bei einem
     /// Versicherer mit sieben Verträgen unter einem Briefkopf ist durchgehend der zweite Fall
     /// gemeint.</para>
     /// <para>Also die vorsichtige Lesart: Wer zweimal verschieden zuordnet, hat gezeigt, dass
@@ -288,7 +288,7 @@ public sealed class FilingRuleTests : IDisposable
     // Der Fall, an dem die Regel ohne Schutz Schaden anrichtete. In einer echten Ablage lagen
     // 82 Statusreports desselben Versicherers, verteilt auf sieben Verträge: Unterschieden
     // werden sie an der Vertragsnummer im Text, nicht am Briefkopf. Eine Regel „dieser
-    // Absender gehört an diesen Vertrag" wäre siebenmal von acht falsch gewesen — und zwar
+    // Absender gehört an diesen Vertrag“ wäre siebenmal von acht falsch gewesen — und zwar
     // still, mit einem vorgewählten Objekt, das plausibel aussieht.
 
     private int Vertrag(string name)

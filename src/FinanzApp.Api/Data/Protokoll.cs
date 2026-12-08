@@ -90,7 +90,7 @@ internal static class Protokoll
     /// Tabelle heißt. Stünde die Liste in einem Dienst, liefe sie von dieser hier weg; so
     /// liegen beide nebeneinander, und eine Prüfung hält sie gegeneinander.</para>
     /// <para><b>Sie beschriftet auch die Absagen des Wächters.</b> „Freigaben für Policy zu
-    /// ändern ist dem Verwalten vorbehalten" stand bis zum 08.12.2026 so da — der Wächter
+    /// ändern ist dem Verwalten vorbehalten“ stand bis zum 08.12.2026 so da — der Wächter
     /// kannte nur Konto und Beleg und gab sonst den Klassennamen aus. Das fiel erst auf, als
     /// es für die sieben Sachen aus Stufe 5 eine Bedienung geben sollte, die genau diese
     /// Absage auslösen kann.</para>
@@ -207,7 +207,7 @@ internal static class Protokoll
             HouseholdId = eintrag.Entity is IHouseholdOwned besitzer ? besitzer.HouseholdId : 0,
             At = jetzt,
 
-            // Die 0 steht im Kontext für „niemand angemeldet" — Einrichtung, Wanderung,
+            // Die 0 steht im Kontext für „niemand angemeldet“ — Einrichtung, Wanderung,
             // Hintergrunddienst. Daraus einen Benutzer Nummer 0 zu machen wäre eine Erfindung.
             ActorUserId = handelnder is > 0 ? handelnder : null,
             Action = aktion,

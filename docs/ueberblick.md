@@ -160,7 +160,7 @@ kein Objekt den Stand trägt — bei einem Schreiben und bei einer selbst angele
 zweifelsfrei dasteht:
 
 - Der Betrag stimmt auf den Cent — gelesen aus der Forderungszeile, und wenn die keinen
-  nennt („Dieser Betrag ist am … fällig"), aus der beschrifteten Betragszeile des Belegs.
+  nennt („Dieser Betrag ist am … fällig“), aus der beschrifteten Betragszeile des Belegs.
 - Die Buchung liegt im Zeitraum: vom früheren von Belegdatum und Frist 90 Tage zurück,
   30 Tage über die Frist hinaus.
 - **Eine Nummer aus dem Belegtext steht im Verwendungszweck** — Aktenzeichen, Rechnungs-
@@ -169,7 +169,7 @@ zweifelsfrei dasteht:
 Nur wo genau ein so belegter Treffer steht, wird zugeordnet und geschlossen, und der Beleg
 hängt sich dabei an die Buchung. Alles andere erscheint als **Vorschlag** unter der Zeile,
 mit Datum, Betrag, Empfänger und dem, was dafür spricht — zum Annehmen mit einem Klick. Der
-Grund steht danach im Vorgang: *„bezahlt: Buchung vom …, erkannt an …"*.
+Grund steht danach im Vorgang: *„bezahlt: Buchung vom …, erkannt an …“*.
 
 Warum so streng: Betrag, Tag und Empfänger trennen zwei gleichartige Bescheide nicht. Ohne
 die Nummer ordnete die Anwendung sie womöglich über Kreuz zu — und das fiele nie auf, weil
@@ -199,12 +199,12 @@ bekommt irgendwann eine zweite Wahrheit — zwei Seiten, zwei Zahlen. Deshalb fr
 und Übersichtsseiten denselben Dienst.
 
 Auswertungen gibt es nach Kategorie, Zeitraum und Vergleichszeitraum, dazu Liquidität
-(„Wohin fließt es", „Sparpotential") und Steuerjahre.
+(„Wohin fließt es“, „Sparpotential“) und Steuerjahre.
 
 **Fixkosten lassen sich nach Kostenart oder nach Konto gliedern.** Die erste Frage lautet
 *wofür* — was könnte gekündigt werden; die zweite *von wo* — welches Konto muss jeden
 Monat gedeckt sein. Das Konto steht am Vertrag, an der Police und am Darlehen; wo keines
-eingetragen ist, steht der Posten unter „Ohne Konto" und wird nicht geraten.
+eingetragen ist, steht der Posten unter „Ohne Konto“ und wird nicht geraten.
 
 **Haushaltskonto** ist die Kontosicht auf ein Gemeinschaftskonto: wer wie viel eingebracht
 hat, wofür es wieder abgegangen ist, was davon gebunden ist. Wessen Beitrag ein Zufluss
@@ -214,7 +214,7 @@ trägt weiter: Was die Kategorieregeln künftig zuordnen, ist damit zugleich zug
 
 Am Zahlernamen wird nichts erkannt. Derselbe Mensch heißt im Kontoauszug in mehreren
 Schreibweisen, und wer eine Erstattung empfängt, hat nichts eingebracht. Was weder noch
-trifft, steht als „noch nicht zugeordnet" mit Anzahl und Betrag neben den Anteilen — ohne
+trifft, steht als „noch nicht zugeordnet“ mit Anzahl und Betrag neben den Anteilen — ohne
 diese Zeile läse sich eine halb gepflegte Zuordnung wie ein Befund über zwei Menschen.
 
 ---
@@ -305,7 +305,7 @@ Zwei Schichten:
 1. **Leseregeln** erkennen eine Forderung an ihren Wörtern — *fällig*, *zahlbar bis*,
    *innerhalb von 14 Tagen*.
 2. **Ein lokales Sprachmodell** findet, was frei formuliert ist: *„Bitte stellen Sie Ihren
-   Lastschrifteinzug auf das neue Konto um"* enthält keines dieser Wörter und verlangt
+   Lastschrifteinzug auf das neue Konto um“* enthält keines dieser Wörter und verlangt
    trotzdem etwas.
 
 **Das Modell findet, es entscheidet nicht.** Es gibt eine Zeile zurück, nie einen Wert. Ob
@@ -313,8 +313,8 @@ die Zeile echt ist, wird am gespeicherten Text geprüft; was dort nicht vorkommt
 verworfen. Gefundenes ist als *vom Sprachmodell gefunden* gekennzeichnet — die Zeile ist so
 geprüft wie jede andere, schwächer ist nur der Grund, sie für eine Forderung zu halten.
 
-Eine Frist aus einer Spanne („innerhalb von 14 Tagen") wird gerechnet und als gerechnet
-gekennzeichnet. *„Sofort"* bleibt ohne Termin: Das ist keine Frist, sondern eine Haltung.
+Eine Frist aus einer Spanne („innerhalb von 14 Tagen“) wird gerechnet und als gerechnet
+gekennzeichnet. *„Sofort“* bleibt ohne Termin: Das ist keine Frist, sondern eine Haltung.
 
 ### 5.7 Nachlauf
 
@@ -333,7 +333,7 @@ Schritten arbeiten:
 ### 6.1 Ein Feld für alles
 
 Das Suchfeld steht in der Kopfzeile und durchsucht **Dokumente und Objekte zugleich**. Wer
-„Hausrat" eintippt, meint meistens den Vertrag und nicht den Dateinamen — eine Suche, die
+„Hausrat“ eintippt, meint meistens den Vertrag und nicht den Dateinamen — eine Suche, die
 nur Dateien fände, ginge am Zweck vorbei.
 
 ### 6.2 Worin ein Dokument gefunden wird
@@ -342,7 +342,7 @@ nur Dateien fände, ginge am Zweck vorbei.
 |---|---|
 | **Titel** | wie er am Beleg steht |
 | **Dateiname** | der gebaute wie der ursprüngliche |
-| **Dokumenttyp** | „Arztrechnung", „Bescheid", … |
+| **Dokumenttyp** | „Arztrechnung“, „Bescheid“, … |
 | **Verknüpftes Objekt** | wer nach dem Fahrzeug sucht, findet seine Werkstattrechnung |
 | **Schlagworte** | die am Beleg gesetzten |
 | **Dokumentdatum** | in allen Schreibweisen, siehe unten |
@@ -355,7 +355,7 @@ trifft, in der die Datenbank das Datum führt. Gesucht wird deshalb gegen alle:
 2027-03-09   09.03.2027   03/2027   2027-03   März 2027
 ```
 
-Das bloße Jahr trifft jeden Beleg dieses Jahres — gewollt: „2024" ist eine Jahresabfrage und
+Das bloße Jahr trifft jeden Beleg dieses Jahres — gewollt: „2024“ ist eine Jahresabfrage und
 keine zufällige Zeichenfolge.
 
 **Der Volltext** wird in der Datenbank durchsucht, nicht in der geladenen Liste: Der Text
@@ -398,12 +398,12 @@ das Papier zeigt die Zahlung, die es erledigt.
 ### 6.6 Grenzen
 
 - **Umlaute in der Volltextsuche.** `LIKE` in SQLite ignoriert Groß- und Kleinschreibung nur
-  bei ASCII-Zeichen: „rechnung" findet „Rechnung", „über" findet „Über" **nicht**. Eine
+  bei ASCII-Zeichen: „rechnung“ findet „Rechnung“, „über“ findet „Über“ **nicht**. Eine
   Einschränkung, keine Absicht.
 - **Kein Text, kein Volltexttreffer.** Belege ohne gelesenen Text sind nur über Titel,
   Dateiname, Typ, Verknüpfung, Schlagworte und Datum zu finden.
-- **Platzhalter sind entschärft.** Wer nach „50 %" sucht, meint das Zeichen und nicht
-  „irgendetwas".
+- **Platzhalter sind entschärft.** Wer nach „50 %“ sucht, meint das Zeichen und nicht
+  „irgendetwas“.
 
 ---
 

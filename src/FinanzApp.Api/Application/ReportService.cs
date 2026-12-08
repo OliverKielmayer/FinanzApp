@@ -711,7 +711,7 @@ public sealed class ReportService(
             });
         }
 
-        // „Ohne Kategorie" immer zuletzt, wie schwer sie auch wiegt: Sie ist keine Antwort auf
+        // „Ohne Kategorie“ immer zuletzt, wie schwer sie auch wiegt: Sie ist keine Antwort auf
         // die Frage, wofür das Geld geht, sondern die Stelle, an der die Antwort fehlt.
         ausgaben.AddRange(nachKategorie.Where(z => z.CategoryId is null));
 

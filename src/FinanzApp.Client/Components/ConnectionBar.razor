@@ -51,7 +51,7 @@ else if (Connection.SyncFailed)
         }
 
         // Der Browser weiß es, wir nicht: navigator.onLine plus die beiden Ereignisse. Ohne den
-        // ersten Aufruf stünde die Anwendung bis zum ersten Wechsel auf „online", auch wenn sie
+        // ersten Aufruf stünde die Anwendung bis zum ersten Wechsel auf „online“, auch wenn sie
         // offline gestartet wurde.
         self = DotNetObjectReference.Create(this);
 
@@ -69,10 +69,10 @@ else if (Connection.SyncFailed)
     public void SetOnline(bool online) => Connection.SetOnline(online);
 
     /// <summary>
-    /// „Stand von heute, 06:12" — oder ehrlich: noch nichts geladen.
+    /// „Stand von heute, 06:12“ — oder ehrlich: noch nichts geladen.
     /// </summary>
     /// <remarks>
-    /// „Stand von 28.08.2026, 06:12" wäre für den heutigen Morgen umständlich und für vorletzte
+    /// „Stand von 28.08.2026, 06:12“ wäre für den heutigen Morgen umständlich und für vorletzte
     /// Woche zu knapp. Der Tag steht nur da, wenn er nicht heute ist.
     /// </remarks>
     private string Stand => Connection.LastSuccessAt is not { } zeit

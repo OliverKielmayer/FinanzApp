@@ -410,10 +410,10 @@ public sealed class BillTextReadingTests
     /// Die Überschrift eines Bescheids trägt sein Datum.
     /// </summary>
     /// <remarks>
-    /// <para>„Bescheid vom" steht seit je in der Wortliste und traf trotzdem nicht: Dazwischen
+    /// <para>„Bescheid vom“ steht seit je in der Wortliste und traf trotzdem nicht: Dazwischen
     /// steht, worum es geht. Das ist die übliche Form — eine Behörde überschreibt ihr Blatt mit
     /// dem, was sie entscheidet, und hängt das Datum an.</para>
-    /// <para>Der Briefkopf hilft hier nicht. Er trägt das Datum neben dem Ort, aber ohne „den",
+    /// <para>Der Briefkopf hilft hier nicht. Er trägt das Datum neben dem Ort, aber ohne „den“,
     /// und die Texterkennung bricht ihn außerdem mitten im Ortsnamen um.</para>
     /// </remarks>
     [Fact]
@@ -432,7 +432,7 @@ public sealed class BillTextReadingTests
     }
 
     /// <summary>
-    /// Mitten im Satz ist „Bescheid" keine Überschrift.
+    /// Mitten im Satz ist „Bescheid“ keine Überschrift.
     /// </summary>
     /// <remarks>
     /// Die Rechtsbehelfsbelehrung steht auf demselben Blatt und spricht in jedem zweiten Satz

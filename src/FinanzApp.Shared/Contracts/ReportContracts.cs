@@ -251,7 +251,7 @@ public sealed record FixedCostRowDto
     public required string Name { get; init; }
 
     /// <summary>
-    /// Die Kostenart, unter der dieser Posten steht — „Vorsorge", „Wohnen", „Streaming".
+    /// Die Kostenart, unter der dieser Posten steht — „Vorsorge“, „Wohnen“, „Streaming“.
     /// </summary>
     /// <remarks>
     /// Gepflegt am Vertrag oder an der Police; fehlt sie, leitet der Bericht sie aus Bereich
