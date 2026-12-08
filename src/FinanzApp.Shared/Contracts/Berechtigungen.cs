@@ -93,6 +93,20 @@ public enum AppModule
     Aufgaben = 7,
     Auswertungen = 8,
     System = 9,
+
+    /// <summary>
+    /// Versicherungen — seit 08.12.2026 eigenständig.
+    /// </summary>
+    /// <remarks>
+    /// Sie zählten zu <see cref="Finanzen"/>, und das war eine Annahme beim Bau von Stufe 5.
+    /// Solange ein Modulrecht nur das Ändern nahm, war der grobe Schnitt verzeihlich; seit
+    /// <see cref="AccessLevel.None"/> auch das Sehen nimmt, nicht mehr: In einer Berufsunfähig-
+    /// keits- oder Krankenversicherung stehen Gesundheitsangaben, und die soll man enger halten
+    /// können als ein Girokonto.
+    /// <para>Die Zehn und nicht etwa eine Eins nach Finanzen: Die Zahlenwerte liegen in der
+    /// Datenbank. Ein neues Modul wird angehängt, nie eingeschoben.</para>
+    /// </remarks>
+    Versicherungen = 10,
 }
 
 /// <summary>
@@ -107,9 +121,9 @@ public static class Berechtigungsnamen
     /// <summary>Alle Module in der Reihenfolge, in der sie dastehen sollen.</summary>
     public static IReadOnlyList<AppModule> Module { get; } =
     [
-        AppModule.Finanzen, AppModule.Dokumente, AppModule.Wohnen, AppModule.Fahrzeuge,
-        AppModule.Gesundheit, AppModule.Beruf, AppModule.Steuern, AppModule.Aufgaben,
-        AppModule.Auswertungen, AppModule.System,
+        AppModule.Finanzen, AppModule.Versicherungen, AppModule.Dokumente, AppModule.Wohnen,
+        AppModule.Fahrzeuge, AppModule.Gesundheit, AppModule.Beruf, AppModule.Steuern,
+        AppModule.Aufgaben, AppModule.Auswertungen, AppModule.System,
     ];
 
     /// <summary>

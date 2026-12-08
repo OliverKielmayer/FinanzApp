@@ -549,15 +549,27 @@ es fest.
 > **Rückwirkend ändert sich nichts.** Im Bestand ist noch kein einziges Modulrecht vergeben —
 > die Tabelle gibt es dort noch gar nicht, die Wanderungen dieser Woche stehen aus.
 
-### 7.7 Versicherungen haben kein eigenes Modul
+### 7.7 Versicherungen haben kein eigenes Modul — **am 08.12.2026 entschieden: sie bekommen eines**
 
 Der Wächter ordnet jede Ressource einem Fachmodul zu. Versicherung, Darlehen, Depot und
-Anschaffung zählen dabei zu `Finanzen`. Das war eine Annahme beim Bau von Stufe 5 und keine
-Entscheidung — eine eigene Stufe `Versicherungen` wäre genauso vertretbar.
+Anschaffung zählten dabei zu `Finanzen`. Das war eine Annahme beim Bau von Stufe 5 und keine
+Entscheidung.
 
-**Erst mit der Rechtetafel wird es sichtbar**, denn dort steht jetzt, welche Module belegt sind:
-fünf von zehn. Wer `Finanzen` auf `Read` stellt, nimmt damit auch das Ändern von Fahrzeugpolicen
-und Depotgeschäften mit. Eine Zeile in `Zugriffswaechter.Module` ändert das.
+**Erst mit der Rechtetafel wurde es sichtbar**, denn dort steht, welche Module belegt sind. Und
+entschieden wurde es erst, als 7.6 das Gewicht der Frage änderte: Solange ein Modulrecht nur das
+Ändern nahm, war der grobe Schnitt verzeihlich. Seit `None` auch das **Sehen** nimmt, verbirgt
+ein zugedrehtes `Finanzen` auf einen Griff Konto, Police, Darlehen, Depot und Anschaffung — und
+in einer Berufsunfähigkeits- oder Krankenversicherung stehen Gesundheitsangaben, die man enger
+halten können soll als ein Girokonto.
+
+Die Police zieht darum nach `AppModule.Versicherungen`. Belegt sind damit **sechs von elf**
+Modulen.
+
+**Darlehen, Depot und Anschaffung bleiben bei `Finanzen`** — dieselbe Annahme, nur hat danach
+niemand gefragt. Sie steht hier, damit sie beim nächsten Mal wieder auffällt.
+
+Die Zehn als Zahlenwert und keine Eins nach `Finanzen`: Die Werte liegen in der Datenbank. Ein
+neues Modul wird angehängt, nie eingeschoben.
 
 ---
 
@@ -924,6 +936,10 @@ niemand: Einen Eigentümer konnte man nur über die Datenbank umstellen.
 | Eichung davon | fünf Fehler eingebaut, **alle fünf** rot — Modul nicht gefragt, Kaskade verdreht, falsche Stufe, falsches Modul, und: wessen Recht |
 | Der fünfte war zuerst stumm | `m.UserId == CurrentUserId` wegzunehmen hieße, dass das `Nichts` **einer** Person die Sache **allen** nimmt — und keine Prüfung wurde rot. Jetzt fragt `Ein_Modulrecht_Nichts_nimmt_auch_das_Sehen` eine dritte Hälfte: Die Inhaberin, die kein Recht bekommen hat, sieht weiter |
 | Im Bestand nachgesehen | auf einer Kopie, die echte Datei unangetastet: kein einziges Modulrecht vergeben, die Tabelle existiert dort noch nicht. Rückwirkend ändert sich also nichts |
+| Versicherungen aus `Finanzen` gelöst | ein eigenes Modul, die Police zieht um. 1.801 grün — **keine neue Prüfung, keine gestrichene**: Zwei vorhandene Zählprüfungen gingen von fünf auf sechs belegte Module, und genau das ist der Nachweis. Der Umzug ist eine Zeile im Wächter; dass er nirgends sonst durchschlägt, sagen die 1.801 |
+| Warum erst jetzt | 7.7 stand seit dem Bau von Stufe 5 offen und war verzeihlich, solange ein Modulrecht nur das Ändern nahm. **7.6 hat die Frage dringend gemacht**, nicht neu |
+| Zwei Türen, zwei Module | Beim Eichen gemessen und **älter als dieser Umzug**: Nennt der *Lesefilter* ein anderes Modul als der *Wächter*, bleiben alle 1.801 grün. Ein Recht nähme dann das Ändern an der einen Tür und das Sehen an der anderen, und niemand sähe es. `Jede_Ressource_mit_Modul_fragt_das_Modulrecht` fragt seither nicht mehr nur, **ob** ein Modul gefragt wird, sondern **welches** — danach: richtig 1.801 grün, mit dem Fehler eine rot |
+| Die Prüfung war zuerst selbst falsch | Der erste Versuch verglich den **Wortlaut** der Bedingung und war in beide Richtungen rot: Im `ToString()` steht die Aufzählung als **Zahl**, nie als Name. Gelesen wird das Modul jetzt aus dem Ausdruck, mit abgezogenen `Convert`-Hüllen. Eine Prüfung, die immer rot ist, misst so wenig wie eine, die immer schweigt — welche von beiden man hatte, sagte erst die Eichung |
 | Befund aus der Eichung | der Haushaltsfilter an der Namensabfrage war zuerst ungedeckt. Er ist es nicht mehr: Eine Prüfung legt einen Eigentümer aus einem fremden Haushalt an — wie er aus einer Wanderung käme — und verlangt, dass der Schirm schweigt statt zu verraten, wie jemand heißt |
 
 **Zwei Behauptungen wurden dabei berichtigt.** Der Kommentar am gefilterten Index sagte, der
@@ -935,8 +951,9 @@ Prüfungen rot"; es sind 1.125 von 1.688. Beides steht jetzt gemessen im Quellte
 
 ## 10. Was jetzt entschieden werden muss
 
-**7.1 ist am 07.12.2026 entschieden** (siehe dort). Offen bleiben 7.2 bis 7.4; alle drei
-lassen sich während der Umsetzung klären.
+**7.1 ist am 07.12.2026 entschieden**, **7.4a, 7.5 (teilweise), 7.6 und 7.7 am 08.12.2026**
+(siehe jeweils dort). Offen bleiben 7.2, 7.3 und die Hauptfrage von 7.4; alle drei lassen sich
+während der Umsetzung klären.
 
 **Freigabe nach Abschnitt 15 des Auftrags: am 07.12.2026 erteilt für die Stufen 1 und 2.** Beide
 ändern nichts am Verhalten; der Nachweis ist mechanisch (Prüfungen grün, Zählung unverändert).

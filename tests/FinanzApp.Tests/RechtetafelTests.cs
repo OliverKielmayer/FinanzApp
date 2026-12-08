@@ -118,9 +118,11 @@ public sealed class RechtetafelTests : IDisposable
     /// Als belegt ausgewiesen sind genau die Module, hinter denen eine Ressource steht.
     /// </summary>
     /// <remarks>
-    /// Fünf der zehn Module sind heute leer. Stünden sie unbeschriftet neben den anderen,
+    /// <para>Fünf der elf Module sind heute leer. Stünden sie unbeschriftet neben den anderen,
     /// hielte der Haushalt eine Sache für geschützt, die niemand schützt — das ist der Schalter,
-    /// der nichts bewirkt, und er ist schlimmer als keiner.
+    /// der nichts bewirkt, und er ist schlimmer als keiner.</para>
+    /// <para>Sechs sind belegt, seit die Versicherungen am 08.12.2026 aus <c>Finanzen</c>
+    /// herausgelöst wurden.</para>
     /// </remarks>
     [Fact]
     public async Task Nur_Module_mit_Daten_dahinter_gelten_als_belegt()
@@ -128,8 +130,8 @@ public sealed class RechtetafelTests : IDisposable
         var tafel = await Tafel(inhaber).GetAsync(mitglied, CancellationToken.None);
 
         AppModule[] belegt =
-            [AppModule.Finanzen, AppModule.Dokumente, AppModule.Fahrzeuge,
-                AppModule.Gesundheit, AppModule.Beruf];
+            [AppModule.Finanzen, AppModule.Versicherungen, AppModule.Dokumente,
+                AppModule.Fahrzeuge, AppModule.Gesundheit, AppModule.Beruf];
 
         Assert.Equal(
             [.. belegt.Order()],

@@ -298,7 +298,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             || r.Shares.Any(x => x.UserId == CurrentUserId)
             || (r.Sharing == SharingMode.Household
                 && !ModulePermissions.Any(m => m.UserId == CurrentUserId
-                                               && m.Module == AppModule.Finanzen
+                                               && m.Module == AppModule.Versicherungen
                                                && m.Level == AccessLevel.None)));
 
         // Ein Fahrzeug sieht jeder im Haushalt, solange niemand etwas anderes eingetragen hat.

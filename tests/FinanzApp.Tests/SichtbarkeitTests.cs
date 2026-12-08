@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
+using FinanzApp.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanzApp.Tests;
@@ -78,6 +80,10 @@ public sealed class SichtbarkeitTests
     /// — sondern dass niemand sie beim Anlegen einer neuen Ressource schlicht vergisst.</para>
     /// <para>Die untere Schranke sichert gegen die stillste Art des Versagens: Eine Aufzählung,
     /// die nichts findet, meldet auch nichts Vergessenes.</para>
+    /// <para><b>Gefragt wird auch, welches Modul.</b> Beim Herauslösen der Versicherungen am
+    /// 08.12.2026 wurde gemessen: Nennt der Filter ein anderes Modul als der Wächter, fiel
+    /// keine einzige Prüfung. Zwei Listen sagten dasselbe, bis eine sich änderte — ein Recht
+    /// hätte dann das Ändern an der einen Tür genommen und das Sehen an der anderen.</para>
     /// </remarks>
     [Fact]
     public void Jede_Ressource_mit_Modul_fragt_das_Modulrecht()
@@ -93,7 +99,7 @@ public sealed class SichtbarkeitTests
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
-        Assert.Equal(5, Zugriffswaechter.BelegteModule.Count);
+        Assert.Equal(6, Zugriffswaechter.BelegteModule.Count);
         Assert.Equal(9, mitModul.Count);
 
         // Die Namen und nicht die Anzahl: Fällt die Prüfung, soll dastehen, welche es ist.
@@ -104,6 +110,21 @@ public sealed class SichtbarkeitTests
             .ToList();
 
         Assert.Empty(ohneBedingung);
+
+        // Und dasselbe Modul wie der Wächter, nicht irgendeines. Diese Zusicherung steht
+        // hinter der ersten: Wer die Bedingung ganz vergisst, steht in beiden Listen, und
+        // „gar keine Bedingung“ ist die klarere Meldung.
+        //
+        // Gelesen wird der Ausdruck und nicht sein Wortlaut — im ToString() steht die
+        // Aufzählung als Zahl.
+        var falschesModul = mitModul
+            .Where(t => GefragtesModul(einordnung.Bedingung(t)) != Zugriffswaechter.Modul(t))
+            .Select(t => $"{t.Name}: Filter fragt "
+                + $"{GefragtesModul(einordnung.Bedingung(t))?.ToString() ?? "keines"}, "
+                + $"Wächter sagt {Zugriffswaechter.Modul(t)}")
+            .ToList();
+
+        Assert.Empty(falschesModul);
     }
 
     /// <summary>
@@ -215,6 +236,63 @@ public sealed class SichtbarkeitTests
 
     private static Func<T, bool> Uebersetzen<T>(LambdaExpression? bedingung)
         => Assert.IsAssignableFrom<Expression<Func<T, bool>>>(bedingung).Compile();
+
+    /// <summary>
+    /// Welches Fachmodul eine Bedingung abfragt — aus dem Ausdruck gelesen.
+    /// </summary>
+    /// <remarks>
+    /// Nicht aus dem Wortlaut: <c>ToString()</c> schreibt die Aufzählung als Zahl, und ein
+    /// Vergleich auf den Namen wäre immer rot. Gesucht wird der Vergleich
+    /// <c>m.Module == …</c> selbst, mit abgezogenen Umwandlungen — der Übersetzer schiebt um
+    /// eine Aufzählung gern ein <c>Convert</c> auf <c>int</c>.
+    /// </remarks>
+    private static AppModule? GefragtesModul(LambdaExpression? bedingung)
+    {
+        if (bedingung is null)
+        {
+            return null;
+        }
+
+        var sucher = new Modulsucher();
+        sucher.Visit(bedingung);
+        return sucher.Gefunden;
+    }
+
+    private sealed class Modulsucher : ExpressionVisitor
+    {
+        public AppModule? Gefunden { get; private set; }
+
+        protected override Expression VisitBinary(BinaryExpression knoten)
+        {
+            if (knoten.NodeType == ExpressionType.Equal)
+            {
+                if (IstModulfeld(knoten.Left) && Wert(knoten.Right) is { } rechts)
+                {
+                    Gefunden ??= rechts;
+                }
+                else if (IstModulfeld(knoten.Right) && Wert(knoten.Left) is { } links)
+                {
+                    Gefunden ??= links;
+                }
+            }
+
+            return base.VisitBinary(knoten);
+        }
+
+        private static bool IstModulfeld(Expression e)
+            => Ohne(e) is MemberExpression m
+               && m.Member.DeclaringType == typeof(ModulePermission)
+               && m.Member.Name == nameof(ModulePermission.Module);
+
+        private static AppModule? Wert(Expression e)
+            => Ohne(e) is ConstantExpression { Value: { } wert }
+                ? (AppModule)Convert.ToInt32(wert, CultureInfo.InvariantCulture)
+                : null;
+
+        /// <summary>Umwandlungen abziehen — <c>Convert(m.Module, Int32)</c> ist dasselbe Feld.</summary>
+        private static Expression Ohne(Expression e)
+            => e is UnaryExpression { NodeType: ExpressionType.Convert } u ? Ohne(u.Operand) : e;
+    }
 
     private static Account Konto(int eigentuemer) => new()
     {

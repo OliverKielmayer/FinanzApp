@@ -89,14 +89,19 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// einmal — und wird damit beantwortbar: <see cref="BelegteModule"/> sagt, hinter welchen
     /// Modulen überhaupt etwas steht. Die Rechtetafel braucht genau das, denn ein Schalter für
     /// ein leeres Modul ist einer, der nichts bewirkt.</para>
-    /// <para><b>Versicherungen zählen vorläufig zu Finanzen</b>, und das ist eine Annahme und
-    /// keine Entscheidung des Haushalts — siehe Abschnitt 7.7 des Entwurfs.</para>
+    /// <para><b>Versicherungen haben seit dem 08.12.2026 ein eigenes Modul.</b> Sie zählten zu
+    /// <c>Finanzen</c>, und das war eine Annahme beim Bau von Stufe 5. Entschieden wurde es, als
+    /// ein Modulrecht <c>None</c> auch das Sehen zu nehmen begann: Ein zugedrehtes
+    /// <c>Finanzen</c> hätte sonst Konto, Police, Darlehen, Depot und Anschaffung auf einmal
+    /// verborgen, und in einer Police stehen womöglich Gesundheitsangaben.</para>
+    /// <para><b>Darlehen, Depot und Anschaffung zählen weiter zu Finanzen</b> — dieselbe
+    /// Annahme, nur hat danach niemand gefragt. Abschnitt 7.7 des Entwurfs hält das fest.</para>
     /// </remarks>
     private static readonly Dictionary<Type, AppModule> Module = new()
     {
         [typeof(Account)] = AppModule.Finanzen,
         [typeof(Document)] = AppModule.Dokumente,
-        [typeof(Policy)] = AppModule.Finanzen,
+        [typeof(Policy)] = AppModule.Versicherungen,
         [typeof(Vehicle)] = AppModule.Fahrzeuge,
         [typeof(Loan)] = AppModule.Finanzen,
         [typeof(Depot)] = AppModule.Finanzen,
