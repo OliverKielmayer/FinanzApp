@@ -308,7 +308,7 @@ public sealed class FreigabeTests : IDisposable
         {
             c.AccountShares.Add(new AccountShare
             {
-                AccountId = konto, UserId = mitglied, MonthlyTarget = 700m, DueDay = 1,
+                AccountId = konto, UserId = mitglied, MonthlyTarget = 264.50m, DueDay = 1,
             });
             c.SaveChanges();
         }

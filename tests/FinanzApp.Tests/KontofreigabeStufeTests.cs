@@ -173,7 +173,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
         using (var c = db.Context(haushalt, eigner, HouseholdRole.Owner))
         {
             var zeile = c.AccountShares.Single();
-            zeile.MonthlyTarget = 700m;
+            zeile.MonthlyTarget = 264.50m;
             zeile.DueDay = 1;
             c.SaveChanges();
         }
@@ -185,7 +185,7 @@ public sealed class KontofreigabeStufeTests : IDisposable
         {
             var zeile = Assert.Single(c.AccountShares);
             Assert.Equal(mitglied, zeile.UserId);
-            Assert.Equal(700m, zeile.MonthlyTarget);
+            Assert.Equal(264.50m, zeile.MonthlyTarget);
             Assert.Equal(1, zeile.DueDay);
             Assert.Equal(AccessLevel.Read, zeile.Level);
         }
