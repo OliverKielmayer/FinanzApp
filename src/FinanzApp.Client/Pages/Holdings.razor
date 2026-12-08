@@ -160,6 +160,7 @@
         HoldingClass.Vehicles => "/neu/vehicle",
         HoldingClass.Work => "/neu/employment",
         HoldingClass.Loans => "/neu/loan",
+        HoldingClass.Purchases => "/neu/purchase",
         _ => "/neu",
     };
 
@@ -187,7 +188,12 @@
         HoldingClass.Housing => "Objektwert",
         HoldingClass.Vehicles => "Kosten pro Jahr",
         HoldingClass.Work => "Brutto pro Jahr",
-        _ => "Restschuld",
+        HoldingClass.Loans => "Restschuld",
+        HoldingClass.Purchases => "Angeschafft",
+        // Nicht „Restschuld“: Hier stand der Auffangfall für das Darlehen, und jede neu
+        // hinzugefügte Klasse hätte die Kopfzeile eines Darlehens getragen. Ein englischer
+        // Name fällt auf; eine falsche deutsche Beschriftung nicht.
+        _ => kopf.Class?.ToString() ?? string.Empty,
     };
 
     /// <summary>
@@ -198,7 +204,13 @@
     /// das Gesamtvermögen nannte — zwei Antworten auf dieselbe Frage, 312.000 € auseinander.
     /// Die Dreiteilung steht jetzt in der Unterzeile, wo sie erklärt statt zu konkurrieren.
     /// </remarks>
-    private string HeadValue(HoldingsHeadDto kopf) => State.Euro(kopf.Value);
+    private string HeadValue(HoldingsHeadDto kopf) => kopf.Class switch
+    {
+        // Die eine Klasse ohne Betrag. „0 €“ stünde hier für „nichts wert“ — und das ist etwas
+        // anderes als „einen Wert führen wir nicht“.
+        HoldingClass.Purchases => Count(kopf.Count, "Gegenstand", "Gegenstände"),
+        _ => State.Euro(kopf.Value),
+    };
 
     private string HeadSub(HoldingsHeadDto kopf) => kopf.Class switch
     {
@@ -239,6 +251,8 @@
             ? $"Rate {State.Euro(rate)}"
               + (kopf.NextPayment is { } tag ? $" · nächste Zahlung {GermanFormat.Date(tag)}" : null)
             : Count(kopf.Count, "Darlehen", "Darlehen"),
+
+        HoldingClass.Purchases => "kein Vermögenswert · der Kaufpreis steht an der Anschaffung",
 
         _ => Count(kopf.Count, "Position", "Positionen"),
     };

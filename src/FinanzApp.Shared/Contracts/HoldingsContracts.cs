@@ -11,6 +11,16 @@ public enum HoldingClass
     Vehicles = 5,
     Loans = 6,
     Work = 7,
+
+    /// <summary>
+    /// Gekaufte Gegenstände.
+    /// </summary>
+    /// <remarks>
+    /// Seit 08.12.2026. Die Navigation führte sie als Objektklasse, der Bestand kannte sie
+    /// nicht — und der Bestand nennt sich „eine Liste über alle Objektklassen“. Sie trägt
+    /// keinen Wert: Ein Kaufpreis ist, was ein Gegenstand gekostet hat, nicht was er wert ist.
+    /// </remarks>
+    Purchases = 8,
 }
 
 /// <summary>Ein Klassenfilter mit seinem Zähler.</summary>

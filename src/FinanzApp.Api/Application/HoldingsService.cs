@@ -225,6 +225,17 @@ public sealed class HoldingsService(
                 route: $"/darlehen?id={darlehen.Id}"));
         }
 
+        // Ohne Wert, ohne Jahreskosten: In der Spalte steht der Gedankenstrich, und der Kopf
+        // zählt statt zu rechnen. Der Kaufpreis steht an der Anschaffung selbst — hier wäre er
+        // eine Summe, die wie ein Vermögen aussähe und mit jedem Jahr falscher würde.
+        foreach (var anschaffung in await db.Purchases.AsNoTracking()
+                     .OrderBy(p => p.Id).ToListAsync(ct))
+        {
+            zeilen.Add(Row(
+                HoldingClass.Purchases, anschaffung.Name, HoldingMeta.ForPurchase(anschaffung),
+                route: "/anschaffungen"));
+        }
+
         return zeilen;
     }
 
@@ -267,6 +278,12 @@ public sealed class HoldingsService(
         HoldingClass.Housing => "Wohnen",
         HoldingClass.Vehicles => "Fahrzeuge",
         HoldingClass.Work => "Arbeit",
-        _ => "Darlehen",
+        HoldingClass.Loans => "Darlehen",
+        HoldingClass.Purchases => "Anschaffungen",
+
+        // Nicht „Darlehen“: Hier stand der Auffangfall für das Darlehen, und die neunte Klasse
+        // wäre stumm darin gelandet — falsch beschriftet, ohne dass der Compiler etwas sagt.
+        // Ein englischer Name fällt auf; ein falscher deutscher nicht.
+        _ => klasse.ToString(),
     };
 }

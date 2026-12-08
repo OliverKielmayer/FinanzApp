@@ -76,6 +76,23 @@
             </AuthorizeView>
         }
 
+        @*
+            Nur bei der Absicherung: Die private Krankenversicherung ist eine, und die
+            Arztrechnungen dazu tragen keinen eigenen Punkt in der Navigation — dieselbe
+            Regel, nach der der Ladestrom an Arbeit & Beruf hängt. Am Telefon war die Liste
+            vorher über keinen Knopf zu erreichen; einzelne Rechnungen fand nur, wer sie
+            über die Suche oder ein Dokument ansteuerte.
+        *@
+        @if (!CapitalForming)
+        {
+            <div class="doc-actions">
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => Navigation.NavigateTo("/gesundheit"))">
+                    Arztrechnungen &amp; PKV
+                </button>
+            </div>
+        }
+
         <div class="spacer"></div>
     }
 </AsyncView>

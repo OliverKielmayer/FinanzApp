@@ -183,9 +183,18 @@
             }
         </section>
 
+        @*
+            Die Auswertungen haben keinen Punkt in der Tab-Leiste, und am Telefon gibt es keine
+            Seitennavigation. Sie hängen hier, weil sie dieselben Zahlen vertiefen, die darüber
+            stehen: Kostentrend und Fixkosten rechnen über Einnahmen und Ausgaben, die Budgets
+            daneben über dieselben Kategorien. Ohne diesen Knopf war die Seite am Telefon nur
+            über den Umweg eines einzelnen Vertrags zu erreichen.
+        *@
         <div class="actions">
             <button type="button" class="btn btn-primary"
                     @onclick="@(() => Navigation.NavigateTo("/import"))">Buchungen einlesen</button>
+            <button type="button" class="btn btn-ghost"
+                    @onclick="@(() => Navigation.NavigateTo("/auswertungen"))">Auswertungen</button>
         </div>
 
         <div class="spacer"></div>

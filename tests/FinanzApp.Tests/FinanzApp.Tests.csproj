@@ -26,6 +26,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Die Bildschirme im Quelltext. BildschirmwegeTests liest sie, weil an ihnen steht,
+         welcher Knopf wohin fuehrt - und damit, welche Seite am Telefon zu erreichen ist.
+         Dort ist die Seitennavigation ausgeblendet. -->
+    <Content Include="..\..\src\FinanzApp.Client\**\*.razor"
+             Link="Bildschirme\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Die ausgelieferte Startseite. Beim Veroeffentlichen wandert sie unveraendert mit, und
          HtmlPlatzhalterTests prueft, dass nichts darin steht, was erst ein Bauschritt
          aufloesen muesste. -->
