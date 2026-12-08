@@ -15,7 +15,6 @@ namespace FinanzApp.Client.Navigation;
 /// <param name="Group">
 /// Gruppe in der Seitennavigation. <c>null</c> heißt: steht dort nicht.
 /// </param>
-/// <param name="InAreaList">Steht in der Bereichsliste.</param>
 /// <param name="DetailTitle">
 /// Titel für Unterseiten mit Id (<c>/versicherungen/3</c>). Ohne Angabe gilt <paramref name="Title"/>.
 /// </param>
@@ -28,7 +27,6 @@ public sealed record Screen(
     bool RequiresWrite = false,
     bool IsAction = false,
     NavGroup? Group = null,
-    bool InAreaList = false,
     string? DetailTitle = null);
 
 /// <summary>
@@ -56,7 +54,7 @@ public enum NavGroup
 
 /// <summary>
 /// Kopfzeilen und Navigationsbeschriftungen an einer Stelle. Die Reihenfolge ist zugleich die
-/// Reihenfolge in Tab-Bar, Bereichsliste und Seitennavigation.
+/// Reihenfolge in Tab-Bar und Seitennavigation.
 /// </summary>
 /// <remarks>
 /// <para>Seit v5 trägt die Tab-Bar vier Zellen: Heute · Vorgänge · Bestand · Erfassen. Die
@@ -64,7 +62,12 @@ public enum NavGroup
 /// Liste und bleiben als Detailziele erreichbar. Die Screens selbst wurden dafür nicht
 /// angefasst.</para>
 /// <para>„Mehr“ ist entfallen: es war ein Sammelbecken, und ein Sammelbecken ist keine
-/// Ordnung, sondern ihr Aufschub.</para>
+/// Ordnung, sondern ihr Aufschub. Mit ihm ist am 08.12.2026 die Bereichsliste gegangen — sie
+/// war seine Zutat und stand seither ungelesen im Quelltext.</para>
+/// <para>Wer keinen Platz in der Navigation hat, hängt stattdessen an der Sache, zu der er
+/// gehört: der Ladestrom an Arbeit &amp; Beruf, die Arztrechnungen an der Absicherung, die
+/// Auswertungen an der Übersicht. Das ist der Unterschied zum Sammelbecken — ein Weg, den man
+/// sich herleiten kann, statt einer Schublade, in der man sucht.</para>
 /// </remarks>
 public static class ScreenCatalog
 {
@@ -78,40 +81,40 @@ public static class ScreenCatalog
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true, DetailTitle: "Dokument"),
 
         new("/einstellungen", "System", "Einstellungen", IsDetail: true,
-            Group: NavGroup.System, InAreaList: true),
+            Group: NavGroup.System),
 
         // Die Objektklassen: ab Tabletbreite als zweite Ebene unter „Bestand“, auf dem Telefon
         // der Klassenfilter derselben Liste. Dieselbe Struktur, nur aufgeklappt.
         new("/konten", "Finanzen", "Konten & Buchungen", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
         new("/budgets", "Planung", "Budgets", IsDetail: true,
-            Group: NavGroup.Analysis, InAreaList: true),
+            Group: NavGroup.Analysis),
         new("/depot", "Investments", "Depot", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
         new("/vorsorge", "Finanzen", "Vorsorge & Kapital", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
         new("/absicherung", "Absicherung", "Versicherungen", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
         new("/wohnen", "Wohnen", "Wohnen & Immobilien", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true, DetailTitle: "Immobilie"),
+            Group: NavGroup.Holdings, DetailTitle: "Immobilie"),
         new("/fahrzeuge", "Mobilität", "Fahrzeuge", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true, DetailTitle: "Fahrzeug"),
+            Group: NavGroup.Holdings, DetailTitle: "Fahrzeug"),
         new("/anschaffungen", "Anschaffungen", "Gekaufte Gegenstände", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true, DetailTitle: "Anschaffung"),
+            Group: NavGroup.Holdings, DetailTitle: "Anschaffung"),
         new("/darlehen", "Finanzierungen", "Darlehen", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
         new("/arbeit", "Beruf", "Arbeit & Beruf", IsDetail: true,
-            Group: NavGroup.Holdings, InAreaList: true),
+            Group: NavGroup.Holdings),
 
         // Kein eigener Punkt in der Navigation: Der Ladestrom wird aus Arbeit & Beruf heraus
-        // geoeffnet und ist eine Sache, die es einmal gibt. In der Bereichsliste stuende er
-        // neben Depot und Immobilien — und waere dort das kleinste Ding unter lauter grossen.
+        // geoeffnet und ist eine Sache, die es einmal gibt. In der Seitennavigation stuende
+        // er neben Depot und Immobilien — das kleinste Ding unter lauter grossen.
         new("/ladestrom", "Beruf", "Ladestrom", IsDetail: true),
 
         new("/auswertungen", "Analyse", "Auswertungen", IsDetail: true,
-            Group: NavGroup.Analysis, InAreaList: true),
+            Group: NavGroup.Analysis),
         new("/gesundheit", "Gesundheit", "Gesundheit & PKV", IsDetail: true,
-            Group: NavGroup.Analysis, InAreaList: true, DetailTitle: "PKV-Vorgang"),
+            Group: NavGroup.Analysis, DetailTitle: "PKV-Vorgang"),
 
         // Zeilen des Erfassen-Sheets, keine Navigationsziele mehr: der Nutzer sucht
         // die Tür, nicht das Dateiformat.
@@ -144,9 +147,6 @@ public static class ScreenCatalog
 
     /// <summary>Die vier Einträge der Tab-Bar.</summary>
     public static IReadOnlyList<Screen> Tabs { get; } = [.. All.Where(s => s.TabLabel is not null)];
-
-    /// <summary>Die Bereichsliste.</summary>
-    public static IReadOnlyList<Screen> Areas { get; } = [.. All.Where(s => s.InAreaList)];
 
     /// <summary>
     /// Die Gruppen der Seitennavigation, in ihrer Reihenfolge.

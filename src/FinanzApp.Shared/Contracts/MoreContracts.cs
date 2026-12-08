@@ -1,6 +1,13 @@
 namespace FinanzApp.Shared.Contracts;
 
-/// <summary>Kennzahlen für die Sammelseite „Mehr“.</summary>
+/// <summary>
+/// Kennzahlen für die Seitennavigation — die Zahl rechts an jedem Eintrag.
+/// </summary>
+/// <remarks>
+/// Gebaut für die Sammelseite „Mehr“, die es nicht mehr gibt. Die Zahlen blieben, weil die
+/// Seitennavigation dieselben braucht; die Namen tragen noch die alte Seite. Beim nächsten
+/// Anfassen gehören sie umbenannt — ein Name, der auf nichts zeigt, ist eine Fährte.
+/// </remarks>
 public sealed record MoreOverviewDto
 {
     public required PensionSummaryDto Pension { get; init; }
@@ -20,7 +27,7 @@ public sealed record MoreOverviewDto
     public required SecuritySummaryDto Security { get; init; }
 }
 
-/// <summary>Rechte Spalte der Bereichsliste auf „Mehr“.</summary>
+/// <summary>Die Zahlen rechts an den Einträgen der Seitennavigation.</summary>
 public sealed record AreaCountsDto
 {
     public required int DocumentCount { get; init; }

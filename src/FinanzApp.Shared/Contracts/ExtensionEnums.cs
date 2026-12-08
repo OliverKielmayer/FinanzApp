@@ -2,7 +2,7 @@ namespace FinanzApp.Shared.Contracts;
 
 /// <summary>
 /// Fachbereich, unter dem ein Dokument oder Objekt einsortiert ist. Speist die Chips der
-/// Dokumentliste und die Bereichsliste auf „Mehr“.
+/// Dokumentliste.
 /// </summary>
 public enum DocumentArea
 {
