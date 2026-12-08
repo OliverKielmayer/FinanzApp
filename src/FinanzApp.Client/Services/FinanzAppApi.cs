@@ -73,6 +73,17 @@ public sealed class FinanzAppApi(HttpClient http)
     public Task<InvitationDto> CreateInvitationAsync(CancellationToken ct = default)
         => PostAsync<object?, InvitationDto>("api/household/invitations", null, ct);
 
+    /// <summary>
+    /// Das Protokoll der Rechteänderungen, neueste zuerst. Nur der Inhaber bekommt es.
+    /// </summary>
+    /// <remarks>
+    /// Die Menge wird mitgegeben statt ausgelassen: Der Dienst nähme sonst seine eigene
+    /// Voreinstellung, und die Seite wüsste nicht, ob sie alles hat oder nur den Anfang.
+    /// </remarks>
+    public Task<IReadOnlyList<AuditEntryDto>> GetAuditAsync(
+        int menge, CancellationToken ct = default)
+        => GetAsync<IReadOnlyList<AuditEntryDto>>($"api/audit?menge={menge}", ct);
+
     /// <summary>Die Rechtetafel eines Zugangs. Nur der Inhaber des Haushalts bekommt sie.</summary>
     public Task<MemberRightsDto> GetMemberRightsAsync(int userId, CancellationToken ct = default)
         => GetAsync<MemberRightsDto>($"api/household/members/{userId}/permissions", ct);

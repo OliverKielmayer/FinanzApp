@@ -1,3 +1,4 @@
+using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Shared.Contracts;
@@ -478,6 +479,31 @@ public sealed class ProtokollTests : IDisposable
 
         using var danach = db.Context(haushalt, eigner, HouseholdRole.Owner);
         Assert.Empty(danach.AccountShares);
+    }
+
+    /// <summary>
+    /// Jede Tabelle, die ins Protokoll kommt, hat dort einen deutschen Namen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Seit dem 08.12.2026 gibt es eine Seite, die das Protokoll anzeigt — vorher gab es
+    /// nur den Endpunkt, und niemandem wäre aufgefallen, dass dort „MedicalBillShare" stünde.
+    /// Jetzt fällt es auf, und zwar hier und nicht dem Haushalt.</para>
+    /// <para>Gemessen wird gegen die Liste im Protokoll selbst und nicht gegen eine
+    /// zweite Aufzählung: Wer eine Tabelle ins Protokoll aufnimmt, muss sie benennen, und wer
+    /// sie herausnimmt, braucht hier nichts zu tun.</para>
+    /// <para><b>Ein unbenannter Name bleibt roh stehen</b>, statt geraten zu werden — darum
+    /// erkennt die Prüfung ihn daran, dass die Benennung den Namen unverändert zurückgibt.</para>
+    /// </remarks>
+    [Fact]
+    public void Jede_protokollierte_Tabelle_hat_einen_deutschen_Namen()
+    {
+        var ohneNamen = FinanzApp.Api.Data.Protokoll.Protokollierte.Keys
+            .Select(art => art.Name)
+            .Where(name => AuditService.Benennen(name) == name)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Empty(ohneNamen);
     }
 
     // ── Handreichungen ─────────────────────────────────────────────────────────────────────

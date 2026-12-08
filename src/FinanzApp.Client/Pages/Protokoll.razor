@@ -1,0 +1,129 @@
+@page "/protokoll"
+@attribute [Authorize]
+@inherits AppPage
+@inject FinanzAppAuthStateProvider Auth
+
+<PageTitle>Protokoll — FinanzApp</PageTitle>
+
+@*
+    Das Protokoll der Rechteänderungen. Geschrieben wird es seit dem 07.12.2026 beim Speichern,
+    gelesen konnte es bis heute niemand: Den Endpunkt gab es, eine Seite nicht. Ein Protokoll,
+    das keiner ansehen kann, ist die Buchführung über ein Versprechen, das nie eingelöst wird.
+*@
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (!darf)
+    {
+        <div class="session">
+            <span class="label-strong">Protokoll</span>
+            <span class="session-line">
+                Wer wann welche Freigabe vergeben hat, sieht nur der Inhaber des Haushalts.
+            </span>
+        </div>
+    }
+    else
+    {
+        <div class="household-head">
+            <span class="label-muted">Protokoll</span>
+            <span class="household-name">Rechteänderungen</span>
+            <span class="household-sub">
+                @(eintraege.Count == 0
+                    ? "noch kein Eintrag"
+                    : $"{eintraege.Count} {(eintraege.Count == 1 ? "Eintrag" : "Einträge")} · neueste zuerst")
+                ·
+                @* Steht hier und nicht in einem Handbuch: Es ist die eine Auskunft, die das
+                   Protokoll über sich selbst schuldig ist. Siehe R-2 im Anforderungsabgleich. *@
+                nur Änderungen, keine Lesezugriffe
+            </span>
+        </div>
+
+        @if (eintraege.Count == 0)
+        {
+            <div class="session">
+                <span class="session-line">
+                    Hier steht künftig, wer wann welche Freigabe oder welches Modulrecht vergeben,
+                    geändert oder zurückgenommen hat. Vergeben wird beides unter
+                    <a href="/benutzer">Benutzer &amp; Freigaben</a>.
+                </span>
+            </div>
+        }
+
+        @foreach (var eintrag in eintraege)
+        {
+            <div class="member-row">
+                <div class="stack">
+                    <span class="member-name">@eintrag.Subject @eintrag.Action</span>
+
+                    @if (eintrag.Detail is { Length: > 0 } was)
+                    {
+                        <span class="meta">@was</span>
+                    }
+
+                    <span class="meta">
+                        @GermanFormat.DateTime(eintrag.At) ·
+                        @(eintrag.Actor is { Length: > 0 } wer ? wer : "ohne Anmeldung")
+                    </span>
+                </div>
+            </div>
+        }
+
+        @*
+            Der Endpunkt gibt standardmäßig die jüngsten 200 heraus. Kamen genau so viele,
+            könnte es mehr geben — und eine Liste, die stillschweigend abschneidet, ist bei
+            einem Protokoll das Letzte, was man will.
+        *@
+        @if (abgeschnitten)
+        {
+            <div class="session">
+                <span class="session-line">
+                    Die jüngsten @eintraege.Count Einträge. Es könnte ältere geben.
+                </span>
+                <div class="session-actions">
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            @onclick="MehrAsync">Mehr anzeigen</button>
+                </div>
+            </div>
+        }
+
+        <div class="spacer"></div>
+    }
+</AsyncView>
+
+@code {
+    private IReadOnlyList<AuditEntryDto> eintraege = [];
+    private bool darf;
+    private bool busy;
+
+    /// <summary>Wie viele zuletzt geholt wurden — für die Frage, ob abgeschnitten wurde.</summary>
+    private int geholt = Standardmenge;
+
+    /// <summary>Dieselbe Zahl, die der Dienst ohne Angabe nimmt.</summary>
+    private const int Standardmenge = 200;
+
+    /// <summary>Die Obergrenze des Endpunkts. Mehr gibt er auch auf Nachfrage nicht.</summary>
+    private const int Hoechstmenge = 1000;
+
+    private bool abgeschnitten => eintraege.Count >= geholt && geholt < Hoechstmenge;
+
+    protected override async Task LoadAsync()
+    {
+        darf = Auth.User?.CanManageUsers == true;
+
+        // Nicht fragen, wenn die Antwort ohnehin eine Absage wäre: Ein Fehlerbanner, das nur
+        // sagt „darfst du nicht", ist schlechter als ein Satz, der erklärt, warum.
+        eintraege = darf ? await Api.GetAuditAsync(geholt) : [];
+    }
+
+    private Task MehrAsync() => RunAsync(async () =>
+    {
+        busy = true;
+        try
+        {
+            geholt = Hoechstmenge;
+            eintraege = await Api.GetAuditAsync(geholt);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+}

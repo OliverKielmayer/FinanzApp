@@ -270,7 +270,7 @@ sagen, welche Werte aus welcher Quelle stammen.
 | Sichere Authentifizierung | gebaut | Cookie-Anmeldung, `IPasswordHasher<User>` (PBKDF2) |
 | **Mehr-Faktor-Authentifizierung** | **fehlt** | die Anmeldemaske kündigt sie an |
 | Ressourcenbezogene Autorisierung | teilweise | siehe Abschnitt 4 |
-| **Audit-Protokollierung** | **teilweise** | seit 07.12.2026: `AuditEntry` hält jede Rechteänderung fest. Lesezugriffe werden nicht protokolliert — siehe R-2 |
+| **Audit-Protokollierung** | **teilweise** | seit 07.12.2026: `AuditEntry` hält jede Rechteänderung fest, seit 08.12.2026 auf `/protokoll` zu sehen. Lesezugriffe werden nicht protokolliert — siehe R-2 |
 | Backup und Restore | teilweise | Datei kopieren genügt; kein dokumentierter Rückweg |
 | Lösch- und Exportprozesse | **fehlt** | — |
 | Volltextsuche legt nichts offen | **geprüft seit 08.12.2026** | an `DocumentService` selbst, nicht am Modell |
@@ -318,6 +318,12 @@ existiert — er war nur auf zwei Ressourcenarten beschränkt und kannte keine A
 > keiner Ressource — das steht jetzt an der Zeile, damit niemand einen Schalter umlegt, der
 > nichts bewirkt. **Noch ohne Bedienung:** die acht neuen Freigabelisten und die Stufe an einer
 > Einzelfreigabe (`AccountShare.Level` ist stillschweigend *Ändern*).
+>
+> Dazu ist das **Protokoll** sichtbar geworden. Es wurde seit dem 07.12.2026 geschrieben, der
+> Endpunkt stand, eine Seite nicht — niemand im Haushalt konnte nachlesen, wer eine Freigabe
+> vergeben hat. Beim Bauen fiel auf, dass acht der dreizehn protokollierten Tabellen gar keinen
+> deutschen Namen hatten; sie wären als `MedicalBillShare` dagestanden. Eine Prüfung hält jetzt
+> beide Listen gegeneinander.
 
 ### 4.2 Was der Auftrag verlangt
 
@@ -463,7 +469,7 @@ und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
 | | Risiko | Wirkung | Vorschlag |
 |---|---|---|---|
 | **R-1** | **Kein TLS.** Die Anmeldung läuft über ungeschütztes http. | Das Sitzungs-Cookie geht offen über die Leitung; Service Worker und PWA-Installation sind nicht verfügbar. | Heute durch den WireGuard-Tunnel abgedeckt. Vor jedem Betrieb außerhalb des Tunnels: Zertifikat. |
-| **R-2** | **Protokoll nur für Rechteänderungen.** Seit 07.12.2026 hält `AuditEntry` fest, wer wann welche Freigabe, welches Modulrecht und welche Freigabestufe geändert hat — geschrieben beim Speichern, nicht von den Diensten. **Lesezugriffe stehen nicht darin.** | Wer eine Gesundheitsakte freigegeben hat, ist nachlesbar. Wer sie gelesen hat, nicht. | Lesezugriffe zu protokollieren ist eine eigene Entscheidung mit eigenen Kosten: Jede Abfrage schriebe eine Zeile. Erst entscheiden, dann bauen. |
+| **R-2** | **Protokoll nur für Rechteänderungen.** Seit 07.12.2026 hält `AuditEntry` fest, wer wann welche Freigabe, welches Modulrecht und welche Freigabestufe geändert hat — geschrieben beim Speichern, nicht von den Diensten. **Seit 08.12.2026 auch lesbar:** die Seite `/protokoll`, nur für den Inhaber, erreichbar aus den Einstellungen. Vorher gab es den Endpunkt und keine Seite. **Lesezugriffe stehen nicht darin.** | Wer eine Gesundheitsakte freigegeben hat, ist nachlesbar. Wer sie gelesen hat, nicht. | Lesezugriffe zu protokollieren ist eine eigene Entscheidung mit eigenen Kosten: Jede Abfrage schriebe eine Zeile. Erst entscheiden, dann bauen. |
 | **R-3** | **Suche, Vorschau und Auswertung sind seit 08.12.2026 geprüft** — an den Diensten selbst, mit geeichten Prüfungen. Dabei kam heraus: Die Volltextsuche war nie das Leck (sie liest den Beleg, und der ist eingeschränkt); die daneben liegenden **ausgelesenen Einzelwerte** waren es, ebenso die Verknüpfungen eines Belegs und die Überweisungen eines Kontos. Alle drei hängen jetzt an ihrer Sache. **KI-Antworten bleiben offen** — es gibt noch keinen Assistenten. | Ein Beleg auf „nur ich" verriet seinen Betrag und sein Datum an jeden im Haushalt. | Bleibt zu tun, sobald der Assistent kommt: Er muss durch dieselben Filter lesen. |
 | **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
 | **R-5** | **Informationsarchitektur hinkt den Modulen hinterher.** Am 07.12.2026 gemessen: Die Seitennavigation führt 16 Einträge, am Telefon ist sie ausgeblendet, und zwei davon (*Auswertungen*, *Gesundheit & PKV*) sind über keinen Knopf erreichbar. Eine „Mehr“-Seite war geplant; `ScreenCatalog.Areas` und `InAreaList` stehen ungenutzt im Quelltext, die Route fehlt. | Gebaute Funktionen sind unbenutzbar. | Billigste Reparatur im ganzen Plan — siehe Schritt 3. |
