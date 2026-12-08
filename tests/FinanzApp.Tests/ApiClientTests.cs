@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using FinanzApp.Client.Services;
 
 namespace FinanzApp.Tests;
@@ -132,5 +133,67 @@ public sealed class ApiClientTests
 
         Assert.DoesNotContain("Verbindung", fehler.Message);
         Assert.Contains("Rechte", fehler.Message);
+    }
+
+    // ── Pfade, die an zwei Orten stehen ────────────────────────────────────────────
+
+    /// <summary>
+    /// Client und Server meinen bei den Kennzahlen denselben Pfad.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Pfad ist eine Zeichenkette an zwei Orten, und kein Übersetzer prüft, ob sie
+    /// gleich sind. Beim Umbenennen von <c>/api/overview/more</c> auf <c>/api/overview</c> hätte
+    /// ein vergessenes Ende nichts zum Einsturz gebracht: Das Gerippe baut, die Tests laufen,
+    /// und erst die Navigation bleibt im Betrieb ohne Zahlen stehen — still, denn der Aufruf
+    /// scheitert dort mit Absicht lautlos.</para>
+    /// <para>Darum steht der Pfad hier einmal, und beide Enden werden an ihm gemessen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_Kennzahlen_laufen_auf_beiden_Seiten_ueber_denselben_Pfad()
+    {
+        const string pfad = "/api/overview";
+
+        var (api, handler) = Build();
+
+        // Der leere Rumpf ist hier nicht die Sache — gemessen wird, wohin der Aufruf geht.
+        await Assert.ThrowsAsync<ApiException>(() => api.GetAppOverviewAsync());
+
+        Assert.Equal(pfad, handler.Received!.RequestUri!.AbsolutePath);
+
+        var endpunkte = File.ReadAllText(
+            Path.Combine(Quellwurzel(), "Endpoints", "ApiEndpoints.cs"));
+
+        // Die Gruppe trägt das Präfix "/api"; abgebildet wird der Rest.
+        Assert.Contains($"MapGet(\"{pfad["/api".Length..]}\"", endpunkte);
+    }
+
+    // ── Handreichungen ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Der Ordner <c>src/FinanzApp.Api</c>, von dieser Prüfdatei aus gesucht.
+    /// </summary>
+    /// <remarks>
+    /// Gesucht wird vom Pfad <em>dieser Datei</em> aus und nicht vom Ausgabeordner: Der liegt
+    /// bei einem Lauf neben der laufenden Anwendung irgendwo im Zwischenspeicher, und von dort
+    /// führt kein Weg zurück zum Quelltext.
+    /// </remarks>
+    private static string Quellwurzel([CallerFilePath] string hier = "")
+    {
+        var ordner = new DirectoryInfo(Path.GetDirectoryName(hier) ?? AppContext.BaseDirectory);
+
+        while (ordner is not null)
+        {
+            var kandidat = Path.Combine(ordner.FullName, "src", "FinanzApp.Api");
+
+            if (Directory.Exists(kandidat))
+            {
+                return kandidat;
+            }
+
+            ordner = ordner.Parent;
+        }
+
+        throw new DirectoryNotFoundException(
+            $"src/FinanzApp.Api nicht gefunden — gesucht ab {hier} aufwärts.");
     }
 }

@@ -718,7 +718,7 @@ public static class ApiEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
-        api.MapGet("/overview/more", async (OverviewService service, CancellationToken ct)
+        api.MapGet("/overview", async (OverviewService service, CancellationToken ct)
             => Results.Ok(await service.GetAsync(ct)));
     }
 }

@@ -928,7 +928,7 @@ Inhaber oder Mitglied.
 | --- | --- |
 | Anmeldung | `POST /api/auth/login`, `/register`, `/logout`, `/password-reset`, `/password-reset/redeem` · `GET /api/auth/me` |
 | Haushalt | `GET /api/household` · `POST /api/household/invitations` |
-| Übersicht | `GET /api/dashboard`, `/api/overview/more` |
+| Übersicht | `GET /api/dashboard`, `/api/overview` |
 | Konten | `GET /api/accounts` · `GET|POST /api/transactions` · `PATCH /api/transactions/{id}/category` |
 | Kataloge | `GET /api/categories`, `/api/rules` |
 | Budgets | `GET /api/budgets?period=Month\|Quarter\|Year` |

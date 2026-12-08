@@ -505,8 +505,9 @@ public sealed class FinanzAppApi(HttpClient http)
             new ChangePasswordRequest { CurrentPassword = currentPassword, NewPassword = newPassword },
             ct);
 
+    /// <summary>Die Kennzahlen der Anwendung in einem Zug — Navigation und Einstellungen.</summary>
     public Task<AppOverviewDto> GetAppOverviewAsync(CancellationToken ct = default)
-        => GetAsync<AppOverviewDto>("api/overview/more", ct);
+        => GetAsync<AppOverviewDto>("api/overview", ct);
 
     internal async Task<T> GetAsync<T>(string url, CancellationToken ct)
         => await GetOrNullAsync<T>(url, nullOnNotFound: false, ct)
