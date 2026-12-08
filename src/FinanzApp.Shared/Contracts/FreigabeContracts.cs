@@ -84,7 +84,7 @@ public sealed record ArtDto
 {
     public required Ressourcenart Art { get; init; }
 
-    /// <summary>Die Mehrzahl, für die Überschrift — „“.</summary>
+    /// <summary>Die Mehrzahl, für die Überschrift — „Verträge“.</summary>
     public required string Name { get; init; }
 
     /// <summary>Wie viele es insgesamt gibt, auch wenn nicht alle mitkommen.</summary>
@@ -130,7 +130,7 @@ public static class Ressourcennamen
         Ressourcenart.Arztrechnung, Ressourcenart.Beleg,
     ];
 
-    /// <summary>Die Mehrzahl — „“.</summary>
+    /// <summary>Die Mehrzahl — „Verträge“.</summary>
     public static string Mehrzahl(Ressourcenart art) => art switch
     {
         Ressourcenart.Beleg => "Belege",
@@ -144,7 +144,7 @@ public static class Ressourcennamen
         _ => art.ToString(),
     };
 
-    /// <summary>Die Einzahl — „“. Für Sätze über eine einzelne Sache.</summary>
+    /// <summary>Die Einzahl — „Vertrag“. Für Sätze über eine einzelne Sache.</summary>
     public static string Einzahl(Ressourcenart art) => art switch
     {
         Ressourcenart.Beleg => "Beleg",

@@ -436,11 +436,11 @@ public sealed class FreigabeschirmTests : IDisposable
     }
 
     /// <summary>
-    /// Die Stufe „“ wird abgewiesen, und die bestehende bleibt stehen.
+    /// Die Stufe „nichts“ wird abgewiesen, und die bestehende bleibt stehen.
     /// </summary>
     /// <remarks>
     /// Wie an der Kontofreigabe: Wer nichts darf, gehört aus der Liste heraus. Eine Zeile, die
-    /// „“ sagt, stünde in jeder Aufzählung der Freigaben mit drin und sähe aus wie eine.
+    /// „nichts“ sagt, stünde in jeder Aufzählung der Freigaben mit drin und sähe aus wie eine.
     /// </remarks>
     [Fact]
     public async Task Die_Stufe_Nichts_wird_abgewiesen()

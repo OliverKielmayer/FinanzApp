@@ -92,7 +92,7 @@
                 <div class="share-level">
                     <span class="meta">gehört</span>
 
-                    @* „“ geht nur, solange die Sache dem Haushalt offensteht — sonst
+                    @* „niemandem“ geht nur, solange die Sache dem Haushalt offensteht — sonst
                        bliebe sie verschlossen und ohne Eigentümer zurück. *@
                     <button type="button"
                             class="chip chip-small @(was.OwnerUserId is null ? "active" : null)"
@@ -161,11 +161,11 @@
 
 @code {
     /// <summary>
-    /// Die Stufen, die an einer Einzelfreigabe zur Wahl stehen — ohne „“.
+    /// Die Stufen, die an einer Einzelfreigabe zur Wahl stehen — ohne „nichts“.
     /// </summary>
     /// <remarks>
     /// Wer nichts darf, gehört aus der Liste heraus; dafür ist der Namenschip darüber da. Der
-    /// Server weist „“ darum auch ab.
+    /// Server weist „nichts“ darum auch ab.
     /// </remarks>
     private static readonly AccessLevel[] Freigabestufen =
         [AccessLevel.Read, AccessLevel.Write, AccessLevel.Manage];

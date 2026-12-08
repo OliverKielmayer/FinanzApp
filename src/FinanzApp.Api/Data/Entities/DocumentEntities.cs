@@ -189,7 +189,7 @@ public class Document : IHouseholdOwned, IGeteilteSache
     /// <see cref="Sharing"/> mit seinen zwei Werten. Ein zweites Feld daneben wäre eine zweite
     /// Wahrheit über denselben Belang.</para>
     /// <para><c>Named</c> wird zu <c>Private</c>, und das ist keine Umdeutung: Die
-    /// ausdrückliche Freigabe steht in der Kaskade vor der Regel für „“. Wer benannt ist,
+    /// ausdrückliche Freigabe steht in der Kaskade vor der Regel für „privat“. Wer benannt ist,
     /// steht in <see cref="Shares"/>.</para>
     /// </remarks>
     SharingMode IGeteilteSache.Sharing

@@ -16,14 +16,14 @@ namespace FinanzApp.Api.Data.Entities;
 /// ihm und nicht beim Leser.</para>
 /// <para><b><see cref="SharingMode.Named"/> wird beim Beleg zu <see cref="SharingMode.Private"/>.</b>
 /// Das ist keine stille Umdeutung, sondern dieselbe Wirkung: In der Kaskade steht die
-/// ausdrückliche Freigabe <em>vor</em> der Regel für „“. Wer gesetzt wird, steht in der
+/// ausdrückliche Freigabe <em>vor</em> der Regel für „privat“. Wer gesetzt wird, steht in der
 /// Freigabeliste — bei allen acht.</para>
 /// </remarks>
 public interface IGeteilteSache : IHouseholdOwned
 {
     int Id { get; set; }
 
-    /// <summary>Wem sie gehört — leer heißt „“.</summary>
+    /// <summary>Wem sie gehört — leer heißt „niemandem“.</summary>
     int? OwnerUserId { get; set; }
 
     /// <summary>Für wen sie grundsätzlich offensteht.</summary>
