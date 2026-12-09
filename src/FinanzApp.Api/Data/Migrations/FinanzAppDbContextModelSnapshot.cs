@@ -980,10 +980,16 @@ namespace FinanzApp.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ActionCheckedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ActionFromModel")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("ActionLine")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ActionModel")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Area")

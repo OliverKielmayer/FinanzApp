@@ -1539,6 +1539,13 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasIndex(x => new { x.HouseholdId, x.NextDueOn });
         });
 
+        b.Entity<Document>(e =>
+        {
+            // Ein Modellname wie „qwen2.5:7b" — die Grenze schuetzt vor einer Einstellung, die
+            // versehentlich einen ganzen Pfad oder eine URL traegt.
+            e.Property(x => x.ActionModel).HasMaxLength(120);
+        });
+
         b.Entity<TaxYear>(e =>
         {
             e.Property(x => x.Note).HasMaxLength(2000);

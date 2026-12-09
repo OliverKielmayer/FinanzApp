@@ -445,22 +445,238 @@ public sealed class DocumentActionFindingTests : IDisposable
         Assert.False(beleg.ActionFromModel);
     }
 
+    // ── Der Fehllauf ───────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Modell, das nicht antwortet, hakt keinen Beleg ab.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Befund vom 09.12.2026.</b> Bis dahin gaben „geantwortet, nichts dabei" und
+    /// „nicht erreichbar" dasselbe zurück: <c>null</c>. Der Beleg bekam darauf den Vermerk
+    /// „nachgesehen, nichts gefunden" und ging nie wieder durch das Modell — obwohl ihn keines
+    /// je gesehen hatte.</para>
+    /// <para>In der echten Ablage trugen 112 von 194 Belegen diesen Vermerk. Wie viele davon
+    /// Fehlläufe waren, kann bis heute niemand sagen; mit einem Ollama, das eine Woche lang
+    /// aus ist, sähe ein ungeprüfter Bestand vollständig geprüft aus.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_totes_Modell_hakt_keinen_Beleg_ab()
+    {
+        var id = Abgelegt("Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+
+        var modell = new TotesModell();
+        Assert.False(await Dienst(modell).ExamineAsync(id));
+        Assert.Equal(1, modell.Aufrufe);
+
+        using var pruefen = database.Context();
+        var beleg = pruefen.Documents.Single(d => d.Id == id);
+
+        // null heißt „noch niemand hat nachgesehen" — und genau das ist der Fall.
+        Assert.Null(beleg.ActionLine);
+        Assert.Null(beleg.ActionModel);
+        Assert.Null(beleg.ActionCheckedAt);
+    }
+
+    /// <summary>
+    /// Der Beleg, den ein totes Modell liegen ließ, kommt beim nächsten Lauf wieder dran.
+    /// </summary>
+    /// <remarks>
+    /// Die Prüfung, die den Nutzen trägt. Dass der Vermerk ausbleibt, hilft nur, wenn der
+    /// Beleg dadurch wieder vorgelegt wird — sonst hätte man ihn bloß anders verloren.
+    /// </remarks>
+    [Fact]
+    public async Task Was_ein_totes_Modell_liegen_liess_kommt_wieder_dran()
+    {
+        var id = Abgelegt("Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+
+        await Dienst(new TotesModell()).ScanAsync();
+
+        var lebendig = new StubFinder("Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+        var zweiter = await Dienst(lebendig).ScanAsync();
+
+        Assert.Equal(1, zweiter.Durchgesehen);
+        Assert.Equal(1, zweiter.Gefunden);
+        Assert.Equal(0, zweiter.Offen);
+
+        using var pruefen = database.Context();
+        Assert.NotNull(pruefen.Documents.Single(d => d.Id == id).ActionLine);
+    }
+
+    /// <summary>
+    /// Der Lauf sagt, wie viele Belege das Modell nicht beantwortet hat.
+    /// </summary>
+    /// <remarks>
+    /// Ohne diese Zahl sähe ein toter Lauf aus wie ein erfolgreicher, bei dem nichts gefunden
+    /// wurde: beide Male null gefundene Forderungen. Wer den Lauf angestoßen hat, soll nicht
+    /// raten müssen, warum die offene Zahl nicht sinkt.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Lauf_nennt_die_nicht_beantworteten_Belege()
+    {
+        Abgelegt("Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+        Abgelegt("Zahlbar bis 15.08.2026.");
+
+        var ergebnis = await Dienst(new TotesModell()).ScanAsync();
+
+        Assert.True(ergebnis.Verfuegbar);
+        Assert.Equal(0, ergebnis.Durchgesehen);
+        Assert.Equal(2, ergebnis.Gescheitert);
+        Assert.Equal(2, ergebnis.Offen);
+        Assert.Equal("totesmodell:1b", ergebnis.Modell);
+    }
+
+    /// <summary>
+    /// Die Anbindung meldet einen toten Port als „nicht erreichbar", nicht als „nichts dabei".
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Prüfung am Ursprung des Befunds. Alles Übrige hängt daran: Gibt
+    /// <see cref="OllamaActionFinder"/> bei einem Abbruch <see cref="ActionFinding.Nothing"/>
+    /// zurück, hilft die beste Behandlung im Dienst nichts mehr — der Unterschied ist dann
+    /// schon eine Ebene tiefer verloren.</para>
+    /// <para>Port 1 ist nie belegt; der Verbindungsversuch scheitert sofort, und die Prüfung
+    /// braucht weder ein laufendes Ollama noch eine Wartezeit.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_toter_Port_meldet_nicht_erreichbar()
+    {
+        using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") };
+
+        var sucher = new OllamaActionFinder(
+            client,
+            new LanguageModelOptions { Model = "totesmodell:7b" },
+            NullLogger<OllamaActionFinder>.Instance);
+
+        var befund = await sucher.FindActionLineAsync(
+            "Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+
+        Assert.False(befund.Reached);
+        Assert.Null(befund.Line);
+        Assert.NotNull(befund.Problem);
+        Assert.Equal("totesmodell:7b", sucher.ModelName);
+    }
+
+    // ── Der Herkunftsvermerk ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Am Beleg steht, welches Modell ihn durchgesehen hat.
+    /// </summary>
+    /// <remarks>
+    /// Der Name und nicht nur ein Kennzeichen: Die Größe des Modells entscheidet über das
+    /// Ergebnis — am 06.11.2026 gemessen fand ein Modell mit drei Milliarden Gewichten
+    /// deutlich weniger als eines mit sieben. Wer wechselt, will die Belege des kleineren
+    /// erneut durchsehen.
+    /// </remarks>
+    [Fact]
+    public async Task Am_Beleg_steht_welches_Modell_ihn_durchsah()
+    {
+        var id = Abgelegt("Bitte überweisen Sie den Betrag bis zum 30.06.2026.");
+
+        await Dienst(new StubFinder(
+            "Bitte überweisen Sie den Betrag bis zum 30.06.2026.",
+            modell: "grossesmodell:7b")).ExamineAsync(id);
+
+        using var pruefen = database.Context();
+        var beleg = pruefen.Documents.Single(d => d.Id == id);
+
+        Assert.Equal("grossesmodell:7b", beleg.ActionModel);
+        Assert.NotNull(beleg.ActionCheckedAt);
+    }
+
+    /// <summary>
+    /// Auch an einem Beleg, der nichts verlangt, steht das Modell.
+    /// </summary>
+    /// <remarks>
+    /// Hier ist die Frage sogar die wichtigere: Ein übersehener Satz fällt niemandem auf. Wer
+    /// später wissen will, welche Belege noch ein kleines Modell für harmlos erklärt hat,
+    /// findet es nur an diesem Vermerk.
+    /// </remarks>
+    [Fact]
+    public async Task Auch_ein_harmloser_Beleg_traegt_sein_Modell()
+    {
+        var id = Abgelegt("Wir danken für Ihr Vertrauen.");
+
+        await Dienst(new StubFinder(null, modell: "kleinesmodell:3b")).ExamineAsync(id);
+
+        using var pruefen = database.Context();
+        var beleg = pruefen.Documents.Single(d => d.Id == id);
+
+        Assert.Equal(string.Empty, beleg.ActionLine);
+        Assert.False(beleg.ActionFromModel);
+        Assert.Equal("kleinesmodell:3b", beleg.ActionModel);
+    }
+
+    /// <summary>
+    /// Was gar nicht erst durch das Modell geht, trägt auch keinen Modellnamen.
+    /// </summary>
+    /// <remarks>
+    /// Ein Kontoauszug wird an seiner erkannten Art abgehakt, ohne dass ein Modell ihn sieht.
+    /// Stünde dort trotzdem ein Name, behauptete der Vermerk eine Durchsicht, die nie
+    /// stattfand — und nach einem Modellwechsel bliebe der Beleg zu Unrecht liegen.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_erkannte_Mitteilung_traegt_keinen_Modellnamen()
+    {
+        var id = Abgelegt("Kontoauszug Nr. 4", scanKind: "kontoauszug");
+
+        var modell = new StubFinder("Bitte überweisen Sie.");
+        Assert.False(await Dienst(modell).ExamineAsync(id));
+        Assert.Equal(0, modell.Aufrufe);
+
+        using var pruefen = database.Context();
+        var beleg = pruefen.Documents.Single(d => d.Id == id);
+
+        Assert.Equal(string.Empty, beleg.ActionLine);
+        Assert.Null(beleg.ActionModel);
+    }
+
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
 
     private DocumentService Documents(FinanzAppDbContext context)
         => new(context, TestDatabase.PathService(ablage), new ObjectLabelService(context), clock,
             new PdfPigTextReader(), NullLogger<DocumentService>.Instance);
 
-    private sealed class StubFinder(string? antwort, bool available = true) : IDocumentActionFinder
+    /// <summary>
+    /// Ein Modell, das antwortet, was man ihm sagt.
+    /// </summary>
+    /// <remarks>
+    /// <c>antwort</c> ist der genannte Satz, <c>null</c> heißt „geantwortet, nichts dabei".
+    /// Ein Modell, das <em>nicht</em> antwortet, ist ein eigener Fall — dafür
+    /// <see cref="TotesModell"/>; die beiden auseinanderzuhalten ist seit dem 09.12.2026 der
+    /// Punkt.
+    /// </remarks>
+    private sealed class StubFinder(
+        string? antwort, bool available = true, string modell = "pruefmodell:1b")
+        : IDocumentActionFinder
     {
         public int Aufrufe { get; private set; }
 
         public bool Available => available;
 
-        public Task<string?> FindActionLineAsync(string text, CancellationToken ct = default)
+        public string ModelName => modell;
+
+        public Task<ActionFinding> FindActionLineAsync(string text, CancellationToken ct = default)
         {
             Aufrufe++;
-            return Task.FromResult(antwort);
+
+            return Task.FromResult(antwort is { Length: > 0 } zeile
+                ? ActionFinding.Found(zeile)
+                : ActionFinding.Nothing());
+        }
+    }
+
+    /// <summary>Ein Modell, das nicht antwortet — abgeschaltet, überlastet, nicht erreichbar.</summary>
+    private sealed class TotesModell(string grund = "Verbindung abgelehnt") : IDocumentActionFinder
+    {
+        public int Aufrufe { get; private set; }
+
+        public bool Available => true;
+
+        public string ModelName => "totesmodell:1b";
+
+        public Task<ActionFinding> FindActionLineAsync(string text, CancellationToken ct = default)
+        {
+            Aufrufe++;
+            return Task.FromResult(ActionFinding.Unreachable(grund));
         }
     }
 

@@ -113,9 +113,18 @@
                     <span class="meta">Frist aus der Spanne im Satz errechnet, ab dem Belegdatum</span>
                 }
 
+                @* Welches Modell und wann, nicht nur „ein Modell": Die Groesse entscheidet
+                   ueber das Ergebnis, und wer spaeter auf ein groesseres wechselt, will
+                   wissen, welche Belege noch das kleinere gesehen hat. *@
                 @if (document.ActionFromModel)
                 {
-                    <span class="meta">Vom Sprachmodell gefunden</span>
+                    <span class="meta">
+                        @(document.ActionModel is { Length: > 0 } modell
+                            ? $"Gefunden von {modell}"
+                            : "Vom Sprachmodell gefunden")@(document.ActionCheckedAt is { } wann
+                            ? $" am {GermanFormat.Date(DateOnly.FromDateTime(wann))}"
+                            : string.Empty)
+                    </span>
                 }
 
                 @*

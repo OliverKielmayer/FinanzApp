@@ -359,14 +359,44 @@ richtig. Siehe Risiko R-6.
 | Verarbeitungszeitpunkt | gebaut | `DocumentExtraction.CreatedAt` |
 | Quellenseite | gebaut | `DocumentExtraction.SourcePage` — über den Auftrag hinaus |
 | Benutzerentscheidung | gebaut | `Confirmed` |
-| **Verwendeter Anbieter** | **fehlt** | nicht am Ergebnis vermerkt |
-| **Verarbeitungsstatus und Fehler** | **fehlt** | Fehlläufe hinterlassen keine Spur |
+| Verwendeter Anbieter | gebaut | `Document.ActionModel` — seit 09.12.2026 |
+| Verarbeitungsstatus und Fehler | gebaut | Fehllauf lässt den Beleg offen; `ActionScanResultDto.Gescheitert` |
 | Externe Anbieter mit Datenschutzprüfung | **fehlt** | bislang nur lokal — bewusst |
 | **Zentraler Assistent (Auftrag 8)** | **fehlt** | — |
 
-**Die Nachvollziehbarkeit ist also zu zwei Dritteln da.** Es fehlt der Vermerk, *welches Modell
-wann mit welchem Ergebnis geantwortet hat* — ohne ihn lässt sich nach einem Modellwechsel nicht
-sagen, welche Werte aus welcher Quelle stammen.
+#### Was am 09.12.2026 dazukam
+
+Am Beleg steht jetzt, **welches** Modell ihn durchgesehen hat (`ActionModel`) und **wann**
+(`ActionCheckedAt`) — der Name, wie er eingestellt war, nicht bloß „vom Sprachmodell“. Die Größe
+entscheidet über das Ergebnis: Am 06.11.2026 gegen echte Schreiben gemessen fand ein Modell mit
+drei Milliarden Gewichten deutlich weniger als eines mit sieben. Wer wechselt, will die Belege
+des kleineren erneut durchsehen — und findet sie nur an diesem Vermerk.
+
+Der Name steht auch an Belegen, die nichts verlangen. Dort ist die Frage sogar die wichtigere:
+Ein übersehener Satz fällt niemandem auf. Was gar nicht erst durch ein Modell geht — ein
+Kontoauszug etwa, der an seiner erkannten Art abgehakt wird — bleibt ohne Namen, sonst
+behauptete der Vermerk eine Durchsicht, die nie stattfand.
+
+#### Der Befund, der dahinterstand
+
+Bis dahin gaben „geantwortet, nichts dabei“ und „nicht erreichbar“ **dasselbe** zurück. Ein
+Ollama, das gerade neu startete, in eine Zeitüberschreitung lief oder schlicht aus war, ließ den
+Beleg mit dem Vermerk *nachgesehen, nichts gefunden* zurück — und der ging nie wieder durch ein
+Modell.
+
+In der echten Ablage trugen **112 von 194 Belegen** diesen Vermerk. Wie viele davon je ein
+Modell gesehen hatten, lässt sich für die Zeit davor nicht mehr sagen; sie stehen ohne
+`ActionModel` da und sind damit wenigstens als „Herkunft unbekannt“ erkennbar. Ein Bestand, den
+nie jemand ansah, hätte vollständig geprüft ausgesehen.
+
+Seitdem lässt ein Fehllauf den Beleg offen, und er kommt beim nächsten Durchlauf wieder dran.
+Der Preis ist, dass ein dauerhaft totes Modell jeden Lauf von vorn beginnen lässt — und genau
+das ist richtig: Ein Bestand, der ungeprüft ist, soll auch ungeprüft aussehen. Das Laufergebnis
+nennt die Zahl der nicht beantworteten Belege, damit ein toter Lauf nicht aussieht wie ein
+erfolgreicher, bei dem nichts zu finden war.
+
+**Offen bleibt der zentrale Assistent (Auftrag 8)** und die Frage, ob je ein externer Anbieter
+dazukommen soll — bisher bewusst nicht.
 
 ---
 
@@ -620,7 +650,7 @@ teurer wird:
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleiben Erinnerungszeitpunkt, Priorität und die Kalenderansicht. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
 | ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
 | ~~8~~ | ~~Steuerakte (2.8)~~ | **fertig 09.12.2026** |
-| **9** | **KI-Herkunft vermerken** (2.10) | Klein; Voraussetzung für einen Modellwechsel |
+| ~~**9**~~ | ~~KI-Herkunft vermerken~~ (2.10) | **fertig 09.12.2026.** Am Beleg steht, welches Modell ihn durchgesehen hat und wann — der Name, nicht bloß „vom Sprachmodell“. Dabei fiel der ernstere Befund an: „geantwortet, nichts dabei“ und „nicht erreichbar“ sahen gleich aus, und ein abgeschaltetes Modell hakte Belege ab, die es nie gesehen hatte — 112 von 194 in der echten Ablage tragen diesen Vermerk. Ein Fehllauf lässt den Beleg jetzt offen. Ein zweiter Befund kam aus der Eichung: Eine erkannte Mitteilung trug zunächst einen Modellnamen, obwohl sie gar nicht erst gefragt wurde |
 | **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |
 | **später** | Assistent (Auftrag 8) | Steht hinter Schritt 1 und 4 |
 | **offen** | SQL Server, Hangfire, Blazor Web App, PSD2 | Erst bei Anlass — Begründung in 1.3 |

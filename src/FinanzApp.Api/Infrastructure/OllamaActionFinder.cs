@@ -25,12 +25,20 @@ public sealed class OllamaActionFinder(
 {
     public bool Available => true;
 
-    public async Task<string?> FindActionLineAsync(string text, CancellationToken ct = default)
+    /// <summary>Der eingestellte Modellname, so wie er am Beleg vermerkt wird.</summary>
+    public string ModelName => options.Model;
+
+    public async Task<ActionFinding> FindActionLineAsync(
+        string text, CancellationToken ct = default)
     {
         var kandidaten = ActionEvidence.Candidates(text, options.MaxCharacters);
+
+        // Kein Kandidat heißt: In diesem Text steht keine Zeile, die wie eine Forderung
+        // aussieht. Das ist eine Antwort und kein Fehlschlag — gefragt wurde niemand, weil es
+        // nichts zu fragen gab.
         if (kandidaten.Count == 0)
         {
-            return null;
+            return ActionFinding.Nothing();
         }
 
         var frage = ActionEvidence.PromptFor(kandidaten);
@@ -51,23 +59,33 @@ public sealed class OllamaActionFinder(
             if (!antwort.IsSuccessStatusCode)
             {
                 log.LogWarning(
-                    "Sprachmodell {Modell} antwortete mit {Code}. Der Beleg bleibt ohne Forderung.",
+                    "Sprachmodell {Modell} antwortete mit {Code}. Der Beleg bleibt ungesehen.",
                     options.Model, (int)antwort.StatusCode);
-                return null;
+
+                return ActionFinding.Unreachable($"HTTP {(int)antwort.StatusCode}");
             }
 
             var inhalt = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(ct);
-            return ActionEvidence.LineFrom(inhalt?.Response, kandidaten);
+
+            return ActionEvidence.LineFrom(inhalt?.Response, kandidaten) is { } zeile
+                ? ActionFinding.Found(zeile)
+                : ActionFinding.Nothing();
         }
         catch (Exception fehler) when (fehler is HttpRequestException or TaskCanceledException)
         {
             // Kein laufendes Modell, kein offener Port, zu lange gewartet. Alles drei heißt
-            // dasselbe: Es gibt heute keine zweite Schicht.
-            log.LogInformation(
-                "Sprachmodell unter {Adresse} nicht erreichbar ({Grund}). Es wird nur gelesen, "
-                    + "was die Leseregeln finden.",
+            // dasselbe: Diesen Beleg hat niemand angesehen.
+            //
+            // Bis zum 09.12.2026 stand hier „es wird nur gelesen, was die Leseregeln finden",
+            // und der Beleg bekam den Vermerk „nachgesehen, nichts dabei". Damit war er
+            // abgehakt, obwohl kein Modell ihn je gesehen hatte — und ein Ollama, das eine
+            // Woche lang aus war, hinterließ einen Bestand, der vollständig geprüft aussah.
+            log.LogWarning(
+                "Sprachmodell unter {Adresse} nicht erreichbar ({Grund}). Der Beleg bleibt "
+                    + "ungesehen und kommt beim nächsten Durchlauf wieder dran.",
                 options.Url, fehler.Message);
-            return null;
+
+            return ActionFinding.Unreachable(fehler.Message);
         }
     }
 

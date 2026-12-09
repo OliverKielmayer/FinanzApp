@@ -268,6 +268,8 @@ public sealed class DocumentService(
             ActionDueComputed = document.DueDate is not null
                 && !ActionEvidence.StatesDate(document.ActionLine),
             ActionFromModel = document.ActionFromModel,
+            ActionModel = document.ActionModel,
+            ActionCheckedAt = document.ActionCheckedAt,
         };
     }
 

@@ -112,6 +112,33 @@ public class Document : IHouseholdOwned, IGeteilteSache
     /// </remarks>
     public bool ActionFromModel { get; set; }
 
+    /// <summary>
+    /// Welches Modell den Beleg durchgesehen hat.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Name, wie er eingestellt war — <c>qwen2.5:7b</c> und nicht „Ollama". Die Größe
+    /// entscheidet über das Ergebnis: Am 06.11.2026 gegen echte Schreiben gemessen, fand ein
+    /// Modell mit drei Milliarden Gewichten deutlich weniger als eines mit sieben. Wer auf ein
+    /// größeres wechselt, will die Belege des kleineren erneut durchsehen — und ohne diesen
+    /// Vermerk weiß niemand, welche das sind.</para>
+    /// <para>Steht auch an Belegen, die nichts verlangen: Gerade dort ist die Frage „wer hat
+    /// das entschieden?" die wichtigere, denn ein übersehener Satz fällt nicht auf.</para>
+    /// <para><c>null</c> heißt: nicht vom Modell angesehen. Das trifft auf alles zu, was vor
+    /// dem 09.12.2026 verarbeitet wurde, und auf erkannte Mitteilungen, die gar nicht erst
+    /// durch das Modell gehen.</para>
+    /// </remarks>
+    public string? ActionModel { get; set; }
+
+    /// <summary>
+    /// Wann das Modell ihn durchgesehen hat.
+    /// </summary>
+    /// <remarks>
+    /// Zusammen mit <see cref="ActionModel"/> die ganze Herkunft: welches Modell, wann. Der
+    /// Zeitpunkt trennt zwei Läufe desselben Modells — nach einer geänderten Frage steht hier,
+    /// welche Belege noch die alte gesehen haben.
+    /// </remarks>
+    public DateTime? ActionCheckedAt { get; set; }
+
     public DateOnly? ValidFrom { get; set; }
     public DateOnly? ValidUntil { get; set; }
 

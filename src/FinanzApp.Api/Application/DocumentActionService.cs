@@ -75,19 +75,36 @@ public sealed class DocumentActionService(
         // sind.
         if (dokument.ScanKind is { Length: > 0 } art && Mitteilungen.Contains(art))
         {
-            await VermerkeAsync(dokument, string.Empty, due: null, ct);
+            // Ohne Modellnamen: Hier hat keines geantwortet, die Art allein hat entschieden.
+            // Stünde dort trotzdem einer, behauptete der Vermerk eine Durchsicht, die nie
+            // stattfand — und nach einem Modellwechsel bliebe der Beleg zu Unrecht liegen.
+            await VermerkeAsync(dokument, string.Empty, due: null, vomModell: false, ct);
             return false;
         }
 
-        var behauptet = await finder.FindActionLineAsync(text, ct);
+        var befund = await finder.FindActionLineAsync(text, ct);
 
-        // Nichts gefunden und nichts erreichbar sehen hier gleich aus. Der Unterschied steht
-        // im Protokoll der Anbindung; für den Beleg ist beides dasselbe Ergebnis.
-        if (behauptet is not { Length: > 0 })
+        // **Der Fehllauf vermerkt nichts.** Bis zum 09.12.2026 sahen „nichts gefunden" und
+        // „nicht erreichbar" hier gleich aus: Beide schrieben den Vermerk „nachgesehen, nichts
+        // dabei", und der Beleg ging nie wieder durch das Modell. In der echten Ablage trugen
+        // 112 von 194 Belegen diesen Vermerk, und niemand konnte sagen, wie viele davon ein
+        // Modell je gesehen hatte.
+        //
+        // Jetzt bleibt der Beleg ungesehen und kommt beim nächsten Durchlauf wieder dran. Der
+        // Preis ist, dass ein dauerhaft totes Modell jeden Lauf von vorn beginnen lässt — und
+        // genau das ist richtig: Ein Bestand, der ungeprüft ist, soll auch ungeprüft aussehen.
+        if (!befund.Reached)
         {
-            await VermerkeAsync(dokument, string.Empty, due: null, ct);
             return false;
         }
+
+        if (befund.Line is not { Length: > 0 })
+        {
+            await VermerkeAsync(dokument, string.Empty, due: null, vomModell: true, ct);
+            return false;
+        }
+
+        var behauptet = befund.Line;
 
         // Mit dem Datum des Belegs, damit „innerhalb von 14 Tagen“ einen Tag ergibt. Fehlt es,
         // bleibt der Satz ohne Termin — gerechnet wird nur ab einem Anfang, der dasteht.
@@ -99,7 +116,7 @@ public sealed class DocumentActionService(
                     + "Verworfen: {Satz}",
                 documentId, ActionEvidence.ForLog(behauptet));
 
-            await VermerkeAsync(dokument, string.Empty, due: null, ct);
+            await VermerkeAsync(dokument, string.Empty, due: null, vomModell: true, ct);
             return false;
         }
 
@@ -107,7 +124,7 @@ public sealed class DocumentActionService(
             "Beleg {Id} verlangt etwas ({Termin}): {Satz}",
             documentId, ActionEvidence.Format(gefunden.Due), ActionEvidence.ForLog(gefunden.Line));
 
-        await VermerkeAsync(dokument, gefunden.Line, gefunden.Due, ct);
+        await VermerkeAsync(dokument, gefunden.Line, gefunden.Due, vomModell: true, ct);
         return true;
     }
 
@@ -143,6 +160,7 @@ public sealed class DocumentActionService(
             .ToListAsync(ct);
 
         var gefunden = 0;
+
         foreach (var id in offen)
         {
             if (await ExamineAsync(id, ct))
@@ -151,11 +169,20 @@ public sealed class DocumentActionService(
             }
         }
 
+        // Durchgesehen ist, was danach einen Vermerk trägt — nicht, was vorgelegt wurde. Die
+        // Differenz sind die Belege, bei denen das Modell nicht antwortete; sie stehen noch
+        // offen, und wer den Lauf angestoßen hat, soll das sehen und nicht raten müssen,
+        // warum die offene Zahl nicht sinkt.
+        var durchgesehen = await db.Documents.AsNoTracking()
+            .CountAsync(d => offen.Contains(d.Id) && d.ActionLine != null, ct);
+
         return new ActionScanResultDto
         {
             Verfuegbar = true,
-            Durchgesehen = offen.Count,
+            Durchgesehen = durchgesehen,
             Gefunden = gefunden,
+            Gescheitert = offen.Count - durchgesehen,
+            Modell = finder.ModelName,
             Offen = await OpenCountAsync(ct),
         };
     }
@@ -165,12 +192,31 @@ public sealed class DocumentActionService(
         => db.Documents.AsNoTracking()
             .CountAsync(d => d.ActionLine == null && d.ContentText != null && d.ContentText != "", ct);
 
+    /// <summary>
+    /// Den Befund am Beleg festhalten.
+    /// </summary>
+    /// <param name="vomModell">
+    /// Ob ein Modell diesen Beleg wirklich gesehen hat. Falsch für eine erkannte Mitteilung,
+    /// die an ihrer Art abgehakt wird, ohne dass eine Frage gestellt wurde.
+    /// </param>
     private async Task VermerkeAsync(
-        Data.Entities.Document dokument, string zeile, DateOnly? due, CancellationToken ct)
+        Data.Entities.Document dokument,
+        string zeile,
+        DateOnly? due,
+        bool vomModell,
+        CancellationToken ct)
     {
         dokument.ActionLine = zeile;
         dokument.DueDate = due;
         dokument.ActionFromModel = zeile.Length > 0;
+
+        // Die Herkunft an jedem Vermerk, den ein Modell verantwortet — auch am leeren:
+        // „verlangt nichts" ist eine Aussage, und wer sie getroffen hat, gehört dazu.
+        dokument.ActionModel = vomModell && finder.ModelName is { Length: > 0 } name
+            ? name
+            : null;
+
+        dokument.ActionCheckedAt = vomModell ? clock.Now : null;
         dokument.UpdatedAt = clock.Now;
 
         await db.SaveChangesAsync(ct);

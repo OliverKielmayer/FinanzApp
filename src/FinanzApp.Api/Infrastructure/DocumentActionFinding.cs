@@ -79,10 +79,45 @@ public interface IDocumentActionFinder
     /// </remarks>
     bool Available { get; }
 
+    /// <summary>Welches Modell antwortet — zum Vermerk am Beleg.</summary>
+    /// <remarks>
+    /// Ohne diesen Namen ließe sich nach einem Modellwechsel nicht sagen, welche Belege noch
+    /// ein kleineres Modell durchgesehen hat. Genau das war der Grund, aus dem der Auftrag den
+    /// verwendeten Anbieter verlangt.
+    /// </remarks>
+    string ModelName { get; }
+
     /// <summary>
-    /// Was dieses Schreiben verlangt — als Zeile aus seinem eigenen Text, oder <c>null</c>.
+    /// Was dieses Schreiben verlangt.
     /// </summary>
-    Task<string?> FindActionLineAsync(string text, CancellationToken ct = default);
+    /// <remarks>
+    /// <para><b>Drei Ausgänge, nicht zwei.</b> Bis zum 09.12.2026 gab diese Stelle bei einem
+    /// Fehlschlag dasselbe zurück wie bei einem Beleg, der nichts verlangt: <c>null</c>. Der
+    /// Beleg bekam darauf den Vermerk „nachgesehen und nichts gefunden" und ging nie wieder
+    /// durch das Modell — auch wenn es in Wahrheit nie geantwortet hatte.</para>
+    /// <para>In der echten Ablage trugen 112 von 194 Belegen diesen Vermerk, und keiner konnte
+    /// sagen, wie viele davon Fehlläufe waren. Darum trennt <see cref="ActionFinding"/> jetzt
+    /// „geantwortet, nichts dabei" von „hat nicht geantwortet".</para>
+    /// </remarks>
+    Task<ActionFinding> FindActionLineAsync(string text, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Was ein Durchgang durch das Modell ergeben hat.
+/// </summary>
+/// <param name="Reached">Ob das Modell geantwortet hat.</param>
+/// <param name="Line">Der genannte Satz, oder <c>null</c>, wenn es keinen gibt.</param>
+/// <param name="Problem">Warum es nicht antwortete — nur gesetzt, wenn <paramref name="Reached"/> falsch ist.</param>
+public readonly record struct ActionFinding(bool Reached, string? Line, string? Problem)
+{
+    /// <summary>Das Modell hat geantwortet und diesen Satz genannt.</summary>
+    public static ActionFinding Found(string line) => new(true, line, null);
+
+    /// <summary>Das Modell hat geantwortet, und der Beleg verlangt nichts.</summary>
+    public static ActionFinding Nothing() => new(true, null, null);
+
+    /// <summary>Das Modell hat nicht geantwortet. Der Beleg bleibt ungesehen.</summary>
+    public static ActionFinding Unreachable(string grund) => new(false, null, grund);
 }
 
 /// <summary>Findet nichts und sagt das auch. Der eingebaute Stand ohne Modell.</summary>
@@ -94,8 +129,12 @@ public sealed class NoDocumentActionFinder : IDocumentActionFinder
 {
     public bool Available => false;
 
-    public Task<string?> FindActionLineAsync(string text, CancellationToken ct = default)
-        => Task.FromResult<string?>(null);
+    /// <summary>Kein Modell, kein Name. Steht nie an einem Beleg — <c>Available</c> ist falsch
+    /// und der Dienst fragt gar nicht erst.</summary>
+    public string ModelName => string.Empty;
+
+    public Task<ActionFinding> FindActionLineAsync(string text, CancellationToken ct = default)
+        => Task.FromResult(ActionFinding.Nothing());
 }
 
 /// <summary>

@@ -132,6 +132,12 @@ public sealed record DocumentDetailDto
     /// das wissen.
     /// </remarks>
     public bool ActionFromModel { get; init; }
+
+    /// <summary>Welches Modell den Beleg durchgesehen hat, falls eines.</summary>
+    public string? ActionModel { get; init; }
+
+    /// <summary>Wann es das tat.</summary>
+    public DateTime? ActionCheckedAt { get; init; }
 }
 
 public sealed record DocumentLinkDto
@@ -229,6 +235,19 @@ public sealed record ActionScanResultDto
 
     /// <summary>Davon solche, die etwas verlangen.</summary>
     public required int Gefunden { get; init; }
+
+    /// <summary>
+    /// Belege, bei denen das Modell nicht antwortete.
+    /// </summary>
+    /// <remarks>
+    /// Sie bleiben offen und kommen wieder dran. Steht hier null und <see cref="Durchgesehen"/>
+    /// auch, dann war kein Beleg vorzulegen; steht hier die ganze Zahl des Schubs, antwortet
+    /// das Modell gar nicht — und ohne diese Angabe sähe beides gleich aus.
+    /// </remarks>
+    public int Gescheitert { get; init; }
+
+    /// <summary>Welches Modell gefragt wurde.</summary>
+    public string? Modell { get; init; }
 
     /// <summary>Belege, die danach noch keiner angesehen hat.</summary>
     public required int Offen { get; init; }
