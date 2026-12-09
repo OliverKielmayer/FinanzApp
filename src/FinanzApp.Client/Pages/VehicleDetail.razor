@@ -80,6 +80,18 @@
             </div>
         }
 
+        @*
+            Der Lebenslauf vor der Versicherung: Inspektion, Hauptuntersuchung und Reparaturen
+            sind das, was am Fahrzeug geschieht. Die Police steht darunter, weil sie eine
+            Abmachung darüber ist.
+
+            Der Kilometerstand aus einem Eintrag zieht am Fahrzeug mit — aber nur nach oben.
+            Wer eine alte Inspektion nachträgt, setzt den heutigen Stand nicht zurück.
+        *@
+        <Lebenslauf TargetType="LinkTargetType.Vehicle" TargetId="vehicle.Id"
+                    Ueberschrift="Werkstatt und Prüfung" Beispiel="Inspektion"
+                    Geaendert="ReloadAsync" />
+
         <div class="list-head">
             <span class="label-strong">Versicherung</span>
         </div>

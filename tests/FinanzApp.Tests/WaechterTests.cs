@@ -424,9 +424,17 @@ public sealed class WaechterTests : IDisposable
         //                          keiner ändern. Zu regieren gäbe es auch nichts: Eine
         //                          gespeicherte Ansicht trägt kein Recht, sondern eine
         //                          Einstellung ihres Eigners.
+        // Die Wartung zählt mit: Sie steht nicht in der Regierung, weil ihr Träger erst in der
+        // Zeile steht — eine feste Spalte gibt es für sie nicht. Geprüft wird sie trotzdem, nur
+        // über die zweite Liste. Sie hier zu vergessen hieße, eine dritte Ausnahme zu erfinden,
+        // wo es keine gibt.
+        var geprueft = Zugriffswaechter.Regierte
+            .Concat(Zugriffswaechter.NachArtRegierte)
+            .ToList();
+
         Assert.Equal(
             [typeof(AuditEntry), typeof(DepotStatementPosition), typeof(ReportView)],
-            ausDerEinordnung.Except(Zugriffswaechter.Regierte)
+            ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
 
         // Umgekehrt: haushaltsweit sichtbar, beim Schreiben aber regiert — die neun
@@ -439,7 +447,7 @@ public sealed class WaechterTests : IDisposable
                 typeof(EmploymentShare), typeof(LoanShare), typeof(MedicalBillShare),
                 typeof(PolicyShare), typeof(PurchaseShare), typeof(VehicleShare),
             ],
-            Zugriffswaechter.Regierte.Except(ausDerEinordnung)
+            geprueft.Except(ausDerEinordnung)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
     }
 
@@ -506,7 +514,7 @@ public sealed class WaechterTests : IDisposable
             .Distinct()
             .ToList();
 
-        Assert.Equal(13, ressourcen.Count);
+        Assert.Equal(14, ressourcen.Count);
 
         Assert.Empty(ressourcen.Where(r => Zugriffswaechter.Modul(r) is null).Select(r => r.Name));
     }

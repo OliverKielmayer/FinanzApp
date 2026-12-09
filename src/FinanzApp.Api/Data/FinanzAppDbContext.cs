@@ -108,6 +108,18 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// <summary>Die Eigentumsanteile an Immobilien — leer heißt: der Haushalt allein.</summary>
     public DbSet<PropertyShare> PropertyShares => Set<PropertyShare>();
 
+    /// <summary>Die Anlagen in den Gebäuden — Heizung, Photovoltaik, Zisterne, Dach.</summary>
+    public DbSet<BuildingComponent> BuildingComponents => Set<BuildingComponent>();
+
+    /// <summary>
+    /// Was an Anlagen, Fahrzeugen und Gebäuden getan wurde.
+    /// </summary>
+    /// <remarks>
+    /// Eine Tabelle für alle drei Trägerarten: Eine Inspektion am Auto und eine Jahreswartung
+    /// an der Heizung tragen dieselben Angaben.
+    /// </remarks>
+    public DbSet<MaintenanceRecord> MaintenanceRecords => Set<MaintenanceRecord>();
+
     /// <summary>
     /// Die eigene Kurszeitreihe — die Datenhaltung, nicht die Quelle.
     /// </summary>
@@ -440,6 +452,52 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Grundpreis und Arbeitspreis hängen pflichtig am Vertrag. Blieben sie haushaltsweit,
         // stünden die Konditionen eines verborgenen Vertrags in der Nebentabelle offen da.
         s.Abhaengig<ContractFact, Contract>(k => k.Contract!);
+
+        // ── Die Anlage im Haus ──
+        //
+        // Als eigene Ressource und nicht als Abhängige, obwohl Abhängig dasselbe läse. Der
+        // Grund steht auf der Schreibseite: Die Wartung zeigt auf die Anlage, und wer über eine
+        // Wartung bestimmt, muss über ihren Träger bestimmen können. Eine Abhängige regiert
+        // nichts, dann zeigte die Wartung auf eine Kennung aus einer anderen Tabelle.
+        //
+        // **Beide Bedingungen, obwohl die zweite die erste schon enthält.** Die Unterabfrage auf
+        // die Immobilie zieht deren Lesefilter mit, und darin steht das Modul bereits. Trotzdem
+        // steht es hier noch einmal ausgeschrieben:
+        //
+        //   Erstens verlangt es die Prüfung Jede_Ressource_mit_Modul_fragt_das_Modulrecht, und
+        //   das zu Recht — sie liest den Wortlaut und soll grob sein. Ein Modulschutz, der nur
+        //   mittelbar wirkt, sähe für sie aus wie ein vergessener, und eine Ausnahme dafür
+        //   machte sie für jede künftige Ressource stumpf.
+        //
+        //   Zweitens trägt die Unterabfrage ihren eigenen Wert: Bekommt die Immobilie eines
+        //   Tages eine Freigabestufe, erbt die Anlage sie ohne eine Zeile hier.
+        s.Ressource<BuildingComponent>(a =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Wohnen
+                                        && m.Level == AccessLevel.None)
+            && Properties.Any(o => o.Id == a.PropertyId));
+
+        // ── Was an einer Sache getan wurde ──
+        //
+        // Die Wartung zeigt über Artgrenzen, sie hat also keine eine Seite, an der sie hängen
+        // könnte. Der Filter zählt die erlaubten Trägerarten deshalb einzeln auf und fragt je
+        // Art in deren Tabelle nach — und weil jede dieser Tabellen ihren eigenen Lesefilter
+        // trägt, erbt die Wartung ihn ohne eine Zeile Dienstlogik.
+        //
+        // **Die Richtung ist die sichere.** Die Zweige sind mit ODER verknüpft: Eine Art, die
+        // hier fehlt, fällt durch alle und ist damit unsichtbar — nicht offen. Dass keine
+        // fehlt, hält eine Prüfung fest (WartungsrechteTests).
+        //
+        // Dieselbe Form wie bei Vorgang und Beleg, nur eine Ebene tiefer: Dort trägt ein Dienst
+        // die Sichtbarkeit nach, hier steht sie im Filter. Der Unterschied zählt, sobald ein
+        // zweiter Weg auf dieselbe Tabelle zeigt — der Dienst kennt ihn dann nicht.
+        s.Ressource<MaintenanceRecord>(_ =>
+            (_.TargetType == LinkTargetType.BuildingComponent
+             && BuildingComponents.Any(a => a.Id == _.TargetId))
+            || (_.TargetType == LinkTargetType.Vehicle
+                && Vehicles.Any(f => f.Id == _.TargetId))
+            || (_.TargetType == LinkTargetType.Property
+                && Properties.Any(o => o.Id == _.TargetId)));
 
         // ── Geerbte Regel, wenn der Verweis gesetzt ist ────────────────────────────────────
         //
@@ -1435,6 +1493,40 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
                 .HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        b.Entity<BuildingComponent>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Manufacturer).HasMaxLength(120);
+            e.Property(x => x.Model).HasMaxLength(120);
+            e.Property(x => x.SerialNumber).HasMaxLength(120);
+            e.Property(x => x.Location).HasMaxLength(120);
+            e.Property(x => x.Note).HasMaxLength(1000);
+
+            // Die Anlage steht in genau einem Haus, und sie geht mit ihm. Anders als bei der
+            // Anschaffung, die den Umzug übersteht: Eine Heizung ohne Gebäude gibt es nicht.
+            e.HasOne(x => x.Property).WithMany()
+                .HasForeignKey(x => x.PropertyId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasIndex(x => new { x.HouseholdId, x.PropertyId, x.Kind });
+        });
+
+        b.Entity<MaintenanceRecord>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Detail).HasMaxLength(1000);
+            e.Property(x => x.Contractor).HasMaxLength(160);
+            e.Property(x => x.Cost).HasPrecision(18, 2);
+
+            // Kein Fremdschlüssel: Die Zeile zeigt über Artgrenzen, und keine Datenbank kennt
+            // einen Verweis, der je nach Spalte in eine andere Tabelle führt. Wer das Ziel
+            // löscht, räumt seine Wartungen mit auf — das tut der Dienst, nicht die Datenbank.
+            e.HasIndex(x => new { x.HouseholdId, x.TargetType, x.TargetId, x.PerformedOn });
+
+            // Was wieder fällig ist, wird in jeder Liste gesucht und in keiner angezeigt.
+            e.HasIndex(x => new { x.HouseholdId, x.NextDueOn });
+        });
+
         b.Entity<TaskItem>(e =>
         {
             e.Property(x => x.Title).HasMaxLength(200).IsRequired();
@@ -1565,6 +1657,15 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             {
                 throw new RuleViolationException(
                     "Modulrechte darf nur der Inhaber des Haushalts ändern.");
+            }
+
+            // Eine Zeile, deren Traeger erst in ihr steht — die Wartung. Sie regiert sich nie
+            // selbst, also verlangt schon das Anlegen die Stufe an dem, woran gearbeitet wurde:
+            // Wer die Heizung nicht aendern darf, traegt auch keine Wartung an ihr ein.
+            if (Zugriffswaechter.RegierungNachArt(eintrag) is { } nachArt)
+            {
+                fragen.Add((nachArt.Ressource, nachArt.Id, AccessLevel.Write));
+                continue;
             }
 
             if (Zugriffswaechter.Regierung(eintrag.Metadata.ClrType) is not { } regierung

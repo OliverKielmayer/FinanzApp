@@ -798,6 +798,119 @@ public sealed class TaskService(
             Close(TaskSource.DocumentAction, LinkTargetType.Document, vorgang.SourceId!.Value);
         }
 
+        // ── Die nächste Wartung ──
+        //
+        // Je Sache zählt der jüngste Eintrag, der überhaupt einen Termin nennt — und nicht der
+        // früheste aller Termine. Wer im März eine Wartung mit Frist auf nächsten März einträgt
+        // und im April eine Reparatur ohne Frist, hat den März-Termin nicht widerrufen.
+        //
+        // Der Vorgang hängt an der Sache und nicht an der Wartungszeile: Trägt jemand die
+        // nächste Wartung ein, schließt sich der alte Vorgang von selbst, weil die Zeile
+        // dahinter eine neue ist. Hinge er an der Zeile, stünden zwei nebeneinander.
+        var faellig = await db.MaintenanceRecords.AsNoTracking()
+            .Where(w => w.NextDueOn != null)
+            .Select(w => new { w.TargetType, w.TargetId, w.PerformedOn, w.NextDueOn, w.Title })
+            .ToListAsync(ct);
+
+        HashSet<(LinkTargetType, int)> mitTermin = [];
+
+        foreach (var gruppe in faellig.GroupBy(w => (w.TargetType, w.TargetId)))
+        {
+            var juengste = gruppe.OrderByDescending(w => w.PerformedOn).First();
+            var name = await labels.ResolveAsync(gruppe.Key.TargetType, gruppe.Key.TargetId, ct);
+
+            if (name is null)
+            {
+                continue;
+            }
+
+            mitTermin.Add(gruppe.Key);
+
+            var titel = $"Wartung fällig: {name}";
+            var text = $"zuletzt am {juengste.PerformedOn:dd.MM.yyyy} · {juengste.Title}";
+
+            var offener = existing.FirstOrDefault(v =>
+                v.Source == TaskSource.MaintenanceDue
+                && v.SourceType == gruppe.Key.TargetType
+                && v.SourceId == gruppe.Key.TargetId
+                && v.State != TaskState.Done);
+
+            if (offener is not null)
+            {
+                if (!offener.TitleEdited && offener.Title != titel) { offener.Title = titel; }
+
+                if (offener.Detail != text || offener.DueOn != juengste.NextDueOn)
+                {
+                    offener.Detail = text;
+                    offener.DueOn = juengste.NextDueOn;
+                }
+
+                changed = true;
+                continue;
+            }
+
+            // **Kein Upsert, und das ist der ganze Punkt dieses Zweigs.** Upsert sucht die
+            // Zeile ohne Rücksicht auf ihren Zustand und lässt eine erledigte stehen — „eine
+            // erledigte Aufgabe wird nicht wiederbelebt“. Das ist überall sonst richtig: Der
+            // Beleg, der den Vorgang auslöste, bleibt derselbe Beleg.
+            //
+            // Hier nicht. Der Vorgang hängt an der Anlage, und die bleibt ein Leben lang
+            // dieselbe. Wer den März-Termin abhakt, die Wartung einträgt und dabei den
+            // nächsten März nennt, bekäme nie wieder einen Vorgang — still, ohne Meldung, und
+            // erst in einem Jahr zu merken.
+            //
+            // Ein erledigter mit genau diesem Termin heißt dagegen: Der Nutzer hat ihn
+            // abgehakt, obwohl er noch aussteht. Das bleibt seine Entscheidung.
+            var erledigt = existing.FirstOrDefault(v =>
+                v.Source == TaskSource.MaintenanceDue
+                && v.SourceType == gruppe.Key.TargetType
+                && v.SourceId == gruppe.Key.TargetId
+                && v.DueOn == juengste.NextDueOn);
+
+            if (erledigt is not null)
+            {
+                continue;
+            }
+
+            // Zwei Zeilen zu derselben Sache gehen, weil der eindeutige Index die erledigten
+            // ausnimmt. Ohne diesen Filter bräche hier das Speichern.
+            db.TaskItems.Add(new TaskItem
+            {
+                Title = titel,
+                Detail = text,
+                DueOn = juengste.NextDueOn,
+                State = TaskState.Open,
+                Source = TaskSource.MaintenanceDue,
+                SourceType = gruppe.Key.TargetType,
+                SourceId = gruppe.Key.TargetId,
+                CreatedAt = clock.Now,
+            });
+
+            changed = true;
+        }
+
+        // Wurde der Termin zurückgenommen oder die Wartung gelöscht, geht der Vorgang mit.
+        // Dieselbe Überlegung wie oben beim Beleg: Über die vorhandenen Vorgänge und nicht über
+        // die Wartungen — was gelöscht wurde, taucht in keiner Schleife über Wartungen auf.
+        //
+        // **Die verborgene Sache zählt als Termin.** Ein Blick, der die Anlage nicht sehen
+        // darf, sieht auch ihre Wartungen nicht — für ihn stiege die Sache aus dem
+        // Lesefilter und hätte damit scheinbar keinen Termin mehr. Er hakte den Vorgang ab,
+        // der jemand anderem gehört. Genau das war der Befund vom 08.12.2026, und Close trägt
+        // seitdem dieselbe Zeile; diese Schleife schließt selbst und braucht sie darum auch.
+        foreach (var vorgang in existing.Where(t =>
+                     t.Source == TaskSource.MaintenanceDue
+                     && t.State != TaskState.Done
+                     && t.SourceType is { } art
+                     && t.SourceId is { } ziel
+                     && !mitTermin.Contains((art, ziel))
+                     && !verborgen.Contains((art, ziel))))
+        {
+            vorgang.State = TaskState.Done;
+            vorgang.CompletedAt = clock.Now;
+            changed = true;
+        }
+
         if (changed)
         {
             await db.SaveChangesAsync(ct);

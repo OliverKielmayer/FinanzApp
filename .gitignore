@@ -496,6 +496,11 @@ $RECYCLE.BIN/
 # Dokumentablage der Beispieldaten
 src/FinanzApp.Api/App_Data/
 
+# Dieselbe Ablage, wenn die Anwendung aus dem Wurzelverzeichnis heraus laeuft — ein
+# Probelauf am 09.12.2026 legte hier sechzehn Platzhalter-PDFs ab, und ein git add -A
+# haette sie in ein oeffentliches Verzeichnis getragen.
+/App_Data/
+
 # Rechnerbezogene Einstellungen des Ordnerdienstes: Scanpfad und Zugang gehoeren
 # nicht ins Repository. Die Vorlage steht in appsettings.json.
 src/FinanzApp.Ordnerdienst/appsettings.Local.json

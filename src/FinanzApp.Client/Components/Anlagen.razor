@@ -1,0 +1,365 @@
+@*
+    Die Anlagen eines Gebäudes: Heizung, Photovoltaik, Zisterne, Elektrik.
+
+    Bis zum 09.12.2026 liessen sie sich nur als Belege und Rechnungen am Objekt führen. Die
+    Frage, die keine Ablage beantwortet, steht darum in jeder Zeile: Wann war die letzte
+    Wartung, und wann ist die nächste fällig?
+*@
+@inject FinanzAppApi Api
+@inject ToastService Toasts
+
+<div class="list-head">
+    <span class="label-strong">Anlagen</span>
+    <span class="list-count num">@anlagen.Count</span>
+</div>
+
+@if (anlagen.Count == 0 && !erfassen)
+{
+    <div class="empty-area">
+        <span class="empty-area-text">
+            @("Noch keine Anlage. Heizung, Photovoltaik, Zisterne, Elektrik — was fest zum Haus "
+              + "gehört und gewartet wird. Jede trägt ihren eigenen Lebenslauf.")
+        </span>
+        <AuthorizeView Roles="Owner,Member">
+            <button type="button" class="btn btn-secondary"
+                    @onclick="Umschalten">Anlage anlegen</button>
+        </AuthorizeView>
+    </div>
+}
+
+@if (erfassen)
+{
+    <div class="blueprint">
+        <i class="corner tl" aria-hidden="true"></i>
+        <i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i>
+        <i class="corner br" aria-hidden="true"></i>
+
+        <div class="field">
+            <label for="a-name">Was ist es</label>
+            <input id="a-name" class="input" value="@neu.Name" maxlength="200"
+                   placeholder="Gasbrennwertkessel"
+                   @oninput="e => neu.Name = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="a-art">Bereich</label>
+            <select id="a-art" class="input" value="@neu.Kind"
+                    @onchange="e => neu.Kind = e.Value?.ToString() ?? string.Empty">
+                @foreach (var (wert, wort) in Bereiche)
+                {
+                    <option value="@wert">@wort</option>
+                }
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="a-hersteller">Hersteller (freiwillig)</label>
+            <input id="a-hersteller" class="input" value="@neu.Manufacturer" maxlength="200"
+                   @oninput="e => neu.Manufacturer = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="a-typ">Typ (freiwillig)</label>
+            <input id="a-typ" class="input" value="@neu.Model" maxlength="200"
+                   @oninput="e => neu.Model = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @* Die Nummer, die am Gerät steht — sie wird bei jedem Garantiefall verlangt und ist
+           dann nicht zur Hand. *@
+        <div class="field">
+            <label for="a-nummer">Seriennummer (freiwillig)</label>
+            <input id="a-nummer" class="input" value="@neu.SerialNumber" maxlength="100"
+                   @oninput="e => neu.SerialNumber = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="a-ort">Wo im Haus (freiwillig)</label>
+            <input id="a-ort" class="input" value="@neu.Location" maxlength="200"
+                   placeholder="Heizraum"
+                   @oninput="e => neu.Location = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @*
+            Baujahr und Einbau stehen nebeneinander, weil sie auseinanderfallen können: Eine
+            Anlage aus 2015, die 2022 aus einem anderen Haus übernommen wurde, hat zwei Daten
+            — und für Garantie und Lebenserwartung zählen verschiedene.
+        *@
+        <div class="field">
+            <label for="a-baujahr">Baujahr (freiwillig)</label>
+            <input id="a-baujahr" class="input" type="number" min="1800" max="2200"
+                   value="@neu.YearBuilt"
+                   @oninput="e => neu.YearBuilt = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="a-einbau">Eingebaut am (freiwillig)</label>
+            <input id="a-einbau" class="input" type="date" value="@neu.InstalledOn"
+                   @oninput="e => neu.InstalledOn = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="a-garantie">Garantie bis (freiwillig)</label>
+            <input id="a-garantie" class="input" type="date" value="@neu.WarrantyUntil"
+                   @oninput="e => neu.WarrantyUntil = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="work-match">
+            <AuthorizeView Roles="Owner,Member" Context="anlegen">
+                <button type="button" class="btn btn-primary" disabled="@busy"
+                        @onclick="SpeichernAsync">@(bearbeitet is null ? "Anlegen" : "Speichern")</button>
+                <button type="button" class="btn btn-secondary"
+                        @onclick="Umschalten">Abbrechen</button>
+            </AuthorizeView>
+        </div>
+    </div>
+}
+
+@foreach (var anlage in anlagen)
+{
+    <div class="row payment @(Faellig(anlage) ? "overdue" : null)">
+        <div class="stack">
+            <span class="balance-label plain">@anlage.Name</span>
+            <span class="meta">@Beschreiben(anlage)</span>
+            <span class="meta num">@Stand(anlage)</span>
+        </div>
+
+        <span class="stack" style="align-items:flex-end">
+            <AuthorizeView Roles="Owner,Member" Context="aendern">
+                <button type="button" class="btn-link"
+                        @onclick="() => Bearbeiten(anlage)">Ändern</button>
+            </AuthorizeView>
+            <button type="button" class="btn-link"
+                    @onclick="() => Aufklappen(anlage.Id)">
+                @(offen == anlage.Id ? "Lebenslauf zu" : "Lebenslauf")
+            </button>
+        </span>
+    </div>
+
+    @if (offen == anlage.Id)
+    {
+        <Lebenslauf TargetType="LinkTargetType.BuildingComponent" TargetId="anlage.Id"
+                    Ueberschrift="@($"Lebenslauf — {anlage.Name}")"
+                    Beispiel="Jahreswartung" Geaendert="LadenAsync" />
+    }
+}
+
+@if (anlagen.Count > 0 && !erfassen)
+{
+    <AuthorizeView Roles="Owner,Member" Context="mehr">
+        <button type="button" class="add-row" @onclick="Umschalten">
+            <span class="add-row-plus" aria-hidden="true">+</span>
+            <span class="add-row-label">Anlage anlegen</span>
+        </button>
+    </AuthorizeView>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int PropertyId { get; set; }
+
+    [CascadingParameter]
+    private AppState State { get; set; } = default!;
+
+    private List<BuildingComponentDto> anlagen = [];
+    private bool erfassen;
+    private bool busy;
+    private int? offen;
+    private int? bearbeitet;
+    private Eingabe neu = new();
+
+    protected override async Task OnParametersSetAsync() => await LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        try
+        {
+            anlagen = [.. await Api.GetBuildingComponentsAsync(PropertyId)];
+        }
+        catch (Exception)
+        {
+            anlagen = [];
+        }
+    }
+
+    /// <summary>Ein Termin, der heute oder früher war — und noch keine Wartung danach.</summary>
+    private static bool Faellig(BuildingComponentDto a)
+        => a.NextDueOn is { } frist && frist <= DateOnly.FromDateTime(DateTime.Today);
+
+    private string Beschreiben(BuildingComponentDto a)
+    {
+        List<string> teile = [Wort(a.Kind)];
+
+        if (a.Manufacturer is { Length: > 0 } hersteller)
+        {
+            teile.Add(a.Model is { Length: > 0 } typ ? $"{hersteller} {typ}" : hersteller);
+        }
+
+        if (a.Location is { Length: > 0 } ort)
+        {
+            teile.Add(ort);
+        }
+
+        if (a.YearBuilt is { } jahr)
+        {
+            teile.Add($"Baujahr {jahr}");
+        }
+
+        return string.Join(" · ", teile);
+    }
+
+    /// <summary>
+    /// Der Stand des Lebenslaufs in einer Zeile.
+    /// </summary>
+    /// <remarks>
+    /// „Noch kein Eintrag“ steht da, wo nichts ist — eine leere Zeile liesse offen, ob die
+    /// Anlage nie gewartet wurde oder die Angabe nur fehlt.
+    /// </remarks>
+    private string Stand(BuildingComponentDto a)
+    {
+        List<string> teile = [];
+
+        if (a.LastMaintenanceOn is { } zuletzt)
+        {
+            teile.Add($"zuletzt {GermanFormat.Date(zuletzt)}");
+        }
+
+        if (a.NextDueOn is { } naechste)
+        {
+            teile.Add($"nächste {GermanFormat.Date(naechste)}");
+        }
+
+        if (a.WarrantyUntil is { } garantie)
+        {
+            teile.Add(garantie >= DateOnly.FromDateTime(DateTime.Today)
+                ? $"Garantie bis {GermanFormat.Date(garantie)}"
+                : "Garantie abgelaufen");
+        }
+
+        return teile.Count == 0
+            ? "Noch kein Eintrag im Lebenslauf"
+            : string.Join(" · ", teile);
+    }
+
+    private static string Wort(BuildingComponentKind art) => art switch
+    {
+        BuildingComponentKind.Heating => "Heizung",
+        BuildingComponentKind.Electricity => "Strom",
+        BuildingComponentKind.Water => "Wasser",
+        BuildingComponentKind.Envelope => "Gebäudehülle",
+        _ => "Sonstiges",
+    };
+
+    private static readonly (string Wert, string Wort)[] Bereiche =
+    [
+        ("Heating", "Heizung"),
+        ("Electricity", "Strom"),
+        ("Water", "Wasser"),
+        ("Envelope", "Gebäudehülle"),
+        ("Other", "Sonstiges"),
+    ];
+
+    private void Aufklappen(int id) => offen = offen == id ? null : id;
+
+    private void Umschalten()
+    {
+        erfassen = !erfassen;
+        bearbeitet = null;
+
+        if (erfassen)
+        {
+            neu = new Eingabe();
+        }
+    }
+
+    private void Bearbeiten(BuildingComponentDto a)
+    {
+        bearbeitet = a.Id;
+        erfassen = true;
+
+        neu = new Eingabe
+        {
+            Name = a.Name,
+            Kind = a.Kind.ToString(),
+            Manufacturer = a.Manufacturer ?? string.Empty,
+            Model = a.Model ?? string.Empty,
+            SerialNumber = a.SerialNumber ?? string.Empty,
+            Location = a.Location ?? string.Empty,
+            YearBuilt = a.YearBuilt?.ToString() ?? string.Empty,
+            InstalledOn = a.InstalledOn?.ToString("yyyy-MM-dd") ?? string.Empty,
+            WarrantyUntil = a.WarrantyUntil?.ToString("yyyy-MM-dd") ?? string.Empty,
+        };
+    }
+
+    private async Task SpeichernAsync()
+    {
+        if (string.IsNullOrWhiteSpace(neu.Name))
+        {
+            Toasts.Show("Die Anlage braucht einen Namen.");
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var antrag = new SaveBuildingComponentRequest
+            {
+                Name = neu.Name.Trim(),
+                Kind = Enum.TryParse<BuildingComponentKind>(neu.Kind, out var art)
+                    ? art
+                    : BuildingComponentKind.Other,
+                Manufacturer = Leer(neu.Manufacturer),
+                Model = Leer(neu.Model),
+                SerialNumber = Leer(neu.SerialNumber),
+                Location = Leer(neu.Location),
+                YearBuilt = Ganz(neu.YearBuilt),
+                InstalledOn = Datum(neu.InstalledOn),
+                WarrantyUntil = Datum(neu.WarrantyUntil),
+            };
+
+            if (bearbeitet is { } id)
+            {
+                await Api.UpdateBuildingComponentAsync(id, antrag);
+            }
+            else
+            {
+                await Api.AddBuildingComponentAsync(PropertyId, antrag);
+            }
+
+            erfassen = false;
+            bearbeitet = null;
+            await LadenAsync();
+            Toasts.Show("Gespeichert.", ToastKind.Saved);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string? Leer(string? wert)
+        => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+
+    private static int? Ganz(string? wert) => int.TryParse(wert, out var z) ? z : null;
+
+    private static DateOnly? Datum(string? wert)
+        => DateOnly.TryParse(wert, out var d) ? d : null;
+
+    private sealed class Eingabe
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Kind { get; set; } = "Heating";
+        public string Manufacturer { get; set; } = string.Empty;
+        public string Model { get; set; } = string.Empty;
+        public string SerialNumber { get; set; } = string.Empty;
+        public string Location { get; set; } = string.Empty;
+        public string YearBuilt { get; set; } = string.Empty;
+        public string InstalledOn { get; set; } = string.Empty;
+        public string WarrantyUntil { get; set; } = string.Empty;
+    }
+}

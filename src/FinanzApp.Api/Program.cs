@@ -220,6 +220,7 @@ builder.Services.AddScoped<ObjectLabelService>();
 builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<AnlagenService>();
 builder.Services.AddScoped<MedicalBillService>();
 builder.Services.AddScoped<ChargingService>();
 builder.Services.AddScoped<PolicyService>();

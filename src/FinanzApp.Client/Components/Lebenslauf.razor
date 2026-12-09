@@ -1,0 +1,401 @@
+@*
+    Was an einer Sache getan wurde — Anlage, Fahrzeug oder Objekt.
+
+    Eine Komponente für alle drei, weil es eine Tabelle und ein Dienst ist. Drei Abschriften
+    desselben Formulars liefen auseinander, sobald jemand ein Feld ergänzt; welche von ihnen
+    dann die Wahrheit sagte, wäre nicht mehr zu sehen.
+*@
+@inject FinanzAppApi Api
+@inject ToastService Toasts
+
+<div class="list-head">
+    <span class="label-strong">@Ueberschrift</span>
+    <span class="list-count num">@zeilen.Count</span>
+</div>
+
+@if (naechste is { } termin)
+{
+    @*
+        Der nächste Termin steht oben und nicht in der Zeile, aus der er stammt: Wer ihn sucht,
+        liest die Überschrift und nicht die Historie. Er kommt aus dem jüngsten Eintrag, der
+        einen nennt — darum steht auch dabei, von wann die Zusage ist.
+    *@
+    <div class="row payment @(termin.Faellig ? "overdue" : null)">
+        <div class="stack">
+            <span class="balance-label plain">Nächste Wartung</span>
+            <span class="meta">@termin.Woher</span>
+        </div>
+        <span class="balance-value num">@GermanFormat.Date(termin.Am)</span>
+    </div>
+}
+
+@if (zeilen.Count == 0 && !erfassen)
+{
+    <div class="empty-area">
+        <span class="empty-area-text">@LeerText</span>
+        <AuthorizeView Roles="Owner,Member">
+            <button type="button" class="btn btn-secondary"
+                    @onclick="Umschalten">Eintrag anlegen</button>
+        </AuthorizeView>
+    </div>
+}
+
+@if (erfassen)
+{
+    <div class="blueprint">
+        <i class="corner tl" aria-hidden="true"></i>
+        <i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i>
+        <i class="corner br" aria-hidden="true"></i>
+
+        <div class="field">
+            <label for="w-titel">Was wurde getan</label>
+            <input id="w-titel" class="input" value="@neu.Title" maxlength="200"
+                   placeholder="@Beispiel"
+                   @oninput="e => neu.Title = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="w-art">Art</label>
+            <select id="w-art" class="input" value="@neu.Kind"
+                    @onchange="e => neu.Kind = e.Value?.ToString() ?? string.Empty">
+                @foreach (var (wert, wort) in Arten)
+                {
+                    <option value="@wert">@wort</option>
+                }
+            </select>
+        </div>
+
+        <div class="field">
+            <label for="w-am">Am</label>
+            <input id="w-am" class="input" type="date" value="@neu.PerformedOn"
+                   @oninput="e => neu.PerformedOn = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="w-firma">Wer (freiwillig)</label>
+            <input id="w-firma" class="input" value="@neu.Contractor" maxlength="200"
+                   @oninput="e => neu.Contractor = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="w-kosten">Kosten (freiwillig)</label>
+            <input id="w-kosten" class="input" type="number" step="0.01" min="0"
+                   value="@neu.Cost"
+                   @oninput="e => neu.Cost = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @if (TargetType == LinkTargetType.Vehicle)
+        {
+            <div class="field">
+                <label for="w-km">Kilometerstand (freiwillig)</label>
+                <input id="w-km" class="input" type="number" min="0" value="@neu.Mileage"
+                       @oninput="e => neu.Mileage = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+
+        <div class="field">
+            <label for="w-naechste">Nächste fällig am (freiwillig)</label>
+            <input id="w-naechste" class="input" type="date" value="@neu.NextDueOn"
+                   @oninput="e => neu.NextDueOn = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @* Was der Termin bewirkt, steht da, bevor er gesetzt wird — sonst entsteht ein
+           Vorgang, mit dem niemand gerechnet hat. *@
+        <span class="create-help">@Hinweis</span>
+
+        <div class="field">
+            <label for="w-dazu">Dazu (freiwillig)</label>
+            <input id="w-dazu" class="input" value="@neu.Detail" maxlength="500"
+                   @oninput="e => neu.Detail = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="work-match">
+            <AuthorizeView Roles="Owner,Member" Context="anlegen">
+                <button type="button" class="btn btn-primary" disabled="@busy"
+                        @onclick="SpeichernAsync">Eintragen</button>
+                <button type="button" class="btn btn-secondary"
+                        @onclick="Umschalten">Abbrechen</button>
+            </AuthorizeView>
+        </div>
+    </div>
+}
+
+@foreach (var zeile in zeilen)
+{
+    <div class="row payment">
+        <div class="stack">
+            <span class="balance-label plain">@zeile.Title</span>
+            <span class="meta num">@Beschreiben(zeile)</span>
+
+            @if (zeile.Detail is { Length: > 0 } dazu)
+            {
+                <span class="meta break">@dazu</span>
+            }
+        </div>
+
+        <span class="stack" style="align-items:flex-end">
+            @if (zeile.Cost is { } kosten)
+            {
+                <span class="balance-value num">@State.Euro(kosten)</span>
+            }
+
+            <AuthorizeView Roles="Owner,Member" Context="loeschen">
+                <button type="button" class="btn-link" disabled="@busy"
+                        @onclick="() => LoeschenAsync(zeile)">Entfernen</button>
+            </AuthorizeView>
+        </span>
+    </div>
+}
+
+@if (zeilen.Count > 0)
+{
+    <AuthorizeView Roles="Owner,Member" Context="mehr">
+        @if (!erfassen)
+        {
+            <button type="button" class="add-row" @onclick="Umschalten">
+                <span class="add-row-plus" aria-hidden="true">+</span>
+                <span class="add-row-label">Eintrag anlegen</span>
+            </button>
+        }
+    </AuthorizeView>
+}
+
+@code {
+    /// <summary>Woran gearbeitet wurde — Anlage, Fahrzeug oder Objekt.</summary>
+    [Parameter, EditorRequired]
+    public LinkTargetType TargetType { get; set; }
+
+    [Parameter, EditorRequired]
+    public int TargetId { get; set; }
+
+    /// <summary>Die Überschrift über der Liste.</summary>
+    [Parameter]
+    public string Ueberschrift { get; set; } = "Wartung";
+
+    /// <summary>Was im Formular als Beispiel steht.</summary>
+    [Parameter]
+    public string Beispiel { get; set; } = "Jahreswartung";
+
+    /// <summary>Wird gerufen, wenn sich etwas geändert hat — die Seite lädt dann neu.</summary>
+    [Parameter]
+    public EventCallback Geaendert { get; set; }
+
+    [CascadingParameter]
+    private AppState State { get; set; } = default!;
+
+    private List<MaintenanceRecordDto> zeilen = [];
+    private bool erfassen;
+    private bool busy;
+    private Eingabe neu = new();
+
+    protected override async Task OnParametersSetAsync() => await LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        try
+        {
+            zeilen = [.. await Api.GetMaintenanceAsync(TargetType, TargetId)];
+        }
+        catch (Exception)
+        {
+            // Die Seite darunter steht auch ohne den Lebenslauf. Ein Abschnitt, der die ganze
+            // Seite mit sich reisst, wäre der teurere Fehler.
+            zeilen = [];
+        }
+    }
+
+    /// <summary>
+    /// Der nächste Termin — aus dem jüngsten Eintrag, der einen nennt.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Regel wie im Dienst, und dasselbe Beispiel: Wer im März eine Wartung mit Frist
+    /// auf nächsten März einträgt und im April eine Reparatur ohne Frist, hat den März-Termin
+    /// nicht widerrufen.
+    /// </remarks>
+    private (DateOnly Am, string Woher, bool Faellig)? naechste
+    {
+        get
+        {
+            var zeile = zeilen
+                .Where(w => w.NextDueOn is not null)
+                .OrderByDescending(w => w.PerformedOn)
+                .FirstOrDefault();
+
+            return zeile is null
+                ? null
+                : (zeile.NextDueOn!.Value,
+                   $"zugesagt am {GermanFormat.Date(zeile.PerformedOn)} · {zeile.Title}",
+                   zeile.NextDueOn.Value <= DateOnly.FromDateTime(DateTime.Today));
+        }
+    }
+
+    private string LeerText => TargetType switch
+    {
+        LinkTargetType.Vehicle =>
+            "Noch kein Eintrag. Hier stehen Inspektion, Hauptuntersuchung und Reparaturen — "
+            + "mit Kilometerstand, Kosten und der nächsten Frist.",
+        LinkTargetType.Property =>
+            "Noch kein Eintrag. Hier steht, was am Gebäude selbst getan wurde — Dach, Fassade, "
+            + "Fenster.",
+        _ =>
+            "Noch kein Eintrag. Hier stehen Wartungen, Reparaturen und Prüfungen dieser Anlage "
+            + "— mit Datum, Firma und der nächsten Frist.",
+    };
+
+    private string Hinweis => neu.NextDue is null
+        ? "Ohne Datum entsteht kein Vorgang."
+        : $"Daraus entsteht ein Vorgang zum {GermanFormat.Date(neu.NextDue.Value)}. "
+          + "Er schliesst sich, sobald die nächste Wartung eingetragen ist.";
+
+    private string Beschreiben(MaintenanceRecordDto w)
+    {
+        List<string> teile = [GermanFormat.Date(w.PerformedOn), Wort(w.Kind)];
+
+        if (w.Contractor is { Length: > 0 } firma)
+        {
+            teile.Add(firma);
+        }
+
+        if (w.Mileage is { } km)
+        {
+            teile.Add($"{km:N0} km");
+        }
+
+        if (w.NextDueOn is { } frist)
+        {
+            teile.Add("nächste " + GermanFormat.Date(frist));
+        }
+
+        return string.Join(" · ", teile);
+    }
+
+    private static string Wort(MaintenanceKind art) => art switch
+    {
+        MaintenanceKind.Service => "Wartung",
+        MaintenanceKind.Repair => "Reparatur",
+        MaintenanceKind.Modernisation => "Modernisierung",
+        MaintenanceKind.Inspection => "Prüfung",
+        _ => "Eintrag",
+    };
+
+    private static readonly (string Wert, string Wort)[] Arten =
+    [
+        ("Service", "Wartung"),
+        ("Repair", "Reparatur"),
+        ("Inspection", "Prüfung"),
+        ("Modernisation", "Modernisierung"),
+    ];
+
+    private void Umschalten()
+    {
+        erfassen = !erfassen;
+
+        if (erfassen)
+        {
+            neu = new Eingabe
+            {
+                PerformedOn = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd"),
+            };
+        }
+    }
+
+    private async Task SpeichernAsync()
+    {
+        if (string.IsNullOrWhiteSpace(neu.Title))
+        {
+            Toasts.Show("Der Eintrag braucht eine Bezeichnung.");
+            return;
+        }
+
+        if (neu.Performed is not { } am)
+        {
+            Toasts.Show("Wann wurde es getan?");
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.AddMaintenanceAsync(new SaveMaintenanceRequest
+            {
+                TargetType = TargetType,
+                TargetId = TargetId,
+                PerformedOn = am,
+                Kind = Enum.TryParse<MaintenanceKind>(neu.Kind, out var art)
+                    ? art
+                    : MaintenanceKind.Service,
+                Title = neu.Title.Trim(),
+                Detail = Leer(neu.Detail),
+                Contractor = Leer(neu.Contractor),
+                Cost = Zahl(neu.Cost),
+                Mileage = Ganz(neu.Mileage),
+                NextDueOn = neu.NextDue,
+            });
+
+            erfassen = false;
+            await LadenAsync();
+            Toasts.Show("Eingetragen.", ToastKind.Saved);
+            await Geaendert.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoeschenAsync(MaintenanceRecordDto zeile)
+    {
+        busy = true;
+
+        try
+        {
+            await Api.DeleteMaintenanceAsync(zeile.Id);
+            await LadenAsync();
+            Toasts.Show("Entfernt.", ToastKind.Saved);
+            await Geaendert.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show(ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string? Leer(string? wert)
+        => string.IsNullOrWhiteSpace(wert) ? null : wert.Trim();
+
+    private static decimal? Zahl(string? wert)
+        => decimal.TryParse(wert, System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var z) ? z : null;
+
+    private static int? Ganz(string? wert)
+        => int.TryParse(wert, out var z) ? z : null;
+
+    /// <summary>Was im Formular steht — alles als Text, wie es aus den Feldern kommt.</summary>
+    private sealed class Eingabe
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Kind { get; set; } = "Service";
+        public string PerformedOn { get; set; } = string.Empty;
+        public string Contractor { get; set; } = string.Empty;
+        public string Cost { get; set; } = string.Empty;
+        public string Mileage { get; set; } = string.Empty;
+        public string NextDueOn { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+
+        public DateOnly? Performed
+            => DateOnly.TryParse(PerformedOn, out var d) ? d : null;
+
+        public DateOnly? NextDue
+            => DateOnly.TryParse(NextDueOn, out var d) ? d : null;
+    }
+}

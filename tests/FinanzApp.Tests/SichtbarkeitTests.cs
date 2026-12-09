@@ -100,7 +100,7 @@ public sealed class SichtbarkeitTests
             .ToList();
 
         Assert.Equal(9, Zugriffswaechter.BelegteModule.Count);
-        Assert.Equal(13, mitModul.Count);
+        Assert.Equal(14, mitModul.Count);
 
         // Die Namen und nicht die Anzahl: Fällt die Prüfung, soll dastehen, welche es ist.
         var ohneBedingung = mitModul

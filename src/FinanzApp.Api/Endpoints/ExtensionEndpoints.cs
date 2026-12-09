@@ -27,6 +27,7 @@ public static class ExtensionEndpoints
         MapScanInbox(app);
         MapScan(app);
         MapHousing(app);
+        MapAnlagen(app);
         MapLiquidity(app);
         MapWork(app);
     }
@@ -237,6 +238,87 @@ public static class ExtensionEndpoints
         api.MapPost("/{id:int}/zahlung/{transactionId:int}", async (
                 int id, int transactionId, TaskService service, CancellationToken ct)
             => await service.AssignPaymentAsync(id, transactionId, ct)
+                ? Results.NoContent()
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+    }
+
+    /// <summary>
+    /// Die Anlagen in den Gebäuden und das, was an ihnen getan wurde.
+    /// </summary>
+    /// <remarks>
+    /// Der Lebenslauf liegt unter derselben Gruppe wie die Anlagen, obwohl er auch an Fahrzeug
+    /// und Objekt hängt: Es ist eine Tabelle und ein Dienst, und zwei Pfade dafür hießen, dass
+    /// ein Leser raten muss, welcher die Wahrheit sagt.
+    /// </remarks>
+    private static void MapAnlagen(IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/anlagen").WithTags("Anlagen").RequireAuthorization();
+
+        api.MapGet("/objekt/{propertyId:int}", async (
+                int propertyId, AnlagenService service, CancellationToken ct)
+            => Results.Ok(await service.GetListAsync(propertyId, ct)));
+
+        api.MapPost("/objekt/{propertyId:int}", async (
+            int propertyId, SaveBuildingComponentRequest request,
+            AnlagenService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return await service.CreateAsync(propertyId, request, ct) is { } anlage
+                    ? Results.Ok(anlage)
+                    : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPut("/{id:int}", async (
+            int id, SaveBuildingComponentRequest request,
+            AnlagenService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return await service.UpdateAsync(id, request, ct) is { } anlage
+                    ? Results.Ok(anlage)
+                    : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        api.MapDelete("/{id:int}", async (int id, AnlagenService service, CancellationToken ct)
+            => await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // ── Was getan wurde ──
+
+        api.MapGet("/wartung/{art}/{ziel:int}", async (
+                LinkTargetType art, int ziel, AnlagenService service, CancellationToken ct)
+            => Results.Ok(await service.GetMaintenanceAsync(art, ziel, ct)));
+
+        api.MapPost("/wartung", async (
+            SaveMaintenanceRequest request, AnlagenService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return await service.AddMaintenanceAsync(request, ct) is { } zeile
+                    ? Results.Ok(zeile)
+                    : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        api.MapDelete("/wartung/{id:int}", async (
+                int id, AnlagenService service, CancellationToken ct)
+            => await service.DeleteMaintenanceAsync(id, ct)
                 ? Results.NoContent()
                 : Results.NotFound())
             .RequireAuthorization(AuthPolicies.Write);

@@ -109,6 +109,57 @@ public enum LinkTargetType
 
     /// <summary>Ein gekaufter Gegenstand — Gerät, Möbel, Einrichtung.</summary>
     Purchase = 15,
+
+    /// <summary>Eine Anlage im Haus — Heizung, Photovoltaik, Zisterne.</summary>
+    BuildingComponent = 16,
+}
+
+/// <summary>
+/// Was für eine Anlage es ist.
+/// </summary>
+/// <remarks>
+/// Grob gehalten: Die Einteilung soll in einer Liste sortieren und nicht beschreiben. Was eine
+/// Anlage genau ist, steht in ihrem Namen und bei Hersteller und Typ.
+/// </remarks>
+public enum BuildingComponentKind
+{
+    /// <summary>Heizung, Pelletanlage, Wärmepumpe, Kamin.</summary>
+    Heating = 0,
+
+    /// <summary>Photovoltaik, Speicher, Zählerschrank, Wallbox.</summary>
+    Electricity = 1,
+
+    /// <summary>Zisterne, Pumpe, Enthärtung, Abwasser.</summary>
+    Water = 2,
+
+    /// <summary>Dach, Fenster, Fassade, Dämmung — was das Haus nach außen abschließt.</summary>
+    Envelope = 3,
+
+    /// <summary>Lüftung, Aufzug, Tor, Alarm.</summary>
+    Other = 4,
+}
+
+/// <summary>
+/// Was an einer Sache getan wurde.
+/// </summary>
+/// <remarks>
+/// <para>Die Unterscheidung ist nicht kosmetisch: Eine Wartung kehrt wieder, eine Reparatur
+/// nicht. Eine Modernisierung erhöht den Wert und gehört in die Steuerakte; eine Prüfung ist
+/// vorgeschrieben und hat eine Frist, die jemand anderes setzt.</para>
+/// </remarks>
+public enum MaintenanceKind
+{
+    /// <summary>Turnusmäßig: Jahreswartung, Inspektion, Ölwechsel.</summary>
+    Service = 0,
+
+    /// <summary>Etwas war kaputt.</summary>
+    Repair = 1,
+
+    /// <summary>Erneuert oder verbessert — zählt zum Wert.</summary>
+    Modernisation = 2,
+
+    /// <summary>Vorgeschrieben und von außen befristet: TÜV, Schornsteinfeger, Gasprüfung.</summary>
+    Inspection = 3,
 }
 
 /// <summary>
@@ -269,6 +320,20 @@ public enum TaskSource
     /// Ihren Einzug um“ verlangt etwas, ohne ein Datum zu setzen.</para>
     /// </remarks>
     DocumentAction = 7,
+
+    /// <summary>
+    /// Die nächste Wartung, die ein Eintrag im Lebenslauf angekündigt hat.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Brücke zwischen Abschnitt 2.4 und 2.5: Wer eine Wartung einträgt und dabei
+    /// sagt, wann sie wieder fällig ist, bekommt daraus einen Vorgang. Die Frist stand bis
+    /// dahin in einer Zeile, die niemand mehr aufschlägt.</para>
+    /// <para><b>Keine Wiederholungsregel.</b> Der Vorgang schließt sich, sobald die nächste
+    /// Wartung eingetragen ist, und der übernächste entsteht aus deren Zeile. Eine Reihe, die
+    /// sich selbst fortschreibt, ginge weiter, auch wenn an der Anlage nie wieder jemand
+    /// arbeitet — und behauptete damit eine Wartung, die es nicht gab.</para>
+    /// </remarks>
+    MaintenanceDue = 8,
 }
 
 public enum InvoiceStatus

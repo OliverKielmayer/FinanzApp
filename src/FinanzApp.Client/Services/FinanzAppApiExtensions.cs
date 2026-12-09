@@ -571,6 +571,46 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, int id, CancellationToken ct = default)
         => api.GetAsync<InvoiceDetailDto>($"api/invoices/{id}", ct);
 
+    // ── Anlagen und Wartung ────────────────────────────────────────────────
+
+    public static Task<IReadOnlyList<BuildingComponentDto>> GetBuildingComponentsAsync(
+        this FinanzAppApi api, int propertyId, CancellationToken ct = default)
+        => api.GetAsync<IReadOnlyList<BuildingComponentDto>>(
+            $"api/anlagen/objekt/{propertyId}", ct);
+
+    public static Task<BuildingComponentDto> AddBuildingComponentAsync(
+        this FinanzAppApi api, int propertyId, SaveBuildingComponentRequest request,
+        CancellationToken ct = default)
+        => api.PostAsync<SaveBuildingComponentRequest, BuildingComponentDto>(
+            $"api/anlagen/objekt/{propertyId}", request, ct);
+
+    public static Task<BuildingComponentDto> UpdateBuildingComponentAsync(
+        this FinanzAppApi api, int id, SaveBuildingComponentRequest request,
+        CancellationToken ct = default)
+        => api.SendAsync<SaveBuildingComponentRequest, BuildingComponentDto>(
+            HttpMethod.Put, $"api/anlagen/{id}", request, ct);
+
+    public static Task DeleteBuildingComponentAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Delete, $"api/anlagen/{id}", null, ct);
+
+    /// <summary>Was an einer Sache getan wurde — Anlage, Fahrzeug oder Objekt.</summary>
+    public static Task<IReadOnlyList<MaintenanceRecordDto>> GetMaintenanceAsync(
+        this FinanzAppApi api, LinkTargetType art, int ziel, CancellationToken ct = default)
+        => api.GetAsync<IReadOnlyList<MaintenanceRecordDto>>(
+            $"api/anlagen/wartung/{art}/{ziel}", ct);
+
+    public static Task<MaintenanceRecordDto> AddMaintenanceAsync(
+        this FinanzAppApi api, SaveMaintenanceRequest request, CancellationToken ct = default)
+        => api.PostAsync<SaveMaintenanceRequest, MaintenanceRecordDto>(
+            "api/anlagen/wartung", request, ct);
+
+    public static Task DeleteMaintenanceAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Delete, $"api/anlagen/wartung/{id}", null, ct);
+
     // ── Vertragskennzahlen ────────────────────────────────────────────────────
 
     // ── Überweisungen ────────────────────────────────────────────────────────

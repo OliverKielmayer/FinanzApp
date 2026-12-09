@@ -2,6 +2,7 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace FinanzApp.Api.Data;
 
@@ -56,6 +57,12 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(TaskItem)] = (typeof(TaskItem), null),
         [typeof(Contract)] = (typeof(Contract), null),
         [typeof(Invoice)] = (typeof(Invoice), null),
+
+        // Die Anlage im Haus. Sie regiert sich selbst, obwohl sie ihre Sichtbarkeit aus der
+        // Immobilie zieht: Die Wartung zeigt auf sie, und wer über eine Wartung bestimmt, muss
+        // über ihren Träger bestimmen können. Hinge sie als Abhängige am Haus, zeigte die
+        // Wartung auf eine Kennung, die zu einer anderen Tabelle gehört.
+        [typeof(BuildingComponent)] = (typeof(BuildingComponent), null),
 
         // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
@@ -151,7 +158,75 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // was ein Vertrag in Rechnung stellt.
         [typeof(Contract)] = AppModule.Vertraege,
         [typeof(Invoice)] = AppModule.Vertraege,
+
+        // Die Anlage gehört zum Haus und damit zu Wohnen. Dass sie ihre Sichtbarkeit ohnehin
+        // aus der Immobilie zieht, macht diesen Satz nicht überflüssig: Er gilt für die
+        // Schreibseite, und die fragt nicht den Lesefilter.
+        [typeof(BuildingComponent)] = AppModule.Wohnen,
     };
+
+    /// <summary>
+    /// Zeilenarten, die über Artgrenzen zeigen — und welche Ressource je Art bestimmt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum eine zweite Liste.</b> <see cref="Regiert"/> schlägt eine feste Spalte
+    /// nach. Eine Wartung trägt zwei Spalten, die erst zusammen sagen, woran gearbeitet wurde:
+    /// die Art und die Kennung. Welche Tabelle gemeint ist, steht in der Zeile selbst.</para>
+    /// <para><b>Jede Art zeigt auf eine Ressource, die sich selbst regiert</b>, nie auf eine
+    /// Abhängige. Sonst wäre die Kennung in der Zeile die einer anderen Tabelle als die, in der
+    /// nachgeschlagen wird — und der Wächter prüfte eine fremde Zeile mit derselben Nummer.</para>
+    /// <para>Was hier fehlt, wird beim Schreiben nicht geprüft; was im Lesefilter fehlt, ist
+    /// unsichtbar. Dass beide dieselben Arten führen, hält eine Prüfung fest.</para>
+    /// </remarks>
+    private static readonly Dictionary<Type, (string Artfeld, string Kennungsfeld,
+        IReadOnlyDictionary<LinkTargetType, Type> Arten)> RegiertNachArt = new()
+    {
+        [typeof(MaintenanceRecord)] = (
+            nameof(MaintenanceRecord.TargetType),
+            nameof(MaintenanceRecord.TargetId),
+            new Dictionary<LinkTargetType, Type>
+            {
+                [LinkTargetType.BuildingComponent] = typeof(BuildingComponent),
+                [LinkTargetType.Vehicle] = typeof(Vehicle),
+                [LinkTargetType.Property] = typeof(Property),
+            }),
+    };
+
+    /// <summary>Die Zeilenarten, die über Artgrenzen zeigen.</summary>
+    public static IReadOnlyCollection<Type> NachArtRegierte => RegiertNachArt.Keys;
+
+    /// <summary>
+    /// Welche Arten eine solche Zeile tragen darf — für die Prüfung gegen den Lesefilter.
+    /// </summary>
+    public static IReadOnlyCollection<LinkTargetType> ErlaubteArten(Type art)
+        => RegiertNachArt.TryGetValue(art, out var regierung)
+            ? [.. regierung.Arten.Keys]
+            : [];
+
+    /// <summary>
+    /// Wer über diese Zeile bestimmt, wenn ihre Art erst in der Zeile steht.
+    /// </summary>
+    /// <returns>
+    /// <c>null</c>, wenn die Zeilenart nicht über Artgrenzen zeigt oder die eingetragene Art
+    /// nicht erlaubt ist. Im zweiten Fall ist das kein Freibrief: Der Lesefilter zählt dieselben
+    /// Arten auf, und eine fremde ist dort durch alle Zweige gefallen.
+    /// </returns>
+    public static (Type Ressource, int Id)? RegierungNachArt(EntityEntry eintrag)
+    {
+        if (!RegiertNachArt.TryGetValue(eintrag.Metadata.ClrType, out var regierung))
+        {
+            return null;
+        }
+
+        if (eintrag.Property(regierung.Artfeld).CurrentValue is not LinkTargetType art
+            || !regierung.Arten.TryGetValue(art, out var ressource)
+            || eintrag.Property(regierung.Kennungsfeld).CurrentValue is not int id)
+        {
+            return null;
+        }
+
+        return (ressource, id);
+    }
 
     private Dictionary<AppModule, AccessLevel>? modulrechte;
 
@@ -290,6 +365,16 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         {
             return Werten(db.Properties.IgnoreQueryFilters().Where(p => ids.Contains(p.Id))
                 .Select(p => new Zeile(p.Id, p.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
+        // Die Anlage genauso: Sie gehört dem Haushalt und keinem Einzelnen. Dass sie beim
+        // Lesen an der Immobilie hängt, steht im Filter — hier zählt allein, was Modul und
+        // Rolle sagen, und beides ist für jede ihrer Zeilen dasselbe.
+        if (ressource == typeof(BuildingComponent))
+        {
+            return Werten(db.BuildingComponents.IgnoreQueryFilters().Where(a => ids.Contains(a.Id))
+                .Select(a => new Zeile(a.Id, a.HouseholdId, null, SharingMode.Household, null)),
                 ressource);
         }
 

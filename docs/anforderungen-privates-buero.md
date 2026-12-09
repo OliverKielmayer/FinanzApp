@@ -216,12 +216,49 @@ Drei Dinge fielen beim Bauen auf und sind mitbehoben:
 |---|---|
 | Immobilien, Anteile, Kosten | gebaut (`Property`, `PropertyShare`, `PropertyCostKind`) |
 | Energieverbrauch (Ladestrom) | gebaut (`ChargingRate`, `ChargingReading`, `ChargingStatement`) |
-| **Gebäudeteile und Anlagen als eigene Akte** | **fehlt** (keine `BuildingComponent`) |
-| **Wartungen, Reparaturen, Modernisierungen** | **fehlt** (keine `MaintenanceRecord`) |
-| Automatisch geplante Wartung | **fehlt** (hängt an 2.4 und `BuildingComponent`) |
+| Gebäudeteile und Anlagen als eigene Akte | gebaut 09.12.2026 (`BuildingComponent`) |
+| Wartungen, Reparaturen, Modernisierungen | gebaut 09.12.2026 (`MaintenanceRecord`) |
+| Automatisch geplante Wartung | gebaut 09.12.2026 (`TaskSource.MaintenanceDue`) |
 
-Heizung, Pelletanlage, Photovoltaik, Zisterne lassen sich heute nur als Dokumente und Rechnungen
-am Objekt führen, nicht als Anlage mit eigener Historie.
+**Stand: gebaut.** Eine Anlage steht pflichtig in einem Gebäude und trägt Hersteller, Typ,
+Seriennummer, Standort, Baujahr, Einbaudatum und Garantiefrist. Ihr Lebenslauf hängt daneben.
+
+Drei Entscheidungen dazu, am 09.12.2026:
+
+- **Die Anlage ist eine eigene Sache, keine Anschaffung.** Eine Heizung, die mit dem Haus
+  übernommen wurde, hat weder Kaufdatum noch Preis — und eine Anschaffung ohne beides ist keine.
+- **Eine Wartung für alle drei Träger.** Anlage, Fahrzeug und das Gebäude selbst teilen eine
+  Tabelle. Drei Abschriften desselben Formulars liefen auseinander, sobald jemand ein Feld
+  ergänzt; welche von ihnen dann die Wahrheit sagte, wäre nicht mehr zu sehen.
+- **Der Vorgang hängt an der Sache, nicht an der Wartungszeile.** Trägt jemand die nächste
+  Wartung ein, schiebt sich derselbe Vorgang weiter. Hinge er an der Zeile, stünden nach drei
+  Jahren drei nebeneinander, von denen zwei längst erledigt sind.
+
+Keine Wiederholungsregel am Wartungsvorgang: Eine Reihe, die sich selbst fortschreibt, ginge
+weiter, auch wenn an der Anlage nie wieder jemand arbeitet — und behäuptete damit eine Wartung,
+die es nicht gab.
+
+**Die Rechte** stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Die
+Wartung zeigt über Artgrenzen und hat damit keine eine Seite, an der sie hängen könnte; der
+Filter zählt die drei erlaubten Arten einzeln auf und fragt je Art in deren Tabelle nach. Weil
+jede dieser Tabellen ihren eigenen Filter trägt, erbt die Wartung ihn — gemessen und nicht
+angenommen, weil eine Zusicherung des Übersetzers genau die Art Annahme ist, aus der ein Leck
+wird.
+
+**Drei Befunde fielen an:**
+
+- `Upsert` hätte jeden künftigen Wartungsvorgang gesperrt. Wer den März-Termin abhakt, die
+  Wartung einträgt und dabei den nächsten März nennt, bekäme nie wieder einen — still, ohne
+  Meldung, und erst in einem Jahr zu merken. „Eine erledigte Aufgabe wird nicht wiederbelebt“
+  ist überall sonst richtig, wo die Quelle dieselbe Sache bleibt; hier bleibt die Anlage ein
+  Leben lang dieselbe.
+- Die Schließschleife hätte den fremden Vorgang abgehakt. Dieselbe Falle wie am 08.12.2026: Für
+  einen Blick, der die Anlage nicht sehen darf, fällt sie aus dem Lesefilter und hätte damit
+  scheinbar keinen Termin mehr.
+- Die Prüfung, dass der Lebenslauf mit der Anlage geht, war blind. Sie zählte durch den
+  Lesefilter, und eine verwaiste Wartung ist dort ohnehin unsichtbar — die Zeile wäre als
+  Leiche in der Tabelle geblieben, und irgendwann hätte eine neue Anlage dieselbe Nummer
+  bekommen. Aufgefallen erst beim Eichen.
 
 ### 2.6 Fahrzeuge und Inventar (Auftrag 6.8)
 
@@ -229,8 +266,17 @@ am Objekt führen, nicht als Anlage mit eigener Historie.
 |---|---|
 | Fahrzeuge, Fahrzeugdaten | gebaut (`Vehicle`) |
 | Anschaffungen, Rechnungen | gebaut (`Purchase`, `Invoice`) |
-| **TÜV, Inspektionen, Kilometerstände** | **fehlt** (keine `VehicleMaintenance`) |
-| **Garantien, Seriennummern, Standorte** | **fehlt** (keine `Warranty`) |
+| TÜV, Inspektionen, Kilometerstände | gebaut 09.12.2026 (`MaintenanceRecord`) |
+| Garantien, Seriennummern, Standorte | gebaut 09.12.2026 (`BuildingComponent`) |
+
+Dieselbe Wartung wie am Haus, mit einem Feld mehr: Der Kilometerstand aus einem Eintrag zieht am
+Fahrzeug mit — **aber nur nach oben.** Wer den Lebenslauf nachträgt und den Stand von vor drei
+Jahren nennt, setzt den heutigen nicht zurück; ein Auto fährt nicht rückwärts in seine
+Historie. Die Zeile behält ihren eigenen Stand, denn der gehört zu ihr und nicht zum Fahrzeug.
+
+Garantie, Seriennummer und Standort stehen an der Anlage im Haus. Am beweglichen Inventar gibt
+es sie noch nicht — daführ fehlt eine eigene Sache, und keine der echten Anschaffungen hätte
+heute eine Seriennummer zu tragen.
 
 ### 2.7 Gesundheit und PKV (Auftrag 6.9)
 
@@ -537,7 +583,7 @@ teurer wird:
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |
 | ~~**5**~~ | **Schnitt nach Fachmodulen** | **fertig 09.12.2026.** Wohnen und Aufgaben standen hinter nichts, obwohl ein Inhalt da war; Vertrag und Rechnung bekamen ein eigenes Modul, weil keines der vorhandenen gepasst hätte. Drei Module sind noch leer, und hinter ihnen steht auch wirklich nichts. Drei Befunde fielen dabei an: eine Forderung am Eigentumsanteil, die ins Leere lief, ein Bildschirm, dessen Lesen schreibt, und ein fremder Blick, der fremde Vorgänge abhakte |
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleiben Erinnerungszeitpunkt, Priorität und die Kalenderansicht. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
-| **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Die Wiederholung aus Schritt 6 steht bereit |
+| ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
 | **8** | **Steuerakte** (2.8) | Unabhängig; nutzt vorhandenes `TaxCategory` |
 | **9** | **KI-Herkunft vermerken** (2.10) | Klein; Voraussetzung für einen Modellwechsel |
 | **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |

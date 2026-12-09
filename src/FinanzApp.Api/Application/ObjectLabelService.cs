@@ -34,6 +34,7 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
         LinkTargetType.MedicalBill => "Arztrechnung",
         LinkTargetType.Vehicle => "Fahrzeug",
         LinkTargetType.Purchase => "Anschaffung",
+        LinkTargetType.BuildingComponent => "Anlage",
         _ => "Objekt",
     };
 
@@ -51,6 +52,10 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
         LinkTargetType.MedicalBill => $"/gesundheit/{id}",
         LinkTargetType.Vehicle => $"/fahrzeuge/{id}",
         LinkTargetType.Purchase => $"/anschaffungen/{id}",
+
+        // Die Anlage hat keinen eigenen Schirm: Sie steht am Haus, und dorthin
+        // führt der Verweis. Ein Bildschirm je Heizung wäre eine Seite mit vier Zeilen.
+        LinkTargetType.BuildingComponent => null,
         _ => null,
     };
 
@@ -89,6 +94,9 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
                 .Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(ct),
 
             LinkTargetType.Purchase => await db.Purchases.AsNoTracking()
+                .Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(ct),
+
+            LinkTargetType.BuildingComponent => await db.BuildingComponents.AsNoTracking()
                 .Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(ct),
 
             // Der Typ stand im Enum und trug ein Etikett, ließ sich aber nicht auflösen —
@@ -148,6 +156,8 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
                 await StandAsync(db.Documents, x => x.Id == kennung, ct),
             LinkTargetType.Purchase =>
                 await StandAsync(db.Purchases, x => x.Id == kennung, ct),
+            LinkTargetType.BuildingComponent =>
+                await StandAsync(db.BuildingComponents, x => x.Id == kennung, ct),
 
 #pragma warning disable CS0618 // Die Art ist abgekündigt — gerade deshalb muss sie hier stehen.
             // Frei, seit die Kapitallebensversicherung eine Police mit Flag ist. Keine Zeile

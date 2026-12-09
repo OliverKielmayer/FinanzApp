@@ -160,6 +160,18 @@
             </section>
         }
 
+        @*
+            Die Anlagen stehen vor den Verträgen, weil sie das Haus selbst beschreiben: Was
+            fest dazugehört und gewartet wird. Ein Vertrag ist eine Abmachung über das Haus,
+            eine Heizung ist das Haus.
+        *@
+        <Anlagen PropertyId="property.Id" />
+
+        @* Was am Gebäude selbst getan wurde — Dach, Fassade, Fenster. Keine Anlage, und
+           darum eine eigene Liste am Objekt statt einer Anlage namens „Gebäude“. *@
+        <Lebenslauf TargetType="LinkTargetType.Property" TargetId="property.Id"
+                    Ueberschrift="Am Gebäude" Beispiel="Dach neu eingedeckt" />
+
         <div class="list-head">
             <span class="label-strong">Verträge</span>
             <span class="list-count num">@property.Contracts.Count</span>
