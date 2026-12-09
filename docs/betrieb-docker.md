@@ -170,7 +170,68 @@ Die Datenbank im Betrieb zu kopieren ist keine Sicherung. Vorher anhalten:
 docker compose stop finanzapp
 ```
 
-## 7. Später: auf einen eigenen Rechner umziehen
+## 7. Eine neue Fassung einspielen
+
+Die App bringt ihr Schema selbst mit: Beim Start sieht sie nach, welche Migrationen fehlen, und
+spielt sie ein. Das heißt auch, dass ein Container, der monatelang läuft, auf einem alten
+Schema steht, während der Quelltext längst weiter ist — am 09.12.2026 fehlten neun Migrationen
+in der laufenden Aufstellung, und damit alles von Personen bis zur Steuerakte.
+
+**Der Weg, in dieser Reihenfolge:**
+
+```
+docker compose stop finanzapp ordnerdienst
+```
+
+Dann sichern — erst jetzt, nicht vorher. Im Betrieb steht ein Teil der Daten im
+Schreibprotokoll (`finanzapp.db-wal`) und nicht in der Datenbankdatei; beim sauberen Anhalten
+wandert es hinein. Eine Kopie des laufenden Ordners wäre unvollständig, und man merkte es erst,
+wenn man sie braucht:
+
+```
+Copy-Item C:\FinanzApp\daten\finanzapp.db C:\FinanzApp\daten\finanzapp.db.vor-<datum>
+```
+
+Jetzt bauen und starten. Der Bau holt den aktuellen Quelltext ins Abbild; die Migrationen
+laufen beim ersten Start von selbst:
+
+```
+docker compose up -d --build
+```
+
+Und nachsehen, dass sie durchgelaufen sind:
+
+```
+docker compose logs finanzapp | Select-String "Applying migration"
+```
+
+**Was dabei schiefgehen kann.** SQLite kann eine Spalte nicht ändern, ohne die Tabelle
+neu zu bauen, und das geht nicht innerhalb einer Transaktion. EF Core warnt beim Lauf
+entsprechend: Bricht der Container mitten in einer solchen Migration ab, steht die Datenbank
+halb migriert da und muss von Hand zurückgedreht werden. Darum die Sicherung, und darum
+während des Starts nichts anderes auf dem Rechner anstoßen, was ihn in die Knie zwingt.
+
+**Vorher proben, wenn länger nichts eingespielt wurde.** Eine Kopie der Datenbank in einen
+leeren Ordner legen, die API von Hand dagegen starten und zählen, was danach darin steht:
+
+```
+$kopie = "$env:TEMP\migprobe"
+New-Item -ItemType Directory -Force $kopie | Out-Null
+Copy-Item C:\FinanzApp\daten\finanzapp.db "$kopie\kopie.db"
+$env:ConnectionStrings__FinanzApp = "Data Source=$kopie\kopie.db"
+dotnet run --project src\FinanzApp.Api -c Release
+```
+
+Der Schlüssel heißt **`ConnectionStrings__FinanzApp`**, nicht `__Default`: Mit dem falschen
+Namen startet die App klaglos, legt sich eine eigene leere Datenbank daneben und migriert die
+Kopie nie — ein Probelauf, der nichts probt und trotzdem grün aussieht.
+
+Was die Probe am 09.12.2026 zeigte: keine Zeile verloren, vierzehn Tabellen dazu, und eine
+Zeile je Benutzer in der neuen Personentabelle. Datenverändernde Schritte stecken nur in drei
+Migrationen (`Personen`, `Rechtestufe`, `Gemeinschaftsmerkmal`), und alle drei tragen nach,
+statt zu löschen.
+
+## 8. Später: auf einen eigenen Rechner umziehen
 
 Es wechseln nur Pfade und Adressen:
 
@@ -185,7 +246,7 @@ Der Scaneingang muss dann dort liegen oder dorthin eingehängt sein. Und der Ord
 nur **einmal** laufen: Zwei Dienste am selben Ordner und am selben Postfach holen jeden Beleg
 doppelt.
 
-## 8. Später: ein Zertifikat davorstellen
+## 9. Später: ein Zertifikat davorstellen
 
 Dann ändert sich dreierlei:
 
