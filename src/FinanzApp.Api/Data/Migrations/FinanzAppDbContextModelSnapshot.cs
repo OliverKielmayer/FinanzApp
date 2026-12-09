@@ -2442,6 +2442,15 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int>("HouseholdId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateOnly?>("RepeatAnchor")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RepeatEvery")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("RepeatUnit")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Source")
                         .HasColumnType("INTEGER");
 
@@ -2468,7 +2477,7 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.HasIndex("HouseholdId", "Source", "SourceType", "SourceId")
                         .IsUnique()
-                        .HasFilter("\"SourceId\" IS NOT NULL");
+                        .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
 
                     b.ToTable("TaskItems");
                 });

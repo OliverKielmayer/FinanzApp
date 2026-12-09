@@ -166,15 +166,49 @@ nicht als eigene Felder geführt — es fehlt die `Person`-Entität (siehe 7.1).
 | **Automatisch aus Dokumenten und Modulen** | gebaut | `TaskSource`: `ContractNotice`, `InvoiceDue`, `ReimbursementOverdue`, `DocumentExpiry`, `MedicalBillOpen` |
 | Status | gebaut | `TaskState`: `Open`, `Waiting`, `Done` |
 | Fälligkeitsdatum, Zuordnung zu Ressource | gebaut | — |
+| **Aufgabe von Hand anlegen — auf dem Schirm** | **gebaut 09.12.2026** | Der Knopf trug bis dahin keinen `@onclick` und stand nur im Leer-Zweig; die ganze Kette dahinter gab es schon |
+| **Wiederholungsintervall** | **gebaut 09.12.2026** | `RecurrenceUnit`, `TaskItem.RepeatUnit/RepeatEvery/RepeatAnchor` |
 | **Termine (Kalender)** | **fehlt** | keine `Appointment`-Entität |
 | **Erinnerungszeitpunkt** | **fehlt** | keine `Reminder`-Entität |
-| **Wiederholungsintervall** | **fehlt** | keine `RecurrenceRule`-Entität |
 | Priorität | **fehlt** | — |
 | Persönliche + gemeinsame Kalender | **fehlt** | folgt aus dem fehlenden Kalender |
 
-**Das ist die größte zusammenhängende Modullücke.** Bemerkenswert: Der schwierige Teil — Aufgaben
-entstehen automatisch aus Fristen, Rechnungen und Erstattungen — ist gebaut. Es fehlt der
-einfachere Teil: Wiederholung, Erinnerung, Kalenderansicht.
+**Das war die größte zusammenhängende Modullücke.** Bemerkenswert: Der schwierige Teil — Aufgaben
+entstehen automatisch aus Fristen, Rechnungen und Erstattungen — war längst gebaut. Es fehlte der
+einfachere Teil.
+
+#### Wie die Wiederholung rechnet
+
+Beim Abhaken entsteht **eine neue Zeile**, die Frist wird nicht verschoben. Der abgehakte Vorgang
+bleibt stehen und ist die Antwort auf *„wann war die letzte Wartung?“* — ohne ihn wäre die
+Wiederholung nur ein Termin, der sich selbst vor sich herschiebt. Genau diese Historie braucht
+Abschnitt 2.5 für die Wartungsplanung.
+
+Gerechnet wird vom **Anker**, der ersten Frist der Reihe, und nicht von der Frist des Vorgängers:
+Der 31. Januar plus ein Monat ist der 28. Februar — kürzer geht der Monat nicht. Wer von dort
+weiterrechnet, landet am 28. März und bleibt für immer dort. Aus dem Monatsletzten würde nach
+einem Jahr der Achtundzwanzigste.
+
+Der nächste Termin ist der erste der Reihe, der nach der späteren von zwei Marken liegt: der
+eigenen Frist und heute. Wäre es immer heute, käme bei einem pünktlich erledigten Vorgang der
+Termin heraus, den man gerade abgehakt hat; wäre es immer die eigene Frist, läge die nächste bei
+einem lange liegen gebliebenen Vorgang schon wieder in der Vergangenheit.
+
+**Nur von Hand angelegte Vorgänge wiederholen sich.** Was aus einer Rechnung oder einer Frist am
+Beleg entsteht, entsteht beim nächsten Abgleich ohnehin neu, solange die Sache offen ist.
+
+Drei Dinge fielen beim Bauen auf und sind mitbehoben:
+
+- Der eindeutige Index über `(Haushalt, Quelle, Zielart, Ziel)` hing auch vor den erledigten
+  Vorgängen. Ein wiederkehrender Vorgang mit Ziel — „Heizung warten“ am Haus — hätte seinen
+  Nachfolger nicht anlegen können. Dass nichts wiederbelebt wird, hält weiter `TaskService` fest;
+  der Index hängt jetzt nur noch vor den offenen.
+- `GetListAsync` zählte alle Felder der Zeile ein zweites Mal auf, obwohl die Bemerkung an `ToDto`
+  versprach, es gebe nur eine Stelle. Takt und Abstand gingen der Liste dadurch verloren, und
+  sechzehn grüne Prüfungen sahen es nicht — sie fragten nach der Frist, und die stand in beiden
+  Aufzählungen.
+- Die Spalte `RepeatEvery` hätte in der Wanderung die Vorgabe null bekommen. Ein Abstand von null
+  Einheiten ist ein Schritt ohne Fortschritt.
 
 ### 2.5 Eigenheim (Auftrag 6.7)
 
@@ -502,8 +536,8 @@ teurer wird:
 | ~~**3**~~ | **Navigation ordnen** (R-5) | **fertig 08.12.2026** — eine „Mehr“-Seite wurde dabei nicht gebaut, sondern endgültig verworfen: Wer keinen Platz in der Navigation hat, hängt an der Sache, zu der er gehört |
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |
 | ~~**5**~~ | **Schnitt nach Fachmodulen** | **fertig 09.12.2026.** Wohnen und Aufgaben standen hinter nichts, obwohl ein Inhalt da war; Vertrag und Rechnung bekamen ein eigenes Modul, weil keines der vorhandenen gepasst hätte. Drei Module sind noch leer, und hinter ihnen steht auch wirklich nichts. Drei Befunde fielen dabei an: eine Forderung am Eigentumsanteil, die ins Leere lief, ein Bildschirm, dessen Lesen schreibt, und ein fremder Blick, der fremde Vorgänge abhakte |
-| **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | Entsperrt die Wartungsplanung |
-| **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Braucht Schritt 6 |
+| **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleiben Erinnerungszeitpunkt, Priorität und die Kalenderansicht. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
+| **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Die Wiederholung aus Schritt 6 steht bereit |
 | **8** | **Steuerakte** (2.8) | Unabhängig; nutzt vorhandenes `TaxCategory` |
 | **9** | **KI-Herkunft vermerken** (2.10) | Klein; Voraussetzung für einen Modellwechsel |
 | **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |

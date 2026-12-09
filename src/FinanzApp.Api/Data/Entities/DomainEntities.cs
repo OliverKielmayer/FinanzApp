@@ -716,6 +716,34 @@ public class TaskItem : IHouseholdOwned
     public LinkTargetType? SourceType { get; set; }
     public int? SourceId { get; set; }
 
+    /// <summary>
+    /// In welchem Takt der Vorgang wiederkehrt. <c>null</c> heißt: einmal und nie wieder.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nur an von Hand angelegten Vorgängen.</b> Was aus einer Rechnung oder einer
+    /// Frist am Beleg entsteht, entsteht beim nächsten Abgleich ohnehin neu, solange die Sache
+    /// offen ist — ein Nachfolger wäre eine Zeile, hinter der nichts steht.</para>
+    /// <para><b>Beim Abhaken entsteht eine neue Zeile</b>, die Frist wird nicht verschoben.
+    /// Die Alternative wäre schlanker, nähme aber die Antwort auf die Frage mit, wegen der man
+    /// so etwas führt: <em>Wann war die letzte Wartung?</em></para>
+    /// </remarks>
+    public RecurrenceUnit? RepeatUnit { get; set; }
+
+    /// <summary>Wie viele Einheiten zwischen zwei Fälligkeiten liegen — „alle zwei Jahre“.</summary>
+    public int RepeatEvery { get; set; } = 1;
+
+    /// <summary>
+    /// Die erste Frist der Reihe. Von ihr aus wird jede weitere gerechnet.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ohne sie wandert ein Termin am Monatsletzten nach vorn.</b> Der 31. Januar plus
+    /// ein Monat ist der 28. Februar — kürzer geht der Monat nicht. Wer von dort weiterrechnet,
+    /// landet am 28. März und bleibt für immer dort.</para>
+    /// <para>Der Nachfolger erbt den Anker unverändert; nur seine eigene
+    /// <see cref="DueOn"/> rückt vor.</para>
+    /// </remarks>
+    public DateOnly? RepeatAnchor { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }

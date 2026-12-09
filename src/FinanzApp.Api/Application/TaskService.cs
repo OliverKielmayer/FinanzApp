@@ -69,20 +69,15 @@ public sealed class TaskService(
         var vorschlaege = await PaymentMatchesAsync(
             rows.Where(r => r.State != TaskState.Done).ToList(), ct);
 
+        // Dieselbe Zeile wie beim Anlegen, und nur das darübergelegt, was allein die Liste
+        // kennt. Bis zum 09.12.2026 stand hier eine zweite Aufzählung aller Felder — die
+        // Bemerkung an ToDto versprach schon damals, es gebe nur eine. Zwei neue Felder gingen
+        // der Liste dadurch verloren, und keine der Prüfungen sah es: Sie fragten nach der
+        // Frist, und die stand in beiden Aufzählungen.
         var items = rows
-            .Select(row => new TaskItemDto
+            .Select(row => ToDto(row, today) with
             {
-                Id = row.Id,
-                Title = row.Title,
-                TitleEdited = row.TitleEdited,
-                Detail = row.Detail,
-                DueOn = row.DueOn,
-                State = row.State,
-                Source = row.Source,
-                SourceType = row.SourceType,
-                SourceId = row.SourceId,
                 Amount = amounts.GetValueOrDefault(row.Id),
-                DaysOverdue = row.DueOn is { } due ? today.DayNumber - due.DayNumber : 0,
                 PaymentSuggestions = vorschlaege.TryGetValue(row.Id, out var treffer)
                     ? [.. treffer.Take(MostSuggestions).Select(Zahlung)]
                     : [],
@@ -137,6 +132,24 @@ public sealed class TaskService(
             throw new ArgumentException("Die Aufgabe braucht einen Titel.");
         }
 
+        if (request.RepeatUnit is not null)
+        {
+            // Abgewiesen statt stillschweigend fallengelassen: Wer „jeden Monat“ einstellt und
+            // keine erste Frist nennt, bekäme sonst einen Vorgang, der sich nie wiederholt,
+            // und erführe es nie.
+            if (request.DueOn is null)
+            {
+                throw new ArgumentException(
+                    "Eine Wiederholung braucht eine erste Frist — von ihr aus wird gerechnet.");
+            }
+
+            if (request.RepeatEvery < 1)
+            {
+                throw new ArgumentException(
+                    "Der Abstand einer Wiederholung ist mindestens eine Einheit.");
+            }
+        }
+
         // Zeigt der Vorgang auf etwas, darf es ihn nur einmal geben. Der Grund ist kein
         // Schnheitsfehler, sondern eine Schleife: Kommt dieselbe Mail ein zweites Mal, ist ihr
         // Anhang eine Dublette und bekommt dieselbe Belegnummer. Ein zweiter Vorgang darauf
@@ -147,8 +160,13 @@ public sealed class TaskService(
         // „ein Vorgang zu dieser Sache“ und nicht „noch einer“.
         if (request.SourceType is { } art && request.SourceId is { } ziel)
         {
+            // Nur die offenen zählen. Ein abgehakter Vorgang ist erledigt und nicht mehr „der
+            // Vorgang zu dieser Sache“ — gäbe man ihn zurück, bekäme der Aufrufer eine
+            // erledigte Zeile statt der Aufgabe, um die er gebeten hat, und bei einer
+            // wiederkehrenden Reihe wäre es irgendeine aus der Vergangenheit.
             var vorhanden = await db.TaskItems.FirstOrDefaultAsync(
-                t => t.Source == TaskSource.Manual && t.SourceType == art && t.SourceId == ziel,
+                t => t.Source == TaskSource.Manual && t.SourceType == art && t.SourceId == ziel
+                     && t.State != TaskState.Done,
                 ct);
 
             if (vorhanden is not null)
@@ -166,6 +184,13 @@ public sealed class TaskService(
             Source = TaskSource.Manual,
             SourceType = request.SourceType,
             SourceId = request.SourceId,
+            RepeatUnit = request.RepeatUnit,
+            RepeatEvery = request.RepeatEvery,
+
+            // Die erste Frist ist der Anker der ganzen Reihe. Siehe
+            // <see cref="TaskItem.RepeatAnchor"/>: Von der Frist des Vorgängers aus gerechnet
+            // wanderte ein Termin am Monatsletzten über die Jahre nach vorn.
+            RepeatAnchor = request.RepeatUnit is null ? null : request.DueOn,
             CreatedAt = clock.Now,
         };
 
@@ -187,6 +212,8 @@ public sealed class TaskService(
         Source = item.Source,
         SourceType = item.SourceType,
         SourceId = item.SourceId,
+        RepeatUnit = item.RepeatUnit,
+        RepeatEvery = item.RepeatEvery,
         DaysOverdue = item.DueOn is { } due ? today.DayNumber - due.DayNumber : 0,
     };
 
@@ -261,9 +288,105 @@ public sealed class TaskService(
 
         item.State = state;
         item.CompletedAt = state == TaskState.Done ? clock.Now : null;
+
+        if (state == TaskState.Done)
+        {
+            Nachruecken(item);
+        }
+
         await db.SaveChangesAsync(ct);
         return true;
     }
+
+    /// <summary>
+    /// Legt den Nachfolger eines wiederkehrenden Vorgangs an.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine neue Zeile, keine verschobene Frist.</b> Der abgehakte bleibt stehen und
+    /// ist die Antwort auf „wann war die letzte Wartung“ — ohne ihn wäre die Wiederholung nur
+    /// ein Termin, der sich selbst vor sich herschiebt.</para>
+    /// <para><b>Nur für von Hand angelegte.</b> Ein abgeleiteter Vorgang spiegelt den Stand
+    /// einer Sache und entsteht beim nächsten Abgleich von selbst neu, solange sie offen ist.
+    /// Ein Nachfolger wäre eine zweite Zeile zu derselben Rechnung — und ist sie bezahlt, eine
+    /// Zeile, hinter der nichts mehr steht.</para>
+    /// </remarks>
+    private void Nachruecken(TaskItem erledigt)
+    {
+        if (erledigt.Source != TaskSource.Manual
+            || erledigt.RepeatUnit is not { } einheit
+            || erledigt.RepeatAnchor is not { } anker)
+        {
+            return;
+        }
+
+        // Ab der späteren der beiden Marken. Wäre es immer heute, käme bei einem pünktlich —
+        // also vor der Frist — erledigten Vorgang der Termin heraus, den man gerade abgehakt
+        // hat. Wäre es immer die eigene Frist, läge die nächste bei einem lange liegen
+        // gebliebenen Vorgang schon wieder in der Vergangenheit.
+        var ab = erledigt.DueOn is { } frist && frist > clock.Today ? frist : clock.Today;
+
+        db.TaskItems.Add(new TaskItem
+        {
+            Title = erledigt.Title,
+            TitleEdited = erledigt.TitleEdited,
+            Detail = erledigt.Detail,
+            DueOn = NaechsteFrist(anker, einheit, erledigt.RepeatEvery, ab),
+            State = TaskState.Open,
+            Source = TaskSource.Manual,
+            SourceType = erledigt.SourceType,
+            SourceId = erledigt.SourceId,
+            RepeatUnit = einheit,
+            RepeatEvery = erledigt.RepeatEvery,
+            RepeatAnchor = anker,
+            CreatedAt = clock.Now,
+        });
+    }
+
+    /// <summary>
+    /// Die erste Fälligkeit der Reihe, die nach <paramref name="ab"/> liegt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Gerechnet wird vom Anker, nicht vom Vorgänger.</b> Der 31. Januar plus ein
+    /// Monat ist der 28. Februar — kürzer geht der Monat nicht. Wer von dort weiterrechnet,
+    /// landet am 28. März und bleibt für immer dort: Aus dem Monatsletzten würde nach einem
+    /// Jahr der Achtundzwanzigste.</para>
+    /// </remarks>
+    internal static DateOnly NaechsteFrist(
+        DateOnly anker, RecurrenceUnit einheit, int alle, DateOnly ab)
+    {
+        // Bei monatlich sind tausend Schritte dreiundachtzig Jahre. Wer einen täglichen
+        // Vorgang drei Jahre liegen lässt, hat keine Reihe mehr, sondern einen neuen Anfang —
+        // und bekommt ihn unten.
+        const int Hoechstens = 1000;
+
+        // Null Einheiten wären ein Schritt ohne Fortschritt, und die Schleife darunter liefe
+        // für immer. Das Anlegen weist einen solchen Abstand ab; eine Zeile, die auf anderem
+        // Weg in die Datenbank kam, darf den Dienst trotzdem nicht anhalten.
+        alle = Math.Max(1, alle);
+
+        for (var schritte = alle; schritte <= alle * Hoechstens; schritte += alle)
+        {
+            var kandidat = Vorruecken(anker, einheit, schritte);
+
+            if (kandidat > ab)
+            {
+                return kandidat;
+            }
+        }
+
+        return Vorruecken(ab, einheit, alle);
+    }
+
+    private static DateOnly Vorruecken(DateOnly von, RecurrenceUnit einheit, int schritte)
+        => einheit switch
+        {
+            RecurrenceUnit.Day => von.AddDays(schritte),
+            RecurrenceUnit.Week => von.AddDays(7 * schritte),
+            RecurrenceUnit.Month => von.AddMonths(schritte),
+            RecurrenceUnit.Year => von.AddYears(schritte),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(einheit), einheit, "Für diesen Takt ist nicht beantwortet, wie er zählt."),
+        };
 
     /// <summary>
     /// Von den Vorgängen die, deren Quelle der Angemeldete sehen darf.

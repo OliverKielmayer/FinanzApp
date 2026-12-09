@@ -221,6 +221,22 @@ public enum TaskState
     Done = 2,
 }
 
+/// <summary>
+/// In welchem Takt ein Vorgang wiederkehrt.
+/// </summary>
+/// <remarks>
+/// Der Abstand selbst steht daneben, in <see cref="FinanzApp.Shared.Contracts.TaskItemDto"/> und
+/// an der Zeile: „alle zwei Jahre“ ist Einheit <em>und</em> Anzahl. Es gibt bewusst nichts
+/// Feineres als den Tag — was stündlich wiederkehrt, ist kein Vorgang für ein Büro.
+/// </remarks>
+public enum RecurrenceUnit
+{
+    Day = 0,
+    Week = 1,
+    Month = 2,
+    Year = 3,
+}
+
 /// <summary>Warum eine Aufgabe entstanden ist. Wird in der Zeile erklärt.</summary>
 public enum TaskSource
 {

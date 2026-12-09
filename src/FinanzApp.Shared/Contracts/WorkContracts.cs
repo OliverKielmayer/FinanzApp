@@ -19,6 +19,12 @@ public sealed record TaskItemDto
     /// <summary>Betrag, wenn der Vorgang einen trägt — Erstattung, Rechnung.</summary>
     public decimal? Amount { get; init; }
 
+    /// <summary>In welchem Takt der Vorgang wiederkehrt. <c>null</c> heißt: einmal.</summary>
+    public RecurrenceUnit? RepeatUnit { get; init; }
+
+    /// <summary>Wie viele Einheiten zwischen zwei Fälligkeiten liegen.</summary>
+    public int RepeatEvery { get; init; } = 1;
+
     /// <summary>Tage seit der Fälligkeit. 0 oder kleiner heißt: noch nicht überfällig.</summary>
     public required int DaysOverdue { get; init; }
 
@@ -107,6 +113,18 @@ public sealed record CreateTaskRequest
     public LinkTargetType? SourceType { get; init; }
 
     public int? SourceId { get; init; }
+
+    /// <summary>
+    /// In welchem Takt der Vorgang wiederkehren soll. <c>null</c> heißt: einmal und nie wieder.
+    /// </summary>
+    /// <remarks>
+    /// Verlangt eine <see cref="DueOn"/>: Eine Wiederholung ohne erste Frist hat keinen Anker,
+    /// von dem aus sie rechnen könnte.
+    /// </remarks>
+    public RecurrenceUnit? RepeatUnit { get; init; }
+
+    /// <summary>Wie viele Einheiten zwischen zwei Fälligkeiten liegen — mindestens eine.</summary>
+    public int RepeatEvery { get; init; } = 1;
 }
 
 public sealed record UpdateTaskStateRequest

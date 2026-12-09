@@ -1442,8 +1442,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasIndex(x => new { x.HouseholdId, x.State, x.DueOn });
 
             // Eine automatisch erzeugte Aufgabe darf nicht bei jedem Lauf erneut entstehen.
+            //
+            // Der Filter lässt die erledigten frei. Sonst belegte ein abgehakter Vorgänger die
+            // Stelle für immer, und ein wiederkehrender Vorgang mit Ziel — „Heizung warten“ am
+            // Haus — bekäme seinen Nachfolger nicht: Das Anlegen scheiterte an der Datenbank.
+            //
+            // Dass nichts wiederbelebt wird, hält weiter TaskService fest: Der Abgleich sieht
+            // den erledigten und rührt ihn nicht an. Dieser Index ist der zweite Riegel, und er
+            // hängt nur noch vor den offenen.
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
-                .HasFilter("\"SourceId\" IS NOT NULL");
+                .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
         });
     }
 

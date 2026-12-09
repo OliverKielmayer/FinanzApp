@@ -12,7 +12,83 @@
             @option.Label @CountFor(option.State)
         </button>
     }
+
+    @*
+        Der Knopf stand bis zum 09.12.2026 im Leer-Zweig weiter unten — und damit genau dort,
+        wo niemand ihn brauchte: Sobald ein einziger Vorgang in der Liste stand, war er weg.
+    *@
+    <AuthorizeView Roles="Owner,Member">
+        <button type="button" class="chip @(creating ? "active" : null)"
+                @onclick="ToggleCreate">@(creating ? "Abbrechen" : "+ Aufgabe")</button>
+    </AuthorizeView>
 </div>
+
+@if (creating)
+{
+    <div class="blueprint">
+        <i class="corner tl" aria-hidden="true"></i>
+        <i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i>
+        <i class="corner br" aria-hidden="true"></i>
+
+        <div class="field">
+            <label for="neu-titel">Was ist zu tun</label>
+            <input id="neu-titel" class="input" value="@neu.Title" maxlength="200"
+                   placeholder="Heizung warten"
+                   @oninput="e => neu.Title = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="neu-detail">Dazu (freiwillig)</label>
+            <input id="neu-detail" class="input" value="@neu.Detail" maxlength="500"
+                   @oninput="e => neu.Detail = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="neu-frist">Fällig am</label>
+            <input id="neu-frist" class="input" type="date" value="@neu.DueOn"
+                   @oninput="e => neu.DueOn = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="neu-takt">Wiederholt sich</label>
+            <select id="neu-takt" class="input" value="@neu.Unit"
+                    @onchange="e => neu.Unit = e.Value?.ToString() ?? string.Empty">
+                <option value="">— einmalig —</option>
+                @foreach (var (wert, wort) in Takte)
+                {
+                    <option value="@wert">@wort</option>
+                }
+            </select>
+        </div>
+
+        @if (neu.RepeatUnit is not null)
+        {
+            <div class="field">
+                <label for="neu-abstand">Alle</label>
+                <input id="neu-abstand" class="input" type="number" min="1" max="99"
+                       value="@neu.Every"
+                       @oninput="e => neu.Every = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+
+        @*
+            Der Satz in Worten. „Alle 1 Jahre“ ist schief, und wer eine Reihe einstellt, soll
+            vorher lesen, was dabei herauskommt — nicht erst beim ersten Abhaken sehen, wann
+            der nächste Termin landet.
+        *@
+        <span class="create-help">@Preview</span>
+
+        <div class="work-match">
+            <AuthorizeView Roles="Owner,Member" Context="anlegen">
+                <button type="button" class="btn btn-primary" disabled="@busy"
+                        @onclick="CreateAsync">Anlegen</button>
+                <button type="button" class="btn btn-secondary"
+                        @onclick="ToggleCreate">Abbrechen</button>
+            </AuthorizeView>
+        </div>
+    </div>
+}
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } list)
@@ -22,8 +98,8 @@
             <div class="empty-area">
                 <span class="empty-area-text">@EmptyText</span>
                 <AuthorizeView Roles="Owner,Member">
-                    <button type="button" class="btn btn-secondary"
-                            @onclick="@(() => Toasts.Show("Aufgabe anlegen folgt"))">Aufgabe anlegen</button>
+                    <button type="button" class="btn btn-secondary" disabled="@creating"
+                            @onclick="ToggleCreate">Aufgabe anlegen</button>
                 </AuthorizeView>
             </div>
         }
@@ -145,6 +221,15 @@
         (TaskState.Done, "Erledigt"),
     ];
 
+    /// <summary>Die Takte in der Reihenfolge, in der man sie am ehesten braucht.</summary>
+    private static readonly (string Wert, string Wort)[] Takte =
+    [
+        (nameof(RecurrenceUnit.Year), "Jahre"),
+        (nameof(RecurrenceUnit.Month), "Monate"),
+        (nameof(RecurrenceUnit.Week), "Wochen"),
+        (nameof(RecurrenceUnit.Day), "Tage"),
+    ];
+
     private TaskListDto? data;
     private TaskState? filter = TaskState.Open;
     private bool busy;
@@ -153,6 +238,38 @@
     private int? renaming;
     private string fresh = string.Empty;
     private string? problem;
+
+    /// <summary>Ob das Anlegeformular offen steht.</summary>
+    private bool creating;
+    private NeueAufgabe neu = new();
+
+    /// <summary>Was im Anlegeformular steht, solange es offen ist — alles als Text vom Feld.</summary>
+    private sealed class NeueAufgabe
+    {
+        public string Title { get; set; } = string.Empty;
+        public string Detail { get; set; } = string.Empty;
+        public string DueOn { get; set; } = string.Empty;
+        public string Unit { get; set; } = string.Empty;
+        public string Every { get; set; } = "1";
+
+        public DateOnly? Due => DateOnly.TryParse(DueOn, out var tag) ? tag : null;
+
+        public RecurrenceUnit? RepeatUnit
+            => Enum.TryParse<RecurrenceUnit>(Unit, out var takt) ? takt : null;
+
+        public int RepeatEvery => int.TryParse(Every, out var zahl) ? zahl : 0;
+    }
+
+    private void ToggleCreate()
+    {
+        creating = !creating;
+
+        if (creating)
+        {
+            neu = new NeueAufgabe();
+            problem = null;
+        }
+    }
 
     private void StartRename(TaskItemDto item)
     {
@@ -200,6 +317,128 @@
             problem = null;
             await LoadAsync();
             Toasts.Show("Vorgang umbenannt.", ToastKind.Saved);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    /// <summary>
+    /// Der eingestellte Takt als Satz.
+    /// </summary>
+    /// <remarks>
+    /// <para>„Alle 1 Jahre“ ist schief, und die Zeile hätte es trotzdem so geschrieben. Wichtiger
+    /// ist der zweite Grund: Wer eine Reihe einstellt, soll vorher lesen können, wann der nächste
+    /// Termin landet — und nicht erst beim ersten Abhaken sehen, was er gemeint hat.</para>
+    /// <para>Dieselben Regeln stehen im Dienst, und dort gelten sie. Hier stehen sie, damit
+    /// niemand gegen eine Absage läuft, die er vorher hätte lesen können.</para>
+    /// </remarks>
+    private string Preview
+    {
+        get
+        {
+            var wann = neu.Due is { } frist ? $" am {GermanFormat.Date(frist)}" : string.Empty;
+
+            if (neu.RepeatUnit is not { } takt)
+            {
+                return wann.Length == 0
+                    ? "Einmalig, ohne Frist."
+                    : $"Einmalig, fällig{wann}.";
+            }
+
+            if (neu.Due is null)
+            {
+                return "Eine Wiederholung braucht eine erste Frist — von ihr aus wird gerechnet.";
+            }
+
+            if (neu.RepeatEvery < 1)
+            {
+                return "Der Abstand ist mindestens eine Einheit.";
+            }
+
+            var satz = neu.RepeatEvery == 1
+                ? takt switch
+                {
+                    RecurrenceUnit.Year => "Jedes Jahr",
+                    RecurrenceUnit.Month => "Jeden Monat",
+                    RecurrenceUnit.Week => "Jede Woche",
+                    _ => "Jeden Tag",
+                }
+                : $"Alle {Zahlwort(neu.RepeatEvery)} "
+                  + Takte.First(t => t.Wert == takt.ToString()).Wort;
+
+            return $"{satz}, erstmals{wann}. Beim Abhaken rückt der nächste nach.";
+        }
+    }
+
+    /// <summary>Kleine Zahlen gehören in Worte, große in Ziffern.</summary>
+    private static string Zahlwort(int zahl) => zahl switch
+    {
+        2 => "zwei",
+        3 => "drei",
+        4 => "vier",
+        5 => "fünf",
+        6 => "sechs",
+        7 => "sieben",
+        8 => "acht",
+        9 => "neun",
+        10 => "zehn",
+        11 => "elf",
+        12 => "zwölf",
+        _ => zahl.ToString(),
+    };
+
+    /// <summary>
+    /// Legt die Aufgabe an.
+    /// </summary>
+    /// <remarks>
+    /// Geprüft wird auch hier, damit ein leeres Feld sofort dasteht statt eine Anfrage zu kosten.
+    /// Die Regeln selbst stehen im Dienst — ein Bildschirm ist keine.
+    /// </remarks>
+    private Task CreateAsync() => RunAsync(async () =>
+    {
+        var titel = neu.Title.Trim();
+
+        if (titel.Length == 0)
+        {
+            Toasts.Show("Die Aufgabe braucht einen Titel.");
+            return;
+        }
+
+        if (neu.RepeatUnit is not null && neu.Due is null)
+        {
+            Toasts.Show("Eine Wiederholung braucht eine erste Frist.");
+            return;
+        }
+
+        if (neu.RepeatUnit is not null && neu.RepeatEvery < 1)
+        {
+            Toasts.Show("Der Abstand ist mindestens eine Einheit.");
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.CreateTaskAsync(new CreateTaskRequest
+            {
+                Title = titel,
+                Detail = neu.Detail is { Length: > 0 } text ? text.Trim() : null,
+                DueOn = neu.Due,
+                RepeatUnit = neu.RepeatUnit,
+                RepeatEvery = Math.Max(1, neu.RepeatEvery),
+            });
+
+            creating = false;
+
+            // Angelegt wird immer offen. Stünde der Filter auf „Erledigt“, bliebe die Liste
+            // unverändert, und der einzige Hinweis darauf wäre ein Hinweistext, der vergeht.
+            filter = TaskState.Open;
+
+            Toasts.Show("Aufgabe angelegt.", ToastKind.Saved);
+            await ReloadAsync();
         }
         finally
         {
@@ -257,6 +496,22 @@
         {
             var days = -item.DaysOverdue;
             parts.Add(days == 0 ? "heute fällig" : $"fällig in {days} Tagen · {GermanFormat.Date(due)}");
+        }
+
+        // Dass einer wiederkehrt, gehört in die Zeile: Sonst sieht man es erst, wenn nach dem
+        // Abhaken ein zweiter dasteht — und hält ihn für einen Fehler.
+        if (item.RepeatUnit is { } takt)
+        {
+            parts.Add(item.RepeatEvery == 1
+                ? takt switch
+                {
+                    RecurrenceUnit.Year => "jährlich",
+                    RecurrenceUnit.Month => "monatlich",
+                    RecurrenceUnit.Week => "wöchentlich",
+                    _ => "täglich",
+                }
+                : $"alle {Zahlwort(item.RepeatEvery)} "
+                  + Takte.First(t => t.Wert == takt.ToString()).Wort);
         }
 
         return string.Join(" · ", parts);
