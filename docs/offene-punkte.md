@@ -225,7 +225,6 @@ ausführt und sie inzwischen gebaut sind — im Handoff stehengeblieben, hier ge
 
 | Punkt | Was fehlt |
 | --- | --- |
-| Zwei-Faktor-Anmeldung | Die Einstellungen zeigen „2FA aus“ als Zustand an, es gibt nichts dahinter. |
 | Rechtematrix im Detail | Es gibt drei Rollen (Owner, Member, ReadOnly) und Kontofreigaben. Was genau jede Rolle je Bereich darf, ist nirgends niedergeschrieben. |
 | Split-Buchung | Eine Buchung auf mehrere Kategorien aufteilen. |
 | Sondertilgung | Beim Darlehen: außerplanmäßige Tilgung samt Wirkung auf Restschuld und Laufzeit. |

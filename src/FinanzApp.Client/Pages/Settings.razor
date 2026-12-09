@@ -134,11 +134,13 @@
             QuoteState(),
             "/depot");
 
+        // Mit Ziel seit dem 09.12.2026. Vorher stand die Zeile da und führte nirgendwohin —
+        // sie nannte einen Zustand, den niemand ändern konnte.
         yield return new SettingRow(
             "Sicherheit & Sicherung",
             SecurityLine(overview.Security),
             overview.Security.TwoFactorEnabled ? "2FA aktiv" : "2FA aus",
-            null);
+            "/sicherheit");
     }
 
     /// <summary>Was zur Kursquelle unter der Zeile steht.</summary>
@@ -173,7 +175,7 @@
     {
         var faktor = security.TwoFactorEnabled
             ? "Zwei-Faktor-Anmeldung aktiv"
-            : "Zwei-Faktor-Anmeldung noch nicht aktiv";
+            : "Zwei-Faktor-Anmeldung einschalten";
 
         return security.LastBackup == default
             ? faktor

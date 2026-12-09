@@ -52,6 +52,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<Household> Households => Set<Household>();
     public DbSet<User> Users => Set<User>();
     public DbSet<UserSession> UserSessions => Set<UserSession>();
+    public DbSet<TwoFactorRecoveryCode> TwoFactorRecoveryCodes => Set<TwoFactorRecoveryCode>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<Person> People => Set<Person>();
@@ -764,6 +765,10 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.Property(x => x.Name).HasMaxLength(120).IsRequired();
             e.Property(x => x.Email).HasMaxLength(200).IsRequired();
             e.Property(x => x.PasswordHash).HasMaxLength(400).IsRequired();
+
+            // Base32 eines 20-Byte-Geheimnisses sind 32 Zeichen; die Grenze laesst Luft fuer
+            // ein laengeres, falls der Standard eines Tages mehr verlangt.
+            e.Property(x => x.TwoFactorSecret).HasMaxLength(64);
 
             // Eine Adresse meldet sich genau einmal an, über alle Haushalte hinweg.
             e.HasIndex(x => x.Email).IsUnique();
@@ -1544,6 +1549,20 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // Ein Modellname wie „qwen2.5:7b" — die Grenze schuetzt vor einer Einstellung, die
             // versehentlich einen ganzen Pfad oder eine URL traegt.
             e.Property(x => x.ActionModel).HasMaxLength(120);
+        });
+
+        b.Entity<TwoFactorRecoveryCode>(e =>
+        {
+            e.Property(x => x.CodeHash).HasMaxLength(64);
+
+            // Gesucht wird immer nach allen Codes eines Benutzers, bei jeder Anmeldung ueber
+            // einen Code.
+            e.HasIndex(x => x.UserId);
+
+            e.HasOne(x => x.User)
+                .WithMany(x => x.RecoveryCodes)
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<TaxYear>(e =>

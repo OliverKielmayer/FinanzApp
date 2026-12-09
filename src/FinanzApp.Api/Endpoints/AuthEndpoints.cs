@@ -23,7 +23,8 @@ public static class AuthEndpoints
         var auth = app.MapGroup("/api/auth").WithTags("Anmeldung");
 
         auth.MapPost("/login", async (
-            LoginRequest request, AuthService service, HttpContext http, CancellationToken ct) =>
+            LoginRequest request, AuthService service, TwoFactorService zweiterFaktor,
+            LoginTicketService tickets, HttpContext http, CancellationToken ct) =>
         {
             var result = await service.SignInAsync(request.Email, request.Password, ct);
 
@@ -39,11 +40,141 @@ public static class AuthEndpoints
                 return Results.Problem(InvalidCredentials, statusCode: StatusCodes.Status401Unauthorized);
             }
 
+            // **Hier endet die Anmeldung, wenn ein zweiter Faktor eingerichtet ist.** Keine
+            // Sitzung, kein Cookie — nur ein verschlüsselter Zwischenschein mit wenigen
+            // Minuten Laufzeit. Bis zum 09.12.2026 ging es an dieser Stelle ohne jede
+            // Nachfrage weiter: Das Kennzeichen am Benutzer wurde angezeigt und nie gelesen.
+            if (user.TwoFactorEnabled)
+            {
+                return Results.Ok(new LoginResultDto
+                {
+                    TwoFactor = new TwoFactorRequiredDto
+                    {
+                        Ticket = tickets.Issue(user.Id),
+                        RemainingRecoveryCodes =
+                            await zweiterFaktor.RemainingCodesAsync(user.Id, ct),
+                    },
+                });
+            }
+
             var session = await service.StartSessionAsync(user, request.StaySignedIn, DeviceOf(http), ct);
             await SignInAsync(http, user, session, request.StaySignedIn);
 
-            return Results.Ok(ToDto(user, session));
+            return Results.Ok(new LoginResultDto { User = ToDto(user, session) });
         }).AllowAnonymous().RequireRateLimiting("auth");
+
+        // Der zweite Schritt. Dieselbe Begrenzung wie die Anmeldung selbst: Sechs Ziffern
+        // ließen sich sonst durchprobieren.
+        auth.MapPost("/login/zweiter-faktor", async (
+            TwoFactorLoginRequest request, AuthService service, TwoFactorService zweiterFaktor,
+            LoginTicketService tickets, FinanzAppDbContext db, HttpContext http,
+            CancellationToken ct) =>
+        {
+            if (tickets.Read(request.Ticket) is not { } userId)
+            {
+                return Results.Problem(
+                    "Der Anmeldevorgang ist abgelaufen. Bitte von vorn beginnen.",
+                    statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            if (!await zweiterFaktor.VerifyAsync(userId, request.Code, ct))
+            {
+                return Results.Problem(
+                    "Der Code stimmt nicht.", statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            var user = await db.Users
+                .Include(u => u.Household)
+                .FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+            if (user is null)
+            {
+                return Results.Problem(
+                    InvalidCredentials, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            var session = await service.StartSessionAsync(
+                user, request.StaySignedIn, DeviceOf(http), ct);
+
+            await SignInAsync(http, user, session, request.StaySignedIn);
+
+            return Results.Ok(new LoginResultDto { User = ToDto(user, session) });
+        }).AllowAnonymous().RequireRateLimiting("auth");
+
+        // ── Den zweiten Faktor verwalten ─────────────────────────────────────────
+
+        // Jeder nur für sich selbst. Ein Inhaber, der den zweiten Faktor eines Mitbewohners
+        // einrichten könnte, wäre genau die Hintertür, gegen die der zweite Faktor steht.
+        auth.MapPost("/zweiter-faktor/einrichten", async (
+            TwoFactorService service, CurrentUser wer, CancellationToken ct) =>
+        {
+            if (wer.UserId is not { } userId)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (await service.BeginSetupAsync(userId, ct) is not { } setup)
+            {
+                return Results.Problem(
+                    "Der zweite Faktor ist bereits eingerichtet.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            return Results.Ok(new TwoFactorSetupDto
+            {
+                Readable = setup.Readable,
+                Uri = setup.Uri,
+            });
+        }).RequireAuthorization();
+
+        // Erst dieser Schritt schaltet scharf. Wer den QR-Code scannt und die App danach
+        // löscht, hat damit nichts verloren — ohne die Bestätigung hätte er sich ausgesperrt,
+        // bevor er je einen Code gesehen hat.
+        auth.MapPost("/zweiter-faktor/bestaetigen", async (
+            TwoFactorCodeRequest request, TwoFactorService service, CurrentUser wer,
+            CancellationToken ct) =>
+        {
+            if (wer.UserId is not { } userId)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (await service.ConfirmSetupAsync(userId, request.Code, ct) is not { } codes)
+            {
+                return Results.Problem(
+                    "Der Code stimmt nicht. Bitte den aktuellen aus der App eintippen.",
+                    statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            // Das einzige Mal, dass diese Codes im Klartext über die Leitung gehen. In der
+            // Datenbank steht nur ihr Hash; wer sie nicht aufschreibt, bekommt sie nicht
+            // wieder.
+            return Results.Ok(new RecoveryCodesDto { Codes = codes });
+        }).RequireAuthorization().RequireRateLimiting("auth");
+
+        auth.MapGet("/zweiter-faktor/schluessel", async (
+            TwoFactorService service, CurrentUser wer, CancellationToken ct) =>
+            wer.UserId is { } userId
+                ? Results.Ok(await service.RemainingCodesAsync(userId, ct))
+                : Results.Unauthorized())
+            .RequireAuthorization();
+
+        // Nur gegen einen gültigen Code. Sonst genügte ein übernommenes Sitzungs-Cookie, um
+        // den Schutz zu entfernen — und er wäre genau dann weg, wenn er gebraucht wird.
+        auth.MapPost("/zweiter-faktor/abschalten", async (
+            TwoFactorCodeRequest request, TwoFactorService service, CurrentUser wer,
+            CancellationToken ct) =>
+        {
+            if (wer.UserId is not { } userId)
+            {
+                return Results.Unauthorized();
+            }
+
+            return await service.DisableAsync(userId, request.Code, ct)
+                ? Results.Ok()
+                : Results.Problem(
+                    "Der Code stimmt nicht.", statusCode: StatusCodes.Status400BadRequest);
+        }).RequireAuthorization().RequireRateLimiting("auth");
 
         auth.MapPost("/register", async (
             RegisterRequest request, AuthService service, FinanzAppDbContext db,

@@ -47,8 +47,35 @@ public sealed class FinanzAppApi(HttpClient http)
         }
     }
 
-    public Task<CurrentUserDto> LoginAsync(LoginRequest request, CancellationToken ct = default)
-        => PostAsync<LoginRequest, CurrentUserDto>("api/auth/login", request, ct);
+    public Task<LoginResultDto> LoginAsync(LoginRequest request, CancellationToken ct = default)
+        => PostAsync<LoginRequest, LoginResultDto>("api/auth/login", request, ct);
+
+    /// <summary>Der zweite Schritt der Anmeldung.</summary>
+    public Task<LoginResultDto> LoginWithCodeAsync(
+        TwoFactorLoginRequest request, CancellationToken ct = default)
+        => PostAsync<TwoFactorLoginRequest, LoginResultDto>(
+            "api/auth/login/zweiter-faktor", request, ct);
+
+    /// <summary>Beginnt das Einrichten und liefert, was die Authenticator-App braucht.</summary>
+    public Task<TwoFactorSetupDto> BeginTwoFactorAsync(CancellationToken ct = default)
+        => PostAsync<object?, TwoFactorSetupDto>(
+            "api/auth/zweiter-faktor/einrichten", null, ct);
+
+    /// <summary>Schaltet scharf und liefert die Rettungsschlüssel — einmalig.</summary>
+    public Task<RecoveryCodesDto> ConfirmTwoFactorAsync(
+        string code, CancellationToken ct = default)
+        => PostAsync<TwoFactorCodeRequest, RecoveryCodesDto>(
+            "api/auth/zweiter-faktor/bestaetigen", new TwoFactorCodeRequest { Code = code }, ct);
+
+    /// <summary>Wie viele Rettungsschlüssel noch ungebraucht sind.</summary>
+    public Task<int> RemainingRecoveryCodesAsync(CancellationToken ct = default)
+        => GetAsync<int>("api/auth/zweiter-faktor/schluessel", ct);
+
+    /// <summary>Schaltet den zweiten Faktor ab — nur gegen einen gültigen Code.</summary>
+    public Task DisableTwoFactorAsync(string code, CancellationToken ct = default)
+        => SendWithoutResultAsync(
+            HttpMethod.Post, "api/auth/zweiter-faktor/abschalten",
+            new TwoFactorCodeRequest { Code = code }, ct);
 
     public Task<CurrentUserDto> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
         => PostAsync<RegisterRequest, CurrentUserDto>("api/auth/register", request, ct);

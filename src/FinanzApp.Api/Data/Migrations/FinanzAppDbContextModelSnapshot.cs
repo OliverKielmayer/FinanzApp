@@ -2761,6 +2761,33 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("Transactions");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.TwoFactorRecoveryCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TwoFactorRecoveryCodes");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -2802,6 +2829,13 @@ namespace FinanzApp.Api.Data.Migrations
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("TwoFactorEnabledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TwoFactorSecret")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -3650,6 +3684,17 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Property");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.TwoFactorRecoveryCode", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.User", "User")
+                        .WithMany("RecoveryCodes")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.User", b =>
                 {
                     b.HasOne("FinanzApp.Api.Data.Entities.Household", "Household")
@@ -3827,6 +3872,8 @@ namespace FinanzApp.Api.Data.Migrations
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.User", b =>
                 {
+                    b.Navigation("RecoveryCodes");
+
                     b.Navigation("Sessions");
                 });
 

@@ -999,7 +999,8 @@ Aus den Handoffs bewusst offen und noch zu entwerfen:
 
 - **Arbeit & Beruf** und **Administration** — laut Erweiterungs-Handoff nicht gestaltet und vor dem
   Bau anzufragen. Auf „Mehr“ stehen sie als Zeile mit Hinweis, statt ins Leere zu führen.
-- **Zwei-Faktor-Anmeldung**, **Rechteverwaltung**, Sperrmeldung, Sitzungsübersicht.
+- **Rechteverwaltung**, Sperrmeldung, Sitzungsübersicht. Die **Zwei-Faktor-Anmeldung** ist seit
+  dem 09.12.2026 gebaut und steht unter *Einstellungen → Sicherheit*.
 - Ladezustände, Offline, Fehlerdialoge — derzeit eine Textzeile in der Sprache des Systems.
 - Auswertungen, wiederkehrende Buchungen, Split-Buchung, Sondertilgung, CSV-Spalten-Mapping,
   Verwaltung von Kategorien und Regeln, Budgetanlage. Die Schaltflächen melden das mit einem Toast.

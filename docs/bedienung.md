@@ -591,8 +591,13 @@ Dazu die Einträge des Erfassen-Fensters, die nur in ihren Bereich führen (sieh
 die Belegerkennung, die nichts erkennt. Beim Import werden camt.052 und camt.053 gelesen —
 CSV-Dateien noch nicht.
 
-Ganz fehlen bislang die Bereiche **Arbeit & Beruf** und **Administration** sowie die
-Zwei-Faktor-Anmeldung.
+Ganz fehlen bislang die Bereiche **Arbeit & Beruf** und **Administration**.
+
+Die **Zwei-Faktor-Anmeldung** gibt es seit dem 09.12.2026 unter *Einstellungen → Sicherheit*.
+Sie ist freiwillig und zunächst aus. Wer sie einschaltet, überträgt den angezeigten Schlüssel
+in eine Authenticator-App und tippt einmal den Code ein; erst dieser Code schaltet scharf. Dabei
+erscheinen zehn Rettungsschlüssel — jeder öffnet einmal, wenn das Telefon fehlt. Sie werden nur
+dieses eine Mal angezeigt und sollten ausgedruckt werden: Es gibt niemanden, der aufmachen kann.
 
 ## 12. Demo zurücksetzen
 

@@ -447,9 +447,9 @@ dazukommen soll — bisher bewusst nicht.
 | Konfigurierbare KI- und OCR-Komponente | teilweise | Schnittstellen da, Auswahl nicht über Konfiguration |
 | Zentrale Konfigurationsverwaltung | gebaut | `appsettings` + Umgebungsvariablen + user-secrets |
 | Sichere Verwaltung von Geheimnissen | gebaut | user-secrets lokal, `.env` im Container, nichts versioniert |
-| TLS | **offen** | bewusst abgeschaltet (`Betrieb:AllowInsecureHttp`), siehe R-1 |
+| TLS | **offen** | bewusst abgeschaltet (`Betrieb:AllowInsecureHttp`), siehe R-1 — als einziger Punkt aus Schritt 10 zurückgestellt |
 | Sichere Authentifizierung | gebaut | Cookie-Anmeldung, `IPasswordHasher<User>` (PBKDF2) |
-| **Mehr-Faktor-Authentifizierung** | **fehlt** | die Anmeldemaske kündigt sie an |
+| Mehr-Faktor-Authentifizierung | gebaut | Einmalcode nach RFC 6238, zehn Rettungsschlüssel, in den Einstellungen schaltbar |
 | Ressourcenbezogene Autorisierung | teilweise | siehe Abschnitt 4 |
 | **Audit-Protokollierung** | **teilweise** | seit 07.12.2026: `AuditEntry` hält jede Rechteänderung fest, seit 08.12.2026 auf `/protokoll` zu sehen. Lesezugriffe werden nicht protokolliert — siehe R-2 |
 | Backup und Restore | teilweise | Datei kopieren genügt; kein dokumentierter Rückweg |
@@ -666,7 +666,7 @@ und der Assistent ist auf das begrenzt, was lokal läuft. **Offen.**
 | **R-4** | **Die Rechtelücke wächst mit jedem Modul.** | Jedes neue Modul erhöht die Umstellungskosten. | Deshalb Schritt 1 in Abschnitt 9. |
 | **R-5** | **Navigation geordnet — seit 08.12.2026.** Die Zählung vom 07.12.2026 war von Hand und beschrieb einen überholten Stand: Die Seitennavigation führt längst vier Gruppen, die Tab-Leiste vier Zellen, und „Mehr“ hat der Katalog selbst verworfen. Nachgemessen blieben drei Befunde, alle behoben: *Auswertungen* und *Gesundheit & PKV* waren am Telefon über keinen Knopf erreichbar — sie hängen jetzt an der Übersicht und an der Absicherung, nicht in einer Sammelseite; der Bestand nannte sich „eine Liste über alle Objektklassen“ und kannte die **gekauften Gegenstände** nicht; `ScreenCatalog.Areas` und `InAreaList` sind als Reste der verworfenen Seite gegangen. | Gebaute Funktionen waren unbenutzbar. | Erledigt. Zwei geeichte Prüfungen halten es: eine am Bestand, eine an den beiden Knöpfen. |
 | **R-6** | Der Graph der Vermögensentwicklung zeichnet im laufenden Monat keine Reihe. | Sieht nach einem Fehler aus, wo eine waagerechte Linie richtig wäre. | Kleine Korrektur, unabhängig vom Rest. |
-| **R-7** | **Keine Mehr-Faktor-Anmeldung**, obwohl die Anmeldemaske sie ankündigt. | Ein erratenes Kennwort genügt für den vollen Zugriff. | Unabhängig umsetzbar. |
+| ~~**R-7**~~ | ~~Keine Mehr-Faktor-Anmeldung~~ | — | **Behoben 09.12.2026.** Der zweite Faktor ist freiwillig: Wer ihn einschaltet, braucht nach dem Kennwort einen Einmalcode. |
 | **R-8** | **Kein dokumentierter Wiederherstellungsweg.** Rund 20 alte Datenbankkopien liegen unversioniert im Quellbaum, die laufende Datenbank liegt woanders. | Im Ernstfall ist unklar, welche Datei der gültige Stand ist. | Sicherungsweg festlegen und die Altkopien aufräumen. |
 
 ---
@@ -687,7 +687,9 @@ teurer wird:
 | ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
 | ~~8~~ | ~~Steuerakte (2.8)~~ | **fertig 09.12.2026** |
 | ~~**9**~~ | ~~KI-Herkunft vermerken~~ (2.10) | **fertig 09.12.2026.** Am Beleg steht, welches Modell ihn durchgesehen hat und wann — der Name, nicht bloß „vom Sprachmodell“. Dabei fiel der ernstere Befund an: „geantwortet, nichts dabei“ und „nicht erreichbar“ sahen gleich aus, und ein abgeschaltetes Modell hakte Belege ab, die es nie gesehen hatte — 112 von 194 in der echten Ablage tragen diesen Vermerk. Ein Fehllauf lässt den Beleg jetzt offen. Ein zweiter Befund kam aus der Eichung: Eine erkannte Mitteilung trug zunächst einen Modellnamen, obwohl sie gar nicht erst gefragt wurde; der Probelauf gegen die echte Ablage fand denselben Fehler an einem Beleg ohne forderungsähnliche Zeile |
-| **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |
+| ~~**10**~~ | ~~Mehr-Faktor-Anmeldung~~ (R-7) | **fertig 09.12.2026.** Einmalcode nach RFC 6238, gegen die sechs Testwerte des Anhangs B geprüft — die Codes stimmen also mit jeder Authenticator-App überein. Nichts geht nach außen: Die App rechnet aus demselben Geheimnis dasselbe Ergebnis, ohne Netz. Zwei Entscheidungen tragen den Entwurf: Das Einrichten allein schaltet **nicht** scharf, sonst sperrte sich aus, wer den Schlüssel anzeigt und das Fenster schließt; und die Rettungsschlüssel entstehen erst beim Scharfschalten, liegen nur als Fingerabdruck in der Datenbank und gelten je einmal. Beim Bauen fiel auf, dass `SignInAsync` das vorhandene Feld `TwoFactorEnabled` **nirgends** prüfte — die Einstellungen hätten „aktiv“ zeigen können, während das Kennwort allein weiter öffnete |
+| **10a** | **Versuchszähler am Einmalcode** | Offen, bewusst. Die Drosselung lässt zehn Versuche je Minute und Adresse zu, und ein Schein gilt fünf Minuten — aber wer das Kennwort schon hat, holt sich beliebig viele neue Scheine. Bei einer Million Möglichkeiten und drei gültigen Codes je Zeitfenster dauert das im Mittel Wochen ununterbrochenen Probierens; ein Zähler je Benutzer würde es beenden, brächte aber die Gefahr, sich mit vertippten Codes selbst auszusperren. Entscheidung steht aus |
+| **10b** | **TLS** (R-1) | Zurückgestellt: Betriebsarbeit (Zertifikat und Container), heute durch den Tunnel abgedeckt |
 | **später** | Assistent (Auftrag 8) | Steht hinter Schritt 1 und 4 |
 | **offen** | SQL Server, Hangfire, Blazor Web App, PSD2 | Erst bei Anlass — Begründung in 1.3 |
 

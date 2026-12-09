@@ -1,0 +1,262 @@
+@page "/sicherheit"
+@attribute [Authorize]
+@inject FinanzAppApi Api
+@inject FinanzAppAuthStateProvider Auth
+@inject ToastService Toasts
+
+<PageTitle>Sicherheit</PageTitle>
+
+<h1 class="page-title">Sicherheit</h1>
+
+@*
+    Die Rettungsschlüssel stehen ganz oben und verdrängen alles andere, solange sie dastehen.
+    Sie sind das einzige Mal sichtbar, und wer sie übersieht, merkt es erst, wenn das Telefon
+    weg ist — also genau dann, wenn nichts mehr zu machen ist.
+*@
+@if (codes is { Count: > 0 })
+{
+    <section class="section callout">
+        <h2 class="section-title">Diese Schlüssel jetzt aufschreiben</h2>
+
+        <p class="muted">
+            Jeder von ihnen ersetzt einmalig das Telefon. Sie werden nie wieder angezeigt —
+            in der Datenbank steht nur ihr Fingerabdruck, nicht der Schlüssel selbst.
+        </p>
+
+        <div class="tippcode-grid num">
+            @foreach (var schluessel in codes)
+            {
+                <span class="tippcode-chip">@schluessel</span>
+            }
+        </div>
+
+        <div class="row-actions">
+            <button type="button" class="btn btn-primary" @onclick="() => codes = null">
+                Aufgeschrieben
+            </button>
+        </div>
+    </section>
+}
+else if (status is null)
+{
+    <p class="muted">Wird geladen …</p>
+}
+else if (status.TwoFactorEnabled)
+{
+    <section class="section">
+        <h2 class="section-title">Zwei-Faktor-Anmeldung ist an</h2>
+
+        <p class="muted">
+            Die Anmeldung verlangt nach dem Kennwort einen Code aus Ihrer Authenticator-App.
+            @if (remaining > 0)
+            {
+                <text>Noch @remaining von @TwoFactorCodeCount Rettungsschlüsseln sind ungebraucht.</text>
+            }
+            else
+            {
+                <text><b>Alle Rettungsschlüssel sind verbraucht.</b> Ohne Telefon kommen Sie
+                nicht mehr hinein — am besten jetzt ab- und wieder einschalten, das erzeugt
+                einen neuen Satz.</text>
+            }
+        </p>
+
+        <div class="field">
+            <label for="aus-tippcode">Zum Abschalten: aktueller Code</label>
+            <input id="aus-tippcode" class="input" inputmode="numeric" placeholder="sechs Ziffern"
+                   value="@tippcode" disabled="@busy"
+                   @oninput="e => tippcode = e.Value?.ToString() ?? string.Empty" />
+            <span class="field-help">
+                Auch hier geht ein Rettungsschlüssel. Ohne Code lässt sich der Schutz nicht
+                entfernen — sonst genügte eine übernommene Sitzung dafür.
+            </span>
+        </div>
+
+        <div class="row-actions">
+            <button type="button" class="btn" disabled="@busy" @onclick="AbschaltenAsync">
+                Zwei-Faktor-Anmeldung abschalten
+            </button>
+        </div>
+    </section>
+}
+else if (setup is { } laufend)
+{
+    <section class="section">
+        <h2 class="section-title">Schritt 1: In die App übernehmen</h2>
+
+        <p class="muted">
+            Tragen Sie diesen Schlüssel in Ihre Authenticator-App ein — Aegis, 1Password,
+            Google Authenticator oder eine andere. Alles rechnet danach ohne Netz.
+        </p>
+
+        <p class="tippcode-block num">@laufend.Readable</p>
+
+        <details class="muted">
+            <summary>Lieber die vollständige Adresse</summary>
+            <p class="tippcode-block">@laufend.Uri</p>
+        </details>
+
+        <h2 class="section-title">Schritt 2: Bestätigen</h2>
+
+        <p class="muted">
+            Erst der erste richtige Code schaltet scharf. Bis dahin ändert sich an Ihrer
+            Anmeldung nichts — wer hier abbricht, sperrt sich nicht aus.
+        </p>
+
+        <div class="field">
+            <label for="ein-tippcode">Code aus der App</label>
+            <input id="ein-tippcode" class="input" inputmode="numeric" placeholder="sechs Ziffern"
+                   value="@tippcode" disabled="@busy"
+                   @oninput="e => tippcode = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="row-actions">
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="BestaetigenAsync">
+                Scharfschalten
+            </button>
+            <button type="button" class="btn-link" disabled="@busy" @onclick="() => setup = null">
+                Abbrechen
+            </button>
+        </div>
+    </section>
+}
+else
+{
+    <section class="section">
+        <h2 class="section-title">Zwei-Faktor-Anmeldung</h2>
+
+        <p class="muted">
+            Heute genügt Ihr Kennwort für den vollen Zugriff auf Konten, Verträge und Belege.
+            Mit dem zweiten Faktor kommt ein Code aus Ihrem Telefon dazu, der alle dreißig
+            Sekunden wechselt — ein erratenes oder abgefangenes Kennwort reicht dann nicht
+            mehr.
+        </p>
+
+        <p class="muted">
+            Beim Einschalten entstehen @TwoFactorCodeCount Rettungsschlüssel zum Ausdrucken.
+            Ohne sie wäre ein verlorenes Telefon das Ende des Zugangs: Es gibt niemanden, der
+            Ihnen aufmachen kann.
+        </p>
+
+        <div class="row-actions">
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="EinrichtenAsync">
+                Einrichten
+            </button>
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Wie viele Rettungsschlüssel beim Scharfschalten entstehen.</summary>
+    private const int TwoFactorCodeCount = 10;
+
+    private CurrentUserDto? status;
+    private TwoFactorSetupDto? setup;
+    private IReadOnlyList<string>? codes;
+    private string tippcode = string.Empty;
+    private int remaining;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await LadenAsync();
+
+    private async Task LadenAsync()
+    {
+        status = Auth.User;
+
+        if (status is { TwoFactorEnabled: true })
+        {
+            // Die Zahl kommt aus derselben Antwort wie bei der Anmeldung — ein eigener
+            // Endpunkt dafür wäre eine zweite Wahrheit über dieselbe Sache.
+            remaining = await Api.RemainingRecoveryCodesAsync();
+        }
+    }
+
+    private async Task EinrichtenAsync()
+    {
+        busy = true;
+
+        try
+        {
+            setup = await Api.BeginTwoFactorAsync();
+            tippcode = string.Empty;
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task BestaetigenAsync()
+    {
+        if (string.IsNullOrWhiteSpace(tippcode))
+        {
+            Toasts.Show("Code fehlt", ToastKind.Problem);
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var ergebnis = await Api.ConfirmTwoFactorAsync(tippcode.Trim());
+
+            codes = ergebnis.Codes;
+            setup = null;
+            tippcode = string.Empty;
+            remaining = ergebnis.Codes.Count;
+
+            // Der angemeldete Benutzer trägt das Kennzeichen; ohne diese Zeile zeigte die
+            // Einstellungsseite weiter „2FA aus“, bis jemand neu lädt.
+            Auth.SetUser(Auth.User! with { TwoFactorEnabled = true });
+            status = Auth.User;
+
+            Toasts.Show("Zwei-Faktor-Anmeldung ist an");
+        }
+        catch (ApiException ex)
+        {
+            tippcode = string.Empty;
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task AbschaltenAsync()
+    {
+        if (string.IsNullOrWhiteSpace(tippcode))
+        {
+            Toasts.Show("Code fehlt", ToastKind.Problem);
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.DisableTwoFactorAsync(tippcode.Trim());
+
+            Auth.SetUser(Auth.User! with { TwoFactorEnabled = false });
+            status = Auth.User;
+            tippcode = string.Empty;
+            remaining = 0;
+
+            Toasts.Show("Zwei-Faktor-Anmeldung ist aus");
+        }
+        catch (ApiException ex)
+        {
+            tippcode = string.Empty;
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

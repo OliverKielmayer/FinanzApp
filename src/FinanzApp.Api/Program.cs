@@ -142,6 +142,10 @@ builder.Services.AddMemoryCache(options => options.SizeLimit = 50_000);
 builder.Services.AddSingleton<IStatementParser, CamtStatementParser>();
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<TwoFactorService>();
+
+// Der Zwischenschein haelt keinen Zustand und darf einer fuer alle sein.
+builder.Services.AddSingleton<LoginTicketService>();
 builder.Services.AddScoped<HouseholdService>();
 builder.Services.AddScoped<PermissionService>();
 builder.Services.AddScoped<AuditService>();

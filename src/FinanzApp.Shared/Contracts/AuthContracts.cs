@@ -52,6 +52,75 @@ public sealed record LoginRequest
     public bool StaySignedIn { get; init; }
 }
 
+/// <summary>
+/// Was die Anmeldung antwortet — fertig oder halb.
+/// </summary>
+/// <remarks>
+/// <b>Ein Satz mit zwei möglichen Füllungen statt zweier Sätze.</b> Derselbe Endpunkt endet je
+/// nach Benutzer verschieden, und ein Aufrufer, der zwei Typen auf einer Adresse auseinander
+/// halten muss, rät am Ende am Inhalt herum. Genau eines von beiden ist gesetzt.
+/// </remarks>
+public sealed record LoginResultDto
+{
+    /// <summary>Gesetzt, wenn die Anmeldung durch ist.</summary>
+    public CurrentUserDto? User { get; init; }
+
+    /// <summary>Gesetzt, wenn noch ein zweiter Faktor fehlt.</summary>
+    public TwoFactorRequiredDto? TwoFactor { get; init; }
+}
+
+/// <summary>
+/// Was die Anmeldung antwortet, wenn ein zweiter Faktor fehlt.
+/// </summary>
+/// <remarks>
+/// <b>Keine Sitzung, nur ein Zwischenschein.</b> Das Kennwort stimmte, aber angemeldet ist
+/// noch niemand — es gibt kein Cookie und keine Sitzungszeile. Der Schein ist
+/// verschlüsselt, läuft nach wenigen Minuten ab und sagt nur, wer gerade sein Kennwort
+/// bewiesen hat. Eine halb angemeldete Sitzung wäre der gefährlichere Weg: Sie könnte
+/// versehentlich irgendwo als vollwertig durchgehen.
+/// </remarks>
+public sealed record TwoFactorRequiredDto
+{
+    /// <summary>Der Zwischenschein für den zweiten Schritt.</summary>
+    public required string Ticket { get; init; }
+
+    /// <summary>Wie viele Rettungsschlüssel noch ungebraucht sind.</summary>
+    public int RemainingRecoveryCodes { get; init; }
+}
+
+/// <summary>Der zweite Schritt der Anmeldung.</summary>
+public sealed record TwoFactorLoginRequest
+{
+    public required string Ticket { get; init; }
+
+    /// <summary>Der Einmalcode aus der App oder ein Rettungsschlüssel.</summary>
+    public required string Code { get; init; }
+
+    public bool StaySignedIn { get; init; }
+}
+
+/// <summary>Was zum Einrichten des zweiten Faktors angezeigt wird.</summary>
+public sealed record TwoFactorSetupDto
+{
+    /// <summary>Das Geheimnis in Vierergruppen, zum Abtippen.</summary>
+    public required string Readable { get; init; }
+
+    /// <summary>Die Adresse für den QR-Code.</summary>
+    public required string Uri { get; init; }
+}
+
+/// <summary>Der Code, mit dem eine Einrichtung bestätigt oder abgeschaltet wird.</summary>
+public sealed record TwoFactorCodeRequest
+{
+    public required string Code { get; init; }
+}
+
+/// <summary>Die Rettungsschlüssel — einmalig nach dem Scharfschalten.</summary>
+public sealed record RecoveryCodesDto
+{
+    public required IReadOnlyList<string> Codes { get; init; }
+}
+
 public sealed record RegisterRequest
 {
     public required string Name { get; init; }

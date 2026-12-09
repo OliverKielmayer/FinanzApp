@@ -65,9 +65,40 @@
     </div>
 </EditForm>
 
+@*
+    Der zweite Schritt. Er ersetzt die Maske nicht, sondern steht darunter: Wer hier landet,
+    soll sehen, dass sein Kennwort angekommen ist — sonst wirkt es, als hätte die Anmeldung
+    nicht funktioniert.
+*@
+@if (ticket is { Length: > 0 })
+{
+    <EditForm Model="this" OnValidSubmit="SubmitCodeAsync" class="auth-form">
+        <div class="field">
+            <label for="tippcode">Code aus der App</label>
+            <input id="tippcode" class="input" inputmode="numeric" autocomplete="one-time-code"
+                   placeholder="sechs Ziffern" value="@tippcode" disabled="@busy"
+                   @oninput="e => tippcode = e.Value?.ToString() ?? string.Empty" />
+            <span class="field-help">
+                Oder einer der Rettungsschlüssel, falls das Telefon nicht zur Hand ist.
+                @if (remainingCodes > 0)
+                {
+                    <text>Noch @remainingCodes von zehn ungebraucht.</text>
+                }
+            </span>
+        </div>
+
+        <div class="auth-submit">
+            <button type="submit" class="btn btn-primary btn-block" disabled="@busy">
+                Weiter
+            </button>
+        </div>
+    </EditForm>
+}
+
 <div class="auth-notes">
     <span class="auth-note">
-        Jeder Benutzer sieht nur die Konten seines Haushalts. Zwei-Faktor-Anmeldung folgt.
+        Jeder Benutzer sieht nur die Konten seines Haushalts. Die Zwei-Faktor-Anmeldung
+        lässt sich in den Einstellungen einschalten.
     </span>
     @if (lastProfile is { } last)
     {
@@ -88,6 +119,12 @@
     private string password = string.Empty;
     private bool staySignedIn = true;
     private bool busy;
+
+    /// <summary>Der Zwischenschein, solange der zweite Faktor aussteht.</summary>
+    private string? ticket;
+
+    private string tippcode = string.Empty;
+    private int remainingCodes;
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,17 +163,24 @@
         busy = true;
         try
         {
-            var user = await Api.LoginAsync(new LoginRequest
+            var ergebnis = await Api.LoginAsync(new LoginRequest
             {
                 Email = email.Trim(),
                 Password = password,
                 StaySignedIn = staySignedIn,
             });
 
-            await Profiles.RememberAsync(user);
-            Auth.SetUser(user);
-            Toasts.Show("Angemeldet als " + user.Name);
-            Navigation.NavigateTo(SafeReturnTarget(), replace: true);
+            // Zweiter Faktor eingerichtet: Hier ist noch niemand angemeldet. Das Kennwort
+            // fällt weg, der Schein bleibt — und die Maske zeigt das Codefeld.
+            if (ergebnis.TwoFactor is { } offen)
+            {
+                password = string.Empty;
+                ticket = offen.Ticket;
+                remainingCodes = offen.RemainingRecoveryCodes;
+                return;
+            }
+
+            await FertigAsync(ergebnis.User!);
         }
         catch (ApiException ex)
         {
@@ -147,6 +191,54 @@
         {
             busy = false;
         }
+    }
+
+    private async Task SubmitCodeAsync()
+    {
+        if (string.IsNullOrWhiteSpace(tippcode))
+        {
+            Toasts.Show("Code fehlt", ToastKind.Problem);
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var ergebnis = await Api.LoginWithCodeAsync(new TwoFactorLoginRequest
+            {
+                Ticket = ticket!,
+                Code = tippcode.Trim(),
+                StaySignedIn = staySignedIn,
+            });
+
+            await FertigAsync(ergebnis.User!);
+        }
+        catch (ApiException ex)
+        {
+            tippcode = string.Empty;
+
+            // Ist der Schein abgelaufen, hilft kein neuer Code mehr. Dann zurück zum Anfang,
+            // statt den Benutzer gegen ein Feld tippen zu lassen, das nichts mehr annimmt.
+            if (ex.Message.Contains("abgelaufen", StringComparison.OrdinalIgnoreCase))
+            {
+                ticket = null;
+            }
+
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task FertigAsync(CurrentUserDto user)
+    {
+        await Profiles.RememberAsync(user);
+        Auth.SetUser(user);
+        Toasts.Show("Angemeldet als " + user.Name);
+        Navigation.NavigateTo(SafeReturnTarget(), replace: true);
     }
 
     /// <summary>
