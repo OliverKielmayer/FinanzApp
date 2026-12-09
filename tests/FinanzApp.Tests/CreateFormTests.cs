@@ -240,6 +240,145 @@ public sealed class CreateFormTests : IDisposable
         Assert.Equal(new DateOnly(2025, 12, 31), policy.ValuationDate);
     }
 
+    /// <summary>
+    /// Der Vertragsbeginn kommt an — in beiden Formularen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Befund vom 09.12.2026.</b> <c>Policy.StartsOn</c> stand in der Datenbank,
+    /// die Oberfläche zeigte es an („seit …" oder „Beginn offen"), und geschrieben hat es
+    /// niemand: In der echten Ablage trug es keiner von zwölf Verträgen. Der Steuerbericht
+    /// leitet daraus die wählbaren Jahre ab und bot deshalb nur das laufende an.</para>
+    /// <para>Beide Formulare, weil die steuerlich abzugsfähigen Arten sich auf beide verteilen:
+    /// Rente, Riester und bAV sind Vorsorge, Kranken, Berufsunfähigkeit und Risikoleben sind
+    /// Absicherung.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData(CreateObjectType.Pension, nameof(PolicyKind.Riester))]
+    [InlineData(CreateObjectType.Protection, nameof(PolicyKind.DisabilityInsurance))]
+    public async Task Der_Vertragsbeginn_kommt_in_beiden_Formularen_an(
+        CreateObjectType art, string vertragsart)
+    {
+        var result = await Service().CreateAsync(art, new Dictionary<string, string?>
+        {
+            ["kind"] = vertragsart,
+            ["provider"] = "Musterkasse",
+            ["premium"] = "42",
+            ["startsOn"] = "2019-03-14",
+
+            // Pflicht im Vorsorgeformular, im Absicherungsformular gibt es die Felder nicht.
+            // Ein ueberzaehliger Wert stoert dort nicht — geprueft wird, was ankommt.
+            ["value"] = "1.000",
+            ["asOf"] = "2025-12-31",
+            ["interval"] = nameof(PremiumInterval.Monthly),
+        });
+
+        Assert.True(result.Ok, result.Message);
+
+        using var check = database.Context();
+        Assert.Equal(new DateOnly(2019, 3, 14), Assert.Single(check.Policies).StartsOn);
+    }
+
+    /// <summary>Ohne Angabe bleibt der Beginn offen — und behauptet nichts.</summary>
+    /// <remarks>
+    /// Ein geratener Beginn wäre schlimmer als keiner: Er öffnete im Steuerbericht Jahre, für
+    /// die nichts spricht, und niemand sähe der Zahl an, dass sie erfunden ist.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Angabe_bleibt_der_Vertragsbeginn_offen()
+    {
+        await Service().CreateAsync(CreateObjectType.Pension, new Dictionary<string, string?>
+        {
+            ["kind"] = nameof(PolicyKind.Riester),
+            ["provider"] = "Musterkasse",
+            ["value"] = "1.000",
+            ["asOf"] = "2025-12-31",
+        });
+
+        using var check = database.Context();
+        Assert.Null(Assert.Single(check.Policies).StartsOn);
+    }
+
+    /// <summary>Ein Beginn nach dem Ende wird abgewiesen.</summary>
+    /// <remarks>
+    /// Und nicht stillschweigend verworfen: Der Bericht rechnet die Monate aus Beginn und Ende,
+    /// und eine verdrehte Spanne ergäbe null Monate — eine Position, die ohne Grund fehlt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beginn_nach_dem_Ende_wird_abgewiesen()
+    {
+        var result = await Service().CreateAsync(CreateObjectType.Protection,
+            new Dictionary<string, string?>
+            {
+                ["kind"] = nameof(PolicyKind.DisabilityInsurance),
+                ["provider"] = "Musterkasse",
+                ["premium"] = "42",
+                ["interval"] = nameof(PremiumInterval.Monthly),
+                ["startsOn"] = "2026-06-10",
+                ["endsOn"] = "2024-03-02",
+            });
+
+        Assert.False(result.Ok);
+
+        using var check = database.Context();
+        Assert.Empty(check.Policies);
+    }
+
+    /// <summary>
+    /// Der Beginn lässt sich an einem bestehenden Vertrag nachtragen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Weg, der zählt.</b> Die Prüfungen darüber messen das Anlegen — die zwölf
+    /// Verträge in der echten Ablage bestehen aber längst, und nachzutragen ist genau das, was
+    /// jemand mit ihnen tun will. Eine Eichung am 09.12.2026 zeigte, dass sie diesen Weg nicht
+    /// berührten: Wer das Zuweisen im Bearbeiten herausnahm, bekam trotzdem Grün.</para>
+    /// <para>Mit der Maske und nicht mit einem zusammengesetzten Wörterbuch, weil nur so auch
+    /// die Vorbelegung mitgemessen wird: Käme der Beginn beim Aufschlagen nicht in die Maske
+    /// zurück, löschte ihn jedes Speichern, das ihn nicht anrührt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_Beginn_laesst_sich_an_einem_bestehenden_Vertrag_nachtragen()
+    {
+        var angelegt = await Service().CreateAsync(CreateObjectType.Protection,
+            new Dictionary<string, string?>
+            {
+                ["kind"] = nameof(PolicyKind.DisabilityInsurance),
+                ["provider"] = "Musterkasse",
+                ["premium"] = "42",
+                ["interval"] = nameof(PremiumInterval.Monthly),
+            });
+
+        Assert.True(angelegt.Ok, angelegt.Message);
+
+        var id = angelegt.Id!.Value;
+
+        using (var vorher = database.Context())
+        {
+            Assert.Null(vorher.Policies.Single(p => p.Id == id).StartsOn);
+        }
+
+        var maske = await Service().GetFormAsync(CreateObjectType.Protection, id);
+        var werte = new Dictionary<string, string?>(maske!.Values!) { ["startsOn"] = "2019-03-14" };
+
+        Assert.True((await Service().UpdateAsync(CreateObjectType.Protection, id, werte)).Ok);
+
+        using (var nachher = database.Context())
+        {
+            Assert.Equal(
+                new DateOnly(2019, 3, 14),
+                nachher.Policies.Single(p => p.Id == id).StartsOn);
+        }
+
+        // Und ein Speichern, das den Beginn nicht anrührt, behält ihn.
+        var zweite = await Service().GetFormAsync(CreateObjectType.Protection, id);
+        Assert.True((await Service().UpdateAsync(
+            CreateObjectType.Protection, id, zweite!.Values)).Ok);
+
+        using var zuletzt = database.Context();
+        Assert.Equal(
+            new DateOnly(2019, 3, 14),
+            zuletzt.Policies.Single(p => p.Id == id).StartsOn);
+    }
+
     [Fact]
     public async Task Eine_Absicherung_bekommt_keinen_Wert_auch_nicht_versehentlich()
     {

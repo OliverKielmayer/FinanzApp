@@ -477,6 +477,131 @@ public sealed class SteuerakteTests : IDisposable
         Assert.Empty((await Dienst(c).GetAsync(2026)).Missing);
     }
 
+    // ── Jahre aus den Belegen ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Beleg an einem Vertrag öffnet sein Jahr, auch ohne Vertragsbeginn.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Befund vom 09.12.2026, nach dem Einspielen der Migrationen.</b> Die
+    /// Auswahl leitete die Jahre aus dem Vertragsbeginn ab — und den trug in der echten Ablage
+    /// kein einziger von zwölf Verträgen, weil es in der ganzen Anwendung keinen Weg gab, ihn
+    /// einzutragen. Ein Feld, das die Oberfläche anzeigt („seit …" oder „Beginn offen") und
+    /// das niemand füllen kann.</para>
+    /// <para>An denselben Verträgen hingen Beitragsbelege bis 2017 zurück. Ein solcher Beleg
+    /// sagt nicht, wann der Vertrag begann — aber sehr wohl, dass es in dem Jahr etwas zu
+    /// berichten gab, und das ist die Frage dieser Auswahl. Das Beginnfeld gibt es seit
+    /// demselben Tag; beides nebeneinander, weil beides andere Lücken hat.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_am_Vertrag_oeffnet_sein_Jahr()
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        var vertrag = Vertrag("Musterrente", von: null, bis: null);
+        c.Policies.Add(vertrag);
+        c.SaveChanges();
+
+        // Ohne Beleg steht dort nur das laufende Jahr.
+        Assert.Equal([2026], (await Dienst(c).GetAsync(2026)).Years);
+
+        Beleg(vertrag.Id, new DateOnly(2019, 3, 14));
+
+        Assert.Equal([2026, 2019], (await Dienst(c).GetAsync(2026)).Years);
+    }
+
+    /// <summary>
+    /// Ein Beleg an einer Sache, die nicht absetzbar ist, öffnet kein Jahr.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe. Zählte jeder Beleg, stünden in der Auswahl die Jahre jeder Rechnung,
+    /// jedes Kontoauszugs und jedes Kaufbelegs — und zu den meisten rechnete der Bericht
+    /// nichts aus. Eine Auswahl, die jedes Jahr anbietet, ist so wertlos wie eine, die nur
+    /// eines anbietet.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_an_einer_fremden_Sache_oeffnet_kein_Jahr()
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        var vertrag = Vertrag("Musterrente", von: null, bis: null);
+        c.Policies.Add(vertrag);
+        c.SaveChanges();
+
+        // Derselbe Beleg, nur an einem Fahrzeug statt am Vertrag.
+        Beleg(vertrag.Id, new DateOnly(2019, 3, 14), LinkTargetType.Vehicle);
+
+        Assert.Equal([2026], (await Dienst(c).GetAsync(2026)).Years);
+    }
+
+    /// <summary>
+    /// Ein Beleg an einer nicht absetzbaren Vertragsart öffnet kein Jahr.
+    /// </summary>
+    /// <remarks>
+    /// Der schärfere Fall: Die Sache ist ein Vertrag, nur keiner, zu dem der Bericht rechnet.
+    /// Eine Hausratpolice von 2019 öffnet kein Steuerjahr 2019 — dort stünde dann ein Jahr
+    /// ohne eine einzige Position.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_an_einer_nicht_absetzbaren_Art_oeffnet_kein_Jahr()
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        var hausrat = Vertrag("Musterhausrat", von: null, bis: null);
+        hausrat.Kind = PolicyKind.HouseholdContents;
+        c.Policies.Add(hausrat);
+        c.SaveChanges();
+
+        Beleg(hausrat.Id, new DateOnly(2019, 3, 14));
+
+        Assert.Equal([2026], (await Dienst(c).GetAsync(2026)).Years);
+    }
+
+    /// <summary>
+    /// Ein Beleg ohne eigenes Datum zählt mit dem Tag, an dem er in die Ablage kam.
+    /// </summary>
+    /// <remarks>
+    /// Nicht jeder Beleg trägt ein ausgelesenes Datum — ein Scan, aus dem nichts zu holen war,
+    /// hat nur den Ablagezeitpunkt. Ihn zu überspringen hieße, einen Beleg zu haben und sein
+    /// Jahr trotzdem nicht anzubieten.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_ohne_Datum_zaehlt_mit_dem_Ablagetag()
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        var vertrag = Vertrag("Musterrente", von: null, bis: null);
+        c.Policies.Add(vertrag);
+        c.SaveChanges();
+
+        Beleg(vertrag.Id, datum: null, abgelegt: new DateTime(2021, 7, 2, 10, 0, 0, DateTimeKind.Utc));
+
+        Assert.Equal([2026, 2021], (await Dienst(c).GetAsync(2026)).Years);
+    }
+
+    /// <summary>
+    /// Beginn und Belege ergänzen sich, statt einander zu verdrängen.
+    /// </summary>
+    /// <remarks>
+    /// Die Prüfung, die beide Wege zusammenhält. Wer den Beginn nachträgt, soll dadurch kein
+    /// Jahr verlieren, das ein Beleg geöffnet hat — und umgekehrt soll ein Jahr ohne Beleg,
+    /// das in der Laufzeit liegt, nicht verschwinden.
+    /// </remarks>
+    [Fact]
+    public async Task Beginn_und_Belege_ergaenzen_sich()
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        // Der Beginn sagt 2024 und 2025; der Beleg sagt 2019.
+        var vertrag = Vertrag("Musterrente", new DateOnly(2024, 1, 1), null);
+        c.Policies.Add(vertrag);
+        c.SaveChanges();
+
+        Beleg(vertrag.Id, new DateOnly(2019, 3, 14));
+
+        Assert.Equal([2026, 2025, 2024, 2019], (await Dienst(c).GetAsync(2026)).Years);
+    }
+
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
 
     private static TaxYearService Dienst(FinanzAppDbContext c)
@@ -513,6 +638,40 @@ public sealed class SteuerakteTests : IDisposable
         StartsOn = von,
         EndsOn = bis,
     };
+
+    /// <summary>Ein Beleg, der an einer Sache hängt.</summary>
+    private void Beleg(
+        int ziel,
+        DateOnly? datum,
+        LinkTargetType art = LinkTargetType.Policy,
+        DateTime? abgelegt = null)
+    {
+        using var c = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+
+        var beleg = new Document
+        {
+            HouseholdId = haushalt,
+            Title = "Beitragsnachweis",
+            FileName = "nachweis.pdf",
+            RelativePath = $"Muster/{Guid.NewGuid():N}.pdf",
+            DocumentDate = datum,
+            CreatedAt = abgelegt ?? new DateTime(2026, 1, 2, 9, 0, 0, DateTimeKind.Utc),
+        };
+
+        c.Documents.Add(beleg);
+        c.SaveChanges();
+
+        c.DocumentLinks.Add(new DocumentLink
+        {
+            HouseholdId = haushalt,
+            DocumentId = beleg.Id,
+            TargetType = art,
+            TargetId = ziel,
+            CreatedAt = beleg.CreatedAt,
+        });
+
+        c.SaveChanges();
+    }
 
     private void Zudrehen(int benutzer, AppModule modul)
     {

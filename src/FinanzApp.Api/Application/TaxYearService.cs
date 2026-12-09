@@ -573,7 +573,7 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
         // nicht gibt. Das gilt in beide Richtungen; dies war die andere.
         var vertraege = await db.Policies.AsNoTracking()
             .Where(p => Deductible.Contains(p.Kind))
-            .Select(p => new { p.StartsOn, p.EndsOn })
+            .Select(p => new { p.Id, p.StartsOn, p.EndsOn })
             .ToListAsync(ct);
 
         var heute = clock.Today.Year;
@@ -587,6 +587,23 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
                 Math.Max(0, Math.Min(v.EndsOn?.Year ?? heute, heute)
                             - v.StartsOn!.Value.Year + 1)));
 
+        // **Und die Belege, die an diesen Verträgen hängen.** Der Beginn ist das sauberere
+        // Merkmal, nur trägt ihn fast kein Vertrag: Am 09.12.2026, nach dem Einspielen der
+        // Migrationen, stand er in der echten Ablage bei keinem von zwölf. Ein Beitragsbeleg
+        // von 2017 sagt zwar nicht, wann der Vertrag begann — aber sehr wohl, dass es 2017
+        // etwas zu berichten gab, und genau das ist die Frage dieser Auswahl.
+        //
+        // Beides nebeneinander, weil beides andere Lücken hat: Der Beginn kennt auch Jahre
+        // ohne Beleg, die Belege kennen auch Verträge ohne Beginn. Wer den Beginn nachträgt,
+        // verliert dadurch kein Jahr.
+        var belegjahre = await db.DocumentLinks.AsNoTracking()
+            .Where(l => l.TargetType == LinkTargetType.Policy
+                        && vertraege.Select(v => v.Id).Contains(l.TargetId))
+            .Join(db.Documents.AsNoTracking(), l => l.DocumentId, d => d.Id, (_, d) => d)
+            .Select(d => (d.DocumentDate ?? DateOnly.FromDateTime(d.CreatedAt)).Year)
+            .Distinct()
+            .ToListAsync(ct);
+
         // Die Akten zählen auch: Wer ein Jahr von Hand geöffnet hat, will es wiederfinden,
         // auch wenn daran nichts hängt.
         var ausAkten = await db.TaxYears.AsNoTracking().Select(j => j.Year).ToListAsync(ct);
@@ -596,6 +613,7 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
             .. ausRechnungen
                 .Concat(ausBuchungen)
                 .Concat(ausVertraegen)
+                .Concat(belegjahre)
                 .Concat(ausAkten)
                 .Append(heute)
                 .Distinct()

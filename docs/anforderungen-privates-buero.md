@@ -321,6 +321,20 @@ seit Jahren — der Bericht rechnete also für jedes zurückliegende Jahr Positi
 die Oberfläche keinen Weg anbot. Die Auswahl zählt die Vertragsjahre jetzt mit, begrenzt auf
 die Laufzeit: Ein 2023 beendeter Vertrag öffnet kein Jahr 2024.
 
+**Der zweite Befund — und der größere (09.12.2026, nach dem Einspielen der Migrationen).** Der
+Vertragsbeginn stand in der Datenbank, die Oberfläche zeigte ihn an („seit …“ oder „Beginn
+offen“), und geschrieben hat ihn niemand: In keinem der beiden Vertragsformulare gab es ein
+Feld dafür. In der echten Ablage trug ihn deshalb kein einziger Vertrag, und der Fix oben lief
+ins Leere — die Auswahl blieb beim laufenden Jahr.
+
+Seitdem zweierlei. Die Formulare haben ein Beginnfeld, beim Anlegen wie beim Nachtragen, und
+ein Beginn nach dem Ende wird abgewiesen. Und die Auswahl zählt zusätzlich die **Belege an
+den abzugsfähigen Verträgen**: Ein Beitragsnachweis von 2017 sagt nicht, wann der Vertrag
+begann, aber sehr wohl, dass es 2017 etwas zu berichten gab — und das ist die Frage dieser
+Auswahl. Beides nebeneinander, weil beides andere Lücken hat: Der Beginn kennt auch Jahre ohne
+Beleg, die Belege kennen auch Verträge ohne Beginn. Wer den Beginn nachträgt, verliert dadurch
+kein Jahr.
+
 **Was die Akte nicht tut.** Sie rechnet keine Steuer. Höchstbeträge, zumutbare Belastung und
 das Einkommen kennt die Anwendung nicht, und der Hinweis darauf steht auf dem Schirm.
 

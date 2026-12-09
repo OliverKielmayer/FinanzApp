@@ -748,6 +748,7 @@ public sealed class CreateFormService(
                     ["baseValue"] = x.BaseValue is { } basis ? Money(basis) : null,
                     ["accruedBonus"] = x.AccruedBonus is { } bonus ? Money(bonus) : null,
 
+                    ["startsOn"] = Iso(x.StartsOn),
                     ["value"] = x.CurrentValue is { } value ? Money(value) : null,
                     ["asOf"] = Iso(x.ValuationDate),
                     ["maturesOn"] = Iso(x.MaturesOn),
@@ -1030,6 +1031,9 @@ public sealed class CreateFormService(
         policy.Premium = ParseMoney(Value(values, "premium")) ?? 0m;
         policy.AccountId = ParseInt(Value(values, "account"));
 
+        // Vor der Verzweigung: Der Beginn gilt fuer Vorsorge wie fuer Absicherung.
+        policy.StartsOn = ParseDate(Value(values, "startsOn"));
+
         if (capitalForming)
         {
             if (CapitalValue(policy, values) is { } problem)
@@ -1047,6 +1051,14 @@ public sealed class CreateFormService(
             policy.EndsOn = ParseDate(Value(values, "endsOn"));
             policy.NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0;
             policy.CostGroup = Value(values, "costGroup")?.Trim();
+        }
+
+        // Erst hier, nicht vor der Verzweigung: Das Ende wird im Absicherungszweig gesetzt,
+        // und eine Prüfung davor sähe immer ein leeres Ende. Verdreht ergäbe die Spanne null
+        // Monate — eine Position, die im Steuerbericht ohne Grund fehlt.
+        if (policy.StartsOn is { } ab && policy.EndsOn is { } bis && bis < ab)
+        {
+            return Fail("startsOn", "Der Vertragsbeginn liegt nach dem Vertragsende.");
         }
 
         await db.SaveChangesAsync(ct);
@@ -1516,6 +1528,12 @@ public sealed class CreateFormService(
             Text("number", "Vertragsnummer", required: false),
             Money("premium", "Beitrag", required: false, help: "Leer lassen, wenn kein laufender Beitrag erfasst ist."),
 
+            // Der Beginn stand bis zum 09.12.2026 in keinem der beiden Formulare, obwohl die
+            // Oberfläche ihn anzeigt („seit …" oder „Beginn offen"). In der echten Ablage trug
+            // ihn deshalb kein einziger Vertrag — und der Steuerbericht bot nur das laufende
+            // Jahr an, weil er die Jahre daraus ableitet.
+            Date("startsOn", "Vertragsbeginn", required: false, help: "Seit wann der Vertrag läuft. Öffnet im Steuerbericht die Jahre, für die Beiträge zu berichten sind."),
+
             // Die beiden Bestandteile des erreichten Werts — Abschnitt 19.5. Ist einer gefüllt,
             // rechnet die Anwendung die Summe und schreibt sie ins Wertfeld. Die Bezeichnung
             // hängt an der Vertragsart und steht im Hinweis; ein Bausparvertrag hat keinen
@@ -1579,6 +1597,7 @@ public sealed class CreateFormService(
                 new() { Value = nameof(PremiumInterval.HalfYearly), Label = "halbjährlich" },
                 new() { Value = nameof(PremiumInterval.Yearly), Label = "jährlich" },
             ], defaultValue: nameof(PremiumInterval.Yearly)),
+            Date("startsOn", "Vertragsbeginn", required: false, help: "Seit wann der Vertrag läuft. Öffnet im Steuerbericht die Jahre, für die Beiträge zu berichten sind."),
             Date("endsOn", "Vertragsende", required: false),
             Number("notice", "Kündigungsfrist in Monaten", required: false,
                 help: "Aus Vertragsende minus Frist entsteht der Kündigungstermin. Er wird nicht eingegeben."),
@@ -1648,6 +1667,7 @@ public sealed class CreateFormService(
             PolicyNumber = Value(values, "number")?.Trim(),
             Premium = ParseMoney(Value(values, "premium")) ?? 0m,
             AccountId = ParseInt(Value(values, "account")),
+            StartsOn = ParseDate(Value(values, "startsOn")),
         };
 
         if (capitalForming)
@@ -1672,6 +1692,14 @@ public sealed class CreateFormService(
             policy.EndsOn = ParseDate(Value(values, "endsOn"));
             policy.NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0;
             policy.CostGroup = Value(values, "costGroup")?.Trim();
+        }
+
+        // Erst hier, nicht vor der Verzweigung: Das Ende wird im Absicherungszweig gesetzt,
+        // und eine Prüfung davor sähe immer ein leeres Ende. Verdreht ergäbe die Spanne null
+        // Monate — eine Position, die im Steuerbericht ohne Grund fehlt.
+        if (policy.StartsOn is { } ab && policy.EndsOn is { } bis && bis < ab)
+        {
+            return Fail("startsOn", "Der Vertragsbeginn liegt nach dem Vertragsende.");
         }
 
         db.Policies.Add(policy);
