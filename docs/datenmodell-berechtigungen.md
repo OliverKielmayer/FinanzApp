@@ -1157,10 +1157,35 @@ gesehen, und zwar nicht immer, sondern genau dann, wenn gerade etwas abzuschlie�
 Abgleich fragt jetzt vorher — `Hausstufe` beantwortet die Frage ohne eine Zeile zu kennen, denn
 für eine haushaltsweite Sache ist sie für jede Zeile dieselbe.
 
-**Offen geblieben: Vertrag und Rechnung.** Beide stehen weiter haushaltsweit. Für die Immobilie
-heißt das Modul *Wohnen* und für den Vorgang *Aufgaben*; für einen laufenden Vertrag — Strom,
-Internet, Wartung — gibt es keinen solchen Namen in der Liste, und im Bestand hängt ein Teil von
-ihnen an einer Immobilie und der Rest an nichts. Das ist eine Entscheidung und keine Ableitung.
+~~**Offen geblieben: Vertrag und Rechnung.**~~ **Am 09.12.2026 entschieden: ein eigenes Modul
+*Verträge*, angehängt als zwölftes.** Für die Immobilie heißt das Modul *Wohnen* und für den
+Vorgang *Aufgaben*; für einen laufenden Vertrag — Strom, Internet, Wartung — gab es keinen
+solchen Namen in der Liste. *Wohnen* wäre falsch gewesen, weil nur ein Teil der Verträge an
+einer Immobilie hängt und der Rest an nichts: Der Mobilfunkvertrag wäre mit dem Haus
+verschwunden. *Finanzen* hätte sie mit Konto, Darlehen, Depot und Anschaffung unter einen
+einzigen Schalter gelegt.
+
+Derselbe Grund wie bei den Versicherungen zwei Tage zuvor, und dieselbe Form: angehängt, nie
+eingeschoben, denn die Zahlenwerte liegen in der Datenbank.
+
+**Die Rechnung steht mit dort.** Sie ist das, was ein Vertrag in Rechnung stellt, und die
+Händlerrechnung ohne Vertrag ist dieselbe Art Papier. Sie an ein anderes Modul zu hängen hieße,
+den offenen Posten von dem zu trennen, aus dem er stammt.
+
+**Mit dem Vertrag verschwinden seine Kennzahlen.** `ContractFact` — Grundpreis, Arbeitspreis —
+hängt pflichtig am Vertrag und war haushaltsweit sichtbar. Dieselbe Form wie bei den
+Eigentumsanteilen am Tag zuvor: Die Konditionen eines verborgenen Vertrags hätten in der
+Nebentabelle offen dagestanden.
+
+**Ein Name, der im Quelltext nicht geht.** Ein C#-Bezeichner trägt kein Ä. Die Aufzählung heißt
+deshalb `Vertraege`, und `Berechtigungsnamen.Name` nennt genau diesen einen Fall beim richtigen
+Namen — die Stelle dafür stand schon da und war bis dahin leer. Der Auffangfall nennt weiter den
+Bezeichner: Ein neues Modul steht dann sichtbar und etwas kantig da, statt still falsch
+beschriftet zu sein.
+
+**Damit ist der Schnitt nach Fachmodulen vollständig.** Drei Module bleiben leer — Steuern,
+Auswertungen, System —, und hinter allen dreien steht heute wirklich nichts. Steuern bekommt
+mit Schritt 8 einen Inhalt.
 
 ## 10. Was jetzt entschieden werden muss
 

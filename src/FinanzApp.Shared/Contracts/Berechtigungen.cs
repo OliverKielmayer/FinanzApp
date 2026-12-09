@@ -114,6 +114,22 @@ public enum AppModule
     /// Datenbank. Ein neues Modul wird angehängt, nie eingeschoben.</para>
     /// </remarks>
     Versicherungen = 10,
+
+    /// <summary>
+    /// Verträge — seit 09.12.2026 eigenständig.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein laufender Vertrag — Strom, Internet, Wartung — passte in keines der elf Module,
+    /// die es gab. <see cref="Wohnen"/> wäre falsch: Ein Teil der Verträge hängt an einer
+    /// Immobilie, der Rest an nichts, und der Mobilfunkvertrag verschwände mit dem Haus.
+    /// <see cref="Finanzen"/> legte ihn mit Konto, Darlehen, Depot und Anschaffung unter einen
+    /// einzigen Schalter.</para>
+    /// <para>Die Rechnung steht mit hier: Sie ist das, was ein Vertrag in Rechnung stellt, und
+    /// die Händlerrechnung ohne Vertrag ist dieselbe Art Papier.</para>
+    /// <para>Die Elf und nicht etwa eine Drei nach Dokumente: Die Zahlenwerte liegen in der
+    /// Datenbank. Ein neues Modul wird angehängt, nie eingeschoben.</para>
+    /// </remarks>
+    Vertraege = 11,
 }
 
 /// <summary>
@@ -128,22 +144,30 @@ public static class Berechtigungsnamen
     /// <summary>Alle Module in der Reihenfolge, in der sie dastehen sollen.</summary>
     public static IReadOnlyList<AppModule> Module { get; } =
     [
-        AppModule.Finanzen, AppModule.Versicherungen, AppModule.Dokumente, AppModule.Wohnen,
-        AppModule.Fahrzeuge, AppModule.Gesundheit, AppModule.Beruf, AppModule.Steuern,
-        AppModule.Aufgaben, AppModule.Auswertungen, AppModule.System,
+        AppModule.Finanzen, AppModule.Versicherungen, AppModule.Vertraege, AppModule.Dokumente,
+        AppModule.Wohnen, AppModule.Fahrzeuge, AppModule.Gesundheit, AppModule.Beruf,
+        AppModule.Steuern, AppModule.Aufgaben, AppModule.Auswertungen, AppModule.System,
     ];
 
     /// <summary>
     /// Wie ein Modul heißt.
     /// </summary>
     /// <remarks>
-    /// Die Aufzählung ist selbst schon deutsch, darum steht hier keine Liste mit zehn Zeilen,
+    /// Die Aufzählung ist selbst schon deutsch, darum steht hier keine Liste mit zwölf Zeilen,
     /// die jede für sich „Finanzen“ auf „Finanzen“ abbildet. So etwas sieht aus, als täte es
-    /// etwas, und muss beim Lesen Zeile für Zeile gegen die Aufzählung gehalten werden. Die
-    /// Stelle bleibt trotzdem: Braucht ein Modul je einen anderen Anzeigenamen als seinen
-    /// Bezeichner, steht sie hier und nicht verstreut auf den Screens.
+    /// etwas, und muss beim Lesen Zeile für Zeile gegen die Aufzählung gehalten werden.
+    /// <para>Genannt wird nur, was anders heißen muss, als es im Quelltext heißt. Seit dem
+    /// 09.12.2026 ist das einer: Ein C#-Bezeichner trägt kein Ä, und „Vertraege“ auf einem
+    /// Bildschirm sähe nach einem Versehen aus.</para>
+    /// <para>Der Auffangfall nennt den Bezeichner. Das ist hier die richtige Richtung — ein
+    /// neues Modul steht dann sichtbar und etwas kantig da, statt still falsch beschriftet zu
+    /// sein.</para>
     /// </remarks>
-    public static string Name(AppModule modul) => modul.ToString();
+    public static string Name(AppModule modul) => modul switch
+    {
+        AppModule.Vertraege => "Verträge",
+        _ => modul.ToString(),
+    };
 
     /// <summary>
     /// Was die Stufe beschreibt — in Begriffen des Haushalts, nicht des Modells.

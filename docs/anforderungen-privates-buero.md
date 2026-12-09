@@ -501,7 +501,7 @@ teurer wird:
 | ~~**2**~~ | **Audit-Protokoll** (R-2) | **fertig 07.12.2026** — rechtzeitig vor der Rechteumstellung |
 | ~~**3**~~ | **Navigation ordnen** (R-5) | **fertig 08.12.2026** — eine „Mehr“-Seite wurde dabei nicht gebaut, sondern endgültig verworfen: Wer keinen Platz in der Navigation hat, hängt an der Sache, zu der er gehört |
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |
-| **5** | **Schnitt nach Fachmodulen** | **Wohnen und Aufgaben geschlossen 08.12.2026** — beide standen hinter nichts, obwohl ein Inhalt da war. Dabei fielen zwei Befunde an: eine Forderung am Eigentumsanteil, die ins Leere lief, und ein Bildschirm, dessen Lesen schreibt. Offen: Vertrag und Rechnung, beide ohne naheliegendes Modul |
+| ~~**5**~~ | **Schnitt nach Fachmodulen** | **fertig 09.12.2026.** Wohnen und Aufgaben standen hinter nichts, obwohl ein Inhalt da war; Vertrag und Rechnung bekamen ein eigenes Modul, weil keines der vorhandenen gepasst hätte. Drei Module sind noch leer, und hinter ihnen steht auch wirklich nichts. Drei Befunde fielen dabei an: eine Forderung am Eigentumsanteil, die ins Leere lief, ein Bildschirm, dessen Lesen schreibt, und ein fremder Blick, der fremde Vorgänge abhakte |
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | Entsperrt die Wartungsplanung |
 | **7** | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | Braucht Schritt 6 |
 | **8** | **Steuerakte** (2.8) | Unabhängig; nutzt vorhandenes `TaxCategory` |

@@ -232,8 +232,9 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
 
                 // Entscheidet gerade erst, wer etwas darf — er muss die Sache sehen, über die
                 // er urteilt, sonst hielte er jede fremde für nicht vorhanden. Elf seit dem
-                // 08.12.2026: Immobilie und Vorgang kamen als Ressourcen dazu.
-                ["Data/Zugriffswaechter.cs"] = 11,
+                // 08.12.2026 — Immobilie und Vorgang kamen als Ressourcen dazu —, dreizehn seit
+                // dem 09.12.2026 mit Vertrag und Rechnung.
+                ["Data/Zugriffswaechter.cs"] = 13,
 
                 // Zählt für den Inhaber, wie viele Konten jedes Mitglied sieht. Über die
                 // sichtbaren gerechnet stünde dort, was der Betrachter sieht, nicht das

@@ -506,7 +506,7 @@ public sealed class WaechterTests : IDisposable
             .Distinct()
             .ToList();
 
-        Assert.Equal(11, ressourcen.Count);
+        Assert.Equal(13, ressourcen.Count);
 
         Assert.Empty(ressourcen.Where(r => Zugriffswaechter.Modul(r) is null).Select(r => r.Name));
     }

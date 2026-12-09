@@ -54,6 +54,8 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // mit zwei leeren Feldern.
         [typeof(Property)] = (typeof(Property), null),
         [typeof(TaskItem)] = (typeof(TaskItem), null),
+        [typeof(Contract)] = (typeof(Contract), null),
+        [typeof(Invoice)] = (typeof(Invoice), null),
 
         // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
@@ -66,6 +68,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(DepotStatement)] = (typeof(Depot), nameof(DepotStatement.DepotId)),
         [typeof(DepotTrade)] = (typeof(Depot), nameof(DepotTrade.DepotId)),
         [typeof(PortfolioPosition)] = (typeof(Depot), nameof(PortfolioPosition.DepotId)),
+        [typeof(ContractFact)] = (typeof(Contract), nameof(ContractFact.ContractId)),
 
         // ── Was freiwillig an einer hängt ──────────────────────────────────────────────────
         //
@@ -141,6 +144,13 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // Inhalt, er war nur nirgends eingehängt — wer sie zudrehte, drehte nichts zu.
         [typeof(Property)] = AppModule.Wohnen,
         [typeof(TaskItem)] = AppModule.Aufgaben,
+
+        // Seit 09.12.2026 ein eigenes Modul. Wohnen wäre falsch — ein Teil der Verträge hängt
+        // an einer Immobilie, der Rest an nichts —, und Finanzen legte sie mit Konto, Darlehen,
+        // Depot und Anschaffung unter einen Schalter. Die Rechnung steht mit hier: Sie ist das,
+        // was ein Vertrag in Rechnung stellt.
+        [typeof(Contract)] = AppModule.Vertraege,
+        [typeof(Invoice)] = AppModule.Vertraege,
     };
 
     private Dictionary<AppModule, AccessLevel>? modulrechte;
@@ -149,7 +159,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
     /// Die Module, hinter denen heute wirklich eine Ressource steht.
     /// </summary>
     /// <remarks>
-    /// Drei der elf Module sind heute leer — Steuern, Auswertungen, System. Ein Recht darauf
+    /// Drei der zwölf Module sind heute leer — Steuern, Auswertungen, System. Ein Recht darauf
     /// zu vergeben ändert nichts, und das muss dastehen, wo es vergeben wird.
     /// Hergeleitet statt aufgeschrieben: Wer eine Ressource einhängt, braucht nichts
     /// nachzutragen.
@@ -287,6 +297,20 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         {
             return Werten(db.TaskItems.IgnoreQueryFilters().Where(v => ids.Contains(v.Id))
                 .Select(v => new Zeile(v.Id, v.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
+        if (ressource == typeof(Contract))
+        {
+            return Werten(db.Contracts.IgnoreQueryFilters().Where(v => ids.Contains(v.Id))
+                .Select(v => new Zeile(v.Id, v.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
+        if (ressource == typeof(Invoice))
+        {
+            return Werten(db.Invoices.IgnoreQueryFilters().Where(r => ids.Contains(r.Id))
+                .Select(r => new Zeile(r.Id, r.HouseholdId, null, SharingMode.Household, null)),
                 ressource);
         }
 

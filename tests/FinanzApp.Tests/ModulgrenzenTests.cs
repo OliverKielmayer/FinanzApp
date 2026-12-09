@@ -58,6 +58,39 @@ public sealed class ModulgrenzenTests : IDisposable
             Percent = 70m,
         });
 
+        var vertrag = new Contract
+        {
+            HouseholdId = haushalt,
+            Name = "Musterstrom",
+            Provider = "Musterwerke",
+            Amount = 0m,
+            StartsOn = new DateOnly(2026, 1, 1),
+        };
+
+        c.Contracts.Add(vertrag);
+        c.SaveChanges();
+
+        c.ContractFacts.Add(new ContractFact
+        {
+            HouseholdId = haushalt,
+            ContractId = vertrag.Id,
+            Key = "grundpreis",
+            Label = "Grundpreis",
+            Kind = ContractFactKind.Money,
+            Number = 0m,
+        });
+
+        c.Invoices.Add(new Invoice
+        {
+            HouseholdId = haushalt,
+            ContractId = vertrag.Id,
+            Subject = "Musterabrechnung",
+            IssuedOn = new DateOnly(2026, 11, 2),
+            DueOn = new DateOnly(2026, 11, 30),
+            Amount = 0m,
+            Status = InvoiceStatus.Open,
+        });
+
         c.TaskItems.Add(new TaskItem
         {
             HouseholdId = haushalt,
@@ -130,6 +163,71 @@ public sealed class ModulgrenzenTests : IDisposable
 
         using var c = db.Context(haushalt, mitglied, HouseholdRole.Member);
         Assert.Empty(c.TaskItems);
+    }
+
+    /// <summary>
+    /// „Nichts“ auf Verträge nimmt den Vertrag aus dem Blick.
+    /// </summary>
+    /// <remarks>
+    /// Ein laufender Vertrag — Strom, Internet, Wartung — passte in keines der elf Module, die
+    /// es gab. <em>Wohnen</em> wäre falsch gewesen: Ein Teil der Verträge hängt an der
+    /// Immobilie, der Rest an nichts, und der Mobilfunkvertrag wäre mit dem Haus verschwunden.
+    /// <em>Finanzen</em> hätte ihn mit Konto, Darlehen, Depot und Anschaffung in einen Schalter
+    /// gelegt. Also ein eigenes Modul, angehängt wie die Versicherungen zuvor.
+    /// </remarks>
+    [Fact]
+    public void Ein_zugedrehtes_Vertraege_verbirgt_den_Vertrag()
+    {
+        using (var vorher = db.Context(haushalt, mitglied, HouseholdRole.Member))
+        {
+            Assert.Single(vorher.Contracts);
+        }
+
+        Zudrehen(mitglied, AppModule.Vertraege);
+
+        using var c = db.Context(haushalt, mitglied, HouseholdRole.Member);
+        Assert.Empty(c.Contracts);
+
+        using var andere = db.Context(haushalt, inhaberin, HouseholdRole.Owner);
+        Assert.Single(andere.Contracts);
+    }
+
+    /// <summary>
+    /// Mit dem Vertrag verschwinden seine Kennzahlen.
+    /// </summary>
+    /// <remarks>
+    /// Grundpreis und Arbeitspreis hängen pflichtig am Vertrag. Blieben sie haushaltsweit,
+    /// stünden die Konditionen eines verborgenen Vertrags in der Nebentabelle offen da.
+    /// </remarks>
+    [Fact]
+    public void Mit_dem_Vertrag_verschwinden_seine_Kennzahlen()
+    {
+        Zudrehen(mitglied, AppModule.Vertraege);
+
+        using var c = db.Context(haushalt, mitglied, HouseholdRole.Member);
+        Assert.Empty(c.ContractFacts);
+    }
+
+    /// <summary>
+    /// Die Rechnung steht hinter demselben Modul wie der Vertrag.
+    /// </summary>
+    /// <remarks>
+    /// Eine Rechnung ist das, was ein Vertrag in Rechnung stellt. Die Händlerrechnung ohne
+    /// Vertrag ist dieselbe Art Papier und läuft mit — sie an ein anderes Modul zu hängen
+    /// hieße, den offenen Posten von dem zu trennen, aus dem er stammt.
+    /// </remarks>
+    [Fact]
+    public void Ein_zugedrehtes_Vertraege_verbirgt_die_Rechnung()
+    {
+        using (var vorher = db.Context(haushalt, mitglied, HouseholdRole.Member))
+        {
+            Assert.Single(vorher.Invoices);
+        }
+
+        Zudrehen(mitglied, AppModule.Vertraege);
+
+        using var c = db.Context(haushalt, mitglied, HouseholdRole.Member);
+        Assert.Empty(c.Invoices);
     }
 
     /// <summary>

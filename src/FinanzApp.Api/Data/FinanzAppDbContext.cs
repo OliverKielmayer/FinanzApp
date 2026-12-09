@@ -399,6 +399,20 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
                                         && m.Module == AppModule.Aufgaben
                                         && m.Level == AccessLevel.None));
 
+        // Ein laufender Vertrag und die Rechnung dazu gehören dem Haushalt. Ein eigenes Modul,
+        // seit 09.12.2026: Wohnen wäre falsch, weil nur ein Teil der Verträge an einer
+        // Immobilie hängt, und Finanzen legte sie mit Konto, Darlehen, Depot und Anschaffung
+        // unter einen Schalter.
+        s.Ressource<Contract>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Vertraege
+                                        && m.Level == AccessLevel.None));
+
+        s.Ressource<Invoice>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Vertraege
+                                        && m.Level == AccessLevel.None));
+
         // ── Geerbte Regel ──────────────────────────────────────────────────────────────────
 
         // Eine Buchung ist eine Aussage über ein Konto, ein Kontrollpunkt ebenso. Beide trugen
@@ -422,6 +436,10 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Wohnen der verborgene Besitz in der Nebentabelle offen da — dieselbe Form wie
         // die Lücken aus Abschnitt 7.5.
         s.Abhaengig<PropertyShare, Property>(a => a.Property!);
+
+        // Grundpreis und Arbeitspreis hängen pflichtig am Vertrag. Blieben sie haushaltsweit,
+        // stünden die Konditionen eines verborgenen Vertrags in der Nebentabelle offen da.
+        s.Abhaengig<ContractFact, Contract>(k => k.Contract!);
 
         // ── Geerbte Regel, wenn der Verweis gesetzt ist ────────────────────────────────────
         //
@@ -534,9 +552,6 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<ImportProfile>();
 
         // ── Was dem Haushalt gehört und ihn als Ganzes betrifft ────────────────────────────
-        s.Haushaltsweit<Contract>();
-        s.Haushaltsweit<ContractFact>();
-        s.Haushaltsweit<Invoice>();
         s.Haushaltsweit<Quote>();
         s.Haushaltsweit<QuoteRun>();
         s.Haushaltsweit<ScanInboxItem>();
