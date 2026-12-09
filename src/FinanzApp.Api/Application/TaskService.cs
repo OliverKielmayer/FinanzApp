@@ -82,8 +82,18 @@ public sealed class TaskService(
                     ? [.. treffer.Take(MostSuggestions).Select(Zahlung)]
                     : [],
             })
+            // Die Reihenfolge ist die Aussage der Liste. Überfällig steht ganz oben, weil
+            // eine verpasste Frist nichts mehr besser macht; dann, was heute erinnert — genau
+            // dazu dient der Vorlauf, sonst bliebe er ein Feld ohne Wirkung. Erst danach die
+            // Einstufung, und als Letztes die Frist.
+            //
+            // Die Einstufung über die Frist: Sonst stünde eine wichtige Sache ohne Termin
+            // wieder hinter allem, was einen hat — der Mangel, wegen dem es die Einstufung
+            // überhaupt gibt.
             .OrderBy(i => i.State)
             .ThenByDescending(i => i.IsOverdue)
+            .ThenByDescending(i => i.RemindsNow)
+            .ThenByDescending(i => i.Priority)
             .ThenBy(i => i.DueOn ?? DateOnly.MaxValue)
             .ToList();
 
@@ -150,6 +160,24 @@ public sealed class TaskService(
             }
         }
 
+        if (request.RemindDaysBefore is { } vorlauf)
+        {
+            // Aus demselben Grund abgewiesen wie die Wiederholung ohne Frist: Ein Vorlauf ohne
+            // Tag, von dem aus zu rechnen wäre, greift nie. Er stünde im Formular, der Vorgang
+            // rückte nie vor, und niemand erführe warum.
+            if (request.DueOn is null)
+            {
+                throw new ArgumentException(
+                    "Eine Erinnerung braucht eine Frist — von ihr aus wird zurückgerechnet.");
+            }
+
+            if (vorlauf < 0)
+            {
+                throw new ArgumentException(
+                    "Der Vorlauf einer Erinnerung ist null Tage oder mehr.");
+            }
+        }
+
         // Zeigt der Vorgang auf etwas, darf es ihn nur einmal geben. Der Grund ist kein
         // Schnheitsfehler, sondern eine Schleife: Kommt dieselbe Mail ein zweites Mal, ist ihr
         // Anhang eine Dublette und bekommt dieselbe Belegnummer. Ein zweiter Vorgang darauf
@@ -186,6 +214,8 @@ public sealed class TaskService(
             SourceId = request.SourceId,
             RepeatUnit = request.RepeatUnit,
             RepeatEvery = request.RepeatEvery,
+            Priority = request.Priority,
+            RemindDaysBefore = request.RemindDaysBefore,
 
             // Die erste Frist ist der Anker der ganzen Reihe. Siehe
             // <see cref="TaskItem.RepeatAnchor"/>: Von der Frist des Vorgängers aus gerechnet
@@ -215,7 +245,35 @@ public sealed class TaskService(
         RepeatUnit = item.RepeatUnit,
         RepeatEvery = item.RepeatEvery,
         DaysOverdue = item.DueOn is { } due ? today.DayNumber - due.DayNumber : 0,
+        Priority = item.Priority,
+        RemindDaysBefore = item.RemindDaysBefore,
+        RemindsNow = Erinnert(item, today),
     };
+
+    /// <summary>
+    /// Ob die Erinnerung eines Vorgangs heute greift.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein erledigter erinnert an nichts mehr — sonst stünde er nach dem Abhaken noch
+    /// wochenlang oben, und das Abhaken wäre folgenlos.</para>
+    /// <para>Ein überfälliger ebenfalls nicht: Er wird schon als überfällig vorgezogen, und
+    /// zweimal vorziehen hebt sich nicht gegenseitig auf, sondern verdoppelt nur die
+    /// Begründung in der Zeile.</para>
+    /// </remarks>
+    private static bool Erinnert(TaskItem item, DateOnly today)
+    {
+        if (item.State == TaskState.Done
+            || item.RemindDaysBefore is not { } vorlauf
+            || item.DueOn is not { } frist)
+        {
+            return false;
+        }
+
+        // Ab dem Tag, an dem der Vorlauf beginnt, bis zur Frist. Danach übernimmt
+        // „überfällig“.
+        return today.DayNumber >= frist.DayNumber - vorlauf
+               && today.DayNumber <= frist.DayNumber;
+    }
 
     /// <summary>
     /// Gibt einem Vorgang einen anderen Titel.
@@ -353,6 +411,13 @@ public sealed class TaskService(
             RepeatUnit = einheit,
             RepeatEvery = erledigt.RepeatEvery,
             RepeatAnchor = anker,
+
+            // Geerbt wie Titel und Takt. Ohne diese zwei Zeilen verfällt beides beim ersten
+            // Abhaken: Die Reihe liefe weiter, aber die Wichtigkeit wäre auf normal
+            // zurückgefallen und die Erinnerung ganz weg — lautlos, denn der Nachfolger sieht
+            // aus wie ein ordentlicher Vorgang.
+            Priority = erledigt.Priority,
+            RemindDaysBefore = erledigt.RemindDaysBefore,
             CreatedAt = clock.Now,
         });
     }

@@ -51,6 +51,31 @@
         </div>
 
         <div class="field">
+            <label for="neu-rang">Wichtigkeit</label>
+            <select id="neu-rang" class="input" value="@neu.Rank"
+                    @onchange="e => neu.Rank = e.Value?.ToString() ?? string.Empty">
+                @foreach (var (wert, wort) in Raenge)
+                {
+                    <option value="@wert">@wort</option>
+                }
+            </select>
+        </div>
+
+        @*
+            Nur mit Frist. Ohne eine gibt es keinen Tag, von dem aus zurückzurechnen wäre —
+            das Feld stünde da und bliebe wirkungslos, und der Dienst wiese es ohnehin ab.
+        *@
+        @if (neu.Due is not null)
+        {
+            <div class="field">
+                <label for="neu-vorlauf">Erinnern (Tage vorher)</label>
+                <input id="neu-vorlauf" class="input" type="number" min="0" max="365"
+                       placeholder="— keine —" value="@neu.Lead"
+                       @oninput="e => neu.Lead = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+
+        <div class="field">
             <label for="neu-takt">Wiederholt sich</label>
             <select id="neu-takt" class="input" value="@neu.Unit"
                     @onchange="e => neu.Unit = e.Value?.ToString() ?? string.Empty">
@@ -221,6 +246,14 @@
         (TaskState.Done, "Erledigt"),
     ];
 
+    /// <summary>Die Wichtigkeiten, von oben nach unten gelesen.</summary>
+    private static readonly (string Wert, string Wort)[] Raenge =
+    [
+        (nameof(TaskPriority.High), "Wichtig"),
+        (nameof(TaskPriority.Normal), "Normal"),
+        (nameof(TaskPriority.Low), "Kann warten"),
+    ];
+
     /// <summary>Die Takte in der Reihenfolge, in der man sie am ehesten braucht.</summary>
     private static readonly (string Wert, string Wort)[] Takte =
     [
@@ -251,8 +284,23 @@
         public string DueOn { get; set; } = string.Empty;
         public string Unit { get; set; } = string.Empty;
         public string Every { get; set; } = "1";
+        public string Rank { get; set; } = nameof(TaskPriority.Normal);
+        public string Lead { get; set; } = string.Empty;
 
         public DateOnly? Due => DateOnly.TryParse(DueOn, out var tag) ? tag : null;
+
+        public TaskPriority Priority
+            => Enum.TryParse<TaskPriority>(Rank, out var rang) ? rang : TaskPriority.Normal;
+
+        /// <summary>
+        /// Der Vorlauf, oder <c>null</c>, wenn das Feld leer steht.
+        /// </summary>
+        /// <remarks>
+        /// Leer heißt keine Erinnerung; eine getippte Null heißt „am Tag der Frist“. Ein
+        /// <c>int</c> mit Vorgabewert könnte die beiden nicht auseinanderhalten.
+        /// </remarks>
+        public int? RemindLead
+            => int.TryParse(Lead, out var tage) && tage >= 0 ? tage : null;
 
         public RecurrenceUnit? RepeatUnit
             => Enum.TryParse<RecurrenceUnit>(Unit, out var takt) ? takt : null;
@@ -429,6 +477,12 @@
                 DueOn = neu.Due,
                 RepeatUnit = neu.RepeatUnit,
                 RepeatEvery = Math.Max(1, neu.RepeatEvery),
+                Priority = neu.Priority,
+
+                // Nur mit Frist: Der Dienst weist einen Vorlauf ohne sie ab, und das Feld ist
+                // in dem Fall gar nicht erst zu sehen. Steht es dennoch gefuellt da — weil
+                // jemand erst die Frist loeschte —, faellt es hier weg statt in einen Fehler.
+                RemindDaysBefore = neu.Due is null ? null : neu.RemindLead,
             });
 
             creating = false;
@@ -496,6 +550,25 @@
         {
             var days = -item.DaysOverdue;
             parts.Add(days == 0 ? "heute fällig" : $"fällig in {days} Tagen · {GermanFormat.Date(due)}");
+        }
+
+        // Warum der hier oben steht. Ohne diesen Zusatz rückt ein Vorgang ohne sichtbaren
+        // Grund nach vorn — die Frist liegt ja noch Wochen weg — und die Liste wirkt
+        // durcheinander statt sortiert.
+        if (item.RemindsNow)
+        {
+            parts.Add("erinnert");
+        }
+
+        // Nur, was vom Normalfall abweicht: Stünde an jeder zweiten Zeile „Normal", sähe man
+        // die beiden Ausnahmen nicht mehr.
+        if (item.Priority is TaskPriority.High)
+        {
+            parts.Add("wichtig");
+        }
+        else if (item.Priority is TaskPriority.Low)
+        {
+            parts.Add("kann warten");
         }
 
         // Dass einer wiederkehrt, gehört in die Zeile: Sonst sieht man es erst, wenn nach dem

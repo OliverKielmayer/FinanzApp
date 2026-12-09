@@ -744,9 +744,39 @@ public class TaskItem : IHouseholdOwned
     /// </remarks>
     public DateOnly? RepeatAnchor { get; set; }
 
+    /// <summary>
+    /// Wie wichtig dieser Vorgang ist.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum überhaupt.</b> Sortiert wurde bis zum 09.12.2026 allein nach Frist — und
+    /// wer keine hat, steht hinter allen, die eine haben. Eine wichtige Sache ohne Termin war
+    /// damit die unsichtbarste von allen. Genau umgekehrt, als sie es verdient.</para>
+    /// <para><see cref="TaskPriority.Normal"/> ist null und damit der Wert jeder bestehenden
+    /// Zeile: Ein Bestand, in dem nie jemand etwas eingestuft hat, ist ein Bestand mit lauter
+    /// normalen Vorgängen, und das ist die ehrliche Aussage.</para>
+    /// </remarks>
+    public TaskPriority Priority { get; set; }
+
+    /// <summary>
+    /// Wie viele Tage vor der Frist dieser Vorgang nach vorn rücken soll.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Vorlauf, kein fester Tag.</b> Am 09.12.2026 so entschieden: Ein wiederkehrender
+    /// Vorgang rechnet seine nächste Frist selbst aus, und ein Vorlauf wandert mit. Ein fester
+    /// Tag müsste nach jedem Abhaken von Hand nachgezogen werden — und würde es nicht, womit
+    /// die Erinnerung nach dem ersten Durchlauf still verfiele.</para>
+    /// <para>Ohne <see cref="DueOn"/> ergibt der Vorlauf nichts: Es gibt keinen Tag, von dem
+    /// aus zu rechnen wäre. Die Prüfung im Dienst weist das ab, statt eine Erinnerung
+    /// anzunehmen, die nie greift.</para>
+    /// <para><c>null</c> heißt: keine Erinnerung. Das ist etwas anderes als <c>0</c>, was
+    /// „am Tag der Frist“ bedeutet — und beides kommt vor.</para>
+    /// </remarks>
+    public int? RemindDaysBefore { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }
+
 
 /// <summary>
 /// Ein aus einem Dokument gelesener Wert — mit seiner Herkunft und seinem Bestätigungsstand.

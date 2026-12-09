@@ -28,6 +28,22 @@ public sealed record TaskItemDto
     /// <summary>Tage seit der Fälligkeit. 0 oder kleiner heißt: noch nicht überfällig.</summary>
     public required int DaysOverdue { get; init; }
 
+    /// <summary>Wie wichtig der Vorgang ist.</summary>
+    public TaskPriority Priority { get; init; }
+
+    /// <summary>Wie viele Tage vor der Frist er nach vorn rücken soll, oder <c>null</c>.</summary>
+    public int? RemindDaysBefore { get; init; }
+
+    /// <summary>
+    /// Ob die Erinnerung heute greift.
+    /// </summary>
+    /// <remarks>
+    /// Gerechnet beim Lesen, nicht gespeichert: Sonst hängt die Antwort daran, wann zuletzt
+    /// jemand etwas geschrieben hat, und ein Bestand, den eine Woche niemand anfasst, erinnert
+    /// an nichts.
+    /// </remarks>
+    public bool RemindsNow { get; init; }
+
     public bool IsOverdue => DaysOverdue > 0 && State != TaskState.Done;
 
     /// <summary>
@@ -125,6 +141,12 @@ public sealed record CreateTaskRequest
 
     /// <summary>Wie viele Einheiten zwischen zwei Fälligkeiten liegen — mindestens eine.</summary>
     public int RepeatEvery { get; init; } = 1;
+
+    /// <summary>Wie wichtig der Vorgang ist. Ohne Angabe: normal.</summary>
+    public TaskPriority Priority { get; init; }
+
+    /// <summary>Wie viele Tage vor der Frist er nach vorn rücken soll.</summary>
+    public int? RemindDaysBefore { get; init; }
 }
 
 public sealed record UpdateTaskStateRequest

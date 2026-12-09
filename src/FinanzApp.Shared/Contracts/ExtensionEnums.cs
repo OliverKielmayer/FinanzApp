@@ -280,6 +280,27 @@ public enum TaskState
 /// an der Zeile: „alle zwei Jahre“ ist Einheit <em>und</em> Anzahl. Es gibt bewusst nichts
 /// Feineres als den Tag — was stündlich wiederkehrt, ist kein Vorgang für ein Büro.
 /// </remarks>
+/// <summary>
+/// Wie wichtig ein Vorgang ist.
+/// </summary>
+/// <remarks>
+/// <b>Die Zahlen sind die Sortierung.</b> <see cref="Normal"/> ist null, damit jede bestehende
+/// Zeile ohne Zutun normal ist; <see cref="High"/> liegt darüber, <see cref="Low"/> darunter.
+/// Ein absteigendes <c>OrderByDescending</c> ergibt damit genau die Reihenfolge, die jemand
+/// erwartet, ohne eine Übersetzungstabelle dazwischen.
+/// </remarks>
+public enum TaskPriority
+{
+    /// <summary>Kann warten.</summary>
+    Low = -1,
+
+    /// <summary>Der Normalfall — und der Wert jeder Zeile, die nie eingestuft wurde.</summary>
+    Normal = 0,
+
+    /// <summary>Vor den anderen.</summary>
+    High = 1,
+}
+
 public enum RecurrenceUnit
 {
     Day = 0,

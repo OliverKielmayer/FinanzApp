@@ -347,7 +347,9 @@ public sealed class TaskRepeatTests : IDisposable
         int alle = 1,
         string? beschreibung = null,
         LinkTargetType? art = null,
-        int? ziel = null)
+        int? ziel = null,
+        TaskPriority rang = TaskPriority.Normal,
+        int? vorlauf = null)
     {
         using var context = database.Context();
 
@@ -360,7 +362,146 @@ public sealed class TaskRepeatTests : IDisposable
             RepeatEvery = alle,
             SourceType = art,
             SourceId = ziel,
+            Priority = rang,
+            RemindDaysBefore = vorlauf,
         });
+    }
+
+    // ── Einstufung und Erinnerung ─────────────────────────────────────────
+
+    /// <summary>
+    /// Eine wichtige Sache ohne Frist steht vor einer normalen mit Frist.
+    /// </summary>
+    /// <remarks>
+    /// <b>Der Mangel, wegen dem es die Einstufung gibt.</b> Sortiert wurde allein nach Frist,
+    /// und wer keine hat, landete hinter allen, die eine haben — <c>DateOnly.MaxValue</c>.
+    /// Die wichtigste Sache war damit die unsichtbarste.
+    /// </remarks>
+    [Fact]
+    public async Task Wichtig_ohne_Frist_steht_vor_normal_mit_Frist()
+    {
+        await AnlegenAsync("Mit Frist", new DateOnly(2026, 11, 20));
+        await AnlegenAsync("Wichtig, ohne Frist", frist: null, rang: TaskPriority.High);
+
+        var offen = await MitZustandAsync(TaskState.Open);
+
+        Assert.Equal("Wichtig, ohne Frist", offen[0].Title);
+        Assert.Equal("Mit Frist", offen[1].Title);
+    }
+
+    /// <summary>
+    /// Überfällig schlägt wichtig.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe: Die Einstufung darf die verpasste Frist nicht verdecken. Eine Mahnung
+    /// von gestern ist dringender als etwas, das jemand irgendwann als wichtig angehakt hat.
+    /// </remarks>
+    [Fact]
+    public async Task Ueberfaellig_steht_vor_wichtig()
+    {
+        await AnlegenAsync("Wichtig", frist: null, rang: TaskPriority.High);
+        await AnlegenAsync("Überfällig", new DateOnly(2026, 11, 1));
+
+        var offen = await MitZustandAsync(TaskState.Open);
+
+        Assert.Equal("Überfällig", offen[0].Title);
+    }
+
+    /// <summary>
+    /// Der Vorlauf holt einen Vorgang nach vorn, sobald er greift.
+    /// </summary>
+    /// <remarks>
+    /// Der Zweck des ganzen Feldes. Ohne diese Wirkung wäre der Vorlauf eine Angabe, die
+    /// gespeichert wird und nichts tut — an der Liste sähe niemand einen Unterschied.
+    /// </remarks>
+    [Fact]
+    public async Task Was_heute_erinnert_rueckt_nach_vorn()
+    {
+        // Heute ist der 07.11.2026. Der erste ist frueher faellig, erinnert aber noch nicht.
+        await AnlegenAsync("Fällig bald", new DateOnly(2026, 11, 20));
+        await AnlegenAsync("Erinnert heute", new DateOnly(2026, 11, 30), vorlauf: 23);
+
+        var offen = await MitZustandAsync(TaskState.Open);
+
+        Assert.Equal("Erinnert heute", offen[0].Title);
+        Assert.True(offen[0].RemindsNow);
+        Assert.False(offen[1].RemindsNow);
+    }
+
+    /// <summary>
+    /// Vor dem Vorlauf erinnert nichts.
+    /// </summary>
+    /// <remarks>
+    /// Die Eichung in der Prüfung selbst: Ein <c>RemindsNow</c>, das immer wahr ist, bestünde
+    /// die vorige Prüfung genauso — und wäre wertlos.
+    /// </remarks>
+    [Fact]
+    public async Task Vor_dem_Vorlauf_erinnert_nichts()
+    {
+        var vorgang = await AnlegenAsync(
+            "Noch lange hin", new DateOnly(2026, 12, 31), vorlauf: 7);
+
+        Assert.False(vorgang.RemindsNow);
+        Assert.Equal(7, vorgang.RemindDaysBefore);
+    }
+
+    /// <summary>
+    /// Ein erledigter Vorgang erinnert nicht mehr.
+    /// </summary>
+    /// <remarks>
+    /// Sonst stünde er nach dem Abhaken weiter oben, und das Abhaken wäre folgenlos.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_erledigter_erinnert_nicht_mehr()
+    {
+        var vorgang = await AnlegenAsync(
+            "Erinnert heute", new DateOnly(2026, 11, 30), vorlauf: 23);
+
+        Assert.True(vorgang.RemindsNow);
+        Assert.True(await AbhakenAsync(vorgang.Id));
+
+        var erledigt = Assert.Single(await MitZustandAsync(TaskState.Done));
+        Assert.False(erledigt.RemindsNow);
+    }
+
+    /// <summary>
+    /// Eine Erinnerung ohne Frist wird abgewiesen.
+    /// </summary>
+    /// <remarks>
+    /// Aus demselben Grund wie die Wiederholung ohne Frist: Es gibt keinen Tag, von dem aus zu
+    /// rechnen wäre. Stillschweigend anzunehmen hieße, ein Feld zu füllen, das nie greift.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Erinnerung_ohne_Frist_wird_abgewiesen()
+    {
+        var fehler = await Assert.ThrowsAsync<ArgumentException>(
+            () => AnlegenAsync("Ohne Frist", frist: null, vorlauf: 14));
+
+        Assert.Contains("Frist", fehler.Message);
+    }
+
+    /// <summary>
+    /// Der Nachfolger einer Reihe erbt Einstufung und Vorlauf.
+    /// </summary>
+    /// <remarks>
+    /// <b>Ohne das verfällt beides beim ersten Abhaken.</b> Die Reihe liefe weiter, aber der
+    /// Nachfolger wäre auf normal zurückgefallen und ohne Erinnerung — lautlos, denn er sieht
+    /// aus wie ein ordentlicher Vorgang. Genau die Art Verlust, die niemandem auffällt, weil
+    /// nichts fehlt, das man sehen könnte.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Nachfolger_erbt_Einstufung_und_Vorlauf()
+    {
+        var erster = await AnlegenAsync(
+            "Wartung", new DateOnly(2026, 11, 20), RecurrenceUnit.Month, alle: 3,
+            rang: TaskPriority.High, vorlauf: 10);
+
+        Assert.True(await AbhakenAsync(erster.Id));
+
+        var nachfolger = await EinzigerOffenerAsync();
+
+        Assert.Equal(TaskPriority.High, nachfolger.Priority);
+        Assert.Equal(10, nachfolger.RemindDaysBefore);
     }
 
     private async Task<bool> AbhakenAsync(int id)
