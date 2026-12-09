@@ -270,6 +270,21 @@ public sealed class TaskService(
         return true;
     }
 
+    /// <summary>
+    /// Eine einzelne Zeile.
+    /// </summary>
+    /// <remarks>
+    /// Ohne Ableitung: Wer nach einem bestimmten Vorgang fragt, kennt ihn schon und will nicht,
+    /// dass das Lesen nebenbei schreibt. Die Liste leitet ab, diese Abfrage nicht.
+    /// </remarks>
+    public async Task<TaskItemDto?> GetAsync(int id, CancellationToken ct = default)
+    {
+        var zeile = await db.TaskItems.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        return zeile is null ? null : ToDto(zeile, clock.Today);
+    }
+
     public async Task<bool> SetStateAsync(int id, TaskState state, CancellationToken ct = default)
     {
         var item = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == id, ct);

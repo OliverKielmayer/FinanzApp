@@ -154,7 +154,8 @@
     else if (report == ReportKind.TaxYear && tax is { } steuer)
     {
         <TaxYearReport Data="steuer" Busy="busy" OpenSection="taxSection"
-                       OnPickYear="PickTaxYearAsync" OnPrint="@(() => printing = true)" />
+                       OnPickYear="PickTaxYearAsync" OnPrint="@(() => printing = true)"
+                       Geaendert="RefreshAsync" />
         <div class="spacer"></div>
     }
     else if (report == ReportKind.PropertyParticipation)

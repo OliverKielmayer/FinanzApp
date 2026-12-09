@@ -111,6 +111,8 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// <summary>Die Anlagen in den Gebäuden — Heizung, Photovoltaik, Zisterne, Dach.</summary>
     public DbSet<BuildingComponent> BuildingComponents => Set<BuildingComponent>();
 
+    public DbSet<TaxYear> TaxYears => Set<TaxYear>();
+
     /// <summary>
     /// Was an Anlagen, Fahrzeugen und Gebäuden getan wurde.
     /// </summary>
@@ -401,6 +403,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Ressource<Property>(_ =>
             !ModulePermissions.Any(m => m.UserId == CurrentUserId
                                         && m.Module == AppModule.Wohnen
+                                        && m.Level == AccessLevel.None));
+
+        // Die Steuerakte gehört dem Haushalt. Entschieden wird allein am Modul — und das ist
+        // hier mehr als eine Formalie: In der Akte steht, was das Finanzamt erstattet oder
+        // nachgefordert hat, und wer die Zahlen des Haushalts nicht sehen soll, soll auch das
+        // nicht sehen. Bis zum 09.12.2026 stand hinter Steuern nichts; mit ihr hat das Modul
+        // zum ersten Mal einen Inhalt.
+        s.Ressource<TaxYear>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Steuern
                                         && m.Level == AccessLevel.None));
 
         // Ein Vorgang gehört dem Haushalt. Was er von der Sache dahinter verrät, hängt daran
@@ -1525,6 +1537,16 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
             // Was wieder fällig ist, wird in jeder Liste gesucht und in keiner angezeigt.
             e.HasIndex(x => new { x.HouseholdId, x.NextDueOn });
+        });
+
+        b.Entity<TaxYear>(e =>
+        {
+            e.Property(x => x.Note).HasMaxLength(2000);
+            e.Property(x => x.Result).HasPrecision(18, 2);
+
+            // Ein Jahr, eine Akte. Zwei Akten zu 2026 wären zwei Antworten auf „was kam
+            // heraus?“, und welche gilt, entschiede die Reihenfolge der Zeilen.
+            e.HasIndex(x => new { x.HouseholdId, x.Year }).IsUnique();
         });
 
         b.Entity<TaskItem>(e =>

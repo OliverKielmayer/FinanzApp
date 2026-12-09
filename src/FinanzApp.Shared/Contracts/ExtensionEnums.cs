@@ -336,6 +336,29 @@ public enum TaskSource
     MaintenanceDue = 8,
 }
 
+/// <summary>
+/// Wie weit ein Steuerjahr ist.
+/// </summary>
+/// <remarks>
+/// <para>Drei Stationen und keine mehr. „In Arbeit“ zwischen offen und eingereicht wäre ein
+/// Zustand, den niemand von außen bestätigt — wer anfängt zu sammeln, hat das Jahr schon
+/// geöffnet, und wer fertig ist, reicht ein.</para>
+/// <para>Es gibt bewusst keinen Ausgang „Einspruch“. Ein Einspruch ist ein Vorgang mit Frist
+/// und kein Zustand der Akte; er gehört zu den Vorgängen aus Abschnitt 2.4, wo auch die Frist
+/// zählt.</para>
+/// </remarks>
+public enum TaxYearStatus
+{
+    /// <summary>Noch nicht abgegeben — der Stand jedes Jahres, bis jemand etwas anderes sagt.</summary>
+    Open = 0,
+
+    /// <summary>Beim Finanzamt, noch ohne Bescheid.</summary>
+    Filed = 1,
+
+    /// <summary>Beschieden. Erst hier steht fest, was heraussprang.</summary>
+    Assessed = 2,
+}
+
 public enum InvoiceStatus
 {
     Open = 0,

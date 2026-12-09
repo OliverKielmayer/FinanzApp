@@ -528,6 +528,41 @@ public static class ApiEndpoints
                 int? jahr, TaxYearService service, CancellationToken ct)
             => Results.Ok(await service.GetAsync(jahr, ct)));
 
+        // Was mit dem Jahr geschah: abgegeben, beschieden, was heraussprang. Unter demselben
+        // Pfad wie der Bericht, weil es dasselbe Jahr ist - und PUT statt POST, weil es je
+        // Jahr genau eine Akte gibt und ein zweiter Aufruf dieselbe aendert.
+        api.MapPut("/reports/tax-year/{jahr:int}/akte", async (
+            int jahr, SaveTaxYearRequest request,
+            TaxYearService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.SaveFileAsync(jahr, request, ct));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        // Aus einer fehlenden Unterlage einen Vorgang. 404, wenn die Position im gerechneten
+        // Bericht nicht (mehr) als fehlend steht - der Beleg kann inzwischen haengen.
+        api.MapPost("/reports/tax-year/beleg-anfordern", async (
+            SaveTaxDocumentTaskRequest request, TaxYearService service,
+            TaskService vorgaenge, CancellationToken ct) =>
+        {
+            try
+            {
+                return await service.AddDocumentTaskAsync(request, vorgaenge, ct) is { } vorgang
+                    ? Results.Ok(vorgang)
+                    : Results.NotFound();
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
         // Ohne Objekt im Bestand gibt es nichts zu berichten — 404 statt einer Hülle aus Nullen.
         api.MapGet("/reports/objekt", async (
             int? objekt, ReportService service, CancellationToken ct) =>

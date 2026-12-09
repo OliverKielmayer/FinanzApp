@@ -76,7 +76,151 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
 
             Pending = [.. positionen.Where(p => p.Pending)],
             Excluded = Exclusions,
+            File = await FileAsync(jahr, ct),
         };
+    }
+
+    // ── Die Akte ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Was mit diesem Jahr geschah — oder der leere Vorschlag, wenn noch nichts geschah.
+    /// </summary>
+    /// <remarks>
+    /// Es wird nichts angelegt. Ein Jahr ohne Akte ist offen, und eine Zeile für jedes Jahr
+    /// anzulegen, das jemand nur aufgeschlagen hat, behauptete eine Beschäftigung, die nie
+    /// stattfand. <c>Exists</c> sagt, welcher Fall vorliegt.
+    /// </remarks>
+    private async Task<TaxYearFileDto> FileAsync(int jahr, CancellationToken ct)
+    {
+        var akte = await db.TaxYears.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.Year == jahr, ct);
+
+        return akte is null
+            ? new TaxYearFileDto { Year = jahr, Status = TaxYearStatus.Open, Exists = false }
+            : new TaxYearFileDto
+            {
+                Year = akte.Year,
+                Status = akte.Status,
+                FiledOn = akte.FiledOn,
+                AssessedOn = akte.AssessedOn,
+                Result = akte.Result,
+                Note = akte.Note,
+                Exists = true,
+            };
+    }
+
+    /// <summary>
+    /// Trägt ein, was mit dem Jahr geschah.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Akte entsteht beim ersten Speichern. Danach wird sie geändert — der eindeutige
+    /// Index auf Haushalt und Jahr lässt keine zweite zu, und das ist gewollt: Zwei Akten zu
+    /// einem Jahr wären zwei Antworten auf dieselbe Frage.</para>
+    /// <para><b>Was nicht zum Stand passt, wird abgewiesen</b> und nicht stillschweigend
+    /// gelöscht. Ein Bescheiddatum an einem offenen Jahr ist ein Vertipper des Nutzers, keine
+    /// Anweisung an die Anwendung — und ein weggeworfenes Datum fällt niemandem auf.</para>
+    /// </remarks>
+    public async Task<TaxYearFileDto> SaveFileAsync(
+        int jahr, SaveTaxYearRequest request, CancellationToken ct = default)
+    {
+        if (jahr < 1990 || jahr > clock.Today.Year + 1)
+        {
+            throw new ArgumentException(
+                "Für dieses Jahr gibt es keine Steuerakte - es liegt zu weit zurück oder voraus.");
+        }
+
+        if (request.Status == TaxYearStatus.Open
+            && (request.FiledOn is not null || request.AssessedOn is not null
+                || request.Result is not null))
+        {
+            throw new ArgumentException(
+                "Ein offenes Jahr trägt weder Abgabe noch Bescheid. Setze den Stand voraus "
+                + "oder nimm die Daten heraus.");
+        }
+
+        if (request.Status == TaxYearStatus.Filed
+            && (request.AssessedOn is not null || request.Result is not null))
+        {
+            throw new ArgumentException(
+                "Solange nur eingereicht ist, steht das Ergebnis noch nicht fest - "
+                + "Bescheiddatum und Betrag gehören zum Stand 'beschieden'.");
+        }
+
+        if (request.FiledOn is { } ab && request.AssessedOn is { } be && be < ab)
+        {
+            throw new ArgumentException("Der Bescheid kann nicht vor der Abgabe liegen.");
+        }
+
+        var akte = await db.TaxYears.FirstOrDefaultAsync(j => j.Year == jahr, ct);
+
+        if (akte is null)
+        {
+            akte = new TaxYear { Year = jahr, CreatedAt = clock.Now };
+            db.TaxYears.Add(akte);
+        }
+
+        akte.Status = request.Status;
+        akte.FiledOn = request.FiledOn;
+        akte.AssessedOn = request.AssessedOn;
+        akte.Result = request.Result;
+        akte.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        akte.UpdatedAt = clock.Now;
+
+        await db.SaveChangesAsync(ct);
+
+        return await FileAsync(jahr, ct);
+    }
+
+    // ── Die Checkliste ───────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Macht aus einer fehlenden Unterlage einen Vorgang.
+    /// </summary>
+    /// <remarks>
+    /// <para>Auf Knopfdruck und nicht von selbst. Sieben fehlende Belege ergäben sieben
+    /// Vorgänge auf einen Schlag, und im Januar jedes Jahres wieder - eine Vorgangsliste voll
+    /// mit etwas, das niemand angefordert hat, liest irgendwann keiner mehr.</para>
+    /// <para><b>Die Position hat keine Zeile und darum keine Kennung.</b> Sie ist abgeleitet
+    /// und kann zwischen zwei Aufrufen verschwinden. Wiedererkannt wird sie am Titel; wer
+    /// zweimal auf denselben Knopf tippt, bekommt denselben Vorgang zurück.</para>
+    /// <para>Geprüft wird am gerechneten Bericht und nicht am Zuruf. Sonst liesse sich ein
+    /// Vorgang zu einer Position anlegen, die es nie gab, und er stimmte mit nichts überein.</para>
+    /// </remarks>
+    public async Task<TaskItemDto?> AddDocumentTaskAsync(
+        SaveTaxDocumentTaskRequest request, TaskService vorgaenge, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Label))
+        {
+            throw new ArgumentException("Ohne Bezeichnung lässt sich kein Vorgang anlegen.");
+        }
+
+        var bericht = await GetAsync(request.Year, ct);
+
+        var position = bericht.Missing.FirstOrDefault(
+            p => p.Section == request.Section && p.Label == request.Label);
+
+        if (position is null)
+        {
+            return null;
+        }
+
+        var titel = $"Beleg anfordern: {position.Label}";
+
+        var vorhanden = await db.TaskItems
+            .FirstOrDefaultAsync(v => v.Title == titel && v.State != TaskState.Done, ct);
+
+        if (vorhanden is not null)
+        {
+            return await vorgaenge.GetAsync(vorhanden.Id, ct);
+        }
+
+        return await vorgaenge.CreateAsync(
+            new CreateTaskRequest
+            {
+                Title = titel,
+                Detail = $"{position.Evidence} · Steuerjahr {request.Year}",
+            },
+            ct);
     }
 
     // ── Abschnitte ─────────────────────────────────────────────────────────────────────────
@@ -419,11 +563,41 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
             .Distinct()
             .ToListAsync(ct);
 
+        // **Die Vorsorgeverträge, und das ist der Grund dieser Zeilen.** Bis zum 09.12.2026
+        // fragte die Auswahl nur Rechnungen und Buchungen. In der echten Ablage tragen beide
+        // ausschließlich das laufende Jahr — die Verträge aber laufen seit Jahren, und der
+        // Bericht rechnete für jedes zurückliegende Jahr sechs Positionen aus, die niemand
+        // aufschlagen konnte: Die Auswahl bot nur das laufende Jahr an.
+        //
+        // Der Kommentar oben sagt, ein Jahreswechsler dürfe keine Daten behaupten, die es
+        // nicht gibt. Das gilt in beide Richtungen; dies war die andere.
+        var vertraege = await db.Policies.AsNoTracking()
+            .Where(p => Deductible.Contains(p.Kind))
+            .Select(p => new { p.StartsOn, p.EndsOn })
+            .ToListAsync(ct);
+
+        var heute = clock.Today.Year;
+
+        // Ein Vertrag ohne Beginn zaehlt nur fuer das laufende Jahr. Den Beginn zu raten -
+        // etwa auf das erste Jahr der Ablage - boete Jahre an, fuer die nichts spricht.
+        var ausVertraegen = vertraege
+            .Where(v => v.StartsOn is not null)
+            .SelectMany(v => Enumerable.Range(
+                v.StartsOn!.Value.Year,
+                Math.Max(0, Math.Min(v.EndsOn?.Year ?? heute, heute)
+                            - v.StartsOn!.Value.Year + 1)));
+
+        // Die Akten zählen auch: Wer ein Jahr von Hand geöffnet hat, will es wiederfinden,
+        // auch wenn daran nichts hängt.
+        var ausAkten = await db.TaxYears.AsNoTracking().Select(j => j.Year).ToListAsync(ct);
+
         return
         [
             .. ausRechnungen
                 .Concat(ausBuchungen)
-                .Append(clock.Today.Year)
+                .Concat(ausVertraegen)
+                .Concat(ausAkten)
+                .Append(heute)
                 .Distinct()
                 .OrderByDescending(j => j),
         ];

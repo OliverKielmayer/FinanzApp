@@ -64,6 +64,10 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // Wartung auf eine Kennung, die zu einer anderen Tabelle gehört.
         [typeof(BuildingComponent)] = (typeof(BuildingComponent), null),
 
+        // Die Steuerakte. Sie gehört dem Haushalt wie die Immobilie und trägt nichts, woran
+        // sie hängen könnte — nur ein Jahr.
+        [typeof(TaxYear)] = (typeof(TaxYear), null),
+
         // ── Was fest an einer Ressource hängt ──────────────────────────────────────────────
         [typeof(Transaction)] = (typeof(Account), nameof(Transaction.AccountId)),
         [typeof(BalanceCheckpoint)] = (typeof(Account), nameof(BalanceCheckpoint.AccountId)),
@@ -163,6 +167,10 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         // aus der Immobilie zieht, macht diesen Satz nicht überflüssig: Er gilt für die
         // Schreibseite, und die fragt nicht den Lesefilter.
         [typeof(BuildingComponent)] = AppModule.Wohnen,
+
+        // Das erste und bislang einzige hinter Steuern. Beim Schnitt nach Fachmodulen am
+        // 09.12.2026 stand das Modul leer da: Ein Recht darauf zu vergeben bewirkte nichts.
+        [typeof(TaxYear)] = AppModule.Steuern,
     };
 
     /// <summary>
@@ -382,6 +390,16 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         {
             return Werten(db.TaskItems.IgnoreQueryFilters().Where(v => ids.Contains(v.Id))
                 .Select(v => new Zeile(v.Id, v.HouseholdId, null, SharingMode.Household, null)),
+                ressource);
+        }
+
+        // Die Steuerakte gehört dem Haushalt. Eine Freigabe an einzelne Personen gäbe es
+        // nicht sinnvoll: Wer das Steuerjahr sieht, sieht ohnehin die Zahlen, aus denen es
+        // entsteht — und wer sie nicht sehen soll, bekommt das Modul zugedreht.
+        if (ressource == typeof(TaxYear))
+        {
+            return Werten(db.TaxYears.IgnoreQueryFilters().Where(j => ids.Contains(j.Id))
+                .Select(j => new Zeile(j.Id, j.HouseholdId, null, SharingMode.Household, null)),
                 ressource);
         }
 

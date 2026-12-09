@@ -297,11 +297,32 @@ verlangt mehr (siehe 4).
 |---|---|
 | Arbeitsverträge, Vertragsänderungen | gebaut (`Employment`, `WorkAgreement`) |
 | Gehaltsabrechnungen | gebaut (`Payslip`) |
-| Steuerliche Einordnung von Belegen | teilweise (`TaxCategory`, `TaxSectionKind`, `TaxYearService`) |
-| **Steuerakte je Jahr** | **fehlt** (keine `TaxYear`-Entität) |
-| **Checkliste fehlender Unterlagen** | **fehlt** |
+| Steuerliche Einordnung von Belegen | gebaut (`TaxCategory`, `TaxSectionKind`, `TaxYearService`) |
+| Steuerakte je Jahr | gebaut (`TaxYear`, `TaxYearStatus`) |
+| Checkliste fehlender Unterlagen | gebaut (`TaxYearDto.Missing`, `AddDocumentTaskAsync`) |
 
-Die steuerliche Einordnung ist vorhanden, die Jahresakte darüber nicht.
+**Die Akte hält fest, was mit dem Gerechneten geschah.** Der Bericht leitet jede Position aus
+Belegen, Buchungen und Verträgen ab und pflegt keine. Die Akte daneben trägt, was der Bericht
+nicht wissen kann: ob abgegeben wurde, wann der Bescheid kam, was herauskam, und eine Notiz.
+Drei Stände — offen, eingereicht, beschieden —, und jeder trägt nur die Felder, die zu ihm
+gehören: Ein offenes Jahr hat kein Abgabedatum, ein eingereichtes kein Ergebnis, und ein
+Bescheid liegt nicht vor der Abgabe. Vier Prüfungen weisen das ab, statt es stillschweigend
+wegzuwerfen; ein weggeworfenes Datum fällt niemandem auf.
+
+**Die Checkliste macht aus einer Lücke einen Vorgang.** Jede Position ohne Beleg steht mit
+Betrag und erwarteter Unterlage da, und ein Knopf legt den Vorgang an. Zweimal geklickt
+entsteht kein zweiter: Wiedererkannt wird am Titel, denn eine gerechnete Position hat keine
+Zeile, an der eine Kennung hinge. Zu einer Position, die der Bericht nicht ausweist, entsteht
+gar keiner — geprüft wird am gerechneten Bericht, nicht am Zuruf.
+
+**Der Befund aus der echten Ablage (09.12.2026).** Die Jahresauswahl fragte nur Arztrechnungen
+und Buchungen. Beide tragen dort allein das laufende Jahr, die Vorsorgeverträge aber laufen
+seit Jahren — der Bericht rechnete also für jedes zurückliegende Jahr Positionen aus, zu denen
+die Oberfläche keinen Weg anbot. Die Auswahl zählt die Vertragsjahre jetzt mit, begrenzt auf
+die Laufzeit: Ein 2023 beendeter Vertrag öffnet kein Jahr 2024.
+
+**Was die Akte nicht tut.** Sie rechnet keine Steuer. Höchstbeträge, zumutbare Belastung und
+das Einkommen kennt die Anwendung nicht, und der Hinweis darauf steht auf dem Schirm.
 
 ### 2.9 Auswertungen (Auftrag 6.11)
 
@@ -584,7 +605,7 @@ teurer wird:
 | ~~**5**~~ | **Schnitt nach Fachmodulen** | **fertig 09.12.2026.** Wohnen und Aufgaben standen hinter nichts, obwohl ein Inhalt da war; Vertrag und Rechnung bekamen ein eigenes Modul, weil keines der vorhandenen gepasst hätte. Drei Module sind noch leer, und hinter ihnen steht auch wirklich nichts. Drei Befunde fielen dabei an: eine Forderung am Eigentumsanteil, die ins Leere lief, ein Bildschirm, dessen Lesen schreibt, und ein fremder Blick, der fremde Vorgänge abhakte |
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleiben Erinnerungszeitpunkt, Priorität und die Kalenderansicht. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
 | ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
-| **8** | **Steuerakte** (2.8) | Unabhängig; nutzt vorhandenes `TaxCategory` |
+| ~~8~~ | ~~Steuerakte (2.8)~~ | **fertig 09.12.2026** |
 | **9** | **KI-Herkunft vermerken** (2.10) | Klein; Voraussetzung für einen Modellwechsel |
 | **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |
 | **später** | Assistent (Auftrag 8) | Steht hinter Schritt 1 und 4 |

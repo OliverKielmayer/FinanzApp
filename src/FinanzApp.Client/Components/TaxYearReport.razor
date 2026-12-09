@@ -46,6 +46,104 @@
     <button type="button" class="link-action" @onclick="OnPrint">Blatt drucken</button>
 </div>
 
+@*
+    Die Akte: der gepflegte Teil neben dem gerechneten.
+
+    Sie steht oben, weil sie die Frage beantwortet, mit der man den Bericht aufschlaegt - ist
+    das Jahr ueberhaupt noch offen? Der Bericht darunter rechnet jedes Mal neu; was mit seinem
+    Ergebnis geschah, kann keine Ableitung wissen. Es steht in einem Brief vom Finanzamt.
+*@
+<div class="tax-block">
+    <div class="section-head">
+        <span class="label-strong">Stand @Data.Year</span>
+        <AuthorizeView Roles="Owner,Member" Context="aktenstand">
+            <button type="button" class="link-action" @onclick="AkteUmschalten">
+                @(akte ? "Abbrechen" : Data.File.Exists ? "Ändern" : "Eintragen")
+            </button>
+        </AuthorizeView>
+    </div>
+
+    @if (!akte)
+    {
+        <div class="tax-line">
+            <span class="@(Data.File.Status == TaxYearStatus.Open ? "muted" : null)">@StandWort()</span>
+            <span class="meta">@StandDazu()</span>
+        </div>
+
+        @if (Data.File.Result is { } ergebnis)
+        {
+            @* Das Wort vor der Zahl, nicht nur das Vorzeichen: Ein uebersehenes Minus
+               verkehrt eine Erstattung in eine Nachzahlung. *@
+            <div class="tax-line">
+                <span>@(ergebnis >= 0 ? "Erstattung" : "Nachzahlung")</span>
+                <span class="tax-amount num @(ergebnis >= 0 ? null : "warn")">
+                    @State.Euro(Math.Abs(ergebnis))
+                </span>
+            </div>
+        }
+
+        @if (Data.File.Note is { Length: > 0 } notiz)
+        {
+            <span class="meta break">@notiz</span>
+        }
+    }
+    else
+    {
+        <div class="field">
+            <label for="s-stand">Stand</label>
+            <select id="s-stand" class="input" value="@eingabe.Status"
+                    @onchange="e => eingabe.Status = e.Value?.ToString() ?? string.Empty">
+                <option value="Open">noch offen</option>
+                <option value="Filed">abgegeben</option>
+                <option value="Assessed">beschieden</option>
+            </select>
+        </div>
+
+        @* Die Felder erscheinen mit dem Stand, zu dem sie gehoeren. Ein Bescheiddatum an
+           einem offenen Jahr weist der Dienst ohnehin ab - es gar nicht erst anzubieten
+           erspart den Fehler, statt ihn zu melden. *@
+        @if (eingabe.Stand is TaxYearStatus.Filed or TaxYearStatus.Assessed)
+        {
+            <div class="field">
+                <label for="s-ab">Abgegeben am</label>
+                <input id="s-ab" class="input" type="date" value="@eingabe.FiledOn"
+                       @oninput="e => eingabe.FiledOn = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+
+        @if (eingabe.Stand == TaxYearStatus.Assessed)
+        {
+            <div class="field">
+                <label for="s-be">Bescheid vom</label>
+                <input id="s-be" class="input" type="date" value="@eingabe.AssessedOn"
+                       @oninput="e => eingabe.AssessedOn = e.Value?.ToString() ?? string.Empty" />
+            </div>
+
+            <div class="field">
+                <label for="s-erg">Erstattung (negativ: Nachzahlung)</label>
+                @* Kein type="number": Darin weist der Browser „412,50" ab und gibt einen
+                   leeren Wert zurueck — die Zahl ist weg, ohne dass jemand etwas merkt. Genau
+                   so verschwand beim Probelauf am 09.12.2026 eine eingetippte Erstattung. Die
+                   Geldfelder dieser Anwendung stehen darum alle auf Text mit decimal. *@
+                <input id="s-erg" class="input num" type="text" inputmode="decimal"
+                       placeholder="z. B. 412,50" value="@eingabe.Result"
+                       @oninput="e => eingabe.Result = e.Value?.ToString() ?? string.Empty" />
+            </div>
+        }
+
+        <div class="field">
+            <label for="s-notiz">Notiz (freiwillig)</label>
+            <input id="s-notiz" class="input" value="@eingabe.Note" maxlength="2000"
+                   @oninput="e => eingabe.Note = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="work-match">
+            <button type="button" class="btn btn-primary" disabled="@speichert"
+                    @onclick="AkteSpeichernAsync">Speichern</button>
+        </div>
+    }
+</div>
+
 @if (Data.Sections.Count == 0)
 {
     <EmptyState Title="@($"Für {Data.Year} ist nichts erfasst")"
@@ -130,16 +228,64 @@
         ab — die kennt die Anwendung nicht.
     </span>
 
-    @if (Data.MissingCount > 0)
-    {
-        <button type="button" class="btn btn-secondary" @onclick="@(() => Navigation.NavigateTo("/dokumente"))">
-            @Data.MissingCount @(Data.MissingCount == 1 ? "fehlenden Beleg" : "fehlende Belege") ergänzen
-        </button>
-    }
 </div>
+
+@*
+    Die Checkliste.
+
+    Bis zum 09.12.2026 stand hier ein Knopf, der nach /dokumente fuehrte - in die Suche ueber
+    alle Belege, ohne zu sagen, welcher fehlt. Jetzt stehen sie einzeln da, und aus jedem
+    lässt sich ein Vorgang machen.
+
+    Auf Knopfdruck und nicht von selbst: Sieben fehlende Belege ergaeben sieben Vorgaenge auf
+    einen Schlag, und im Januar jedes Jahres wieder.
+*@
+@if (Data.Missing.Count > 0)
+{
+    <div class="tax-block">
+        <span class="label-accent">Fehlende Unterlagen</span>
+
+        @foreach (var position in Data.Missing)
+        {
+            <div class="tax-line">
+                <span class="stack">
+                    <span>@position.Label</span>
+                    <span class="meta warn">@position.Evidence</span>
+                </span>
+
+                <span class="stack" style="align-items:flex-end">
+                    <span class="tax-amount num">@State.Euro(position.Amount)</span>
+                    <AuthorizeView Roles="Owner,Member" Context="anfordern">
+                        @if (angefordert.Contains(Schluessel(position)))
+                        {
+                            <span class="muted sm">Vorgang steht</span>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn-link" disabled="@speichert"
+                                    @onclick="() => AnfordernAsync(position)">Vorgang anlegen</button>
+                        }
+                    </AuthorizeView>
+                </span>
+            </div>
+        }
+
+        <span class="meta">
+            Ein Vorgang erscheint unter Vorgängen und lässt sich dort abhaken. Hängt der
+            Beleg erst einmal an der Sache, fällt die Zeile hier von selbst heraus.
+        </span>
+    </div>
+}
 
 @code {
     [Inject] private NavigationManager Navigation { get; set; } = default!;
+
+    [Inject] private FinanzAppApi Api { get; set; } = default!;
+
+    [Inject] private ToastService Toasts { get; set; } = default!;
+
+    /// <summary>Wird gerufen, wenn sich etwas geaendert hat - die Seite laedt dann neu.</summary>
+    [Parameter] public EventCallback Geaendert { get; set; }
 
     [Parameter, EditorRequired] public TaxYearDto Data { get; set; } = default!;
 
@@ -193,6 +339,164 @@
             ? "kein Betrag geschätzt"
             : $"{State.Euro(Data.EstimatedAmount)} davon geschätzt · {Data.EstimatedCount} "
               + (Data.EstimatedCount == 1 ? "Position nachrechnen" : "Positionen nachrechnen");
+
+    // ── Die Akte ────────────────────────────────────────────────────────────────
+
+    private bool akte;
+    private bool speichert;
+
+    /// <summary>
+    /// Was in diesem Besuch angefordert wurde.
+    /// </summary>
+    /// <remarks>
+    /// Eine Position ist gerechnet und hat keine Zeile, an der eine Kennung hinge — Abschnitt
+    /// und Beschriftung sind alles, was sie unterscheidet. Dieselbe Paarung erkennt der Dienst
+    /// wieder, wenn zweimal angefordert wird.
+    /// </remarks>
+    private readonly HashSet<string> angefordert = new(StringComparer.Ordinal);
+
+    private static string Schluessel(TaxPositionDto p) => p.Section + "\u0001" + p.Label;
+    private Eingabe eingabe = new();
+
+    private string StandWort() => Data.File.Status switch
+    {
+        TaxYearStatus.Filed => "Abgegeben",
+        TaxYearStatus.Assessed => "Beschieden",
+        _ => "Noch offen",
+    };
+
+    /// <summary>
+    /// Was zum Stand dazugehoert.
+    /// </summary>
+    /// <remarks>
+    /// Ein Stand ohne Datum sagt die halbe Wahrheit: „abgegeben“ beantwortet nicht, ob das
+    /// vorige Woche war oder im Maerz. Fehlt das Datum, steht das auch da.
+    /// </remarks>
+    private string StandDazu() => Data.File.Status switch
+    {
+        TaxYearStatus.Filed => Data.File.FiledOn is { } ab
+            ? "am " + GermanFormat.Date(ab)
+            : "ohne Datum",
+
+        TaxYearStatus.Assessed => Data.File.AssessedOn is { } be
+            ? "Bescheid vom " + GermanFormat.Date(be)
+            : "ohne Bescheiddatum",
+
+        _ => Data.File.Exists ? "noch nicht abgegeben" : "nichts eingetragen",
+    };
+
+    private void AkteUmschalten()
+    {
+        akte = !akte;
+
+        if (akte)
+        {
+            eingabe = new Eingabe
+            {
+                Status = Data.File.Status.ToString(),
+                FiledOn = Data.File.FiledOn?.ToString("yyyy-MM-dd") ?? string.Empty,
+                AssessedOn = Data.File.AssessedOn?.ToString("yyyy-MM-dd") ?? string.Empty,
+                // Deutsch geschrieben, weil das Feld jetzt Text ist: Wer eine Akte
+                // aufschlaegt, sieht denselben Betrag wie darueber in der Zeile.
+                Result = Data.File.Result is { } r ? GermanFormat.Decimal2(r) : string.Empty,
+                Note = Data.File.Note ?? string.Empty,
+            };
+        }
+    }
+
+    private async Task AkteSpeichernAsync()
+    {
+        speichert = true;
+
+        try
+        {
+            // Nur mitschicken, was zum Stand gehoert. Wer von „beschieden“ auf „offen“
+            // zuruecksetzt, hat das Jahr wieder aufgemacht - ein Bescheiddatum daran wiese der
+            // Dienst ab, und die Meldung erklaerte nichts, was der Nutzer nicht selbst getan
+            // haette.
+            var stand = eingabe.Stand;
+
+            await Api.SaveTaxYearFileAsync(Data.Year, new SaveTaxYearRequest
+            {
+                Status = stand,
+                FiledOn = stand is TaxYearStatus.Filed or TaxYearStatus.Assessed
+                    ? eingabe.Filed : null,
+                AssessedOn = stand == TaxYearStatus.Assessed ? eingabe.Assessed : null,
+                Result = stand == TaxYearStatus.Assessed ? eingabe.Betrag : null,
+                Note = string.IsNullOrWhiteSpace(eingabe.Note) ? null : eingabe.Note,
+            });
+
+            akte = false;
+            Toasts.Show("Gespeichert.", ToastKind.Saved);
+            await Geaendert.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show(ex.Message);
+        }
+        finally
+        {
+            speichert = false;
+        }
+    }
+
+    /// <summary>
+    /// Einen Vorgang zu einer fehlenden Unterlage anfordern.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Meldung sagt nicht „angelegt": Ein zweiter Klick auf dieselbe Zeile findet den
+    /// vorhandenen Vorgang wieder, statt einen zweiten anzulegen, und „angelegt" wäre dann
+    /// unwahr. Was in beiden Fällen stimmt, ist, dass der Vorgang jetzt dasteht.</para>
+    /// <para>Dass die Zeile sich merkt, was angefordert wurde, ist keine Zierde: Sonst sieht
+    /// der Knopf nach dem Klick aus wie davor, und wer unsicher ist, klickt noch einmal.
+    /// Gemerkt wird für diesen Besuch — verschwinden tut die Zeile erst, wenn der Beleg
+    /// wirklich hängt, und das ist die Frage, die der Bericht beantwortet.</para>
+    /// </remarks>
+    private async Task AnfordernAsync(TaxPositionDto position)
+    {
+        speichert = true;
+
+        try
+        {
+            await Api.RequestTaxDocumentAsync(new SaveTaxDocumentTaskRequest
+            {
+                Year = Data.Year,
+                Section = position.Section,
+                Label = position.Label,
+            });
+
+            angefordert.Add(Schluessel(position));
+            Toasts.Show("Vorgang steht unter Vorgängen.", ToastKind.Saved);
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show(ex.Message);
+        }
+        finally
+        {
+            speichert = false;
+        }
+    }
+
+    /// <summary>Was im Formular steht - alles als Text, wie es aus den Feldern kommt.</summary>
+    private sealed class Eingabe
+    {
+        public string Status { get; set; } = "Open";
+        public string FiledOn { get; set; } = string.Empty;
+        public string AssessedOn { get; set; } = string.Empty;
+        public string Result { get; set; } = string.Empty;
+        public string Note { get; set; } = string.Empty;
+
+        public TaxYearStatus Stand
+            => Enum.TryParse<TaxYearStatus>(Status, out var s) ? s : TaxYearStatus.Open;
+
+        public DateOnly? Filed => DateOnly.TryParse(FiledOn, out var d) ? d : null;
+
+        public DateOnly? Assessed => DateOnly.TryParse(AssessedOn, out var d) ? d : null;
+
+        /// <summary>Der eingegebene Betrag — deutsch geschrieben oder mit Punkt.</summary>
+        public decimal? Betrag => GermanFormat.Read(Result);
+    }
 
     /// <summary>Der Ton einer Marke — dieselbe Zuordnung wie auf dem Druckblatt.</summary>
     private static string? Tone(TaxPositionDto p) => p.Mark.Tone switch

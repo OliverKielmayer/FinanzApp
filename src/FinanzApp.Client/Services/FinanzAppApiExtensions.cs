@@ -571,6 +571,20 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, int id, CancellationToken ct = default)
         => api.GetAsync<InvoiceDetailDto>($"api/invoices/{id}", ct);
 
+    // ── Steuerakte ─────────────────────────────────────────────────────────────────────
+
+    public static Task<TaxYearFileDto> SaveTaxYearFileAsync(
+        this FinanzAppApi api, int jahr, SaveTaxYearRequest request,
+        CancellationToken ct = default)
+        => api.SendAsync<SaveTaxYearRequest, TaxYearFileDto>(
+            HttpMethod.Put, $"api/reports/tax-year/{jahr}/akte", request, ct);
+
+    /// <summary>Macht aus einer fehlenden Unterlage einen Vorgang.</summary>
+    public static Task<TaskItemDto> RequestTaxDocumentAsync(
+        this FinanzAppApi api, SaveTaxDocumentTaskRequest request, CancellationToken ct = default)
+        => api.PostAsync<SaveTaxDocumentTaskRequest, TaskItemDto>(
+            "api/reports/tax-year/beleg-anfordern", request, ct);
+
     // ── Anlagen und Wartung ────────────────────────────────────────────────
 
     public static Task<IReadOnlyList<BuildingComponentDto>> GetBuildingComponentsAsync(

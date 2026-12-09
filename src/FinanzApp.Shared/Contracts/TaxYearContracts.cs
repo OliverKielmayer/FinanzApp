@@ -181,6 +181,23 @@ public sealed record TaxYearDto
 
     public required IReadOnlyList<TaxExclusionDto> Excluded { get; init; }
 
+    /// <summary>Was mit diesem Jahr geschah - der gepflegte Teil neben dem gerechneten.</summary>
+    public required TaxYearFileDto File { get; init; }
+
+    /// <summary>
+    /// Die fehlenden Unterlagen in einer Liste.
+    /// </summary>
+    /// <remarks>
+    /// Dieselben Positionen, die in ihren Abschnitten stehen, nur nach Betrag statt nach Thema
+    /// - wer Belege nachreicht, arbeitet eine Liste ab und springt nicht zwischen Abschnitten.
+    /// Gerechnet und nicht gespeichert: Sobald ein Beleg hängt, fällt die Zeile von selbst
+    /// heraus.
+    /// </remarks>
+    public IReadOnlyList<TaxPositionDto> Missing
+        => [.. Sections.SelectMany(s => s.Positions)
+            .Where(p => p.DocumentMissing)
+            .OrderByDescending(p => p.Amount)];
+
     public decimal Total => Sections.Sum(s => s.Total);
     public int PositionCount => Sections.Sum(s => s.Positions.Count);
 
@@ -206,3 +223,46 @@ public sealed record TaxYearDto
     public decimal? DocumentedPercent
         => Total == 0m ? null : decimal.Round((Total - MissingAmount) / Total * 100m, 0);
 }
+
+/// <summary>Was mit einem Steuerjahr geschah — der gepflegte Teil neben dem gerechneten.</summary>
+public sealed record TaxYearFileDto
+{
+    public required int Year { get; init; }
+    public required TaxYearStatus Status { get; init; }
+
+    public DateOnly? FiledOn { get; init; }
+    public DateOnly? AssessedOn { get; init; }
+
+    /// <summary>Positiv Erstattung, negativ Nachzahlung.</summary>
+    public decimal? Result { get; init; }
+
+    public string? Note { get; init; }
+
+    /// <summary>Es gibt die Akte wirklich — sonst ist sie der leere Vorschlag für dieses Jahr.</summary>
+    public required bool Exists { get; init; }
+}
+
+public sealed record SaveTaxYearRequest
+{
+    public required TaxYearStatus Status { get; init; }
+    public DateOnly? FiledOn { get; init; }
+    public DateOnly? AssessedOn { get; init; }
+    public decimal? Result { get; init; }
+    public string? Note { get; init; }
+}
+
+/// <summary>
+/// Eine fehlende Unterlage, aus der sich ein Vorgang machen lässt.
+/// </summary>
+/// <remarks>
+/// Die Kennung ist Abschnitt und Beschriftung, nicht eine Zeilennummer: Positionen sind
+/// abgeleitet und haben keine Zeile, in der sie stünden. Zweimal auf denselben Knopf zu tippen
+/// darf trotzdem nicht zwei Vorgänge machen — der Dienst erkennt den vorhandenen daran wieder.
+/// </remarks>
+public sealed record SaveTaxDocumentTaskRequest
+{
+    public required int Year { get; init; }
+    public required TaxSectionKind Section { get; init; }
+    public required string Label { get; init; }
+}
+

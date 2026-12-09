@@ -99,6 +99,52 @@ public static class GermanFormat
         _ => throw new ArgumentOutOfRangeException(nameof(month)),
     };
 
+    /// <summary>
+    /// Die Gegenrichtung: ein getippter Betrag, deutsch geschrieben oder mit Punkt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum nicht <c>decimal.TryParse</c> mit <c>NumberStyles.Any</c>.</b> Das liest
+    /// „412,50“ unter <c>InvariantCulture</c> als Tausendertrennung und gibt vierhunderttausend
+    /// zurück — eine falsche Zahl, die genauso aussieht wie eine richtige. Mit der deutschen
+    /// Kultur zu lesen hätte dasselbe Problem spiegelverkehrt, und im WebAssembly-Client hängt
+    /// es zusätzlich davon ab, welche ICU-Daten der Browser geladen hat.</para>
+    /// <para><b>Warum überhaupt.</b> Ein Feld mit <c>type="number"</c> weist „412,50“ ab und
+    /// meldet einen leeren Wert: Die Zahl ist weg, ohne dass jemand etwas merkt. Die Geldfelder
+    /// stehen darum auf Text, und dann muss jemand das Komma lesen. Vier Stellen in dieser
+    /// Anwendung tun das heute jede für sich; neue hängen sich hier ein.</para>
+    /// <para>Was <see cref="Decimal2"/> schreibt, liest diese Stelle zurück. Dass das gilt, ist
+    /// gemessen — ohne das wäre eine aufgeschlagene Akte nach dem Speichern eine andere.</para>
+    /// </remarks>
+    public static decimal? Read(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var sauber = text.Trim()
+            .Replace("€", string.Empty)
+            .Replace(Nbsp, string.Empty)
+            .Replace(" ", string.Empty)
+            .Replace(Minus, "-");
+
+        // Steht ein Komma da, ist es das Dezimaltrennzeichen und jeder Punkt gruppiert.
+        // Ohne Komma trennt der Punkt — „412.50“ tippt, wer eine Tastatur ohne Komma hat
+        // oder aus einer englischen Quelle kopiert.
+        // Steht ein Komma da, ist es das Dezimaltrennzeichen und jeder Punkt gruppiert.
+        // Ohne Komma trennt der Punkt — „412.50“ tippt, wer eine Tastatur ohne Komma hat
+        // oder aus einer englischen Quelle kopiert.
+        if (sauber.Contains(','))
+        {
+            sauber = sauber.Replace(".", string.Empty).Replace(',', '.');
+        }
+
+        return decimal.TryParse(
+            sauber, NumberStyles.Number, CultureInfo.InvariantCulture, out var wert)
+            ? wert
+            : null;
+    }
+
     private static string Sign(decimal value, bool withPlusSign)
         => value < 0 ? Minus : withPlusSign ? "+" : string.Empty;
 }
