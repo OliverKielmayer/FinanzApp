@@ -1447,3 +1447,67 @@ public class ChargingRate : IHouseholdOwned
 
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>
+/// Ein Termin im Kalender — mit Uhrzeit, anders als die Frist eines Vorgangs.
+/// </summary>
+/// <remarks>
+/// <para><b>Warum neben dem Vorgang und nicht in ihm.</b> Ein Vorgang trägt eine Frist: ein Tag,
+/// bis zu dem etwas getan sein muss, und oft eine Spanne davor, in der man es tun kann. Ein
+/// Termin ist das Gegenteil — eine Stunde, zu der man irgendwo sein muss, und vorher oder
+/// nachher nützt sie nichts. Ein gemeinsames Feld für beides hieße, die Uhrzeit beim Vorgang
+/// erfinden zu müssen; sie stünde dann auf Mitternacht und sähe aus wie eine Angabe.</para>
+/// <para><b>Die Sichtbarkeit ist ein Schalter und keine Stufe.</b> Ein Termin gehört dem, der
+/// ihn anlegt, und steht offen; wer ihn auf „nur für mich“ stellt, behält ihn für sich. Mehr
+/// gibt es nicht.</para>
+/// <para><b>Warum nicht <see cref="SharingMode"/>, das es schon gibt.</b> Der erste Entwurf
+/// borgte es sich — und fiel über die Prüfung, die genau das verhindert: Wer eine Spalte
+/// <c>Sharing</c> trägt, braucht auch eine Freigabeliste und einen Wächter, sonst stünde dort
+/// eine Einstellung, die bloß aussieht, als täte sie etwas. Ein Termin auf
+/// <see cref="SharingMode.Named"/> hieße ohne Liste heimlich „niemand“.</para>
+/// <para>Benannte Freigaben für einzelne Termine sind bewusst nicht gebaut: Entschieden wurde
+/// am 09.12.2026 für den einen Schalter und gegen benannte Kalender. Wer sie später will,
+/// baut die drei Stücke zusammen — Spalte, Liste und Wächter — und nicht eines davon.</para>
+/// </remarks>
+public class Appointment : IHouseholdOwned
+{
+    public int Id { get; set; }
+    public int HouseholdId { get; set; }
+    public Household? Household { get; set; }
+
+    /// <summary>Wer ihn angelegt hat. Entscheidet, wer ihn bei „privat“ noch sieht.</summary>
+    public int? OwnerUserId { get; set; }
+    public User? Owner { get; set; }
+
+/// <summary>
+    /// Nur der Eigentümer sieht ihn. Sonst der ganze Haushalt.
+    /// </summary>
+    /// <remarks>
+    /// <c>false</c> ist die Voreinstellung und der Normalfall. Ein Kalender, in dem alles
+    /// zunächst privat wäre, zeigte dem Haushalt eine leere Woche, in der viel ansteht.
+    /// </remarks>
+    public bool PrivateToOwner { get; set; }
+
+    public required string Title { get; set; }
+    public string? Detail { get; set; }
+
+    /// <summary>Wo er stattfindet. Freitext — eine Adresse, ein Raum, ein Name.</summary>
+    public string? Location { get; set; }
+
+    /// <summary>Beginn. Bei einem ganztägigen Termin zählt nur das Datum.</summary>
+    public DateTime StartsAt { get; set; }
+
+    /// <summary>
+    /// Ende. Leer heißt: ohne gesetzte Dauer, nicht „bis Mitternacht“.
+    /// </summary>
+    /// <remarks>
+    /// Ein Termin über mehrere Tage trägt hier den letzten. Er erscheint dann an jedem Tag
+    /// dazwischen — sonst stünde ein Urlaub nur am Abreisetag im Kalender.
+    /// </remarks>
+    public DateTime? EndsAt { get; set; }
+
+    /// <summary>Ganztägig. Dann wird keine Uhrzeit angezeigt.</summary>
+    public bool AllDay { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+}

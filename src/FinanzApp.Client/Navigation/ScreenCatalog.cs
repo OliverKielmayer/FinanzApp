@@ -76,6 +76,10 @@ public static class ScreenCatalog
         // Die vier Zellen der Tab-Bar, in dieser Reihenfolge.
         new("/", "Heute", "Übersicht", "Heute", Group: NavGroup.Everyday),
         new("/vorgaenge", "Offen", "Vorgänge", "Vorgänge", Group: NavGroup.Everyday),
+
+        // Dieselben Fristen wie unter „Vorgänge“, nur nach Tagen gelegt — und dazu die
+        // Termine mit Uhrzeit, die als Frist keinen Sinn ergäben.
+        new("/kalender", "Termine", "Kalender", IsDetail: true, Group: NavGroup.Everyday),
         new("/bestand", "Bestand", "Alle Objekte", "Bestand", Group: NavGroup.Holdings),
         // Kein Tab mehr: die Suche in der Kopfzeile führt hierher.
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true, DetailTitle: "Dokument"),

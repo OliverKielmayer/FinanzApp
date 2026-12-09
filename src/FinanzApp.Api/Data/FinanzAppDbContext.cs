@@ -159,6 +159,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<BankTransfer> BankTransfers => Set<BankTransfer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+    public DbSet<Appointment> Appointments => Set<Appointment>();
 
     /// <summary>
     /// Geldbeträge liegen in der Datenbank als ganzzahlige Cent.
@@ -423,6 +424,19 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             !ModulePermissions.Any(m => m.UserId == CurrentUserId
                                         && m.Module == AppModule.Aufgaben
                                         && m.Level == AccessLevel.None));
+
+        // Ein Termin steht dem Haushalt offen, bis jemand ihn auf „privat“ stellt. Danach sieht
+        // ihn nur noch, wer ihn angelegt hat.
+        //
+        // **Ohne Sitzung ist CurrentUserId null** — dann fällt die zweite Zeile aus und nur die
+        // haushaltsweiten bleiben. Das ist die richtige Richtung: weniger, nie mehr. Ein
+        // Hintergrundlauf ohne angemeldeten Benutzer sieht private Termine also nicht, und das
+        // soll er auch nicht.
+        s.Ressource<Appointment>(a =>
+            (!a.PrivateToOwner || a.OwnerUserId == CurrentUserId)
+            && !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                           && m.Module == AppModule.Aufgaben
+                                           && m.Level == AccessLevel.None));
 
         // Ein laufender Vertrag und die Rechnung dazu gehören dem Haushalt. Ein eigenes Modul,
         // seit 09.12.2026: Wohnen wäre falsch, weil nur ein Teil der Verträge an einer
@@ -1592,6 +1606,23 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // hängt nur noch vor den offenen.
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
+        });
+
+        b.Entity<Appointment>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Detail).HasMaxLength(500);
+            e.Property(x => x.Location).HasMaxLength(200);
+
+            // Gelesen wird fast immer als Zeitraum: „was steht im Dezember an“.
+            e.HasIndex(x => new { x.HouseholdId, x.StartsAt });
+
+            // Der Eigentümer darf gehen, der Termin bleibt — dann steht er dem Haushalt offen.
+            // Ein Kaskadenlöschen nähme dem Haushalt Termine weg, die ihn angehen.
+            e.HasOne(x => x.Owner)
+                .WithMany()
+                .HasForeignKey(x => x.OwnerUserId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 

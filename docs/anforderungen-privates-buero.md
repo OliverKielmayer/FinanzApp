@@ -168,10 +168,10 @@ nicht als eigene Felder geführt — es fehlt die `Person`-Entität (siehe 7.1).
 | Fälligkeitsdatum, Zuordnung zu Ressource | gebaut | — |
 | **Aufgabe von Hand anlegen — auf dem Schirm** | **gebaut 09.12.2026** | Der Knopf trug bis dahin keinen `@onclick` und stand nur im Leer-Zweig; die ganze Kette dahinter gab es schon |
 | **Wiederholungsintervall** | **gebaut 09.12.2026** | `RecurrenceUnit`, `TaskItem.RepeatUnit/RepeatEvery/RepeatAnchor` |
-| **Termine (Kalender)** | **fehlt** | keine `Appointment`-Entität |
+| Termine (Kalender) | **gebaut 09.12.2026** | `Appointment`, `CalendarService`, Monatsgitter unter `/kalender` |
 | **Erinnerungszeitpunkt** | **gebaut 09.12.2026** | `TaskItem.RemindDaysBefore` — Vorlauf, keine eigene Entität |
 | Priorität | **gebaut 09.12.2026** | `TaskPriority`, `TaskItem.Priority` |
-| Persönliche + gemeinsame Kalender | **fehlt** | folgt aus dem fehlenden Kalender |
+| Persönliche + gemeinsame Kalender | **gebaut 09.12.2026** | `Appointment.PrivateToOwner` — ein Schalter, keine Stufe |
 
 **Das war die größte zusammenhängende Modullücke.** Bemerkenswert: Der schwierige Teil — Aufgaben
 entstehen automatisch aus Fristen, Rechnungen und Erstattungen — war längst gebaut. Es fehlte der
@@ -202,9 +202,50 @@ Der **Nachfolger einer Reihe erbt beides**. Ohne diese zwei Zeilen verfiele es b
 Abhaken — die Reihe liefe weiter, aber auf normal zurückgefallen und ohne Erinnerung, und
 niemandem fällt etwas auf, weil der Nachfolger aussieht wie ein ordentlicher Vorgang.
 
-Was **fehlt**, ist der Kalender: Termine mit Uhrzeit, eine Monatsansicht, persönliche und
-gemeinsame Kalender. Das ist ein eigener Schritt und kein Anhängsel — es bräuchte eine
-Termin-Entität neben dem Vorgang.
+#### Der Kalender
+
+Gebaut am 09.12.2026. Das Monatsgitter zeigt **zweierlei**: die Fristen der Vorgänge, die es
+schon gab, und Termine mit Uhrzeit, die neu dazukommen.
+
+**Warum beides und nicht nur Termine.** Ein Kalender, der allein eigens eingetragene Termine
+zeigte, stünde am ersten Tag leer, während die Anwendung die Fristen längst kennt — in der
+echten Ablage sechzehn davon. Und wer eine Frist sucht, müsste raten, an welcher der beiden
+Stellen sie steht.
+
+**Warum nicht noch mehr.** Der Kalender schaut *nicht* selbst auf Verträge, Rechnungen und
+Arztrechnungen. Daraus entstehen bereits Vorgänge; läse er sie noch einmal, stünde jede
+Kündigungsfrist zweimal da — einmal als Vertrag, einmal als der Vorgang daraus. Buchungen
+bleiben ebenfalls draußen: Ein Monat mit achtzig davon zeigte vor allem Buchungen, und die
+zwei Termine, auf die es ankäme, gingen darin unter.
+
+**Warum ein Termin keine Frist ist.** Eine Frist ist ein Tag, bis zu dem etwas getan sein muss,
+und meist eine Spanne davor, in der man es tun kann. Ein Termin ist eine Stunde, zu der man
+irgendwo sein muss — vorher oder nachher nützt er nichts. Ein gemeinsames Feld hieße, beim
+Vorgang eine Uhrzeit zu erfinden; sie stünde auf Mitternacht und sähe aus wie eine Angabe.
+
+**Persönlich und gemeinsam** über einen eigenen Schalter `PrivateToOwner`, nicht über den
+vorhandenen `SharingMode`. Der erste Entwurf borgte sich `SharingMode`, weil es ihn schon gab —
+und fiel über die Prüfung, die genau das verhindert: *Eine Sache einschränkbar zu machen heißt
+drei Dinge auf einmal — die Spalten, die Liste und die Einordnung. Wer eine davon vergisst,
+bekommt eine Einstellung, die aussieht, als täte sie etwas.* Ein Termin auf `Named` hätte ohne
+Freigabeliste heimlich „niemand“ geheißen. Entschieden wurde für den einen Schalter und gegen
+benannte Kalender; wer sie später will, baut alle drei Stücke und nicht eines davon.
+
+Ohne Sitzung fällt die Benutzerbedingung aus und nur die haushaltsweiten bleiben — weniger, nie
+mehr, die Richtung, in die ein Filter im Zweifel irren darf. Ein **privater Termin ohne
+angemeldeten Benutzer** wird abgewiesen statt angelegt: Der Eigentümer trägt die ganze Zusage,
+ohne ihn entstünde ein Termin, den auch sein Urheber nicht mehr sieht.
+
+Der **Schreibweg** steht nicht beim Wächter, und das ist die vierte begründete Ausnahme neben
+Protokoll, Depotposition und gespeicherter Auswertung: Was der Lesefilter nicht herausgibt, kann
+niemand laden und keiner ändern. Diese Begründung ist nachgemessen — eine eigene Prüfung zeigt,
+dass ein fremder privater Termin sich auch nicht löschen lässt.
+
+**Zwei Fallen** tragen eigene Prüfungen. Der abgefragte Zeitraum ist der **sichtbare**, nicht
+der Monat: Ein Gitter zeigt vorn und hinten Tage der Nachbarmonate, und die blieben sonst immer
+leer. Und gefragt wird nach **Überschneidung**, nicht nach Beginn: Ein Urlaub vom 28. November
+bis zum 3. Dezember fiele sonst aus dem Dezember heraus, und die ersten Tage sähen frei aus,
+obwohl man verreist ist.
 
 #### Wie die Wiederholung rechnet
 
@@ -683,7 +724,7 @@ teurer wird:
 | ~~**3**~~ | **Navigation ordnen** (R-5) | **fertig 08.12.2026** — eine „Mehr“-Seite wurde dabei nicht gebaut, sondern endgültig verworfen: Wer keinen Platz in der Navigation hat, hängt an der Sache, zu der er gehört |
 | ~~**4**~~ | **Suche, Vorschau, KI gegen Rechte prüfen** (R-3) | **Suche, Vorschau und Auswertung fertig 08.12.2026**; die KI steht noch aus, weil es sie noch nicht gibt |
 | ~~**5**~~ | **Schnitt nach Fachmodulen** | **fertig 09.12.2026.** Wohnen und Aufgaben standen hinter nichts, obwohl ein Inhalt da war; Vertrag und Rechnung bekamen ein eigenes Modul, weil keines der vorhandenen gepasst hätte. Drei Module sind noch leer, und hinter ihnen steht auch wirklich nichts. Drei Befunde fielen dabei an: eine Forderung am Eigentumsanteil, die ins Leere lief, ein Bildschirm, dessen Lesen schreibt, und ein fremder Blick, der fremde Vorgänge abhakte |
-| **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung, Einstufung und Erinnerung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleibt allein die Kalenderansicht mit eigener Termin-Entität. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt — und hängt als **Vorlauf** an der Frist, damit sie bei einer Wiederholung mitwandert. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
+| ~~**6**~~ | ~~Termine, Erinnerungen, Wiederholungen~~ (2.4) | **fertig 09.12.2026.** Wiederholung, Einstufung und Erinnerung zuerst, der Kalender zuletzt — damit ist die Wartungsplanung entsperrt. Das Monatsgitter zeigt die Fristen der Vorgänge *und* Termine mit Uhrzeit; es liest aus zwei Tabellen und keiner dritten, weil aus Verträgen und Rechnungen bereits Vorgänge entstehen. Persönliche Termine über den vorhandenen `SharingMode` statt eines eigenen Schalters. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt — und hängt als **Vorlauf** an der Frist, damit sie bei einer Wiederholung mitwandert. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
 | ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
 | ~~8~~ | ~~Steuerakte (2.8)~~ | **fertig 09.12.2026** |
 | ~~**9**~~ | ~~KI-Herkunft vermerken~~ (2.10) | **fertig 09.12.2026.** Am Beleg steht, welches Modell ihn durchgesehen hat und wann — der Name, nicht bloß „vom Sprachmodell“. Dabei fiel der ernstere Befund an: „geantwortet, nichts dabei“ und „nicht erreichbar“ sahen gleich aus, und ein abgeschaltetes Modell hakte Belege ab, die es nie gesehen hatte — 112 von 194 in der echten Ablage tragen diesen Vermerk. Ein Fehllauf lässt den Beleg jetzt offen. Ein zweiter Befund kam aus der Eichung: Eine erkannte Mitteilung trug zunächst einen Modellnamen, obwohl sie gar nicht erst gefragt wurde; der Probelauf gegen die echte Ablage fand denselben Fehler an einem Beleg ohne forderungsähnliche Zeile |

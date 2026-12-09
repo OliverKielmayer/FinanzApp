@@ -119,6 +119,27 @@ Oben schalten drei Filter mit Zähler um: **Offen · Wartet · Erledigt**. Ein T
 an die Stelle, an der sich die Sache erledigen lässt — abgehakt wird dort, nicht in der Liste. Ist
 die Ursache erledigt, verschwindet der Eintrag beim nächsten Aufruf aus *Offen*.
 
+## 4b. Kalender — dieselben Fristen, nach Tagen gelegt
+
+Seit dem 09.12.2026 unter *Kalender*. Das Monatsgitter zeigt **zweierlei**: die Fristen aus
+*Vorgänge*, nach Tagen einsortiert, und Termine mit Uhrzeit, die Sie dort eintragen.
+
+Ein Tipp auf einen Tag zeigt darunter, was an ihm ansteht. Mit **‹** und **›** blättern Sie,
+**Heute** springt zurück. Die Tage der Nachbarmonate am Rand sind blass, aber gefüllt — ein
+Termin am Ersten ist schon im Vormonatsgitter zu sehen.
+
+**+ Termin** legt einen an. Ohne Uhrzeit wird er ganztägig; mit *Letzter Tag* erstreckt er sich
+über mehrere und erscheint dann an jedem davon, an den Folgetagen leiser. Unter *Wer sieht ihn*
+wählen Sie zwischen dem ganzen Haushalt und **nur ich** — ein privater Termin ist für die
+anderen nicht vorhanden, nicht bloß namenlos.
+
+Erledigte Vorgänge bleiben im Kalender stehen. Sie sind die Antwort auf *„wann war die letzte
+Wartung?“*.
+
+Was der Kalender **nicht** zeigt: Buchungen, Zählerstände und Belegdaten. Ein Monat mit achtzig
+Buchungen zeigte vor allem Buchungen, und die zwei Termine, auf die es ankäme, gingen darin
+unter.
+
 ## 5. Erfassen
 
 Der Schalter in der Mitte fragt zuerst, worum es geht — der Weg von „Papier in der Hand“ zu

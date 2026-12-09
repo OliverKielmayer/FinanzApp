@@ -410,7 +410,7 @@ public sealed class WaechterTests : IDisposable
 
         Assert.NotEmpty(ausDerEinordnung);
 
-        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — drei, jede mit Grund:
+        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — vier, jede mit Grund:
         //
         //   AuditEntry             schreibt der Kontext selbst, nach der Prüfung. Ein Dienst,
         //                          der Einträge anlegen könnte, wäre das Gegenteil eines
@@ -424,6 +424,15 @@ public sealed class WaechterTests : IDisposable
         //                          keiner ändern. Zu regieren gäbe es auch nichts: Eine
         //                          gespeicherte Ansicht trägt kein Recht, sondern eine
         //                          Einstellung ihres Eigners.
+        //   Appointment            seit dem 09.12.2026, aus demselben Grund. Ein Termin auf
+        //                          „nur für mich“ ist für die anderen nicht vorhanden; ein
+        //                          offener gehört dem Haushalt, und dort darf ihn ändern, wer
+        //                          schreiben darf. Es gibt keine dritte Lage, die ein Wächter
+        //                          zu entscheiden hätte — der Schalter ist eine Einstellung
+        //                          seines Eigners und kein Recht. Benannte Freigaben für
+        //                          einzelne Termine sind bewusst nicht gebaut; käme eine Liste
+        //                          dazu, gehörte der Termin in die Regierung und nicht mehr
+        //                          hierher.
         // Die Wartung zählt mit: Sie steht nicht in der Regierung, weil ihr Träger erst in der
         // Zeile steht — eine feste Spalte gibt es für sie nicht. Geprüft wird sie trotzdem, nur
         // über die zweite Liste. Sie hier zu vergessen hieße, eine dritte Ausnahme zu erfinden,
@@ -433,7 +442,10 @@ public sealed class WaechterTests : IDisposable
             .ToList();
 
         Assert.Equal(
-            [typeof(AuditEntry), typeof(DepotStatementPosition), typeof(ReportView)],
+            [
+                typeof(Appointment), typeof(AuditEntry), typeof(DepotStatementPosition),
+                typeof(ReportView),
+            ],
             ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
 

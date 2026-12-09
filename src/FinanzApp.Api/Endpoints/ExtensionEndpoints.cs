@@ -19,6 +19,7 @@ public static class ExtensionEndpoints
     {
         MapDocuments(app);
         MapTasks(app);
+        MapCalendar(app);
         MapHealth(app);
         MapPolicies(app);
         MapCreate(app);
@@ -186,6 +187,45 @@ public static class ExtensionEndpoints
 
         api.MapDelete("/{id:int}", async (int id, DocumentService service, CancellationToken ct)
                 => await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+    }
+
+    /// <summary>Der Kalender und die Termine darin.</summary>
+    private static void MapCalendar(IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/kalender").WithTags("Kalender").RequireAuthorization();
+
+        // Der Zeitraum kommt von der Ansicht, nicht vom Monat: Ein Monatsgitter zeigt vorn und
+        // hinten Tage der Nachbarmonate, und die blieben sonst immer leer.
+        api.MapGet("/", async (
+            DateOnly von, DateOnly bis, CalendarService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.GetRangeAsync(von, bis, ct));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        });
+
+        api.MapPost("/termine", async (
+            CreateAppointmentRequest request, CalendarService service, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await service.CreateAsync(request, ct));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
+        api.MapDelete("/termine/{id:int}", async (
+                int id, CalendarService service, CancellationToken ct)
+            => await service.DeleteAsync(id, ct) ? Results.NoContent() : Results.NotFound())
             .RequireAuthorization(AuthPolicies.Write);
     }
 

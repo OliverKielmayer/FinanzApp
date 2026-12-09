@@ -1,0 +1,368 @@
+@page "/kalender"
+@attribute [Authorize]
+@inherits AppPage
+
+<PageTitle>Kalender — FinanzApp</PageTitle>
+
+<div class="filter-chips">
+    <button type="button" class="chip" @onclick="() => BlaetternAsync(-1)">‹</button>
+    <span class="chip active num">@monat.ToString("MMMM yyyy")</span>
+    <button type="button" class="chip" @onclick="() => BlaetternAsync(1)">›</button>
+    <button type="button" class="chip" @onclick="HeuteAsync">Heute</button>
+
+    <AuthorizeView Roles="Owner,Member">
+        <button type="button" class="chip @(anlegen ? "active" : null)"
+                @onclick="() => anlegen = !anlegen">
+            @(anlegen ? "Abbrechen" : "+ Termin")
+        </button>
+    </AuthorizeView>
+</div>
+
+@if (anlegen)
+{
+    <div class="blueprint">
+        <i class="corner tl" aria-hidden="true"></i>
+        <i class="corner tr" aria-hidden="true"></i>
+        <i class="corner bl" aria-hidden="true"></i>
+        <i class="corner br" aria-hidden="true"></i>
+
+        <div class="field">
+            <label for="t-titel">Was</label>
+            <input id="t-titel" class="input" value="@titel" maxlength="200"
+                   placeholder="Zahnarzt"
+                   @oninput="e => titel = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="t-tag">Am</label>
+            <input id="t-tag" class="input" type="date" value="@Tagwert(gewaehlt)"
+                   @oninput="TagGeaendert" />
+        </div>
+
+        <div class="field">
+            <label for="t-von">Von (freiwillig)</label>
+            <input id="t-von" class="input" type="time" value="@vonZeit"
+                   @oninput="e => vonZeit = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <p class="create-help">
+            Ohne Uhrzeit wird der Termin ganztägig. Eine Endzeit allein ergäbe einen
+            ganztägigen Termin, der um drei endet — das weist die Anwendung ab.
+        </p>
+
+        <div class="field">
+            <label for="t-bis">Bis (freiwillig)</label>
+            <input id="t-bis" class="input" type="time" value="@bisZeit"
+                   @oninput="e => bisZeit = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="t-letzter">Letzter Tag (bei mehrtägigen)</label>
+            <input id="t-letzter" class="input" type="date" value="@bisTag"
+                   @oninput="e => bisTag = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="t-ort">Wo (freiwillig)</label>
+            <input id="t-ort" class="input" value="@ort" maxlength="200"
+                   @oninput="e => ort = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="t-sicht">Wer sieht ihn</label>
+            <select id="t-sicht" class="input" value="@sicht"
+                    @onchange="SichtGeaendert">
+                <option value="haushalt">Der ganze Haushalt</option>
+                <option value="privat">Nur ich</option>
+            </select>
+        </div>
+
+        <div class="stack">
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="EintragenAsync">Eintragen</button>
+            <button type="button" class="btn btn-ghost" disabled="@busy"
+                    @onclick="() => anlegen = false">Abbrechen</button>
+        </div>
+    </div>
+}
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    <div class="cal-grid">
+        @foreach (var kopf in Wochentage)
+        {
+            <div class="cal-head">@kopf</div>
+        }
+
+        @foreach (var tag in Sichtbar())
+        {
+            var eintraege = AnTag(tag);
+
+            <button type="button"
+                    class="cal-day @(tag.Month != monat.Month ? "aussen" : null) @(tag == gewaehlt ? "gewaehlt" : null) @(tag == Heute ? "heute" : null)"
+                    @onclick="() => gewaehlt = tag">
+                <span class="cal-num num">@tag.Day</span>
+
+                @foreach (var e in eintraege.Take(3))
+                {
+                    <span class="cal-chip @Art(e)">@Kurz(e)</span>
+                }
+
+                @if (eintraege.Count > 3)
+                {
+                    <span class="cal-more num">+@(eintraege.Count - 3)</span>
+                }
+            </button>
+        }
+    </div>
+
+    <h2 class="block-title">@gewaehlt.ToString("dddd, d. MMMM yyyy")</h2>
+
+    @{
+        var desTages = AnTag(gewaehlt);
+    }
+
+    @if (desTages.Count == 0)
+    {
+        <div class="empty-area">
+            <span class="empty-area-text">An diesem Tag steht nichts an.</span>
+            <AuthorizeView Roles="Owner,Member">
+                <button type="button" class="btn btn-secondary" disabled="@anlegen"
+                        @onclick="() => anlegen = true">Termin eintragen</button>
+            </AuthorizeView>
+        </div>
+    }
+
+    @foreach (var e in desTages)
+    {
+        <div class="work-row @(e.IsOverdue ? "overdue" : null)">
+            <span class="work-due num">@Wann(e)</span>
+
+            <span class="work-title">
+                @e.Title
+                @if (e.Continuation)
+                {
+                    <span class="tag">läuft</span>
+                }
+                @if (e.IsPrivate)
+                {
+                    <span class="tag">nur ich</span>
+                }
+                @if (e.Kind == CalendarEntryKind.Task)
+                {
+                    <span class="tag">@(e.IsOverdue ? "überfällig" : "Frist")</span>
+                }
+            </span>
+
+            @if (e.Location is { Length: > 0 } wo)
+            {
+                <span class="work-match-text">@wo</span>
+            }
+
+            @if (e.Kind == CalendarEntryKind.Task)
+            {
+                <button type="button" class="btn btn-ghost tap"
+                        @onclick="@(() => Navigation.NavigateTo("/vorgaenge"))">
+                    Zum Vorgang
+                </button>
+            }
+            else
+            {
+                <AuthorizeView Roles="Owner,Member">
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            @onclick="() => LoeschenAsync(e.Id)">Löschen</button>
+                </AuthorizeView>
+            }
+        </div>
+    }
+</AsyncView>
+
+@code {
+    private static readonly string[] Wochentage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+
+    /// <summary>
+    /// Sechs Wochen, immer.
+    /// </summary>
+    /// <remarks>
+    /// Ein Monat, der an einem Sonntag beginnt und einunddreißig Tage hat, braucht sie. Eine
+    /// feste Zahl hält das Gitter außerdem ruhig: Sonst sprängen die Zeilen beim Blättern.
+    /// </remarks>
+    private const int Kaestchen = 42;
+
+    private CalendarRangeDto? bereich;
+    private DateOnly monat = Monatsanfang(Heute);
+    private DateOnly gewaehlt = Heute;
+
+    private bool anlegen;
+    private bool busy;
+
+    private string titel = string.Empty;
+    private string ort = string.Empty;
+    private string vonZeit = string.Empty;
+    private string bisZeit = string.Empty;
+    private string bisTag = string.Empty;
+    private string sicht = "haushalt";
+
+    private static DateOnly Heute => DateOnly.FromDateTime(DateTime.Now);
+
+    /// <summary>
+    /// Gefragt wird der <em>sichtbare</em> Zeitraum, nicht der Monat.
+    /// </summary>
+    /// <remarks>
+    /// Das Gitter zeigt vorn und hinten Tage der Nachbarmonate. Fragte die Seite nur den Monat
+    /// ab, blieben diese Kästchen immer leer — und ein Termin am Ersten wäre im Gitter des
+    /// Vormonats unsichtbar, obwohl sein Kästchen danebensteht.
+    /// </remarks>
+    protected override async Task LoadAsync()
+    {
+        var von = Gitteranfang();
+
+        bereich = await Api.GetCalendarAsync(von, von.AddDays(Kaestchen - 1));
+    }
+
+    private DateOnly Gitteranfang()
+    {
+        // Montag als erster Tag der Woche: Sonntag ist 0, deshalb die Verschiebung um sechs.
+        var versatz = ((int)monat.DayOfWeek + 6) % 7;
+
+        return monat.AddDays(-versatz);
+    }
+
+    private IEnumerable<DateOnly> Sichtbar()
+    {
+        var tag = Gitteranfang();
+
+        for (var i = 0; i < Kaestchen; i++, tag = tag.AddDays(1))
+        {
+            yield return tag;
+        }
+    }
+
+    private IReadOnlyList<CalendarEntryDto> AnTag(DateOnly tag)
+        => bereich?.Entries.Where(e => e.Day == tag).ToList() ?? [];
+
+    private static string? Art(CalendarEntryDto e)
+        => e.Kind == CalendarEntryKind.Task
+            ? e.IsOverdue ? "ueberfaellig" : "frist"
+            : e.Continuation ? "laeuft" : null;
+
+    private static string Kurz(CalendarEntryDto e)
+        => e.At is { } zeit ? $"{zeit:HH:mm} {e.Title}" : e.Title;
+
+    private static string Wann(CalendarEntryDto e)
+        => (e.At, e.Until) switch
+        {
+            ({ } von, { } bis) => $"{von:HH:mm}–{bis:HH:mm}",
+            ({ } von, null) => $"{von:HH:mm}",
+            _ => "ganztägig",
+        };
+
+    private async Task BlaetternAsync(int schritte)
+    {
+        monat = monat.AddMonths(schritte);
+
+        // Die Auswahl wandert mit. Sonst zeigte die Liste darunter einen Tag, der im Gitter
+        // gar nicht mehr zu sehen ist.
+        if (gewaehlt.Year != monat.Year || gewaehlt.Month != monat.Month)
+        {
+            gewaehlt = monat;
+        }
+
+        await ReloadAsync();
+    }
+
+    private async Task HeuteAsync()
+    {
+        monat = Monatsanfang(Heute);
+        gewaehlt = Heute;
+
+        await ReloadAsync();
+    }
+
+    private void SichtGeaendert(ChangeEventArgs e)
+        => sicht = e.Value?.ToString() is { Length: > 0 } wert ? wert : "haushalt";
+
+    private void TagGeaendert(ChangeEventArgs e)
+    {
+        if (DateOnly.TryParse(e.Value?.ToString(), out var tag))
+        {
+            gewaehlt = tag;
+
+            // Wer im Formular in einen anderen Monat springt, soll ihn auch sehen.
+            if (tag.Year != monat.Year || tag.Month != monat.Month)
+            {
+                monat = Monatsanfang(tag);
+                _ = ReloadAsync();
+            }
+        }
+    }
+
+    private async Task EintragenAsync()
+    {
+        if (string.IsNullOrWhiteSpace(titel))
+        {
+            Toasts.Show("Ein Termin braucht einen Titel", ToastKind.Problem);
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.CreateAppointmentAsync(new CreateAppointmentRequest
+            {
+                Title = titel.Trim(),
+                Location = string.IsNullOrWhiteSpace(ort) ? null : ort.Trim(),
+                Day = gewaehlt,
+                At = Zeit(vonZeit),
+                Until = Zeit(bisZeit),
+                UntilDay = Tag(bisTag),
+                IsPrivate = sicht == "privat",
+            });
+
+            titel = ort = vonZeit = bisZeit = bisTag = string.Empty;
+            sicht = "haushalt";
+            anlegen = false;
+
+            await ReloadAsync();
+            Toasts.Show("Termin eingetragen");
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoeschenAsync(int id)
+    {
+        busy = true;
+
+        try
+        {
+            await Api.DeleteAppointmentAsync(id);
+            await ReloadAsync();
+            Toasts.Show("Termin gelöscht");
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static DateOnly Monatsanfang(DateOnly tag) => new(tag.Year, tag.Month, 1);
+
+    private static string Tagwert(DateOnly tag) => tag.ToString("yyyy-MM-dd");
+
+    private static TimeOnly? Zeit(string wert)
+        => TimeOnly.TryParse(wert, out var zeit) ? zeit : null;
+
+    private static DateOnly? Tag(string wert)
+        => DateOnly.TryParse(wert, out var tag) ? tag : null;
+}

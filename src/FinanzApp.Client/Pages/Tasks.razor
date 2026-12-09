@@ -21,6 +21,14 @@
         <button type="button" class="chip @(creating ? "active" : null)"
                 @onclick="ToggleCreate">@(creating ? "Abbrechen" : "+ Aufgabe")</button>
     </AuthorizeView>
+
+    @*
+        Der Weg zum Kalender hängt hier und nicht in der Navigation: Er zeigt dieselben
+        Fristen, nur nach Tagen gelegt. Wer eine sucht, ist schon auf dieser Seite — und auf
+        dem Telefon, wo die Tab-Bar vier Zellen hat, gäbe es sonst gar keinen Weg dorthin.
+    *@
+    <button type="button" class="chip"
+            @onclick="@(() => Navigation.NavigateTo("/kalender"))">Kalender</button>
 </div>
 
 @if (creating)

@@ -67,6 +67,22 @@ public sealed class FinanzAppApi(HttpClient http)
         => PostAsync<TwoFactorCodeRequest, RecoveryCodesDto>(
             "api/auth/zweiter-faktor/bestaetigen", new TwoFactorCodeRequest { Code = code }, ct);
 
+    // ── Kalender ───────────────────────────────────────────────────────────────────────
+
+    /// <summary>Was zwischen zwei Tagen ansteht — Termine und Fristen.</summary>
+    public Task<CalendarRangeDto> GetCalendarAsync(
+        DateOnly von, DateOnly bis, CancellationToken ct = default)
+        => GetAsync<CalendarRangeDto>(
+            $"api/kalender?von={von:yyyy-MM-dd}&bis={bis:yyyy-MM-dd}", ct);
+
+    public Task<CalendarEntryDto> CreateAppointmentAsync(
+        CreateAppointmentRequest request, CancellationToken ct = default)
+        => PostAsync<CreateAppointmentRequest, CalendarEntryDto>(
+            "api/kalender/termine", request, ct);
+
+    public Task DeleteAppointmentAsync(int id, CancellationToken ct = default)
+        => SendWithoutResultAsync(HttpMethod.Delete, $"api/kalender/termine/{id}", (object?)null, ct);
+
     /// <summary>Wie viele Rettungsschlüssel noch ungebraucht sind.</summary>
     public Task<int> RemainingRecoveryCodesAsync(CancellationToken ct = default)
         => GetAsync<int>("api/auth/zweiter-faktor/schluessel", ct);
