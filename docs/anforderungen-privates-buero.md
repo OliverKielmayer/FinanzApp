@@ -373,9 +373,16 @@ drei Milliarden Gewichten deutlich weniger als eines mit sieben. Wer wechselt, w
 des kleineren erneut durchsehen — und findet sie nur an diesem Vermerk.
 
 Der Name steht auch an Belegen, die nichts verlangen. Dort ist die Frage sogar die wichtigere:
-Ein übersehener Satz fällt niemandem auf. Was gar nicht erst durch ein Modell geht — ein
-Kontoauszug etwa, der an seiner erkannten Art abgehakt wird — bleibt ohne Namen, sonst
-behauptete der Vermerk eine Durchsicht, die nie stattfand.
+Ein übersehener Satz fällt niemandem auf. Was gar nicht erst durch ein Modell geht, bleibt
+dagegen ohne Namen — sonst behauptete der Vermerk eine Durchsicht, die nie stattfand. Das
+trifft auf zwei Wege zu, und beide fielen erst beim Prüfen auf:
+
+* Ein **Kontoauszug** und seine Verwandten werden an ihrer erkannten Art abgehakt. Die Eichung
+  zeigte, dass sie zunächst trotzdem einen Modellnamen trugen.
+* Ein Text, in dem **keine einzige Zeile wie eine Forderung aussieht**, kommt gar nicht erst
+  bis zur Frage — die Vorauswahl ist Regelarbeit und hängt an keinem Modell. Im Probelauf
+  gegen die echte Ablage trug ein solcher Beleg den Namen eines Modells, das an dem Tag nie
+  geantwortet hatte.
 
 #### Der Befund, der dahinterstand
 
@@ -650,7 +657,7 @@ teurer wird:
 | **6** | **Termine, Erinnerungen, Wiederholungen** (2.4) | **Wiederholung fertig 09.12.2026** — damit ist die Wartungsplanung entsperrt. Offen bleiben Erinnerungszeitpunkt, Priorität und die Kalenderansicht. Entschieden am 09.12.2026: Eine Erinnerung wirkt **nur in der App** — kein Dienst, der nachts etwas verschickt. Dabei fielen zwei Befunde an: ein Index, der den Nachfolger blockiert hätte, und eine Liste, die ihre Felder ein zweites Mal aufzählte |
 | ~~**7**~~ | **Gebäudeteile und Wartung** (2.5), **Fahrzeughistorie** (2.6) | **fertig 09.12.2026.** Anlage, Lebenslauf und der Vorgang daraus; eine Wartung trägt an Anlage, Fahrzeug und Gebäude. Die Rechte über Artgrenzen stehen im Lesefilter und in der Schreibprüfung, nicht in einem Dienst. Drei Befunde: ein Upsert, das jeden künftigen Wartungsvorgang gesperrt hätte, eine Schließschleife, die den fremden Vorgang abgehakt hätte, und eine Prüfung, die am Lesefilter blind zählte |
 | ~~8~~ | ~~Steuerakte (2.8)~~ | **fertig 09.12.2026** |
-| ~~**9**~~ | ~~KI-Herkunft vermerken~~ (2.10) | **fertig 09.12.2026.** Am Beleg steht, welches Modell ihn durchgesehen hat und wann — der Name, nicht bloß „vom Sprachmodell“. Dabei fiel der ernstere Befund an: „geantwortet, nichts dabei“ und „nicht erreichbar“ sahen gleich aus, und ein abgeschaltetes Modell hakte Belege ab, die es nie gesehen hatte — 112 von 194 in der echten Ablage tragen diesen Vermerk. Ein Fehllauf lässt den Beleg jetzt offen. Ein zweiter Befund kam aus der Eichung: Eine erkannte Mitteilung trug zunächst einen Modellnamen, obwohl sie gar nicht erst gefragt wurde |
+| ~~**9**~~ | ~~KI-Herkunft vermerken~~ (2.10) | **fertig 09.12.2026.** Am Beleg steht, welches Modell ihn durchgesehen hat und wann — der Name, nicht bloß „vom Sprachmodell“. Dabei fiel der ernstere Befund an: „geantwortet, nichts dabei“ und „nicht erreichbar“ sahen gleich aus, und ein abgeschaltetes Modell hakte Belege ab, die es nie gesehen hatte — 112 von 194 in der echten Ablage tragen diesen Vermerk. Ein Fehllauf lässt den Beleg jetzt offen. Ein zweiter Befund kam aus der Eichung: Eine erkannte Mitteilung trug zunächst einen Modellnamen, obwohl sie gar nicht erst gefragt wurde; der Probelauf gegen die echte Ablage fand denselben Fehler an einem Beleg ohne forderungsähnliche Zeile |
 | **10** | **Mehr-Faktor-Anmeldung** (R-7), **TLS** (R-1) | Vor jedem Betrieb außerhalb des Tunnels |
 | **später** | Assistent (Auftrag 8) | Steht hinter Schritt 1 und 4 |
 | **offen** | SQL Server, Hangfire, Blazor Web App, PSD2 | Erst bei Anlass — Begründung in 1.3 |

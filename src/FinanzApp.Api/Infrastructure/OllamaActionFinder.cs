@@ -34,11 +34,11 @@ public sealed class OllamaActionFinder(
         var kandidaten = ActionEvidence.Candidates(text, options.MaxCharacters);
 
         // Kein Kandidat heißt: In diesem Text steht keine Zeile, die wie eine Forderung
-        // aussieht. Das ist eine Antwort und kein Fehlschlag — gefragt wurde niemand, weil es
-        // nichts zu fragen gab.
+        // aussieht. Der Beleg ist damit erledigt — aber gefragt wurde niemand, und darum
+        // gehört auch kein Modellname an ihn.
         if (kandidaten.Count == 0)
         {
-            return ActionFinding.Nothing();
+            return ActionFinding.NotAsked();
         }
 
         var frage = ActionEvidence.PromptFor(kandidaten);

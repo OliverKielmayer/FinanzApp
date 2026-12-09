@@ -990,6 +990,7 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ActionModel")
+                        .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Area")

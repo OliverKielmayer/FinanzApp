@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace FinanzApp.Api.Data.Migrations
 {
     [DbContext(typeof(FinanzAppDbContext))]
-    [Migration("20261209163823_Modellherkunft")]
+    [Migration("20261209165718_Modellherkunft")]
     partial class Modellherkunft
     {
         /// <inheritdoc />
@@ -993,6 +993,7 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ActionModel")
+                        .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Area")

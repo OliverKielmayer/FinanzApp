@@ -100,7 +100,7 @@ public sealed class DocumentActionService(
 
         if (befund.Line is not { Length: > 0 })
         {
-            await VermerkeAsync(dokument, string.Empty, due: null, vomModell: true, ct);
+            await VermerkeAsync(dokument, string.Empty, due: null, befund.Asked, ct);
             return false;
         }
 

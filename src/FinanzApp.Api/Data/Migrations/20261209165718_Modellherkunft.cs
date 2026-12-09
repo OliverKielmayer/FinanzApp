@@ -21,6 +21,7 @@ namespace FinanzApp.Api.Data.Migrations
                 name: "ActionModel",
                 table: "Documents",
                 type: "TEXT",
+                maxLength: 120,
                 nullable: true);
         }
 

@@ -555,6 +555,33 @@ public sealed class DocumentActionFindingTests : IDisposable
         Assert.Equal("totesmodell:7b", sucher.ModelName);
     }
 
+    /// <summary>
+    /// Ohne forderungsähnliche Zeile fragt die Anbindung gar nicht erst — und sagt das.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zu <see cref="Ein_toter_Port_meldet_nicht_erreichbar"/>: Auch hier geht
+    /// nichts über das Netz, aber aus einem anderen Grund, und der Unterschied muss am
+    /// Ergebnis ablesbar sein. Würde hier <c>Nothing</c> gemeldet, bekäme der Beleg einen
+    /// Modellnamen, obwohl das Modell nie gefragt wurde — der Fehler aus dem Probelauf.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Kandidatenzeile_wird_nicht_gefragt()
+    {
+        // Port 1 ist tot: Würde die Anbindung doch fragen, käme Unreachable statt NotAsked.
+        using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") };
+
+        var sucher = new OllamaActionFinder(
+            client,
+            new LanguageModelOptions { Model = "ungefragt:7b" },
+            NullLogger<OllamaActionFinder>.Instance);
+
+        var befund = await sucher.FindActionLineAsync("Wir danken für Ihr Vertrauen.");
+
+        Assert.True(befund.Reached);
+        Assert.False(befund.Asked);
+        Assert.Null(befund.Line);
+    }
+
     // ── Der Herkunftsvermerk ───────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -629,6 +656,34 @@ public sealed class DocumentActionFindingTests : IDisposable
         Assert.Null(beleg.ActionModel);
     }
 
+    /// <summary>
+    /// Ein Beleg ohne forderungsähnliche Zeile trägt keinen Modellnamen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Aus dem Probelauf vom 09.12.2026</b> gegen die echte Ablage: Dort trug ein
+    /// Beleg den Namen eines Modells, das an dem Tag nie geantwortet hatte. Die Ursache war
+    /// dieselbe wie bei der erkannten Mitteilung — enthält ein Text keine Zeile, die wie eine
+    /// Forderung aussieht, wird gar nicht erst gefragt.</para>
+    /// <para>Der Beleg ist damit trotzdem erledigt: Es gibt nichts zu finden. Nur der Name
+    /// darf nicht dastehen, denn die Vorauswahl ist Regelarbeit und hängt an keinem Modell.
+    /// </para>
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_etwas_zu_fragen_bleibt_der_Beleg_ohne_Modellnamen()
+    {
+        var id = Abgelegt("Wir danken für Ihr Vertrauen.");
+
+        Assert.False(await Dienst(new NieGefragt()).ExamineAsync(id));
+
+        using var pruefen = database.Context();
+        var beleg = pruefen.Documents.Single(d => d.Id == id);
+
+        // Erledigt — aber von niemandem angesehen.
+        Assert.Equal(string.Empty, beleg.ActionLine);
+        Assert.Null(beleg.ActionModel);
+        Assert.Null(beleg.ActionCheckedAt);
+    }
+
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
 
     private DocumentService Documents(FinanzAppDbContext context)
@@ -665,6 +720,17 @@ public sealed class DocumentActionFindingTests : IDisposable
     }
 
     /// <summary>Ein Modell, das nicht antwortet — abgeschaltet, überlastet, nicht erreichbar.</summary>
+    /// <summary>Ein Modell, das nie gefragt wird — weil kein Satz im Text danach aussieht.</summary>
+    private sealed class NieGefragt : IDocumentActionFinder
+    {
+        public bool Available => true;
+
+        public string ModelName => "ungefragt:7b";
+
+        public Task<ActionFinding> FindActionLineAsync(string text, CancellationToken ct = default)
+            => Task.FromResult(ActionFinding.NotAsked());
+    }
+
     private sealed class TotesModell(string grund = "Verbindung abgelehnt") : IDocumentActionFinder
     {
         public int Aufrufe { get; private set; }

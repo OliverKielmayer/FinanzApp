@@ -105,19 +105,36 @@ public interface IDocumentActionFinder
 /// <summary>
 /// Was ein Durchgang durch das Modell ergeben hat.
 /// </summary>
-/// <param name="Reached">Ob das Modell geantwortet hat.</param>
+/// <param name="Reached">Ob der Beleg abgehandelt ist — falsch nur, wenn das Modell nicht antwortete.</param>
+/// <param name="Asked">Ob das Modell wirklich gefragt wurde. Nur dann gehört sein Name an den Beleg.</param>
 /// <param name="Line">Der genannte Satz, oder <c>null</c>, wenn es keinen gibt.</param>
 /// <param name="Problem">Warum es nicht antwortete — nur gesetzt, wenn <paramref name="Reached"/> falsch ist.</param>
-public readonly record struct ActionFinding(bool Reached, string? Line, string? Problem)
+/// <remarks>
+/// <b>Zwei Fragen, nicht eine.</b> „Ist der Beleg erledigt?" und „hat ein Modell ihn gesehen?"
+/// fallen nicht zusammen: Ein Text ohne eine einzige forderungsähnliche Zeile ist erledigt,
+/// ohne dass je gefragt wurde. Stünde dort trotzdem ein Modellname, behauptete der Vermerk
+/// eine Durchsicht, die nicht stattfand — am 09.12.2026 im Probelauf gegen die echte Ablage
+/// aufgefallen, an einem Beleg, der den Namen eines abgeschalteten Modells trug.
+/// </remarks>
+public readonly record struct ActionFinding(bool Reached, bool Asked, string? Line, string? Problem)
 {
     /// <summary>Das Modell hat geantwortet und diesen Satz genannt.</summary>
-    public static ActionFinding Found(string line) => new(true, line, null);
+    public static ActionFinding Found(string line) => new(true, true, line, null);
 
     /// <summary>Das Modell hat geantwortet, und der Beleg verlangt nichts.</summary>
-    public static ActionFinding Nothing() => new(true, null, null);
+    public static ActionFinding Nothing() => new(true, true, null, null);
+
+    /// <summary>
+    /// Es gab nichts zu fragen — kein Satz im Text sah wie eine Forderung aus.
+    /// </summary>
+    /// <remarks>
+    /// Der Beleg ist damit erledigt, aber ohne Modellnamen: Die Vorauswahl ist Regelarbeit und
+    /// hängt an keinem Modell.
+    /// </remarks>
+    public static ActionFinding NotAsked() => new(true, false, null, null);
 
     /// <summary>Das Modell hat nicht geantwortet. Der Beleg bleibt ungesehen.</summary>
-    public static ActionFinding Unreachable(string grund) => new(false, null, grund);
+    public static ActionFinding Unreachable(string grund) => new(false, false, null, grund);
 }
 
 /// <summary>Findet nichts und sagt das auch. Der eingebaute Stand ohne Modell.</summary>
