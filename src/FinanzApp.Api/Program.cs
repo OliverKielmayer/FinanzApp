@@ -362,22 +362,30 @@ if (app.Environment.IsDevelopment())
 // die alte Laufzeit startete, und eine Seite, die mit 404 auf eine Datei stehen blieb, die es
 // nie gab.
 //
-// Nur hier. Im Betrieb ist das Raten richtig; dort ändert sich zwischen zwei Besuchen nichts.
-if (app.Environment.IsDevelopment())
+// **Auch im Betrieb, und das war einmal anders.** Hier stand „nur in der Entwicklung; im
+// Betrieb ändert sich zwischen zwei Besuchen nichts“. Für diese Aufstellung trifft das nicht
+// zu: Der Container wird aus dem Quelltext neu gebaut, sooft sich etwas ändert, und dann sind
+// Markup und Stilblatt neu, während der Browser noch die alten hält.
+//
+// Gemessen am 10.12.2026: Nach dem Einbau des Dunkelmodus lieferte der Server eine
+// industry.css von 15.360 Bytes, der Browser benutzte 12.158 aus seinem Speicher — und keine
+// einzige Regel des Dunkelmodus kam an. Die Seite sah aus wie vorher, ohne Fehlermeldung.
+//
+// Der Preis ist eine Rückfrage je Datei und Aufruf. Ist sie unverändert, antwortet der Server
+// mit 304 und ohne Rumpf — im Heimnetz mit zwei Benutzern nicht messbar. Dafür sieht jeder
+// nach jedem Neubau das, was wirklich ausgeliefert wird.
+app.Use(async (context, next) =>
 {
-    app.Use(async (context, next) =>
+    // Beim Start der Antwort gesetzt: Später käme der Kopf zu spät, früher überschriebe
+    // ihn die Auslieferung, die ihn selbst setzt.
+    context.Response.OnStarting(() =>
     {
-        // Beim Start der Antwort gesetzt: Später käme der Kopf zu spät, früher überschriebe
-        // ihn die Auslieferung, die ihn selbst setzt.
-        context.Response.OnStarting(() =>
-        {
-            context.Response.Headers.CacheControl = "no-cache";
-            return Task.CompletedTask;
-        });
-
-        await next();
+        context.Response.Headers.CacheControl = "no-cache";
+        return Task.CompletedTask;
     });
-}
+
+    await next();
+});
 
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles();
