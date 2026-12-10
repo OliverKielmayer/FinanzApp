@@ -4489,7 +4489,7 @@ body {
 }
 
 .report-row-head:hover:not(:disabled) {
-  background: rgba(29, 31, 32, 0.045);
+  background: var(--color-hover);
 }
 
 .report-row-title {
@@ -4745,7 +4745,7 @@ body {
 }
 
 .report-gap:hover {
-  background: rgba(29, 31, 32, 0.045);
+  background: var(--color-hover);
 }
 
 .report-gap-count {
@@ -4831,7 +4831,7 @@ body {
 }
 
 .report-view.active .report-view-drop {
-  border-left-color: rgba(255, 255, 255, 0.35);
+  border-left-color: color-mix(in srgb, var(--color-bg) 35%, transparent);
 }
 
 /* ── Druck ─────────────────────────────────────────────────────────────────────── */
@@ -5018,7 +5018,7 @@ body {
 }
 
 .holding-row:hover {
-  background: rgba(29, 31, 32, 0.045);
+  background: var(--color-hover);
 }
 
 /* Eine laufende Frist faellt aus der Liste heraus - sie ist der Grund, warum jemand
@@ -5072,7 +5072,7 @@ body {
 }
 
 .holding-add:hover {
-  background: rgba(29, 31, 32, 0.045);
+  background: var(--color-hover);
 }
 
 .holding-add-mark {
@@ -5092,7 +5092,7 @@ body {
 }
 
 .setting-row:hover:not(.plain) {
-  background: rgba(29, 31, 32, 0.045);
+  background: var(--color-hover);
 }
 
 .setting-row .stack {
@@ -6623,4 +6623,64 @@ button.repeat-value:disabled {
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0;
+}
+
+/* ── Papier bleibt Papier ───────────────────────────────────────────────────────
+   Innerhalb des Druckbogens gelten die hellen Werte, auch wenn die Anwendung
+   dunkel steht. Das Blatt traegt ein fest verdrahtetes weisses Papier
+   (.print-sheet weiter oben), und heller Text darauf waere unlesbar -- auf dem
+   Schirm wie auf dem Ausdruck.
+
+   Geschuetzt wird ueber das Enthaltensein, nicht ueber Klassennamen. Das ist
+   hier nicht Geschmack, sondern notwendig: ".sheet-head" und seine Geschwister
+   werden von zehn Dateien benutzt, im Bogen *und* in den Bedienpanels am
+   unteren Rand. Dieselbe Klasse bekommt im Bogen die hellen Werte und im Panel
+   die dunklen -- nach Namen liesse sich das gar nicht trennen.
+
+   Aufgefuehrt sind ALLE Farb-Token, nicht nur die heute benutzten. Eine Liste
+   der benutzten muesste bei jeder neuen Regel nachgefuehrt werden, und wer sie
+   vergaesse, bekaeme hellen Text auf weissem Papier -- ein Fehler, den auf dem
+   Schirm niemand sieht, weil er erst im Ausdruck auffaellt. So ist das Blatt
+   immun, ohne dass jemand daran denken muss. Bewacht von DunkelmodusTests.
+
+   Die Leiste ueber dem Bogen (.print-bar) gehoert zur Anwendung und bleibt
+   deshalb bewusst aussen vor.
+   ───────────────────────────────────────────────────────────────────────────── */
+.print-sheet {
+  color-scheme: light;
+
+  --color-bg: #f2f2f3;
+  --color-surface: #e9e9ea;
+  --color-text: #1d1f20;
+  --color-accent: #5980a6;
+  --color-accent-2: #728fab;
+  --color-divider: color-mix(in srgb, #1d1f20 16%, transparent);
+  --color-neutral-100: #f5f5f8;
+  --color-neutral-200: #e7e7ea;
+  --color-neutral-300: #d4d4d7;
+  --color-neutral-400: #b7b7ba;
+  --color-neutral-500: #98989b;
+  --color-neutral-600: #7a7a7d;
+  --color-neutral-700: #5d5d60;
+  --color-neutral-800: #424244;
+  --color-neutral-900: #2b2b2d;
+  --color-accent-100: #eef6ff;
+  --color-accent-200: #d6ebff;
+  --color-accent-300: #b5d9fd;
+  --color-accent-400: #94bce3;
+  --color-accent-500: #749dc4;
+  --color-accent-600: #597ea3;
+  --color-accent-700: #416180;
+  --color-accent-800: #2c455d;
+  --color-accent-900: #1d2d3d;
+  --color-accent-2-100: #eef6ff;
+  --color-accent-2-200: #d6ebff;
+  --color-accent-2-300: #bdd8f2;
+  --color-accent-2-400: #9ebbd8;
+  --color-accent-2-500: #7e9cb8;
+  --color-accent-2-600: #627d98;
+  --color-accent-2-700: #486077;
+  --color-accent-2-800: #314457;
+  --color-accent-2-900: #1f2d3a;
+  --color-hover: color-mix(in srgb, #1d1f20 4.5%, transparent);
 }

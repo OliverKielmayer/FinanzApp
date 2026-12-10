@@ -19,6 +19,63 @@
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
     <meta name="theme-color" content="#f2f2f3" />
+
+    <!-- Der Modus wird gesetzt, bevor das erste Bild steht.
+
+         Liefe das erst mit Blazor an, blitzte bei jedem Aufruf die helle Seite auf,
+         ehe sie dunkel wird - und zwar genau so lange, wie die Laufzeit zum Starten
+         braucht. Deshalb steht es hier, inline und im Kopf, und nicht in app.js, das
+         erst am Ende des Rumpfes geladen wird.
+
+         Nach der Marke oben, nicht davor: Das Skript fasst sie an, und was noch nicht
+         im Dokument steht, findet querySelector nicht.
+
+         Die Aufloesung von "dem System folgen" geschieht hier, einmal. Das Stilblatt
+         kennt darum nur [data-theme="dark"] und braucht keinen zweiten Block fuer
+         prefers-color-scheme. -->
+    <script>
+        window.finanzapp = window.finanzapp || {};
+        window.finanzapp.thema = (function () {
+            var SCHLUESSEL = 'privatesbuero.thema';
+            var frage = window.matchMedia('(prefers-color-scheme: dark)');
+
+            // Im privaten Fenster kann das Lesen werfen. Dann eben System.
+            function wahl() {
+                try { return localStorage.getItem(SCHLUESSEL) || 'system'; }
+                catch (e) { return 'system'; }
+            }
+            function aufgeloest() {
+                var w = wahl();
+                return w === 'system' ? (frage.matches ? 'dunkel' : 'hell') : w;
+            }
+            function anwenden() {
+                var dunkel = aufgeloest() === 'dunkel';
+                document.documentElement.setAttribute('data-theme', dunkel ? 'dark' : 'light');
+                var marke = document.querySelector('meta[name="theme-color"]');
+                if (marke) { marke.setAttribute('content', dunkel ? '#16181a' : '#f2f2f3'); }
+            }
+
+            // Wer dem System folgt, folgt ihm auch, waehrend die Seite offen ist.
+            frage.addEventListener('change', function () {
+                if (wahl() === 'system') { anwenden(); }
+            });
+
+            anwenden();
+
+            return {
+                lesen: wahl,
+                aufgeloest: aufgeloest,
+                setzen: function (neu) {
+                    try {
+                        if (neu === 'system') { localStorage.removeItem(SCHLUESSEL); }
+                        else { localStorage.setItem(SCHLUESSEL, neu); }
+                    } catch (e) { /* Ohne Speicher gilt die Wahl nur fuer diese Sitzung. */ }
+                    anwenden();
+                    return aufgeloest();
+                }
+            };
+        })();
+    </script>
 </head>
 
 <body>

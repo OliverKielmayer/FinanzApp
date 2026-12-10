@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @inherits AppPage
 @inject FinanzAppAuthStateProvider Auth
+@inject IJSRuntime JS
 
 @*
     Einstellungen — v5-Handoff, Abschnitt 5.
@@ -12,6 +13,28 @@
 *@
 
 <PageTitle>Einstellungen — Privates Büro</PageTitle>
+
+@*
+    Die Darstellung gehört zu diesem Gerät und nicht zum Haushalt: Sie steht im Speicher
+    des Browsers und wird nie zum Server getragen. Deshalb steht sie außerhalb der
+    AsyncView -- sie wartet auf keine Antwort und soll auch dann bedienbar sein, wenn der
+    Abruf der uebrigen Zeilen scheitert.
+*@
+<div class="setting-row plain">
+    <span class="stack">
+        <span class="setting-name">Darstellung</span>
+        <span class="meta">@DarstellungMeta()</span>
+    </span>
+</div>
+
+<div class="filter-chips">
+    @foreach (var art in Darstellungen)
+    {
+        var gewaehlt = art;
+        <button type="button" class="chip @(thema == art.Wert ? "active" : null)"
+                @onclick="() => ThemaSetzenAsync(gewaehlt.Wert)">@art.Label</button>
+    }
+</div>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } overview)
@@ -47,6 +70,53 @@
 </AsyncView>
 
 @code {
+    private sealed record Darstellung(string Wert, string Label);
+
+    private static readonly Darstellung[] Darstellungen =
+    [
+        new("system", "System"),
+        new("hell", "Hell"),
+        new("dunkel", "Dunkel"),
+    ];
+
+    /// <summary>Die Wahl des Nutzers: system, hell oder dunkel.</summary>
+    private string thema = "system";
+
+    /// <summary>Was daraus gerade wird -- bei „system“ hängt das am Gerät.</summary>
+    private string aufgeloest = "hell";
+
+    /// <remarks>
+    /// Erst nach dem ersten Bild: Vorher steht das Skript aus index.html zwar längst da,
+    /// aber die Laufzeit darf noch nicht hinausrufen. Gelesen wird dort und nicht hier —
+    /// die Wahrheit über den Modus steht im Speicher des Geräts, nicht in diesem Feld.
+    /// </remarks>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        thema = await JS.InvokeAsync<string>("finanzapp.thema.lesen");
+        aufgeloest = await JS.InvokeAsync<string>("finanzapp.thema.aufgeloest");
+        StateHasChanged();
+    }
+
+    private async Task ThemaSetzenAsync(string wert)
+    {
+        aufgeloest = await JS.InvokeAsync<string>("finanzapp.thema.setzen", wert);
+        thema = wert;
+    }
+
+    private string DarstellungMeta() => thema switch
+    {
+        "hell" => "Immer hell, unabhängig vom Gerät",
+        "dunkel" => "Immer dunkel, unabhängig vom Gerät",
+        _ => aufgeloest == "dunkel"
+            ? "Folgt dem Gerät — derzeit dunkel"
+            : "Folgt dem Gerät — derzeit hell",
+    };
+
     private sealed record SettingRow(string Label, string Subtitle, string Value, string? Route);
 
     private AppOverviewDto? data;

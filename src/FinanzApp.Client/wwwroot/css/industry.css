@@ -61,6 +61,83 @@
   --shadow-sm: 0 1px 2px color-mix(in srgb, #2b2b2d 14%, transparent);
   --shadow-md: 0 3px 10px color-mix(in srgb, #2b2b2d 16%, transparent);
   --shadow-lg: 0 12px 32px color-mix(in srgb, #2b2b2d 22%, transparent);
+
+  /* Die Flaeche, die eine Zeile unter dem Finger bekommt. Stand an fuenf Stellen
+     fest verdrahtet und konnte dort dem Modus nicht folgen. */
+  --color-hover: color-mix(in srgb, #1d1f20 4.5%, transparent);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Dunkelmodus
+   ══════════════════════════════════════════════════════════════════════════
+
+   Das Attribut setzt ein kleines Skript in index.html, noch vor dem ersten Bild:
+   Es liest die Wahl des Nutzers aus dem Speicher des Geraets und faellt auf die
+   Einstellung des Systems zurueck. Deshalb steht hier *ein* Block und keine
+   Verdopplung ueber prefers-color-scheme -- die Aufloesung von "dem System
+   folgen" geschieht einmal im Skript, nicht zweimal im Stilblatt.
+
+   Die Rampen sind nicht neu gemischt, sondern UMGEDREHT: --color-neutral-100 ist
+   hier der dunkelste Ton und -900 der hellste, ebenso bei den Akzenten. Dadurch
+   bleibt jede der 572 Verwendungen in app.css richtig, ohne dass dort eine
+   einzige Zeile angefasst werden muss. Die Aussage "600 ist gedaempfter Text,
+   100 ist eine zarte Flaeche" gilt in beiden Modi -- nur die Richtung, in die
+   "zart" zeigt, kehrt sich um.
+
+   Nicht umgedreht werden Flaeche und Grund: Auf hellem Grund entsteht Tiefe,
+   indem es dunkler wird, auf dunklem, indem es heller wird. --color-surface ist
+   deshalb oben dunkler als --color-bg und hier heller.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: #16181a;
+  --color-surface: #1e2123;
+  --color-text: #e8e9ea;
+  --color-accent: #94bce3;
+  --color-accent-2: #9ebbd8;
+  --color-divider: color-mix(in srgb, #e8e9ea 18%, transparent);
+
+  /* Staerker als die 4,5 % im Hellen: Auf dunklem Grund verschwindet ein so
+     zarter Schleier, der Finger bekaeme keine Rueckmeldung mehr. */
+  --color-hover: color-mix(in srgb, #e8e9ea 8%, transparent);
+
+  --color-neutral-100: #2b2b2d;
+  --color-neutral-200: #424244;
+  --color-neutral-300: #5d5d60;
+  --color-neutral-400: #7a7a7d;
+  --color-neutral-500: #98989b;
+  --color-neutral-600: #b7b7ba;
+  --color-neutral-700: #d4d4d7;
+  --color-neutral-800: #e7e7ea;
+  --color-neutral-900: #f5f5f8;
+
+  --color-accent-100: #1d2d3d;
+  --color-accent-200: #2c455d;
+  --color-accent-300: #416180;
+  --color-accent-400: #597ea3;
+  --color-accent-500: #749dc4;
+  --color-accent-600: #94bce3;
+  --color-accent-700: #b5d9fd;
+  --color-accent-800: #d6ebff;
+  --color-accent-900: #eef6ff;
+
+  --color-accent-2-100: #1f2d3a;
+  --color-accent-2-200: #314457;
+  --color-accent-2-300: #486077;
+  --color-accent-2-400: #627d98;
+  --color-accent-2-500: #7e9cb8;
+  --color-accent-2-600: #9ebbd8;
+  --color-accent-2-700: #bdd8f2;
+  --color-accent-2-800: #d6ebff;
+  --color-accent-2-900: #eef6ff;
+
+  /* Ein tintenfarbener Schatten ist auf dunklem Grund nicht zu sehen. Die
+     Schatten bleiben, damit Schwebendes sich loest -- aber sie werden
+     Dunkelheit statt Tinte, und muessen dafuer kraeftiger sein. */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.50);
+  --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.60);
 }
 
 body {

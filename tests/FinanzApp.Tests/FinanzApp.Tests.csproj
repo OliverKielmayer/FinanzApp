@@ -40,6 +40,13 @@
          aufloesen muesste. -->
     <Content Include="..\..\src\FinanzApp.Client\wwwroot\index.html"
              Link="Startseite\index.html" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Die beiden Stilblaetter. DunkelmodusTests prueft an ihnen, dass jeder Farb-Token
+         einen dunklen Gegenwert hat und dass der Druckbogen alle wieder auf hell setzt. -->
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\industry.css"
+             Link="Stilblaetter\industry.css" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\app.css"
+             Link="Stilblaetter\app.css" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
