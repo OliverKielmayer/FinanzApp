@@ -26,10 +26,6 @@
                          @ondragenter="() => dragging = true"
                          @ondragleave="() => dragging = false"
                          @ondrop="() => dragging = false">
-                        <i class="corner tl" aria-hidden="true"></i>
-                        <i class="corner tr" aria-hidden="true"></i>
-                        <i class="corner bl" aria-hidden="true"></i>
-                        <i class="corner br" aria-hidden="true"></i>
 
                         @* Liegt unsichtbar über der ganzen Fläche: derselbe Weg nimmt den Klick
                            und die fallengelassene Datei. *@
@@ -67,10 +63,6 @@
                 </Authorized>
                 <NotAuthorized>
                     <div class="import-panel blueprint">
-                        <i class="corner tl" aria-hidden="true"></i>
-                        <i class="corner tr" aria-hidden="true"></i>
-                        <i class="corner bl" aria-hidden="true"></i>
-                        <i class="corner br" aria-hidden="true"></i>
 
                         <span class="kicker">Kontoauszug einlesen</span>
                         <span class="create-help">Zum Einlesen fehlen die Rechte.</span>
@@ -95,10 +87,6 @@
         {
             @* Kein Spinner, sondern die Kette — man sieht, wo es steht. *@
             <div class="import-panel blueprint">
-                <i class="corner tl" aria-hidden="true"></i>
-                <i class="corner tr" aria-hidden="true"></i>
-                <i class="corner bl" aria-hidden="true"></i>
-                <i class="corner br" aria-hidden="true"></i>
 
                 <span class="kicker">Liest @fileName</span>
 

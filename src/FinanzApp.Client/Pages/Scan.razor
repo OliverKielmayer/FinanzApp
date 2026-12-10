@@ -215,10 +215,6 @@ else if (step == Step.Values && analysis is { } geprueft)
     @if (geprueft.Repeat is { } gruppe)
     {
         <div class="blueprint repeat">
-            <i class="corner tl" aria-hidden="true"></i>
-            <i class="corner tr" aria-hidden="true"></i>
-            <i class="corner bl" aria-hidden="true"></i>
-            <i class="corner br" aria-hidden="true"></i>
 
             <div class="repeat-head">
                 <span class="label-accent">@gruppe.Title</span>
@@ -278,10 +274,6 @@ else if (step == Step.Values && analysis is { } geprueft)
     @foreach (var probe in geprueft.Proofs)
     {
         <div class="blueprint proof @(probe.Passed ? null : "failed")">
-            <i class="corner tl" aria-hidden="true"></i>
-            <i class="corner tr" aria-hidden="true"></i>
-            <i class="corner bl" aria-hidden="true"></i>
-            <i class="corner br" aria-hidden="true"></i>
 
             <span class="proof-mark">@(probe.Passed ? "Rechenprobe" : "Rechenprobe geht nicht auf")</span>
             <span class="proof-line num">@probe.Line</span>

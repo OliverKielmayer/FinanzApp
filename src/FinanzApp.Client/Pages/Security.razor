@@ -13,10 +13,6 @@
 @if (codes is { Count: > 0 })
 {
     <div class="blueprint">
-        <i class="corner tl" aria-hidden="true"></i>
-        <i class="corner tr" aria-hidden="true"></i>
-        <i class="corner bl" aria-hidden="true"></i>
-        <i class="corner br" aria-hidden="true"></i>
 
         <h2 class="block-title">Diese Schlüssel jetzt aufschreiben</h2>
 
@@ -42,10 +38,6 @@
 else if (Auth.User is { TwoFactorEnabled: true })
 {
     <div class="blueprint">
-        <i class="corner tl" aria-hidden="true"></i>
-        <i class="corner tr" aria-hidden="true"></i>
-        <i class="corner bl" aria-hidden="true"></i>
-        <i class="corner br" aria-hidden="true"></i>
 
         <h2 class="block-title">Zwei-Faktor-Anmeldung ist an</h2>
 
@@ -86,10 +78,6 @@ else if (Auth.User is { TwoFactorEnabled: true })
 else if (setup is { } laufend)
 {
     <div class="blueprint">
-        <i class="corner tl" aria-hidden="true"></i>
-        <i class="corner tr" aria-hidden="true"></i>
-        <i class="corner bl" aria-hidden="true"></i>
-        <i class="corner br" aria-hidden="true"></i>
 
         <h2 class="block-title">Schritt 1: In die App übernehmen</h2>
 
@@ -125,10 +113,6 @@ else if (setup is { } laufend)
 else
 {
     <div class="blueprint">
-        <i class="corner tl" aria-hidden="true"></i>
-        <i class="corner tr" aria-hidden="true"></i>
-        <i class="corner bl" aria-hidden="true"></i>
-        <i class="corner br" aria-hidden="true"></i>
 
         <h2 class="block-title">Zwei-Faktor-Anmeldung</h2>
 

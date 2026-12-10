@@ -6683,4 +6683,185 @@ button.repeat-value:disabled {
   --color-accent-2-800: #314457;
   --color-accent-2-900: #1f2d3a;
   --color-hover: color-mix(in srgb, #1d1f20 4.5%, transparent);
+  --color-raised: #ffffff;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Weiche Kanten
+   ══════════════════════════════════════════════════════════════════════════
+
+   Die Anwendung setzte bis zum Umbau zum Privaten Buero fast nirgends einen
+   Radius: Ihre Bauteile waren eckig, weil sie keinen hatten, und die Tokens im
+   Stilblatt wurden am Ende durch eine einzige Zeile wieder auf null gesetzt.
+   Jene Zeile ist weg; hier bekommen die Kaesten, die als Kasten gelesen werden
+   sollen, ihre Rundung.
+
+   **In einem Block und nicht verstreut.** Vierzig einzelne Aenderungen quer
+   durch sechstausend Zeilen waeren weder zu ueberblicken noch in einem Zug
+   zurueckzunehmen. So steht die Formensprache an einer Stelle und laesst sich
+   nachjustieren, ohne sie zu suchen.
+
+   **Wer hier fehlt, fehlt mit Absicht:**
+   .print-sheet  - Papier. Ein Blatt hat keine runden Ecken, und der Bogen wird
+                   gedruckt. Eigene Regel weiter unten, von einem Test bewacht.
+   .backdrop     - deckt den ganzen Bildschirm; ein Radius waere unsichtbar.
+   .tabbar-item  - die Zellen der unteren Leiste stossen aneinander und an den
+   .cal-day        Rand; gerundet entstuenden Luecken im Raster.
+   .tx-day-head  - klebt als Tagesband ueber der Liste, randlos von Kante zu
+                   Kante.
+   .tap          - der Reset fuer anklickbare Zeilen. Eine Zeile ist kein
+                   Kasten; sie bekommt ihre Form von dem, was sie umgibt. */
+
+.chip,
+.seg-chip,
+.segmented-opt,
+.report-view-pick,
+.report-view-drop,
+.header-action,
+.connbar-action,
+.link-action,
+.holding-add,
+.profile-add,
+.repeat-value {
+  border-radius: var(--radius-sm);
+}
+
+.triage,
+.triage-hint,
+.notice,
+.stale-note,
+.state-error,
+.import-nothing,
+.quote-empty,
+.proposal,
+.work-match,
+.report-excluded,
+.report-row-head,
+.tx-selection,
+.value-amount,
+.picker-row,
+.filter-fold-head,
+.import-group-head,
+.position-head,
+.tax-head,
+.share-part,
+.share-settlement,
+.cal-chip {
+  border-radius: var(--radius-md);
+}
+
+.acct-card,
+.doc-preview,
+.rights-panel,
+.member-rights,
+.invite-link,
+.reconcile,
+.trade-import,
+.tax-bridge,
+.import-detail,
+.quote-frame {
+  border-radius: var(--radius-lg);
+}
+
+/* Das Papier bleibt scharf. Der Druckbogen holt sich seine Farben schon weiter
+   unten zurueck; hier holt er sich seine Ecken zurueck. Beides aus demselben
+   Grund: Was auf Papier geht, folgt nicht der Mode des Bildschirms. */
+.print-sheet,
+.print-sheet .sheet-head,
+.print-sheet .sheet-brand,
+.print-sheet table,
+.print-sheet th,
+.print-sheet td {
+  border-radius: 0;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Karten statt nackter Zeilen
+   ══════════════════════════════════════════════════════════════════════════
+
+   Bis zum Umbau lagen alle Blöcke randlos von Kante zu Kante, getrennt durch
+   eine Linie in voller Textfarbe. Das war die Blaupause: Striche auf Papier,
+   keine Gegenstände. Jetzt liegt jeder Block als Karte auf dem Grund.
+
+   **Der Griff ist `.app-content > *`.** Die direkten Kinder dieses Behälters
+   sind auf jeder Seite genau die obersten Elemente — auf der Übersicht die
+   Abschnitte, auf Listenseiten die Zeilen selbst. Eine Regel trifft darum
+   beide, ohne dass eine Seite etwas davon wissen muss.
+
+   **Zeilen werden zur Gruppe, nicht zu Einzelkarten.** Fünfzig Kärtchen
+   untereinander wären luftig und unruhig; die Entscheidung war „weicher, aber
+   dicht". Eine Folge gleichartiger Zeilen bekommt darum runde Enden und innen
+   nur Trennlinien — die Dichte bleibt, der Rahmen verschwindet.
+
+   **`:where()` beim Hintergrund, und das ist kein Schmuck.** Eine überfällige
+   Zeile trägt ihre eigene Warnfarbe. Ohne `:where()` gewinnt die Kartenfläche
+   den Gleichstand über die Reihenfolge im Blatt und die Warnung verschwindet —
+   beim ersten Versuch genau so geschehen. `:where()` bringt keine Spezifität
+   mit, also behält jede Zustandsfarbe den Vortritt. */
+
+.app-content > :where(.tap, .section, .kpi, .balance, .chart-balance,
+                      .budget-summary, .steps, .chain, .tax-section,
+                      .report-hero, .report-split, .obj-table, [class*="-row"]) {
+  background: var(--color-raised);
+}
+
+/* ── Blöcke ─────────────────────────────────────────────────────────────── */
+.app-content > .tap,
+.app-content > .section,
+.app-content > .kpi,
+.app-content > .balance,
+.app-content > .chart-balance,
+.app-content > .budget-summary,
+.app-content > .steps,
+.app-content > .chain,
+.app-content > .tax-section,
+.app-content > .report-hero,
+.app-content > .report-split,
+.app-content > .obj-table {
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  margin: 6px 10px;
+}
+
+/* Trägt selbst schon eine Karte; hier nur einrücken. */
+.app-content > .triage-wrap { margin: 6px 10px; }
+
+/* ── Zeilenfolgen ───────────────────────────────────────────────────────── */
+.app-content > [class*="-row"] {
+  border-top: 0;
+  border-left: 1px solid var(--color-divider);
+  border-right: 1px solid var(--color-divider);
+  border-bottom: 1px solid var(--color-divider);
+  margin: 0 10px;
+}
+
+.app-content > [class*="-row"]:first-child,
+.app-content > :not([class*="-row"]) + [class*="-row"] {
+  border-top: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  margin-top: 6px;
+}
+
+.app-content > [class*="-row"]:not(:has(+ [class*="-row"])) {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  margin-bottom: 6px;
+}
+
+/* Kopf und Liste gehören zusammen: oben rund, unten offen, und die Liste
+   schließt an. Ohne das stünden zwei Karten übereinander, wo eine gemeint ist. */
+.app-content > .list-head {
+  background: var(--color-raised);
+  border: 1px solid var(--color-divider);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  margin: 6px 10px 0;
+}
+.app-content > .list-head + .asset-grid {
+  background: var(--color-raised);
+  border: 1px solid var(--color-divider);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  margin: 0 10px 6px;
 }
