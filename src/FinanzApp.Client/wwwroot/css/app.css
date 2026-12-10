@@ -3780,6 +3780,14 @@ body {
   padding: 6px 12px;
 }
 
+/* Nimmt den Platz, den die Knoepfe uebrig lassen, und darf dabei schrumpfen. Ohne
+   min-width: 0 faellt ein flex-Kind nie unter die Breite seines laengsten Wortes -- der
+   Knopf daneben gibt dann nicht nach, und die Zeile laeuft ueber den Rand hinaus. */
+.work-row > .work-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .work-title {
   font-size: 14px;
   font-weight: 600;

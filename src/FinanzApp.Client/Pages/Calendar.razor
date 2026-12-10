@@ -135,32 +135,43 @@
     @foreach (var e in desTages)
     {
         <div class="work-row @(e.IsOverdue ? "overdue" : null)">
-            <span class="work-due num">@Wann(e)</span>
+            @*
+                Titel, Zeit und Ort stapeln sich senkrecht in einem Bereich, der nachgibt --
+                so macht es auch die Vorgangsliste. Nebeneinander gestellt kaempfen sie auf dem
+                Telefon mit dem Knopf um die Breite, und der Knopf gewinnt: Von 375 Pixeln nahm
+                er 343, dem Titel blieben 99, und jedes zweite Wort brach um.
+            *@
+            <span class="stack work-main">
+                <span class="work-title">
+                    @e.Title
+                    @if (e.Continuation)
+                    {
+                        <span class="tag">läuft</span>
+                    }
+                    @if (e.IsPrivate)
+                    {
+                        <span class="tag">nur ich</span>
+                    }
+                    @if (e.Kind == CalendarEntryKind.Task)
+                    {
+                        <span class="tag">@(e.IsOverdue ? "überfällig" : "Frist")</span>
+                    }
+                </span>
 
-            <span class="work-title">
-                @e.Title
-                @if (e.Continuation)
+                <span class="work-due num">@Wann(e)</span>
+
+                @if (e.Location is { Length: > 0 } wo)
                 {
-                    <span class="tag">läuft</span>
-                }
-                @if (e.IsPrivate)
-                {
-                    <span class="tag">nur ich</span>
-                }
-                @if (e.Kind == CalendarEntryKind.Task)
-                {
-                    <span class="tag">@(e.IsOverdue ? "überfällig" : "Frist")</span>
+                    <span class="work-match-text">@wo</span>
                 }
             </span>
 
-            @if (e.Location is { Length: > 0 } wo)
-            {
-                <span class="work-match-text">@wo</span>
-            }
-
             @if (e.Kind == CalendarEntryKind.Task)
             {
-                <button type="button" class="btn btn-ghost tap"
+                @* Kein "tap": das ist die ganze Zeilenflaeche (width: 100%), nicht ein Knopf
+                   daneben. Zusammen mit "btn" erzwang es 343 von 375 Pixeln, und der
+                   Titel bekam gar nichts mehr. *@
+                <button type="button" class="btn btn-ghost"
                         @onclick="@(() => Navigation.NavigateTo("/vorgaenge"))">
                     Zum Vorgang
                 </button>
