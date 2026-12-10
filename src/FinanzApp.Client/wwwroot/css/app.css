@@ -2752,12 +2752,6 @@ body {
   border-bottom: 1px solid var(--color-text);
 }
 
-.auth-kicker {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
 
 .auth-wordmark {
   font-family: var(--font-heading);
