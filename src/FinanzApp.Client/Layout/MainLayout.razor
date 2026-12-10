@@ -39,13 +39,14 @@
                     *@
                     <a class="header-action accent" href="/dokumente">Suche</a>
 
+                    @* Sichtbar nur das Verb, vorgelesen der ganze Satz — warum, steht an
+                       AppState.ToggleLabelShort. *@
                     <button type="button" class="header-action"
-                            @onclick="State.ToggleAmounts">@State.ToggleLabel</button>
+                            @onclick="State.ToggleAmounts"
+                            aria-label="@State.ToggleLabel">@State.ToggleLabelShort</button>
 
-                    @* Nur am Telefon: dort gibt es keine Seitennavigation, über die man in die
-                       Einstellungen käme. *@
-                    <a class="header-action header-more" href="/einstellungen"
-                       aria-label="Einstellungen">•••</a>
+                    @* Hier hing ein „•••" in die Einstellungen, weil es am Telefon sonst keinen
+                       Weg dorthin gab. Den gibt es jetzt: die Bereiche-Zelle unten. *@
                 </header>
 
                 @* Unter dem Kopf, über allem anderen: die Warnung gehört vor die Zahlen,
@@ -58,7 +59,7 @@
                     </div>
                 </main>
 
-                <TabBar Current="@screen" CanWrite="@CanWrite" OnCapture="OpenCapture" />
+                <TabBar Current="@screen" CanWrite="@CanWrite" OnAreas="OpenAreas" />
             </div>
         </div>
     </Authorized>
@@ -72,11 +73,17 @@
     <CaptureSheet OnClose="CloseCapture" Waiting="@counts?.ScanInboxCount" />
 }
 
+@if (areasOpen)
+{
+    <AreaSheet OnClose="CloseAreas" Current="@screen" CanWrite="@CanWrite" OnCapture="OpenCapture" />
+}
+
 <Toast />
 
 @code {
     private Screen screen = ScreenCatalog.All[0];
     private bool captureOpen;
+    private bool areasOpen;
 
     /// <summary>Kennzahlen der Seitennavigation — die Zahl rechts an jedem Eintrag.</summary>
     private NavCountsDto? counts;
@@ -141,6 +148,10 @@
     private void OpenCapture() => captureOpen = true;
 
     private void CloseCapture() => captureOpen = false;
+
+    private void OpenAreas() => areasOpen = true;
+
+    private void CloseAreas() => areasOpen = false;
 
     private void UpdateScreen() => screen = ScreenCatalog.Resolve(Navigation.ToBaseRelativePath(Navigation.Uri));
 

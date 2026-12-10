@@ -1,0 +1,114 @@
+@inject NavigationManager Navigation
+
+@*
+    Das Inhaltsverzeichnis der Anwendung.
+
+    Hier stand einmal ein Tab namens „Mehr“, und er wurde entfernt mit der Begründung, ein
+    Sammelbecken sei keine Ordnung, sondern ihr Aufschub. Das stimmte für ein Rest-Fach: Was
+    unten keinen Platz fand, landete darin, und wer etwas suchte, musste raten, ob es wichtig
+    genug für eine Zelle gewesen war.
+
+    Dieses Blatt zeigt **alle** Bereiche — auch die fünf, die unten eine eigene Zelle haben.
+    Damit ist es kein Rest, sondern eine Übersicht: Man sieht, was es gibt, und nicht, was
+    übrig blieb. Und es ist die Stelle, an der ein neuer Bereich von selbst erscheint, ohne
+    dass jemand die Leiste umbaut.
+*@
+<button type="button" class="backdrop" aria-label="Schließen" @onclick="OnClose"></button>
+
+<div @ref="sheet" class="sheet area-sheet" role="dialog" aria-modal="true" aria-label="Alle Bereiche"
+     tabindex="-1" @onkeydown="OnKeyDown">
+    <div class="sheet-head">
+        <div class="stack">
+            <span class="kicker">Privates Büro</span>
+            <span class="sheet-payee">Alle Bereiche</span>
+        </div>
+        <button type="button" class="header-action" @onclick="OnClose">Schließen</button>
+    </div>
+
+    <div class="sheet-body">
+        @foreach (var (_, titel, screens) in ScreenCatalog.NavGroups)
+        {
+            var sichtbar = screens.Where(s => CanWrite || !s.RequiresWrite).ToList();
+
+            @* Ein Bereich ohne sichtbaren Eintrag wird gar nicht erst angekündigt. Bei
+               Lesezugriff trifft das den Posteingang: Einlesen setzt Schreibrecht voraus. *@
+            @if (sichtbar.Count > 0)
+            {
+                <span class="area-group">@titel</span>
+
+                <div class="area-list">
+                    @foreach (var s in sichtbar)
+                    {
+                        <button type="button"
+                                class="area-item @(s.Route == Current?.Route ? "active" : null)"
+                                aria-current="@(s.Route == Current?.Route ? "page" : null)"
+                                @onclick="@(() => Go(s.Route))">
+                            <span class="area-item-name">@s.Title</span>
+                            <span class="area-item-kicker">@s.Kicker</span>
+                        </button>
+                    }
+                </div>
+            }
+        }
+
+        @*
+            Unten, abgesetzt, genau wie in der Seitennavigation.
+
+            Das Erfassen-Blatt war am Telefon **gar nicht erreichbar**: Es wird allein aus der
+            Seitennavigation geöffnet, und die steht unter 768 Pixeln auf display:none. Gebaut
+            war dafür einmal eine eigene Zelle in der Leiste — sie stand nie im Katalog, der
+            Zweig dafür war toter Code. Gemessen beim Umbau der Bereiche.
+        *@
+        @if (CanWrite)
+        {
+            <button type="button" class="area-capture" @onclick="Erfassen" aria-haspopup="dialog">
+                Erfassen …
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Öffnet das Erfassen-Blatt — am Telefon der einzige Weg dorthin.</summary>
+    [Parameter] public EventCallback OnCapture { get; set; }
+
+    /// <summary>Der Bildschirm, auf dem man gerade steht — er wird im Blatt markiert.</summary>
+    [Parameter] public Screen? Current { get; set; }
+
+    /// <summary>Ohne Schreibrecht fehlen die Einträge, die etwas anlegen.</summary>
+    [Parameter] public bool CanWrite { get; set; } = true;
+
+    private ElementReference sheet;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await sheet.FocusAsync();
+        }
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs e)
+        => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    private async Task Go(string route)
+    {
+        await OnClose.InvokeAsync();
+        Navigation.NavigateTo(route);
+    }
+
+    /// <summary>
+    /// Erst dieses Blatt schließen, dann das Erfassen-Blatt öffnen.
+    /// </summary>
+    /// <remarks>
+    /// Beide sind modal und legen eine Rückwand über den Bildschirm. Übereinander ergäbe das
+    /// zwei Rückwände und einen Tastaturfokus, der nicht mehr weiß, wohin er gehört.
+    /// </remarks>
+    private async Task Erfassen()
+    {
+        await OnClose.InvokeAsync();
+        await OnCapture.InvokeAsync();
+    }
+}

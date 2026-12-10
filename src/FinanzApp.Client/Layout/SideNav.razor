@@ -1,5 +1,5 @@
 @* Ab Tabletbreite ersetzt diese Spalte die Tab-Bar. Dort ist Platz, also stehen alle Bereiche
-   flach untereinander — kein Umweg über „Mehr“. Oben der angemeldete Benutzer samt Haushalt,
+   flach untereinander — kein Umweg über die Bereiche-Zelle. Oben der angemeldete Benutzer samt Haushalt,
    unten fest der Erfassen-Knopf (Handoff v4, Abschnitt 2). *@
 <nav class="sidenav" aria-label="Bereiche">
     <div class="sidenav-user">
@@ -11,8 +11,9 @@
     </div>
 
     @*
-        Vier Gruppen statt neunzehn gleichrangiger Einträge. Nicht die Zahl war das Problem,
-        sondern dass Objekte, Eingangswege und Stammdaten auf einer Ebene standen.
+        Sieben Bereiche statt neunzehn gleichrangiger Einträge. Nicht die Zahl war das
+        Problem, sondern dass Objekte, Eingangswege und Stammdaten auf einer Ebene standen.
+        Die Reihenfolge und die Zuordnung stehen im ScreenCatalog, nicht hier.
     *@
     <div class="sidenav-list">
         @foreach (var (_, titel, screens) in ScreenCatalog.NavGroups)

@@ -18,6 +18,9 @@ namespace FinanzApp.Client.Navigation;
 /// <param name="DetailTitle">
 /// Titel für Unterseiten mit Id (<c>/versicherungen/3</c>). Ohne Angabe gilt <paramref name="Title"/>.
 /// </param>
+/// <param name="IsHoldingClass">
+/// Eine Klasse des Bestands: Der Bildschirm „Alle Objekte" muss in sie hineinführen.
+/// </param>
 public sealed record Screen(
     string Route,
     string Kicker,
@@ -27,29 +30,42 @@ public sealed record Screen(
     bool RequiresWrite = false,
     bool IsAction = false,
     NavGroup? Group = null,
-    string? DetailTitle = null);
+    string? DetailTitle = null,
+    bool IsHoldingClass = false);
 
 /// <summary>
-/// Die vier Gruppen der Seitennavigation — v5-Handoff, Abschnitt 2.
+/// Die sieben Bereiche der Anwendung.
 /// </summary>
 /// <remarks>
-/// Die Navigation trug neunzehn gleichrangige Einträge. Nicht die Zahl war das Problem,
-/// sondern dass drei verschiedene Dinge auf einer Ebene standen: Objekte, die man besitzt;
-/// Wege, wie Daten hereinkommen; und Stammdaten, die man dreimal im Jahr braucht.
+/// <para>Bis zum Umbau zum Privaten Buero waren es vier: Alltag, Bestand, Analyse, System.
+/// Das passte, solange die Anwendung Vermoegen und Haushalt verwaltete. Ein privates Buero
+/// hat andere Faecher: Was hereinkommt, was abgelegt ist, was Geld ist, was abgesichert ist,
+/// was man besitzt.</para>
+/// <para>Die Reihenfolge hier ist zugleich die Reihenfolge in der Seitennavigation und im
+/// Bereiche-Blatt.</para>
 /// </remarks>
 public enum NavGroup
 {
-    /// <summary>Was täglich dran ist.</summary>
+    /// <summary>Was taeglich dran ist: Uebersicht, Vorgaenge, Kalender.</summary>
     Everyday = 0,
 
-    /// <summary>Was man besitzt — auf dem Telefon eine Liste mit Klassenfilter.</summary>
-    Holdings = 1,
+    /// <summary>Was hereinkommt — Kamera, Scanner, Mail, Import.</summary>
+    Inbox = 1,
 
-    /// <summary>Was man wissen will.</summary>
-    Analysis = 2,
+    /// <summary>Was abgelegt ist.</summary>
+    Documents = 2,
+
+    /// <summary>Was Geld ist: Konten, Depot, Vorsorge, Darlehen, Auswertungen.</summary>
+    Finance = 3,
+
+    /// <summary>Was abgesichert ist: Versicherungen und Gesundheit.</summary>
+    Protection = 4,
+
+    /// <summary>Was man besitzt: Haus, Fahrzeuge, Anschaffungen.</summary>
+    Objects = 5,
 
     /// <summary>Was man einmal einstellt.</summary>
-    System = 3,
+    System = 6,
 }
 
 /// <summary>
@@ -57,75 +73,95 @@ public enum NavGroup
 /// Reihenfolge in Tab-Bar und Seitennavigation.
 /// </summary>
 /// <remarks>
-/// <para>Seit v5 trägt die Tab-Bar vier Zellen: Heute · Vorgänge · Bestand · Erfassen. Die
-/// sieben Objektbereiche stehen nicht mehr einzeln in der Navigation — sie sind Klassen einer
-/// Liste und bleiben als Detailziele erreichbar. Die Screens selbst wurden dafür nicht
-/// angefasst.</para>
-/// <para>„Mehr“ ist entfallen: es war ein Sammelbecken, und ein Sammelbecken ist keine
-/// Ordnung, sondern ihr Aufschub. Mit ihm ist am 08.12.2026 die Bereichsliste gegangen — sie
-/// war seine Zutat und stand seither ungelesen im Quelltext.</para>
-/// <para>Wer keinen Platz in der Navigation hat, hängt stattdessen an der Sache, zu der er
-/// gehört: der Ladestrom an Arbeit &amp; Beruf, die Arztrechnungen an der Absicherung, die
-/// Auswertungen an der Übersicht. Das ist der Unterschied zum Sammelbecken — ein Weg, den man
-/// sich herleiten kann, statt einer Schublade, in der man sucht.</para>
+/// <para>Die Tab-Bar traegt sechs Zellen: Heute · Vorgaenge · Eingang · Finanzen · Objekte ·
+/// Bereiche. Gemessen auf dem schmalsten gebraeuchlichen Telefon passen sechs, sobald das
+/// waagerechte Polster einer Zelle von vier auf zwei Pixel geht; bei vier blieb „Vorgaenge"
+/// um ein Pixel zu breit. Darum auch „Eingang" statt „Posteingang".</para>
+/// <para><b>Die sechste Zelle ist kein Sammelbecken.</b> Hier stand einmal „Mehr", und es
+/// wurde entfernt mit der Begruendung, ein Sammelbecken sei keine Ordnung, sondern ihr
+/// Aufschub. Das galt einem Rest-Fach: Was keinen Platz fand, landete darin. „Bereiche" zeigt
+/// dagegen <i>alle</i> Bereiche, auch die fuenf mit eigener Zelle — ein Inhaltsverzeichnis,
+/// kein Rest. Und es ist die Stelle, an der ein neuer Bereich von selbst auftaucht, ohne dass
+/// jemand die Leiste umbaut.</para>
+/// <para>Wer keinen Platz in der Navigation hat, haengt stattdessen an der Sache, zu der er
+/// gehoert: der Ladestrom an Arbeit &amp; Beruf, die Zeilen der Einstellungen an den
+/// Einstellungen. Ein Weg, den man sich herleiten kann, statt einer Schublade, in der man
+/// sucht.</para>
 /// </remarks>
 public static class ScreenCatalog
 {
     public static IReadOnlyList<Screen> All { get; } =
     [
-        // Die vier Zellen der Tab-Bar, in dieser Reihenfolge.
+        // ── Die sechs Zellen der Tab-Bar, in dieser Reihenfolge ───────────────────────
         new("/", "Heute", "Übersicht", "Heute", Group: NavGroup.Everyday),
         new("/vorgaenge", "Offen", "Vorgänge", "Vorgänge", Group: NavGroup.Everyday),
 
-        // Dieselben Fristen wie unter „Vorgänge“, nur nach Tagen gelegt — und dazu die
+        // Bis zur eigenen Posteingangs-Seite fuehrt die Zelle auf den Scaneingang — das ist
+        // heute der Eingang. Die Beschriftung heisst „Eingang" und nicht „Posteingang": bei
+        // sechs Zellen auf einem schmalen Telefon passt das laengere Wort nicht, gemessen.
+        new("/scaneingang", "Eingang", "Scaneingang", "Eingang",
+            Group: NavGroup.Inbox, DetailTitle: "Beleg prüfen"),
+
+        // „Finanzen" ist der Bereich, „Konten & Buchungen" sein meistbenutzter Bildschirm.
+        new("/konten", "Finanzen", "Konten & Buchungen", "Finanzen", Group: NavGroup.Finance, IsHoldingClass: true),
+        new("/bestand", "Bestand", "Alle Objekte", "Objekte", Group: NavGroup.Objects),
+
+        // Kein Ziel, sondern ein Blatt mit allen Bereichen. Der Pfad beginnt bewusst nicht
+        // mit „/", damit Resolve ihn nie trifft.
+        new("#bereiche", "Alle Bereiche", "Bereiche", "Bereiche", IsAction: true),
+
+        // ── Alltag ────────────────────────────────────────────────────────────────────
+        // Dieselben Fristen wie unter „Vorgänge", nur nach Tagen gelegt — und dazu die
         // Termine mit Uhrzeit, die als Frist keinen Sinn ergäben.
         new("/kalender", "Termine", "Kalender", IsDetail: true, Group: NavGroup.Everyday),
-        new("/bestand", "Bestand", "Alle Objekte", "Bestand", Group: NavGroup.Holdings),
-        // Kein Tab mehr: die Suche in der Kopfzeile führt hierher.
-        new("/dokumente", "Ablage", "Dokumente", IsDetail: true, DetailTitle: "Dokument"),
 
+        // ── Posteingang ───────────────────────────────────────────────────────────────
+        new("/scannen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true,
+            Group: NavGroup.Inbox),
+        new("/import", "Import", "Import­vorschau", IsDetail: true, Group: NavGroup.Inbox),
+
+        // ── Dokumente ─────────────────────────────────────────────────────────────────
+        // Die Suche in der Kopfzeile fuehrt ebenfalls hierher.
+        new("/dokumente", "Ablage", "Dokumente", IsDetail: true,
+            Group: NavGroup.Documents, DetailTitle: "Dokument"),
+
+        // ── Finanzen ──────────────────────────────────────────────────────────────────
+        new("/depot", "Investments", "Depot", IsDetail: true, Group: NavGroup.Finance, IsHoldingClass: true),
+        new("/vorsorge", "Finanzen", "Vorsorge & Kapital", IsDetail: true,
+            Group: NavGroup.Finance, IsHoldingClass: true),
+        new("/darlehen", "Finanzierungen", "Darlehen", IsDetail: true,
+            Group: NavGroup.Finance, IsHoldingClass: true),
+        new("/budgets", "Planung", "Budgets", IsDetail: true, Group: NavGroup.Finance),
+        new("/liquiditaet", "Übersicht", "Liquidität", IsDetail: true,
+            Group: NavGroup.Finance),
+        new("/auswertungen", "Analyse", "Auswertungen", IsDetail: true,
+            Group: NavGroup.Finance),
+        new("/arbeit", "Beruf", "Arbeit & Beruf", IsDetail: true, Group: NavGroup.Finance, IsHoldingClass: true),
+
+        // ── Absicherung ───────────────────────────────────────────────────────────────
+        new("/absicherung", "Absicherung", "Versicherungen", IsDetail: true,
+            Group: NavGroup.Protection, IsHoldingClass: true),
+        new("/gesundheit", "Gesundheit", "Gesundheit & PKV", IsDetail: true,
+            Group: NavGroup.Protection, DetailTitle: "PKV-Vorgang"),
+
+        // ── Objekte ───────────────────────────────────────────────────────────────────
+        new("/wohnen", "Wohnen", "Wohnen & Immobilien", IsDetail: true,
+            Group: NavGroup.Objects, DetailTitle: "Immobilie", IsHoldingClass: true),
+        new("/fahrzeuge", "Mobilität", "Fahrzeuge", IsDetail: true,
+            Group: NavGroup.Objects, DetailTitle: "Fahrzeug", IsHoldingClass: true),
+        new("/anschaffungen", "Anschaffungen", "Gekaufte Gegenstände", IsDetail: true,
+            Group: NavGroup.Objects, DetailTitle: "Anschaffung", IsHoldingClass: true),
+
+        // ── System ────────────────────────────────────────────────────────────────────
         new("/einstellungen", "System", "Einstellungen", IsDetail: true,
             Group: NavGroup.System),
 
-        // Die Objektklassen: ab Tabletbreite als zweite Ebene unter „Bestand“, auf dem Telefon
-        // der Klassenfilter derselben Liste. Dieselbe Struktur, nur aufgeklappt.
-        new("/konten", "Finanzen", "Konten & Buchungen", IsDetail: true,
-            Group: NavGroup.Holdings),
-        new("/budgets", "Planung", "Budgets", IsDetail: true,
-            Group: NavGroup.Analysis),
-        new("/depot", "Investments", "Depot", IsDetail: true,
-            Group: NavGroup.Holdings),
-        new("/vorsorge", "Finanzen", "Vorsorge & Kapital", IsDetail: true,
-            Group: NavGroup.Holdings),
-        new("/absicherung", "Absicherung", "Versicherungen", IsDetail: true,
-            Group: NavGroup.Holdings),
-        new("/wohnen", "Wohnen", "Wohnen & Immobilien", IsDetail: true,
-            Group: NavGroup.Holdings, DetailTitle: "Immobilie"),
-        new("/fahrzeuge", "Mobilität", "Fahrzeuge", IsDetail: true,
-            Group: NavGroup.Holdings, DetailTitle: "Fahrzeug"),
-        new("/anschaffungen", "Anschaffungen", "Gekaufte Gegenstände", IsDetail: true,
-            Group: NavGroup.Holdings, DetailTitle: "Anschaffung"),
-        new("/darlehen", "Finanzierungen", "Darlehen", IsDetail: true,
-            Group: NavGroup.Holdings),
-        new("/arbeit", "Beruf", "Arbeit & Beruf", IsDetail: true,
-            Group: NavGroup.Holdings),
-
-        // Kein eigener Punkt in der Navigation: Der Ladestrom wird aus Arbeit & Beruf heraus
-        // geoeffnet und ist eine Sache, die es einmal gibt. In der Seitennavigation stuende
-        // er neben Depot und Immobilien — das kleinste Ding unter lauter grossen.
+        // ── Ohne eigenen Platz in der Navigation ──────────────────────────────────────
+        // Sie haengen an der Sache, zu der sie gehoeren: der Ladestrom an Arbeit & Beruf,
+        // die Zeilen der Einstellungen an den Einstellungen. Das ist der Unterschied zu
+        // einem Sammelbecken — ein Weg, den man sich herleiten kann.
         new("/ladestrom", "Beruf", "Ladestrom", IsDetail: true),
 
-        new("/auswertungen", "Analyse", "Auswertungen", IsDetail: true,
-            Group: NavGroup.Analysis),
-        new("/gesundheit", "Gesundheit", "Gesundheit & PKV", IsDetail: true,
-            Group: NavGroup.Analysis, DetailTitle: "PKV-Vorgang"),
-
-        // Zeilen des Erfassen-Sheets, keine Navigationsziele mehr: der Nutzer sucht
-        // die Tür, nicht das Dateiformat.
-        new("/import", "Import", "Import­vorschau", IsDetail: true),
-        new("/scaneingang", "Eingang", "Scaneingang", IsDetail: true, DetailTitle: "Beleg prüfen"),
-
-        // Zeilen der Einstellungen.
         new("/kategorien", "Ordnung", "Kategorien", IsDetail: true),
         new("/dokumenttypen", "Ordnung", "Dokumenttypen", IsDetail: true),
         new("/kategorieregeln", "Ordnung", "Kategorieregeln", IsDetail: true),
@@ -133,9 +169,7 @@ public static class ScreenCatalog
         new("/freigaben", "Konto", "Freigaben", IsDetail: true),
         new("/protokoll", "Konto", "Protokoll", IsDetail: true),
 
-        // Detailscreens, die aus einem Bereich heraus geöffnet werden.
         new("/gesundheit/scannen", "Erfassen", "Beleg scannen", IsDetail: true, RequiresWrite: true),
-        new("/scannen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true),
         new("/vorsorge/werte", "Vorsorge", "Vermögensübersicht", IsDetail: true, RequiresWrite: true,
             DetailTitle: "Vermögensübersicht"),
         new("/police", "Vertrag", "Vertrag", IsDetail: true, DetailTitle: "Vertrag"),
@@ -144,29 +178,42 @@ public static class ScreenCatalog
             DetailTitle: "Bearbeiten"),
         new("/vertraege", "Wohnen", "Vertrag", IsDetail: true, DetailTitle: "Vertrag"),
         new("/rechnungen", "Wohnen", "Rechnung", IsDetail: true, DetailTitle: "Rechnung"),
-        new("/liquiditaet", "Übersicht", "Liquidität", IsDetail: true),
         new("/liquiditaet/fluss", "Übersicht", "Wohin fließt es", IsDetail: true),
         new("/liquiditaet/sparen", "Übersicht", "Sparpotential", IsDetail: true),
     ];
 
-    /// <summary>Die vier Einträge der Tab-Bar.</summary>
+    /// <summary>
+    /// Die Klassen des Bestands — der Bildschirm „Alle Objekte" muss in jede hineinführen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein eigenes Merkmal und keine Navigationsgruppe. Bis zum Umbau zum Privaten Buero
+    /// leitete sich diese Liste aus der Gruppe „Bestand" ab — die Gruppe tat damit zwei Dinge
+    /// auf einmal: Sie ordnete die Seitennavigation <i>und</i> sagte, was eine Objektklasse
+    /// ist. Als die Bereiche neu geschnitten wurden, verteilten sich die Klassen auf Finanzen,
+    /// Absicherung und Objekte, und die Zusage haette still ihre Bedeutung verloren.</para>
+    /// <para>Jetzt steht sie an der Sache selbst. Ein Bereich darf sich jederzeit aendern,
+    /// ohne dass eine Pruefung dabei unbemerkt leer laeuft.</para>
+    /// </remarks>
+    public static IReadOnlyList<Screen> HoldingClasses { get; } =
+        [.. All.Where(s => s.IsHoldingClass)];
+
+    /// <summary>Die sechs Zellen der Tab-Bar.</summary>
     public static IReadOnlyList<Screen> Tabs { get; } = [.. All.Where(s => s.TabLabel is not null)];
 
     /// <summary>
-    /// Die Gruppen der Seitennavigation, in ihrer Reihenfolge.
+    /// Die Bereiche der Seitennavigation, in ihrer Reihenfolge.
     /// </summary>
-    /// <remarks>
-    /// Vier Gruppen statt neunzehn gleichrangiger Einträge. Was unter „Bestand“ steht, ist auf
-    /// dem Telefon der Klassenfilter derselben Liste — dieselbe Struktur, nur aufgeklappt.
-    /// </remarks>
     public static IReadOnlyList<(NavGroup Group, string Label, IReadOnlyList<Screen> Screens)>
         NavGroups { get; } =
     [
         .. new[]
         {
             (NavGroup.Everyday, "Alltag"),
-            (NavGroup.Holdings, "Bestand"),
-            (NavGroup.Analysis, "Analyse"),
+            (NavGroup.Inbox, "Posteingang"),
+            (NavGroup.Documents, "Dokumente"),
+            (NavGroup.Finance, "Finanzen"),
+            (NavGroup.Protection, "Absicherung"),
+            (NavGroup.Objects, "Objekte"),
             (NavGroup.System, "System"),
         }
         .Select(g => (g.Item1, g.Item2,

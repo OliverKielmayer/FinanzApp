@@ -1,10 +1,16 @@
+@*
+    Sechs Zellen. Fünf führen auf einen Bildschirm, die sechste öffnet das Blatt mit allen
+    Bereichen — siehe AreaSheet.razor, warum das kein Sammelbecken ist.
+
+    Das Raster verteilt gleich breite Spalten, so viele wie Einträge da sind. Dass die sechste
+    Zelle überhaupt hineinpasst, ist gemessen und nicht geschätzt: siehe ScreenCatalog.
+*@
 <nav class="tabbar" aria-label="Hauptbereiche">
     @foreach (var tab in ScreenCatalog.Tabs.Where(t => CanWrite || !t.RequiresWrite))
     {
         @if (tab.IsAction)
         {
-            @* Die Mitte ist eine Aktion: sie öffnet das Erfassen-Sheet, statt zu navigieren. *@
-            <button type="button" class="tabbar-item tabbar-action" @onclick="OnCapture"
+            <button type="button" class="tabbar-item" @onclick="OnAreas"
                     aria-haspopup="dialog">
                 <span class="tabbar-mark"></span>
                 <span class="tabbar-label">@tab.TabLabel</span>
@@ -25,10 +31,11 @@
     [Parameter, EditorRequired]
     public Screen Current { get; set; } = default!;
 
-    /// <summary>Ohne Schreibrecht fehlt die Erfassen-Zelle — Lesezugriff bucht nicht.</summary>
+    /// <summary>Ohne Schreibrecht entfallen Zellen, die etwas anlegen.</summary>
     [Parameter]
     public bool CanWrite { get; set; } = true;
 
+    /// <summary>Öffnet das Blatt mit allen Bereichen.</summary>
     [Parameter]
-    public EventCallback OnCapture { get; set; }
+    public EventCallback OnAreas { get; set; }
 }

@@ -36,11 +36,16 @@ public sealed class BildschirmwegeTests : IDisposable
     /// Der Bestand führt in jede Objektklasse, die die Navigation kennt.
     /// </summary>
     /// <remarks>
-    /// Der Katalog sagt über die Gruppe „Bestand“: <em>„Was unter ‚Bestand‘ steht, ist auf dem
-    /// Telefon der Klassenfilter derselben Liste.“</em> Das ist eine Zusage, und sie war gebrochen:
-    /// <c>HoldingClass</c> kannte acht Klassen, die Navigation neun. Die gekauften Gegenstände
-    /// standen in keiner Zeile, in keinem Chip und hinter keinem Verweis — erreichbar nur über
-    /// Bestand, Wohnen, eine Immobilie und einen Verweis am Fuß des Objektschirms.
+    /// Der Bildschirm „Alle Objekte“ ist auf dem Telefon der Klassenfilter derselben Liste. Das
+    /// ist eine Zusage, und sie war gebrochen: <c>HoldingClass</c> kannte acht Klassen, die
+    /// Navigation neun. Die gekauften Gegenstände standen in keiner Zeile, in keinem Chip und
+    /// hinter keinem Verweis — erreichbar nur über Bestand, Wohnen, eine Immobilie und einen
+    /// Verweis am Fuß des Objektschirms.
+    ///
+    /// <para>Die Liste kommt seit dem Umbau der Bereiche aus <c>ScreenCatalog.HoldingClasses</c>
+    /// und nicht mehr aus einer Navigationsgruppe. Die Gruppe tat zwei Dinge auf einmal, und als
+    /// die Bereiche neu geschnitten wurden, verteilten sich die Klassen auf drei von ihnen —
+    /// diese Prüfung wäre dabei still leer gelaufen.</para>
     /// </remarks>
     [Fact]
     public async Task Der_Bestand_fuehrt_in_jede_Objektklasse_der_Navigation()
@@ -50,12 +55,12 @@ public sealed class BildschirmwegeTests : IDisposable
 
         var zeilen = (await Bestand().GetAsync()).Rows;
 
-        // Ohne den Bestand selbst: er ist die Liste, nicht einer ihrer Einträge.
-        var klassen = ScreenCatalog.NavGroups
-            .Single(g => g.Group == NavGroup.Holdings).Screens
-            .Where(s => s.Route != "/bestand")
-            .Select(s => s.Route)
-            .ToList();
+        // Der Bestand selbst steht nicht in der Liste: er ist sie, nicht einer ihrer Einträge.
+        var klassen = ScreenCatalog.HoldingClasses.Select(s => s.Route).ToList();
+
+        // Eine leer laufende Prüfung sagt nichts. Sie hing bis zum Umbau der Bereiche an der
+        // Navigationsgruppe „Bestand" — die es nicht mehr gibt.
+        Assert.True(klassen.Count >= 9, $"Nur {klassen.Count} Objektklassen im Katalog.");
 
         // Das Darlehen trägt seine Kennung mit — „/darlehen?id=3“ führt auf dieselbe Seite.
         var ohneZeile = klassen

@@ -14,6 +14,16 @@ public sealed class AppState
 
     public string ToggleLabel => AmountsHidden ? "Beträge zeigen" : "Beträge verbergen";
 
+    /// <summary>Dieselbe Umschaltung in einem Wort — für die Kopfzeile.</summary>
+    /// <remarks>
+    /// Gemessen auf dem Telefon: Der volle Satz belegte in der Kopfzeile 127 Pixel, der
+    /// Seitentitel bekam 74. Ein Nebenschalter wog damit fast doppelt so schwer wie der Name
+    /// der Seite, und „Einstellungen" brach mitten im Wort. Sichtbar steht jetzt nur das Verb;
+    /// <see cref="ToggleLabel"/> bleibt als aria-label, damit ein Vorleser den Gegenstand
+    /// weiterhin nennt.
+    /// </remarks>
+    public string ToggleLabelShort => AmountsHidden ? "Zeigen" : "Verbergen";
+
     public void ToggleAmounts()
     {
         AmountsHidden = !AmountsHidden;
