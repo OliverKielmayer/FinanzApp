@@ -1,4 +1,3 @@
-@implements IDisposable
 @inject NavigationManager Navigation
 @inject ToastService Toasts
 
@@ -109,10 +108,5 @@
     {
         await OnClose.InvokeAsync();
         Navigation.NavigateTo(route);
-    }
-
-    public void Dispose()
-    {
-        // Nichts zu lösen — der Platzhalter hält die Symmetrie zu den übrigen Sheets.
     }
 }
