@@ -741,14 +741,30 @@ public sealed record ScanInboxItemDto
     public SuggestedTargetDto? SuggestedTarget { get; init; }
 
     /// <summary>
+    /// Die Kennung des vorgeschlagenen Dokumenttyps — <c>null</c>, wenn es ihn noch nicht gibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Damit die Zeile den Vorschlag nicht nur benennen, sondern eintragen kann. Ohne sie
+    /// müsste der Aufrufer die Typenliste selbst laden und über den Namen suchen — eine zweite
+    /// Auflösung derselben Frage, die der ersten davonliefe, sobald jemand einen Typ umbenennt.
+    /// </para>
+    /// <para>Aufgelöst wird gegen die <em>gepflegten</em> Typen des eigenen Haushalts. Ein
+    /// stillgelegter zählt nicht: Das Zuordnen weist ihn ohnehin ab.</para>
+    /// </remarks>
+    public int? SuggestedTypeId { get; init; }
+
+    /// <summary>
     /// Ob es den vorgeschlagenen Dokumenttyp im Haushalt schon gibt.
     /// </summary>
     /// <remarks>
-    /// Gibt es ihn nicht, bietet die Zeile an, ihn anzulegen. Den Benutzer stattdessen in die
-    /// Typenverwaltung zu schicken hieße, ihn für eine Auskunft arbeiten zu lassen, die die
-    /// Anwendung selbst hat.
+    /// <para>Gibt es ihn nicht, bietet die Zeile an, ihn anzulegen. Den Benutzer stattdessen in
+    /// die Typenverwaltung zu schicken hieße, ihn für eine Auskunft arbeiten zu lassen, die die
+    /// Anwendung selbst hat.</para>
+    /// <para><b>Abgeleitet und nicht mitgeführt.</b> „Es gibt ihn“ und „so heißt seine Kennung“
+    /// sind dieselbe Auskunft. Als zwei gefüllte Felder könnten sie einander widersprechen, und
+    /// der Widerspruch fiele erst dort auf, wo jemand auf den Knopf drückt.</para>
     /// </remarks>
-    public bool SuggestedTypeExists { get; init; }
+    public bool SuggestedTypeExists => SuggestedTypeId is not null;
 
     /// <summary>
     /// Gelesene Werte, die noch niemand übernommen hat.

@@ -115,7 +115,24 @@
                     Dem Text nach: <strong>@geraten</strong>, Ablage unter @item.SuggestedArea.
                     @if (item.SuggestedTypeExists)
                     {
-                        <text>Den Typ gibt es — beim Zuordnen auswählen.</text>
+                        @*
+                            Der Knopf nennt den Typ und heißt nicht „übernehmen“. Wer
+                            „übernehmen“ drückt, hat zugestimmt, ohne zu wissen wozu — und ein
+                            Vorschlag, den man blind annimmt, ist keine Entscheidung mehr.
+
+                            Das Objekt bleibt bewusst außen vor, auch wo eines vorgeschlagen
+                            ist: Der Typ steht im Text des Belegs selbst, das Objekt ist aus
+                            anderen Belegen geschlossen. Beides in einem Griff zu nehmen
+                            versteckte die schwächere Vermutung hinter der stärkeren. Ohne
+                            Objekt bleibt der Beleg sichtbar unter „Unbekannt“ liegen — und wer
+                            ihn doch an ein Objekt hängen will, nimmt weiter „Zuordnen“.
+                        *@
+                        <AuthorizeView Roles="Owner,Member">
+                            <button type="button" class="btn btn-secondary" disabled="@busy"
+                                    @onclick="@(() => TakeTypeAsync(item, geraten))">
+                                Als @geraten einordnen
+                            </button>
+                        </AuthorizeView>
                     }
                     else
                     {
@@ -310,6 +327,44 @@
         {
             await Api.FileScanInboxAsync(item.Id);
             Toasts.Show($"{item.FileName} ist eingeordnet.", ToastKind.Saved);
+            await ReloadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    /// <summary>
+    /// Trägt den vorgeschlagenen Dokumenttyp ein und räumt den Beleg damit weg.
+    /// </summary>
+    /// <remarks>
+    /// <para>Derselbe Weg wie „Zuordnen“, nur ohne Umweg: Der Prüfplatz wählt den Vorschlag
+    /// ohnehin schon vor, und wer ihn bloß bestätigen will, musste bis hierher trotzdem eine
+    /// Seite laden, den Beleg rendern lassen und wieder zurück.</para>
+    /// <para><b>Ohne Objekt.</b> Der Server lässt das ausdrücklich zu; der Beleg bleibt dann
+    /// unter „Unbekannt“ stehen, und nur sein Bereich wandert mit dem Typ. Gelernt wird dabei
+    /// nichts — eine Ablage ohne Objekt sagt über den Absender nichts aus.</para>
+    /// <para>Die Kennung kommt vom Server. Sie hier über den Namen zu suchen hieße, dieselbe
+    /// Frage ein zweites Mal zu beantworten.</para>
+    /// </remarks>
+    private Task TakeTypeAsync(ScanInboxItemDto item, string typname) => RunAsync(async () =>
+    {
+        if (item.SuggestedTypeId is not { } typ)
+        {
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.AssignScanInboxAsync(item.Id, new AssignScanInboxRequest
+            {
+                DocumentTypeId = typ,
+            });
+
+            Toasts.Show($"{item.FileName} liegt jetzt unter {typname}.", ToastKind.Saved);
             await ReloadAsync();
         }
         finally

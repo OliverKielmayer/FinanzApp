@@ -46,13 +46,25 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                 .Where(d => verdächtig.Contains(d.Id))
                 .ToDictionaryAsync(d => d.Id, d => d.Title, ct);
 
-        // Die gepflegten Typennamen, damit die Zeile sagen kann, ob der Vorschlag schon einen
-        // hat. Einmal geladen statt je Zeile gefragt.
-        var typen = (await db.DocumentTypes.AsNoTracking()
-                .Where(t => !t.IsRetired)
-                .Select(t => t.Name)
-                .ToListAsync(ct))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Die gepflegten Typen, Name auf Kennung. Einmal geladen statt je Zeile gefragt.
+        //
+        // Die Kennung steht bewusst daneben: Ohne sie könnte die Zeile den Vorschlag nur
+        // benennen, nicht eintragen — und genau das war der Grund, warum der Benutzer für eine
+        // Auskunft, die hier vorliegt, erst auf einen anderen Schirm musste.
+        //
+        // „Der erste gewinnt“ ist kein Behelf: Der eindeutige Index steht auf
+        // (Haushalt, Name) und unterscheidet Groß- und Kleinschreibung, dieser Vergleich nicht.
+        // Zwei Typen, die sich nur darin unterscheiden, sind also möglich; sie galten auch
+        // vorher schon als derselbe.
+        var typen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var gepflegt in await db.DocumentTypes.AsNoTracking()
+                     .Where(t => !t.IsRetired)
+                     .Select(t => new { t.Name, t.Id })
+                     .ToListAsync(ct))
+        {
+            typen.TryAdd(gepflegt.Name, gepflegt.Id);
+        }
 
         var ziele = await AbgeleiteteZieleAsync(rows, ct);
 
@@ -61,35 +73,49 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             WaitingCount = rows.Count,
             Items =
             [
-                .. rows.Select(x => new ScanInboxItemDto
+                .. rows.Select(x =>
                 {
-                    Id = x.Id,
-                    DocumentId = x.DocumentId,
-                    FileName = x.Document?.FileName ?? "Beleg",
-                    Sender = x.Sender,
-                    PageCount = x.PageCount,
-                    Source = x.Document?.Source ?? IntakeSource.None,
-                    Recognised = x.Recognised,
-                    CanTakeValues = x.Document != null && x.Document.ScanKind != null,
-                    ValuesHref = ValuesHref(x.Document),
-                    ValuesLabel = ScanReview.Label(x.Document?.ScanKind),
-                    UnconfirmedValues = offen.GetValueOrDefault(x.DocumentId),
-                    DuplicateOfDocumentId = x.DuplicateOfDocumentId,
-                    DuplicateOfTitle = x.DuplicateOfDocumentId is { } vorhanden
-                                       && namen.TryGetValue(vorhanden, out var name)
-                        ? name
-                        : null,
+                    // Einmal fragen, dreimal verwenden. Vorher stand der Aufruf dreifach in der
+                    // Zuweisung — und er liest den ganzen Belegtext, bei einem Versicherungsschein
+                    // zweihundertdreißigtausend Zeichen.
+                    var geraten = Vorschlag(x.Document);
 
-                    // Nur für das Unerkannte. Wo eine Leseregel gegriffen hat, steht der Typ
-                    // schon fest, und ein zweiter Vorschlag daneben wäre ein Widerspruch.
-                    SuggestedType = Vorschlag(x.Document)?.TypeName,
-                    SuggestedArea = Vorschlag(x.Document) is { } v
-                        ? DocumentPathService.FolderFor(v.Area)
-                        : null,
-                    SuggestedTypeExists = Vorschlag(x.Document) is { } w
-                                          && typen.Contains(w.TypeName),
-                    SuggestedTarget = ziele.GetValueOrDefault(x.Id),
-                    ArrivedOn = DateOnly.FromDateTime(x.CreatedAt),
+                    return new ScanInboxItemDto
+                    {
+                        Id = x.Id,
+                        DocumentId = x.DocumentId,
+                        FileName = x.Document?.FileName ?? "Beleg",
+                        Sender = x.Sender,
+                        PageCount = x.PageCount,
+                        Source = x.Document?.Source ?? IntakeSource.None,
+                        Recognised = x.Recognised,
+                        CanTakeValues = x.Document != null && x.Document.ScanKind != null,
+                        ValuesHref = ValuesHref(x.Document),
+                        ValuesLabel = ScanReview.Label(x.Document?.ScanKind),
+                        UnconfirmedValues = offen.GetValueOrDefault(x.DocumentId),
+                        DuplicateOfDocumentId = x.DuplicateOfDocumentId,
+                        DuplicateOfTitle = x.DuplicateOfDocumentId is { } vorhanden
+                                           && namen.TryGetValue(vorhanden, out var name)
+                            ? name
+                            : null,
+
+                        // Nur für das Unerkannte. Wo eine Leseregel gegriffen hat, steht der Typ
+                        // schon fest, und ein zweiter Vorschlag daneben wäre ein Widerspruch.
+                        SuggestedType = geraten?.TypeName,
+                        SuggestedArea = geraten is { } v
+                            ? DocumentPathService.FolderFor(v.Area)
+                            : null,
+
+                        // Ob es den Typ gibt, sagt die Kennung selbst — „vorhanden“ und
+                        // „eintragbar“ sind sonst zwei Wahrheiten über dasselbe, und die eine
+                        // könnte der anderen davonlaufen.
+                        SuggestedTypeId = geraten is { } w
+                                          && typen.TryGetValue(w.TypeName, out var kennung)
+                            ? kennung
+                            : null,
+                        SuggestedTarget = ziele.GetValueOrDefault(x.Id),
+                        ArrivedOn = DateOnly.FromDateTime(x.CreatedAt),
+                    };
                 }),
             ],
         };
