@@ -2,7 +2,7 @@
 @attribute [Authorize]
 @inherits AppPage
 
-<PageTitle>@(data?.Name ?? "Fahrzeug") — FinanzApp</PageTitle>
+<PageTitle>@(data?.Name ?? "Fahrzeug") — Privates Büro</PageTitle>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } vehicle)

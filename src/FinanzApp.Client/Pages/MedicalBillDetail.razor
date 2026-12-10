@@ -2,7 +2,7 @@
 @attribute [Authorize]
 @inherits AppPage
 
-<PageTitle>PKV-Vorgang — FinanzApp</PageTitle>
+<PageTitle>PKV-Vorgang — Privates Büro</PageTitle>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } bill)

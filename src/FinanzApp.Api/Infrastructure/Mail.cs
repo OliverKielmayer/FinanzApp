@@ -23,7 +23,7 @@ public sealed class MailOptions
     /// </summary>
     public string FromAddress { get; set; } = string.Empty;
 
-    public string FromName { get; set; } = "FinanzApp";
+    public string FromName { get; set; } = "Privates Büro";
 
     /// <summary>Was am Ende im Von-Feld steht.</summary>
     public string EffectiveFromAddress =>

@@ -4,7 +4,7 @@
 <nav class="sidenav" aria-label="Bereiche">
     <div class="sidenav-user">
         <span class="kicker">Angemeldet</span>
-        <span class="sidenav-user-name">@(UserName ?? "FinanzApp")</span>
+        <span class="sidenav-user-name">@(UserName ?? "Privates Büro")</span>
         <span class="meta">
             @HouseholdName@(SignedInAt is { } at ? $" · Sitzung seit {at:HH:mm}" : null)
         </span>

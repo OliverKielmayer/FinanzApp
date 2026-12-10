@@ -273,14 +273,14 @@ public sealed class AuthService(
         var link = linkTemplate.Replace("{token}", Uri.EscapeDataString(token), StringComparison.Ordinal);
         var body =
             $"Hallo {user.Name},\n\n" +
-            "für dein FinanzApp-Konto wurde ein neues Passwort angefordert.\n" +
+            "für dein Konto im Privaten Büro wurde ein neues Passwort angefordert.\n" +
             $"Über diesen Link kannst du eines setzen:\n\n{link}\n\n" +
             $"Der Link gilt {ResetTokenLifetime.TotalMinutes:0} Minuten und lässt sich nur einmal verwenden.\n" +
             "Wenn du das nicht warst, ignoriere diese Nachricht — dein Passwort bleibt unverändert.\n";
 
         try
         {
-            await mail.SendAsync(user.Email, user.Name, "FinanzApp: Passwort zurücksetzen", body, ct);
+            await mail.SendAsync(user.Email, user.Name, "Privates Büro: Passwort zurücksetzen", body, ct);
         }
         catch (Exception ex)
         {
