@@ -180,6 +180,81 @@ public sealed class EingangsvorschlagTests : IDisposable
         Assert.False(zeile.SuggestedTypeExists);
     }
 
+    // ── Der genannte Bereich ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Der genannte Bereich ist der des gepflegten Typs, nicht der der Regel.
+    /// </summary>
+    /// <remarks>
+    /// <para>„Ablage unter Wohnen“ steht neben einem Knopf und ist damit eine Zusage darüber,
+    /// wo der Beleg gleich liegt. Gelegt wird er nach dem Bereich des <em>Typs</em> — und die
+    /// beiden können auseinandergehen: Die Regel <c>Stromvertrag</c> sagt Wohnen, ein Haushalt
+    /// darf seinen Typ <c>Vertrag</c> trotzdem unter Sonstiges führen.</para>
+    /// <para>Genau so ist es im echten Bestand passiert: Der Schirm versprach Wohnen, der Beleg
+    /// landete unter Sonstiges.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_genannte_Bereich_folgt_dem_gepflegten_Typ()
+    {
+        using var context = database.Context();
+
+        // Der Haushalt führt „Vertrag“ unter Sonstiges — die Regel schlüge Wohnen vor.
+        Art(context, "Vertrag", DocumentArea.Other);
+        var id = Wartend(context, Stromtext);
+
+        var zeile = Zeile(await Inbox(context).GetAsync(), id);
+
+        Assert.Equal(DocumentPathService.FolderFor(DocumentArea.Other), zeile.SuggestedArea);
+        Assert.NotEqual(DocumentPathService.FolderFor(DocumentArea.Housing), zeile.SuggestedArea);
+    }
+
+    /// <summary>
+    /// Ohne gepflegten Typ bleibt der Bereich der Regel stehen.
+    /// </summary>
+    /// <remarks>
+    /// Dann ist er keine Zusage mehr, sondern der Vorschlag für den Typ, den es erst anzulegen
+    /// gilt — und ohne ihn stünde die Zeile ganz ohne Hinweis da.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_gepflegten_Typ_nennt_der_Vorschlag_den_Bereich_der_Regel()
+    {
+        using var context = database.Context();
+        Ablenkung(context);
+        var id = Wartend(context, Stromtext);
+
+        var zeile = Zeile(await Inbox(context).GetAsync(), id);
+
+        Assert.Null(zeile.SuggestedTypeId);
+        Assert.Equal(DocumentPathService.FolderFor(DocumentArea.Housing), zeile.SuggestedArea);
+    }
+
+    /// <summary>
+    /// Der genannte Bereich ist der, in dem der Beleg danach wirklich liegt.
+    /// </summary>
+    /// <remarks>
+    /// Die beiden Prüfungen darüber vergleichen eine Zusage mit einem Feld. Diese vergleicht
+    /// sie mit dem <em>Ergebnis</em> — und nur das war versprochen.
+    /// </remarks>
+    [Fact]
+    public async Task Der_genannte_Bereich_haelt_was_er_verspricht()
+    {
+        using var context = database.Context();
+        Ablenkung(context);
+        Art(context, "Vertrag", DocumentArea.Other);
+        var id = Wartend(context, Stromtext);
+
+        var dienst = Inbox(context);
+        var zeile = Zeile(await dienst.GetAsync(), id);
+
+        await dienst.AssignAsync(
+            id, new AssignScanInboxRequest { DocumentTypeId = zeile.SuggestedTypeId!.Value });
+
+        var eingang = context.ScanInbox.Single(x => x.Id == id);
+        var dokument = context.Documents.Single(d => d.Id == eingang.DocumentId);
+
+        Assert.Equal(zeile.SuggestedArea, DocumentPathService.FolderFor(dokument.Area));
+    }
+
     // ── Der Weg, den der Knopf nimmt ───────────────────────────────────────────────────────
 
     /// <summary>

@@ -56,14 +56,15 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         // (Haushalt, Name) und unterscheidet Groß- und Kleinschreibung, dieser Vergleich nicht.
         // Zwei Typen, die sich nur darin unterscheiden, sind also möglich; sie galten auch
         // vorher schon als derselbe.
-        var typen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var typen = new Dictionary<string, (int Id, DocumentArea Area)>(
+            StringComparer.OrdinalIgnoreCase);
 
-        foreach (var gepflegt in await db.DocumentTypes.AsNoTracking()
+        foreach (var art in await db.DocumentTypes.AsNoTracking()
                      .Where(t => !t.IsRetired)
-                     .Select(t => new { t.Name, t.Id })
+                     .Select(t => new { t.Name, t.Id, t.Area })
                      .ToListAsync(ct))
         {
-            typen.TryAdd(gepflegt.Name, gepflegt.Id);
+            typen.TryAdd(art.Name, (art.Id, art.Area));
         }
 
         var ziele = await AbgeleiteteZieleAsync(rows, ct);
@@ -79,6 +80,12 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                     // Zuweisung — und er liest den ganzen Belegtext, bei einem Versicherungsschein
                     // zweihundertdreißigtausend Zeichen.
                     var geraten = Vorschlag(x.Document);
+
+                    // Der gepflegte Typ, falls der Haushalt ihn führt. Er entscheidet beides:
+                    // ob sich der Vorschlag eintragen lässt, und wohin der Beleg dabei wandert.
+                    var gepflegt = geraten is { } g && typen.TryGetValue(g.TypeName, out var art)
+                        ? art
+                        : default((int Id, DocumentArea Area)?);
 
                     return new ScanInboxItemDto
                     {
@@ -102,17 +109,24 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         // Nur für das Unerkannte. Wo eine Leseregel gegriffen hat, steht der Typ
                         // schon fest, und ein zweiter Vorschlag daneben wäre ein Widerspruch.
                         SuggestedType = geraten?.TypeName,
+
+                        // Der Bereich des gepflegten Typs, nicht der der Regel. „Ablage unter
+                        // Wohnen“ ist eine Zusage darüber, wo der Beleg gleich liegt — und
+                        // gelegt wird er nach dem Typ. Beim Stromvertrag gingen die beiden
+                        // auseinander: Die Regel sagt Wohnen, der Haushalt führt „Vertrag“
+                        // unter Sonstiges, und dort landete der Beleg auch.
+                        //
+                        // Ohne gepflegten Typ bleibt der Bereich der Regel stehen. Dann ist er
+                        // keine Zusage mehr, sondern der Vorschlag für den Typ, den es erst
+                        // anzulegen gilt.
                         SuggestedArea = geraten is { } v
-                            ? DocumentPathService.FolderFor(v.Area)
+                            ? DocumentPathService.FolderFor(gepflegt?.Area ?? v.Area)
                             : null,
 
                         // Ob es den Typ gibt, sagt die Kennung selbst — „vorhanden“ und
                         // „eintragbar“ sind sonst zwei Wahrheiten über dasselbe, und die eine
                         // könnte der anderen davonlaufen.
-                        SuggestedTypeId = geraten is { } w
-                                          && typen.TryGetValue(w.TypeName, out var kennung)
-                            ? kennung
-                            : null,
+                        SuggestedTypeId = gepflegt?.Id,
                         SuggestedTarget = ziele.GetValueOrDefault(x.Id),
                         ArrivedOn = DateOnly.FromDateTime(x.CreatedAt),
                     };
