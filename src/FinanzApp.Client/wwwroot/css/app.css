@@ -6865,3 +6865,37 @@ button.repeat-value:disabled {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   margin: 0 10px 6px;
 }
+
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Titel duerfen brechen, auch mitten im Wort
+   ══════════════════════════════════════════════════════════════════════════
+
+   Gemessen auf dem Telefon: Ein Vorgang hiess „Zu erledigen:
+   Informationen_zum_Energiefinanzierungsgesetz" - ein Titel, der aus einem
+   Dateinamen gebaut wurde. Unterstriche bieten dem Umbruch keine Gelegenheit,
+   also stand das Wort als ein Stueck da und ragte hundertvierzig Pixel ueber
+   seinen Kasten hinaus.
+
+   Das war vor dieser Stufe schon so; gegengemessen mit und ohne die neuen
+   Raender, der Ueberstand war in beiden Faellen gleich. Gefunden hat es nicht
+   der Augenschein, sondern der Vergleich von scrollWidth und clientWidth -
+   auf dem Bildschirm sieht abgeschnittener Text aus wie kurzer Text.
+
+   Von sechsunddreissig Titel- und Namensklassen trugen acht ueberhaupt eine
+   Umbruchregel. Da jeder dieser Namen aus einer Datei, einer Mail oder einer
+   Eingabe stammen kann, trifft es jede von ihnen irgendwann.
+
+   `break-word` und nicht `anywhere`: Es greift nur, wenn ein Wort sonst nicht
+   passt, und laesst die natuerliche Mindestbreite eines Kastens unberuehrt -
+   `anywhere` wuerde auch die Breitenberechnung des Layouts aendern. */
+
+.account-name, .acct-name, .acct-sheet-name, .block-title, .budget-row-name,
+.connbar-title, .contract-name, .doc-name, .flow-name, .holding-name,
+.household-name, .joint-name, .ledger-title, .member-name, .notice-title,
+.picker-row-name, .position-name, .profile-name, .quote-title, .repeat-name,
+.report-payee-name, .report-row-name, .report-row-title, .setting-name,
+.sheet-section-title, .sheet-title, .tax-title, .triage-title,
+.tx-detail-title, .work-title {
+  overflow-wrap: break-word;
+}
