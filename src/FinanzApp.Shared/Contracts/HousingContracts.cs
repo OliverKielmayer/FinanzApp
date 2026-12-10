@@ -662,6 +662,14 @@ public sealed record ScanInboxItemDto
     public string? Sender { get; init; }
     public int? PageCount { get; init; }
 
+    /// <summary>Auf welchem Weg der Beleg hereinkam — Ordner, Postfach oder von Hand.</summary>
+    /// <remarks>
+    /// Nicht derselbe Gegenstand wie <see cref="Sender"/>. Der Absender steht <em>im</em> Beleg
+    /// und sagt, wer ihn geschrieben hat; der Weg sagt, wie er hereinkam. Eine Rechnung derselben
+    /// Firma kann einmal aus dem Scanner und einmal aus dem Postfach kommen.
+    /// </remarks>
+    public IntakeSource Source { get; init; }
+
     /// <summary>„erkannt“ oder „prüfen“.</summary>
     public required bool Recognised { get; init; }
 

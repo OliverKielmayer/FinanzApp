@@ -68,6 +68,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                     FileName = x.Document?.FileName ?? "Beleg",
                     Sender = x.Sender,
                     PageCount = x.PageCount,
+                    Source = x.Document?.Source ?? IntakeSource.None,
                     Recognised = x.Recognised,
                     CanTakeValues = x.Document != null && x.Document.ScanKind != null,
                     ValuesHref = ValuesHref(x.Document),

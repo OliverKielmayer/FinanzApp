@@ -46,6 +46,21 @@ public class Document : IHouseholdOwned, IGeteilteSache
     public DocumentArea Area { get; set; }
     public string? Description { get; set; }
 
+    /// <summary>Auf welchem Weg der Beleg hereinkam: Ordner, Postfach oder Kamera.</summary>
+    /// <remarks>
+    /// <para>Nicht dasselbe wie <see cref="Description"/>. Dort steht die Herkunft im Klartext
+    /// und für Menschen — bei einer Mail samt Betreff und Absender, beim Ordner samt Pfad. Hier
+    /// steht nur der Weg, in einem Wort, damit der Posteingang danach filtern kann.</para>
+    /// <para>Getrennt, weil ein Filter sonst an einer Formulierung hinge. Die beiden Dienste
+    /// schreiben heute „Aus dem überwachten Ordner: …“ und „Postfach: …“; wer einen dieser Sätze
+    /// umformuliert, dürfte dabei nicht stillschweigend den Filter zerbrechen.</para>
+    /// <para><c>None</c> bei allem, was vor der Einführung des Feldes hereinkam und sich nicht
+    /// nachtragen ließ, und bei allem, was nicht über einen der drei Wege kam. Nicht nullable:
+    /// <c>None</c> und <c>null</c> wären zwei Schreibweisen für dasselbe, und ein Filter müsste
+    /// dann beide kennen.</para>
+    /// </remarks>
+    public IntakeSource Source { get; set; }
+
     /// <summary>
     /// Pfad unterhalb des konfigurierten Dokumentordners, etwa
     /// <c>Versicherungen/Risikoleben/Police_2026.pdf</c>.

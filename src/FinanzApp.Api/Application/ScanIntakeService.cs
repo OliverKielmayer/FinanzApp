@@ -54,7 +54,8 @@ public sealed class ScanIntakeService(
     /// reichen für jeden Pfad und jeden Betreff, den ein Mensch noch lesen will.</para>
     /// </remarks>
     public async Task<ScanIntakeResultDto> TakeInAsync(
-        Stream content, string fileName, string? source, CancellationToken ct = default)
+        Stream content, string fileName, string? source,
+        IntakeSource via = IntakeSource.None, CancellationToken ct = default)
     {
         // Nicht jede eingelieferte Datei ist ein Beleg. Die Vermögensübersicht des Maklers ist
         // eine Tabelle mit einer Zeile je Vertrag; sie durch die Belegerkennung zu schicken
@@ -77,7 +78,7 @@ public sealed class ScanIntakeService(
 
         if (AssetSheetParser.CanRead(fileName) && AssetSheetParser.LooksLikeSheet(puffer))
         {
-            return await TakeInSheetAsync(puffer, fileName, source, ct);
+            return await TakeInSheetAsync(puffer, fileName, source, via, ct);
         }
 
         // Ein Kontoauszug geht denselben Weg wie ein Beleg: ablegen ja, buchen nein. Vorher
@@ -86,10 +87,10 @@ public sealed class ScanIntakeService(
         if ((statements.CanRead(fileName) || ZipStatementReader.IsArchive(fileName))
             && await ReadStatementAsync(puffer, fileName, ct) is { } auszug)
         {
-            return await TakeInStatementAsync(puffer, fileName, auszug, source, ct);
+            return await TakeInStatementAsync(puffer, fileName, auszug, source, via, ct);
         }
 
-        var analyse = await scans.AnalyseAsync(puffer, fileName, ct);
+        var analyse = await scans.AnalyseAsync(puffer, fileName, via, ct);
         var art = DocumentKindLibrary.All.FirstOrDefault(a => a.Key == analyse.KindKey);
 
         var typ = art is null ? null : await MatchTypeAsync(art, ct);
@@ -97,7 +98,7 @@ public sealed class ScanIntakeService(
                          && analyse.TargetId is { } zielId
                          && await LinkAsync(analyse.DocumentId, art.Target, zielId, ct);
 
-        await StampAsync(analyse.DocumentId, typ?.Id, typ?.Name, source, ct);
+        await StampAsync(analyse.DocumentId, typ?.Id, typ?.Name, source, via, ct);
 
         // Erkannt heißt: die Analyse weiß, was das Dokument ist *und* wozu es gehört. Nur der
         // Typ ohne Ziel wäre im Eingang die Zusage „erkannt“ für einen Beleg, den danach doch
@@ -212,7 +213,7 @@ public sealed class ScanIntakeService(
     /// </remarks>
     private async Task<ScanIntakeResultDto> TakeInStatementAsync(
         MemoryStream content, string fileName, ParsedStatement auszug, string? source,
-        CancellationToken ct)
+        IntakeSource via, CancellationToken ct)
     {
         // Der Zeitraum der Sätze benennt die Datei, nicht der Tag der Einlieferung: ein
         // nachgereichter Auszug vom Juli käme sonst unter dem Namen des Augusts an.
@@ -233,6 +234,8 @@ public sealed class ScanIntakeService(
 
         var dokument = await db.Documents.FirstAsync(d => d.Id == ablage.DocumentId, ct);
         dokument.ScanKind = StatementKind.Key;
+
+        dokument.Source = via;
 
         if (Clean(source) is { Length: > 0 } herkunft)
         {
@@ -311,7 +314,8 @@ public sealed class ScanIntakeService(
     /// wenn einer fehlt.</para>
     /// </remarks>
     private async Task<ScanIntakeResultDto> TakeInSheetAsync(
-        MemoryStream content, string fileName, string? source, CancellationToken ct)
+        MemoryStream content, string fileName, string? source, IntakeSource via,
+        CancellationToken ct)
     {
         var zeilen = await sheets.ParseAsync(content, fileName, ct);
 
@@ -337,6 +341,8 @@ public sealed class ScanIntakeService(
         // ihren Verträgen an.
         var dokument = await db.Documents.FirstAsync(d => d.Id == ablage.DocumentId, ct);
         dokument.ScanKind = AssetSheetKind.Key;
+
+        dokument.Source = via;
 
         if (Clean(source) is { Length: > 0 } herkunft)
         {
@@ -433,7 +439,7 @@ public sealed class ScanIntakeService(
     /// eine Datei findet, die er nicht erwartet hat, sieht damit, aus welchem Ordner sie kam.
     /// </remarks>
     private async Task StampAsync(
-        int documentId, int? typeId, string? typeName, string? source,
+        int documentId, int? typeId, string? typeName, string? source, IntakeSource via,
         CancellationToken ct)
     {
         var dokument = await db.Documents.FirstOrDefaultAsync(d => d.Id == documentId, ct);
@@ -447,6 +453,9 @@ public sealed class ScanIntakeService(
             dokument.DocumentTypeId = id;
         }
 
+        // Den Weg setzt bereits AnalyseAsync, durch das jeder Beleg dieses Zweigs läuft.
+        // Ihn hier noch einmal zu schreiben sähe gründlich aus und wäre das Gegenteil: Zwei
+        // Stellen, die dasselbe tun, decken einander zu — fällt eine aus, merkt es niemand.
         if (Clean(source) is { Length: > 0 } herkunft)
         {
             dokument.Description = herkunft;

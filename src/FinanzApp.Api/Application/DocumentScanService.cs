@@ -41,7 +41,8 @@ public sealed class DocumentScanService(
     /// dagegen warten.
     /// </remarks>
     public async Task<ScanAnalysisDto> AnalyseAsync(
-        Stream content, string fileName, CancellationToken ct = default)
+        Stream content, string fileName, IntakeSource via = IntakeSource.None,
+        CancellationToken ct = default)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
@@ -65,7 +66,7 @@ public sealed class DocumentScanService(
 
         if (art is null)
         {
-            return await UnknownAsync(buffer, fileName, inhalt, ct);
+            return await UnknownAsync(buffer, fileName, inhalt, via, ct);
         }
 
         var gelesen = extractor.Read(art, inhalt);
@@ -88,6 +89,7 @@ public sealed class DocumentScanService(
 
         var dokument = await db.Documents.FirstAsync(d => d.Id == ablage.DocumentId, ct);
         dokument.ScanKind = art.Key;
+        dokument.Source = via;
 
         return await DescribeAsync(art, inhalt, gelesen, dokument, fileName, ct);
     }
@@ -332,7 +334,8 @@ public sealed class DocumentScanService(
     /// Analyse nicht versteht, ist kein Fehler des Nutzers und darf nicht verloren gehen.
     /// </remarks>
     private async Task<ScanAnalysisDto> UnknownAsync(
-        MemoryStream buffer, string fileName, PdfContent inhalt, CancellationToken ct)
+        MemoryStream buffer, string fileName, PdfContent inhalt, IntakeSource via,
+        CancellationToken ct)
     {
         buffer.Position = 0;
 
@@ -345,6 +348,13 @@ public sealed class DocumentScanService(
             buffer, fileName, DocumentArea.Other,
             title: null, documentTypeId: null, documentDate: null,
             contentText: inhalt.PlainText, textSource: inhalt.Source, ct: ct);
+
+        // Auch der nicht erkannte Zettel trägt seinen Weg. Gerade er: Wer im Posteingang vor
+        // etwas steht, das die Erkennung nicht einordnen konnte, will als Erstes wissen,
+        // woher es kam.
+        var unbekannt = await db.Documents.FirstAsync(d => d.Id == ablage.DocumentId, ct);
+        unbekannt.Source = via;
+        await db.SaveChangesAsync(ct);
 
         return new ScanAnalysisDto
         {

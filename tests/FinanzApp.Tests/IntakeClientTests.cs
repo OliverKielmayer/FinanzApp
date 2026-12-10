@@ -149,6 +149,40 @@ public sealed class IntakeClientTests : IDisposable
         Assert.Contains(Uri.EscapeDataString(pfad), handler.Wege[1]);
     }
 
+    /// <summary>
+    /// Der Ordner nennt sich als Weg, das Postfach sich.
+    /// </summary>
+    /// <remarks>
+    /// <para>Beide gehen durch denselben Endpunkt, und nur die Adresse unterscheidet sie. Welcher
+    /// Weg es ist, weiß allein der Aufrufer: Die eine Überladung bekommt einen Pfad, die andere
+    /// Bytes, die nie auf der Platte lagen.</para>
+    /// <para>Aus dem Herkunftssatz ließe sich der Weg nicht ablesen — eine frühere Fassung
+    /// setzte allen Wegen denselben Vorspann voran. Deshalb geht er als eigenes Wort mit.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData(false, "via=Folder")]
+    [InlineData(true, "via=Mailbox")]
+    public async Task Jeder_Weg_nennt_sich_in_der_Adresse(bool ausDemPostfach, string erwartet)
+    {
+        var (client, handler) = Build(
+            new Gegenstelle().Antwortet(HttpStatusCode.OK).Antwortet(HttpStatusCode.OK, Ergebnis()));
+
+        using var _ = client;
+
+        if (ausDemPostfach)
+        {
+            await client.HandOverAsync(
+                Encoding.UTF8.GetBytes("%PDF-1.4"), "anhang.pdf", "Postfach: „Rechnung“ von a@b.c",
+                CancellationToken.None);
+        }
+        else
+        {
+            await client.HandOverAsync(Write("scan.pdf"), CancellationToken.None);
+        }
+
+        Assert.Contains(erwartet, handler.Wege[1]);
+    }
+
     /// <summary>Nur einmal anmelden: die Sitzung gilt für alle weiteren Dateien.</summary>
     [Fact]
     public async Task Angemeldet_wird_einmal()

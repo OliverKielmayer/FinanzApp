@@ -1097,6 +1097,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int>("Sharing")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Source")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Status")
                         .HasColumnType("INTEGER");
 

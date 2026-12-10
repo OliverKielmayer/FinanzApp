@@ -3,29 +3,71 @@
 @inherits AppPage
 
 @*
-    Posteingang statt Einzelbeleg: gescannt wird stapelweise, eingeordnet wird später. Ein Beleg
-    bleibt hier stehen, bis Typ und Objekt bestätigt sind — sonst verschwände er in der Ablage,
-    ohne dass jemand entschieden hätte, wozu er gehört.
+    Der Posteingang: eingegangen wird stapelweise, eingeordnet wird später. Ein Beleg bleibt
+    hier stehen, bis Typ und Objekt bestätigt sind — sonst verschwände er in der Ablage, ohne
+    dass jemand entschieden hätte, wozu er gehört.
 
-    Hier landet auch, was der Ordnerdienst hereingereicht hat. Zugeordnet hat er, so weit es
-    ohne Rückfrage ging; übernommen hat er nichts. Was ihm gelungen ist, steht als „erkannt“
-    da und kostet einen Tipp; was nicht, trägt der Benutzer über „Zuordnen“ nach.
+    Drei Wege münden hier: der überwachte Ordner (in der Regel der Scanner), das abgerufene
+    Postfach und die Kamera. Die beiden Dienste haben zugeordnet, so weit es ohne Rückfrage
+    ging; übernommen hat keiner etwas. Was gelungen ist, steht als „erkannt“ da und kostet
+    einen Tipp; was nicht, trägt der Benutzer über „Zuordnen“ nach.
+
+    Der Schirm hieß „Scaneingang“, als Scannen der einzige Weg war. Der Name blieb, nachdem
+    Postfach und Kamera dazukamen, und behauptete seither etwas Falsches.
 *@
 
-<PageTitle>Scaneingang — Privates Büro</PageTitle>
+<PageTitle>Posteingang — Privates Büro</PageTitle>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } inbox)
     {
+        var sichtbar = Sichtbare(inbox);
+
+        @*
+            Der Zähler liest dieselbe Auswahl wie die Liste darunter — dieselbe Regel wie beim
+            Kontoauszug. Ein Kopf, der die Gesamtzahl nennt, während darunter gefiltert steht,
+            widerspricht dem, was man sieht.
+        *@
         <section class="hero">
-            <span class="label-muted">Wartet auf Zuordnung</span>
-            <span class="hero-value medium num">@inbox.WaitingCount</span>
+            <span class="label-muted">
+                @(weg is null ? "Wartet auf Zuordnung" : "Wartet auf Zuordnung · " + Wegname(weg.Value))
+            </span>
+            <span class="hero-value medium num">@sichtbar.Count</span>
             <span class="hero-delta">
-                @(inbox.WaitingCount == 1 ? "Beleg" : "Belege") · Typ und Objekt fehlen noch
+                @(sichtbar.Count == 1 ? "Beleg" : "Belege") · Typ und Objekt fehlen noch
             </span>
         </section>
 
-        @if (inbox.Items.Count == 0)
+        @*
+            Die Knöpfe zeigen nur Wege, auf denen wirklich etwas liegt. Ein Filter, der immer
+            leer ausgeht, ist kein Filter, sondern eine Frage ohne Antwort.
+        *@
+        @if (Wege(inbox).Count > 1)
+        {
+            <div class="filter-chips">
+                <button type="button" class="chip @(weg is null ? "active" : null)"
+                        @onclick="@(() => weg = null)">Alle</button>
+
+                @foreach (var w in Wege(inbox))
+                {
+                    <button type="button" class="chip @(weg == w ? "active" : null)"
+                            @onclick="@(() => weg = w)">@Wegname(w)</button>
+                }
+            </div>
+        }
+
+        @if (sichtbar.Count == 0 && inbox.Items.Count > 0)
+        {
+            <div class="empty-area">
+                <span class="empty-area-title">Auf diesem Weg kam nichts</span>
+                <span class="empty-area-text">
+                    Es warten Belege, aber keiner davon kam @(Wegtext(weg)). Über „Alle“ stehen
+                    sie wieder alle da.
+                </span>
+                <button type="button" class="btn btn-ghost" @onclick="@(() => weg = null)">Alle zeigen</button>
+            </div>
+        }
+        else if (inbox.Items.Count == 0)
         {
             <div class="empty-area">
                 <span class="empty-area-title">Der Eingang ist leer</span>
@@ -40,7 +82,7 @@
             </div>
         }
 
-        @foreach (var item in inbox.Items)
+        @foreach (var item in sichtbar)
         {
             <button type="button" class="tap doc-row @(item.Recognised ? null : "missing")"
                     @onclick="@(() => Navigation.NavigateTo($"/scaneingang/{item.Id}"))">
@@ -192,8 +234,46 @@
 
     private bool busy;
 
+    /// <summary>Der gewählte Weg, oder <c>null</c> für alle.</summary>
+    private IntakeSource? weg;
+
     protected override async Task LoadAsync()
         => data = await Api.GetScanInboxAsync();
+
+    /// <summary>Die Belege, die der gewählte Weg übrig lässt.</summary>
+    private List<ScanInboxItemDto> Sichtbare(ScanInboxDto inbox)
+        => weg is { } w
+            ? [.. inbox.Items.Where(i => i.Source == w)]
+            : [.. inbox.Items];
+
+    /// <summary>
+    /// Die Wege, auf denen gerade etwas liegt — in der Reihenfolge der Aufzählung.
+    /// </summary>
+    /// <remarks>
+    /// Aus dem Bestand abgeleitet und nicht fest aufgezählt. Wer das Postfach nie eingerichtet
+    /// hat, bekommt keinen Knopf dafür; käme eines Tages ein vierter Weg dazu, stünde er hier
+    /// ohne Zutun. Und <c>None</c> steht mit dabei: Belege von vor der Einführung des Feldes
+    /// haben keinen Weg, und ein Filter, der sie verschweigt, verlöre sie.
+    /// </remarks>
+    private static List<IntakeSource> Wege(ScanInboxDto inbox)
+        => [.. inbox.Items.Select(i => i.Source).Distinct().OrderBy(s => s)];
+
+    private static string Wegname(IntakeSource quelle) => quelle switch
+    {
+        IntakeSource.Folder => "Scanner",
+        IntakeSource.Mailbox => "Postfach",
+        IntakeSource.Camera => "Erfasst",
+        _ => "Ohne Weg",
+    };
+
+    /// <summary>Derselbe Weg im Satz — leer, wo kein Weg eingetragen ist.</summary>
+    private static string Wegtext(IntakeSource? quelle) => quelle switch
+    {
+        IntakeSource.Folder => "aus dem Scanner-Ordner",
+        IntakeSource.Mailbox => "aus dem Postfach",
+        IntakeSource.Camera => "von Hand erfasst",
+        _ => string.Empty,
+    };
 
     /// <summary>
     /// Wegräumen — mit Rückfrage, wo Werte offen sind.
@@ -252,7 +332,10 @@
             parts.Add($"{pages} {(pages == 1 ? "Seite" : "Seiten")}");
         }
 
-        parts.Add("eingegangen " + GermanFormat.Date(item.ArrivedOn));
+        // An das Eingangsdatum gehängt und nicht als eigener Teil: „eingegangen am … aus
+        // dem Postfach" ist ein Satz, zwei Teile wären zwei Angaben über dasselbe.
+        parts.Add("eingegangen " + GermanFormat.Date(item.ArrivedOn)
+                  + (Wegtext(item.Source) is { Length: > 0 } woher ? " " + woher : string.Empty));
         return string.Join(" · ", parts);
     }
 }

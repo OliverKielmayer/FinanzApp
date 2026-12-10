@@ -108,7 +108,8 @@ public sealed class IntakeClient : IIntakeClient, IDisposable
             // weil er nicht wissen kann, woher die Bytes kommen. Beim Postfach steht hier
             // MailItem.Source — dieselbe Stelle, andere Worte.
             return await PostAsync(
-                file, Path.GetFileName(path), "Aus dem überwachten Ordner: " + path, ct);
+                file, Path.GetFileName(path), "Aus dem überwachten Ordner: " + path,
+                IntakeSource.Folder, ct);
         }
         catch (IOException ex)
         {
@@ -200,7 +201,11 @@ public sealed class IntakeClient : IIntakeClient, IDisposable
         try
         {
             using var file = new ByteArrayContent(content);
-            return await PostAsync(file, fileName, source, ct);
+
+            // Fest und nicht durchgereicht: Diese Überladung nimmt Bytes entgegen, die nie
+            // als Datei auf der Platte lagen — das ist genau der Anhang einer Mail. Käme
+            // hier je etwas anderes an, wäre der Weg die falsche Frage.
+            return await PostAsync(file, fileName, source, IntakeSource.Mailbox, ct);
         }
         catch (HttpRequestException ex)
         {
@@ -218,18 +223,23 @@ public sealed class IntakeClient : IIntakeClient, IDisposable
     /// kommen.
     /// </summary>
     /// <remarks>
-    /// Die Herkunft geht als <c>source</c> mit und steht danach als Beschreibung am Dokument.
-    /// Ohne sie laesse sich ein Beleg nicht mehr bis zu seiner Quelle zurueckverfolgen, und
-    /// genau das ist bei einer Mail die Frage, die zuerst kommt: von wem kam das.
+    /// Die Herkunft geht zweimal mit, und das ist Absicht. <c>source</c> ist der ganze Satz
+    /// fuer Menschen und steht danach als Beschreibung am Dokument — ohne ihn liesse sich ein
+    /// Beleg nicht mehr bis zu seiner Quelle zurueckverfolgen, und genau das ist bei einer Mail
+    /// die Frage, die zuerst kommt: von wem kam das. <c>via</c> ist derselbe Umstand in einem
+    /// Wort und traegt den Filter des Posteingangs; er darf nicht aus dem Satz gelesen werden,
+    /// sonst zerbraeche er beim ersten Umformulieren.
     /// </remarks>
     private async Task<(HandoverResult Result, bool SessionExpired)> PostAsync(
-        HttpContent file, string fileName, string source, CancellationToken ct)
+        HttpContent file, string fileName, string source, IntakeSource via,
+        CancellationToken ct)
     {
         using var form = new MultipartFormDataContent();
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         form.Add(file, "file", fileName);
 
-        var address = "api/scan/intake?source=" + Uri.EscapeDataString(source);
+        var address = "api/scan/intake?source=" + Uri.EscapeDataString(source)
+                      + "&via=" + via;
         using var response = await http.PostAsync(address, form, ct);
 
         if (response.IsSuccessStatusCode)

@@ -25,6 +25,30 @@ public enum DocumentArea
 }
 
 /// <summary>
+/// Auf welchem Weg ein Beleg in den Posteingang kam.
+/// </summary>
+/// <remarks>
+/// <para>Die drei Wege, die der Posteingang zusammenfasst. Sie unterscheiden sich darin, wer
+/// den Beleg angefasst hat: Bei der Kamera stand jemand davor und hat ausgelöst, beim Ordner
+/// und beim Postfach hat ein Dienst ihn hereingereicht, ohne zu fragen.</para>
+/// <para><c>None</c> heißt nicht „unbekannter Weg“, sondern „kein Weg eingetragen“: So steht
+/// alles da, was vor der Einführung des Feldes hereinkam und sich nicht nachtragen ließ.</para>
+/// </remarks>
+public enum IntakeSource
+{
+    None = 0,
+
+    /// <summary>Aus dem überwachten Ordner — in der Regel der Scanner.</summary>
+    Folder = 1,
+
+    /// <summary>Als Anhang einer Mail aus dem abgerufenen Postfach.</summary>
+    Mailbox = 2,
+
+    /// <summary>Von Hand erfasst: mit der Kamera aufgenommen oder als Datei gewählt.</summary>
+    Camera = 3,
+}
+
+/// <summary>
 /// Woher der gelesene Text stammt.
 /// </summary>
 /// <remarks>

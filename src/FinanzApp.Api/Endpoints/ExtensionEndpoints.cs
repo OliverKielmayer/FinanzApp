@@ -703,6 +703,9 @@ public static class ExtensionEndpoints
     {
         var api = app.MapGroup("/api/scan").WithTags("Belege").RequireAuthorization();
 
+        // Der Weg von Hand: Hier hat jemand die Kamera gehalten oder eine Datei gewählt.
+        // Das steht fest, weil nur die Oberfläche diesen Endpunkt ruft — der Dienst nimmt
+        // „/intake“ und sagt dort selbst, woher er kommt.
         api.MapPost("/analyse", async (
             IFormFile file, DocumentScanService service, CancellationToken ct) =>
         {
@@ -710,7 +713,8 @@ public static class ExtensionEndpoints
 
             try
             {
-                return Results.Ok(await service.AnalyseAsync(content, file.FileName, ct));
+                return Results.Ok(
+                    await service.AnalyseAsync(content, file.FileName, IntakeSource.Camera, ct));
             }
             catch (ArgumentException ex)
             {
@@ -726,7 +730,7 @@ public static class ExtensionEndpoints
         // ein Dienst, der aus der Antwort ableiten muss, ob ein zweiter Versuch Sinn hat. 400
         // heißt „diese Datei nie wieder“, 500 heißt „gleich noch einmal“.
         api.MapPost("/intake", async (
-            IFormFile file, string? source, ScanIntakeService service,
+            IFormFile file, string? source, IntakeSource? via, ScanIntakeService service,
             DocumentPathService paths, CancellationToken ct) =>
         {
             if (file.Length == 0)
@@ -744,7 +748,8 @@ public static class ExtensionEndpoints
             try
             {
                 await using var content = file.OpenReadStream();
-                return Results.Ok(await service.TakeInAsync(content, file.FileName, source, ct));
+                return Results.Ok(await service.TakeInAsync(
+                    content, file.FileName, source, via ?? IntakeSource.None, ct));
             }
             catch (ArgumentException ex)
             {
@@ -947,7 +952,8 @@ public static class ExtensionEndpoints
             try
             {
                 await using var content = file.OpenReadStream();
-                return Results.Ok(await service.TakeInAsync(content, file.FileName, null, ct));
+                return Results.Ok(await service.TakeInAsync(
+                    content, file.FileName, null, IntakeSource.Camera, ct));
             }
             catch (Exception ex) when (ex is ArgumentException or StatementFormatException)
             {
