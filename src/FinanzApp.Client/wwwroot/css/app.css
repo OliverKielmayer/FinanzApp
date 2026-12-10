@@ -6899,3 +6899,23 @@ button.repeat-value:disabled {
 .tx-detail-title, .work-title {
   overflow-wrap: break-word;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Knöpfe erben die Schrift
+   ══════════════════════════════════════════════════════════════════════════
+
+   Ein <button> erbt font-family nicht: Der Browser gibt ihm seine eigene, meist Arial.
+   Gemessen am 10.12.2026 betraf das sieben von dreizehn Knöpfen auf der Übersicht —
+   darunter „Suche" und „Verbergen" in der Kopfzeile. Nebeneinander mit Barlow-Text fällt
+   es kaum auf und sieht doch die ganze Zeit falsch aus.
+
+   Nur die Schriftart, nicht die Größe: Drei Klassen (.sidenav-action, .triage und die
+   Bereiche-Zelle) setzen selbst keine, sie stünden mit font-size:inherit auf einen Schlag
+   von 13,3 auf 15 Pixel. Das ist eine Entscheidung über das Aussehen und gehört nicht in
+   eine Korrektur. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
