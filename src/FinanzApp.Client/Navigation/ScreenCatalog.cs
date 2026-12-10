@@ -99,7 +99,9 @@ public static class ScreenCatalog
         // Bis zur eigenen Posteingangs-Seite fuehrt die Zelle auf den Scaneingang — das ist
         // heute der Eingang. Die Beschriftung heisst „Eingang" und nicht „Posteingang": bei
         // sechs Zellen auf einem schmalen Telefon passt das laengere Wort nicht, gemessen.
-        new("/scaneingang", "Eingang", "Scaneingang", "Eingang",
+        // Der Pfad heißt weiter „scaneingang": Ihn umzubenennen bräche jedes Lesezeichen
+        // und jeden Verweis, und zu sehen bekommt ihn ohnehin niemand.
+        new("/scaneingang", "Eingang", "Posteingang", "Eingang",
             Group: NavGroup.Inbox, DetailTitle: "Beleg prüfen"),
 
         // „Finanzen" ist der Bereich, „Konten & Buchungen" sein meistbenutzter Bildschirm.
@@ -118,8 +120,6 @@ public static class ScreenCatalog
         // ── Posteingang ───────────────────────────────────────────────────────────────
         new("/scannen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true,
             Group: NavGroup.Inbox),
-        new("/import", "Import", "Import­vorschau", IsDetail: true, Group: NavGroup.Inbox),
-
         // ── Dokumente ─────────────────────────────────────────────────────────────────
         // Die Suche in der Kopfzeile fuehrt ebenfalls hierher.
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true,
@@ -131,6 +131,11 @@ public static class ScreenCatalog
             Group: NavGroup.Finance, IsHoldingClass: true),
         new("/darlehen", "Finanzierungen", "Darlehen", IsDetail: true,
             Group: NavGroup.Finance, IsHoldingClass: true),
+        // Steht bei Finanzen und nicht im Posteingang: Der Auszug liefert Buchungen, keine
+        // Belege zum Zuordnen. Er kommt zwar von außen herein wie Post, endet aber dort, wo
+        // seine Zeilen landen.
+        new("/import", "Import", "Import­vorschau", IsDetail: true, Group: NavGroup.Finance),
+
         new("/budgets", "Planung", "Budgets", IsDetail: true, Group: NavGroup.Finance),
         new("/liquiditaet", "Übersicht", "Liquidität", IsDetail: true,
             Group: NavGroup.Finance),
