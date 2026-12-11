@@ -4174,6 +4174,8 @@ body {
   word-break: break-all;
 }
 
+/* Am Telefon untereinander und ueber die ganze Breite: Dort ist eine Reihe zu eng, und
+   ein Daumen trifft eine breite Flaeche besser. */
 .doc-actions {
   display: flex;
   flex-direction: column;
@@ -4184,6 +4186,26 @@ body {
 .doc-actions .btn {
   min-height: 46px;
   justify-content: flex-start;
+}
+
+/* Ab Tablet nebeneinander und nur so breit wie die Beschriftung. Am Bildschirm gemessen
+   war jeder dieser Knoepfe tausend Bildpunkte breit -- zweiundzwanzig Eintraege mit je
+   zwei davon untereinander waren mehr als die halbe Seite. Was am Telefon richtig ist,
+   ist hier bloss Flaeche.
+
+   Der Block steht hier und nicht oben bei den anderen Tablet-Regeln: Bei gleicher
+   Spezifitaet gewinnt die spaetere Regel, auch gegen einen Media-Block. Oben stehend
+   wurde er von der Grundregel darueber wieder aufgehoben -- sichtbar war davon nichts,
+   die Seite blieb einfach gleich lang. */
+@media (min-width: 768px) {
+  .doc-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .doc-actions .btn {
+    flex: none;
+  }
 }
 
 /* ── Gesundheit / PKV ───────────────────────────────────────────────────── */
