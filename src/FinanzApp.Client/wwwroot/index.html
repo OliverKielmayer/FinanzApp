@@ -51,7 +51,7 @@
                 var dunkel = aufgeloest() === 'dunkel';
                 document.documentElement.setAttribute('data-theme', dunkel ? 'dark' : 'light');
                 var marke = document.querySelector('meta[name="theme-color"]');
-                if (marke) { marke.setAttribute('content', dunkel ? '#16181a' : '#f2f2f3'); }
+                if (marke) { marke.setAttribute('content', dunkel ? '#101420' : '#f2f2f3'); }
             }
 
             // Wer dem System folgt, folgt ihm auch, waehrend die Seite offen ist.
@@ -71,6 +71,45 @@
                     } catch (e) { /* Ohne Speicher gilt die Wahl nur fuer diese Sitzung. */ }
                     anwenden();
                     return aufgeloest();
+                }
+            };
+        })();
+
+        // Der Farbton. Dasselbe Verfahren wie beim Modus und bewusst im selben
+        // Skript: Wer ihn erst aus der Laufzeit setzte, saehe die Seite zuerst in
+        // Violett und dann wechseln -- so lange, wie das Starten dauert.
+        //
+        // Ohne Eintrag kein Merkmal: Dann gilt der Grundblock des Stilblatts, und
+        // der traegt dieselben Werte wie 'violett'. Ein unbekannter Name wuerde ein
+        // Merkmal setzen, zu dem es keinen Block gibt; deshalb die Liste hier.
+        window.finanzapp.farbton = (function () {
+            var SCHLUESSEL = 'privatesbuero.farbton';
+            var BEKANNT = ['violett', 'blau', 'tuerkis', 'gruen', 'oliv',
+                           'bernstein', 'magenta'];
+
+            function wahl() {
+                try {
+                    var w = localStorage.getItem(SCHLUESSEL);
+                    return BEKANNT.indexOf(w) >= 0 ? w : 'violett';
+                } catch (e) { return 'violett'; }
+            }
+            function anwenden() {
+                document.documentElement.setAttribute('data-accent', wahl());
+            }
+
+            anwenden();
+
+            return {
+                lesen: wahl,
+                moegliche: function () { return BEKANNT.slice(); },
+                setzen: function (neu) {
+                    if (BEKANNT.indexOf(neu) < 0) { return wahl(); }
+                    try {
+                        if (neu === 'violett') { localStorage.removeItem(SCHLUESSEL); }
+                        else { localStorage.setItem(SCHLUESSEL, neu); }
+                    } catch (e) { /* Ohne Speicher gilt die Wahl nur fuer diese Sitzung. */ }
+                    anwenden();
+                    return wahl();
                 }
             };
         })();

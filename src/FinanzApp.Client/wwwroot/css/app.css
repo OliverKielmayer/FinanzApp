@@ -6618,6 +6618,25 @@ button.repeat-value:disabled {
   white-space: nowrap;
 }
 
+/* Der Farbtupfer an jedem Farbton-Schalter in den Einstellungen.
+
+   Er traegt --color-accent, und welcher das ist, entscheidet sein eigenes
+   data-accent: Die Bloecke in industry.css gelten fuer jedes Element mit dem
+   Merkmal und nicht nur fuers Wurzelelement. Deshalb steht hier kein einziger
+   Farbwert -- und es gibt keine zweite Liste, die von der ersten abweichen kann.
+
+   Ein Rahmen, weil der hellste Ton auf heller Flaeche sonst verschwaende. */
+.farbtupfer {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
 .schluesselsatz {
   display: flex;
   flex-wrap: wrap;
@@ -6652,9 +6671,9 @@ button.repeat-value:disabled {
   --color-bg: #f2f2f3;
   --color-surface: #e9e9ea;
   --color-text: #1d1f20;
-  --color-accent: #633edb;
+  --color-accent: #633edc;
   --color-accent-hover: #4526ab;
-  --color-accent-active: #2e1c6b;
+  --color-accent-active: #2f2356;
   --color-accent-2: #728fab;
   --color-divider: color-mix(in srgb, #1d1f20 16%, transparent);
   --color-neutral-100: #f5f5f8;
@@ -6672,7 +6691,7 @@ button.repeat-value:disabled {
   --color-accent-400: #beafec;
   --color-accent-500: #a18be9;
   --color-accent-600: #8365e4;
-  --color-accent-700: #633edb;
+  --color-accent-700: #633edc;
   --color-accent-800: #4526ab;
   --color-accent-900: #2f2356;
   --color-accent-2-100: #eef6ff;

@@ -36,6 +36,34 @@
     }
 </div>
 
+@*
+    Der Farbton, aus demselben Grund an derselben Stelle: Er steht im Speicher des
+    Geräts und wird nie zum Server getragen.
+
+    Jeder Schalter trägt seinen eigenen Ton als Tupfer, damit die Wahl zu sehen ist,
+    bevor man sie trifft. Der Tupfer ist nicht der Name in Farbe: Wer die Töne nicht
+    unterscheiden kann, liest trotzdem „Grün“ und sieht am aktiven Schalter, welcher
+    gilt.
+*@
+<div class="setting-row plain">
+    <span class="stack">
+        <span class="setting-name">Farbton</span>
+        <span class="meta">@FarbtonMeta()</span>
+    </span>
+</div>
+
+<div class="filter-chips">
+    @foreach (var ton in Farbtoene)
+    {
+        var gewaehlt = ton;
+        <button type="button" class="chip @(farbton == ton.Wert ? "active" : null)"
+                @onclick="() => FarbtonSetzenAsync(gewaehlt.Wert)">
+            <span class="farbtupfer" data-accent="@ton.Wert" aria-hidden="true"></span>
+            @ton.Label
+        </button>
+    }
+</div>
+
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } overview)
     {
@@ -72,6 +100,26 @@
 @code {
     private sealed record Darstellung(string Wert, string Label);
 
+    /// <summary>
+    /// Die waehlbaren Farbtoene.
+    /// </summary>
+    /// <remarks>
+    /// Die Werte stehen an drei Stellen: hier, in der Liste BEKANNT des Skripts in
+    /// index.html und als Block im Stilblatt. FarbtonTests haelt die drei zusammen —
+    /// ein Ton, den nur zwei von ihnen kennen, faellt entweder auf Violett zurueck
+    /// oder setzt ein Merkmal, zu dem es keine Farben gibt.
+    /// </remarks>
+    private static readonly Darstellung[] Farbtoene =
+    [
+        new("violett", "Violett"),
+        new("blau", "Indigoblau"),
+        new("tuerkis", "Türkis"),
+        new("gruen", "Grün"),
+        new("oliv", "Oliv"),
+        new("bernstein", "Bernstein"),
+        new("magenta", "Magenta"),
+    ];
+
     private static readonly Darstellung[] Darstellungen =
     [
         new("system", "System"),
@@ -81,6 +129,9 @@
 
     /// <summary>Die Wahl des Nutzers: system, hell oder dunkel.</summary>
     private string thema = "system";
+
+    /// <summary>Der gewaehlte Farbton. Ohne Wahl gilt Violett.</summary>
+    private string farbton = "violett";
 
     /// <summary>Was daraus gerade wird -- bei „system“ hängt das am Gerät.</summary>
     private string aufgeloest = "hell";
@@ -99,6 +150,7 @@
 
         thema = await JS.InvokeAsync<string>("finanzapp.thema.lesen");
         aufgeloest = await JS.InvokeAsync<string>("finanzapp.thema.aufgeloest");
+        farbton = await JS.InvokeAsync<string>("finanzapp.farbton.lesen");
         StateHasChanged();
     }
 
@@ -106,6 +158,15 @@
     {
         aufgeloest = await JS.InvokeAsync<string>("finanzapp.thema.setzen", wert);
         thema = wert;
+    }
+
+    private async Task FarbtonSetzenAsync(string wert)
+        => farbton = await JS.InvokeAsync<string>("finanzapp.farbton.setzen", wert);
+
+    private string FarbtonMeta()
+    {
+        var name = Farbtoene.FirstOrDefault(t => t.Wert == farbton)?.Label ?? "Violett";
+        return $"{name} — gilt auf diesem Gerät";
     }
 
     private string DarstellungMeta() => thema switch

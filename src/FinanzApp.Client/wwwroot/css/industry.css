@@ -69,7 +69,7 @@
   --color-bg: #f2f2f3;
   --color-surface: #e9e9ea;
   --color-text: #1d1f20;
-  --color-accent: #633edb;
+  --color-accent: #633edc;
 
   /* Der Ton unter dem Finger und beim Druck. Bis zum 11.12.2026 zeigte die
      Hauptschaltflaeche dafuer auf --color-accent-600 -- und das war im Dunkelmodus
@@ -78,7 +78,7 @@
      sich im Dunkeln umdreht: Ein fester Schritt auf ihr liefe dort in die falsche
      Richtung. */
   --color-accent-hover: #4526ab;
-  --color-accent-active: #2e1c6b;
+  --color-accent-active: #2f2356;
   --color-accent-2: #728fab;
   --color-divider: color-mix(in srgb, #1d1f20 16%, transparent);
 
@@ -100,7 +100,7 @@
   --color-accent-400: #beafec;
   --color-accent-500: #a18be9;
   --color-accent-600: #8365e4;
-  --color-accent-700: #633edb;
+  --color-accent-700: #633edc;
   --color-accent-800: #4526ab;
   --color-accent-900: #2f2356;
 
@@ -207,7 +207,7 @@
 
   --color-accent-100: #2f2356;
   --color-accent-200: #4526ab;
-  --color-accent-300: #633edb;
+  --color-accent-300: #633edc;
   --color-accent-400: #8365e4;
   --color-accent-500: #a18be9;
   --color-accent-600: #beafec;
@@ -231,6 +231,252 @@
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.50);
   --shadow-md: 0 3px 10px rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.60);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Der Farbton, den der Nutzer waehlt
+   ══════════════════════════════════════════════════════════════════════════
+
+   Dasselbe Skript in index.html, das den Hell-/Dunkelmodus vor dem ersten Bild
+   setzt, setzt auch data-accent. Ohne Eintrag kein Merkmal: Dann gilt der Block
+   ganz oben, und der traegt dieselben Werte wie "violett".
+
+   KEINER DIESER WERTE IST GETIPPT. Jede Stufe trifft die Leuchtdichte derselben
+   Stufe der urspruenglichen Rampe; nur der Ton wandert. Deshalb bestehen alle
+   Toene dieselben Kontrastpruefungen, in beiden Modi, ohne dass jemand sie
+   einzeln nachrechnen muesste. FarbtonTests rechnet sie trotzdem nach -- und
+   faengt damit auch einen spaeter von Hand ergaenzten Ton.
+
+   **Warum kein :root davor.** Die Bloecke gelten fuer JEDES Element mit dem
+   Merkmal, nicht nur fuers Wurzelelement. Dadurch traegt der Farbtupfer neben
+   jedem Schalter in den Einstellungen seinen eigenen Ton, ohne dass dessen Werte
+   ein zweites Mal irgendwo stehen -- und zwei Listen, die auseinanderlaufen
+   koennen, sind zwei Listen zu viel.
+
+   **Die Reihenfolge ist Absicht.** [data-accent] wiegt leichter als
+   :root[data-theme="dark"]; im Dunkelmodus bekaeme das Wurzelelement sonst die
+   hellen Werte. Das Paar aus beiden Merkmalen wiegt gleich schwer wie der dunkle
+   Block und steht weiter unten, also gewinnt es. Der Nachfahren-Wähler daneben
+   ist fuer den Tupfer: Er traegt kein data-theme, erbt den Modus aber vom
+   Wurzelelement.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+[data-accent="violett"] {
+  --color-accent: #633edc;
+  --color-accent-hover: #4526ab;
+  --color-accent-active: #2f2356;
+  --color-accent-100: #f6f4fb;
+  --color-accent-200: #eae6f6;
+  --color-accent-300: #d8d1f1;
+  --color-accent-400: #beafec;
+  --color-accent-500: #a18be9;
+  --color-accent-600: #8365e4;
+  --color-accent-700: #633edc;
+  --color-accent-800: #4526ab;
+  --color-accent-900: #2f2356;
+}
+
+[data-accent="blau"] {
+  --color-accent: #2752d4;
+  --color-accent-hover: #203c91;
+  --color-accent-active: #1f2a4c;
+  --color-accent-100: #f3f5fb;
+  --color-accent-200: #e4e8f5;
+  --color-accent-300: #ccd5ef;
+  --color-accent-400: #a6b7ea;
+  --color-accent-500: #7c96e6;
+  --color-accent-600: #5074e0;
+  --color-accent-700: #2752d4;
+  --color-accent-800: #203c91;
+  --color-accent-900: #1f2a4c;
+}
+
+[data-accent="tuerkis"] {
+  --color-accent: #156874;
+  --color-accent-hover: #124a52;
+  --color-accent-active: #152f33;
+  --color-accent-100: #edf7f9;
+  --color-accent-200: #d6edf0;
+  --color-accent-300: #acdee5;
+  --color-accent-400: #58c7d8;
+  --color-accent-500: #24a7bc;
+  --color-accent-600: #1b8797;
+  --color-accent-700: #156874;
+  --color-accent-800: #124a52;
+  --color-accent-900: #152f33;
+}
+
+[data-accent="gruen"] {
+  --color-accent: #146c3d;
+  --color-accent-hover: #114d2d;
+  --color-accent-active: #143122;
+  --color-accent-100: #ecf8f1;
+  --color-accent-200: #d3efe0;
+  --color-accent-300: #a3e3c1;
+  --color-accent-400: #39d180;
+  --color-accent-500: #21af63;
+  --color-accent-600: #198d4f;
+  --color-accent-700: #146c3d;
+  --color-accent-800: #114d2d;
+  --color-accent-900: #143122;
+}
+
+[data-accent="oliv"] {
+  --color-accent: #386a13;
+  --color-accent-hover: #294b11;
+  --color-accent-active: #1f3014;
+  --color-accent-100: #f0f8ea;
+  --color-accent-200: #dceed0;
+  --color-accent-300: #b9e19d;
+  --color-accent-400: #72ce30;
+  --color-accent-500: #5bac21;
+  --color-accent-600: #488a18;
+  --color-accent-700: #386a13;
+  --color-accent-800: #294b11;
+  --color-accent-900: #1f3014;
+}
+
+[data-accent="bernstein"] {
+  --color-accent: #7c5717;
+  --color-accent-hover: #573e13;
+  --color-accent-active: #352a16;
+  --color-accent-100: #f9f5ee;
+  --color-accent-200: #f1e7d7;
+  --color-accent-300: #e7d3b0;
+  --color-accent-400: #dcb169;
+  --color-accent-500: #c98e26;
+  --color-accent-600: #a2711d;
+  --color-accent-700: #7c5717;
+  --color-accent-800: #573e13;
+  --color-accent-900: #352a16;
+}
+
+[data-accent="magenta"] {
+  --color-accent: #ad2079;
+  --color-accent-hover: #7a1b57;
+  --color-accent-active: #471d37;
+  --color-accent-100: #fbf3f8;
+  --color-accent-200: #f5e4ef;
+  --color-accent-300: #efcbe2;
+  --color-accent-400: #e9a2cf;
+  --color-accent-500: #e471ba;
+  --color-accent-600: #db329d;
+  --color-accent-700: #ad2079;
+  --color-accent-800: #7a1b57;
+  --color-accent-900: #471d37;
+}
+
+
+[data-theme="dark"][data-accent="violett"],
+:root[data-theme="dark"] [data-accent="violett"] {
+  --color-accent: #beafec;
+  --color-accent-hover: #d8d1f1;
+  --color-accent-active: #eae6f6;
+  --color-accent-100: #2f2356;
+  --color-accent-200: #4526ab;
+  --color-accent-300: #633edc;
+  --color-accent-400: #8365e4;
+  --color-accent-500: #a18be9;
+  --color-accent-600: #beafec;
+  --color-accent-700: #d8d1f1;
+  --color-accent-800: #eae6f6;
+  --color-accent-900: #f6f4fb;
+}
+
+[data-theme="dark"][data-accent="blau"],
+:root[data-theme="dark"] [data-accent="blau"] {
+  --color-accent: #a6b7ea;
+  --color-accent-hover: #ccd5ef;
+  --color-accent-active: #e4e8f5;
+  --color-accent-100: #1f2a4c;
+  --color-accent-200: #203c91;
+  --color-accent-300: #2752d4;
+  --color-accent-400: #5074e0;
+  --color-accent-500: #7c96e6;
+  --color-accent-600: #a6b7ea;
+  --color-accent-700: #ccd5ef;
+  --color-accent-800: #e4e8f5;
+  --color-accent-900: #f3f5fb;
+}
+
+[data-theme="dark"][data-accent="tuerkis"],
+:root[data-theme="dark"] [data-accent="tuerkis"] {
+  --color-accent: #58c7d8;
+  --color-accent-hover: #acdee5;
+  --color-accent-active: #d6edf0;
+  --color-accent-100: #152f33;
+  --color-accent-200: #124a52;
+  --color-accent-300: #156874;
+  --color-accent-400: #1b8797;
+  --color-accent-500: #24a7bc;
+  --color-accent-600: #58c7d8;
+  --color-accent-700: #acdee5;
+  --color-accent-800: #d6edf0;
+  --color-accent-900: #edf7f9;
+}
+
+[data-theme="dark"][data-accent="gruen"],
+:root[data-theme="dark"] [data-accent="gruen"] {
+  --color-accent: #39d180;
+  --color-accent-hover: #a3e3c1;
+  --color-accent-active: #d3efe0;
+  --color-accent-100: #143122;
+  --color-accent-200: #114d2d;
+  --color-accent-300: #146c3d;
+  --color-accent-400: #198d4f;
+  --color-accent-500: #21af63;
+  --color-accent-600: #39d180;
+  --color-accent-700: #a3e3c1;
+  --color-accent-800: #d3efe0;
+  --color-accent-900: #ecf8f1;
+}
+
+[data-theme="dark"][data-accent="oliv"],
+:root[data-theme="dark"] [data-accent="oliv"] {
+  --color-accent: #72ce30;
+  --color-accent-hover: #b9e19d;
+  --color-accent-active: #dceed0;
+  --color-accent-100: #1f3014;
+  --color-accent-200: #294b11;
+  --color-accent-300: #386a13;
+  --color-accent-400: #488a18;
+  --color-accent-500: #5bac21;
+  --color-accent-600: #72ce30;
+  --color-accent-700: #b9e19d;
+  --color-accent-800: #dceed0;
+  --color-accent-900: #f0f8ea;
+}
+
+[data-theme="dark"][data-accent="bernstein"],
+:root[data-theme="dark"] [data-accent="bernstein"] {
+  --color-accent: #dcb169;
+  --color-accent-hover: #e7d3b0;
+  --color-accent-active: #f1e7d7;
+  --color-accent-100: #352a16;
+  --color-accent-200: #573e13;
+  --color-accent-300: #7c5717;
+  --color-accent-400: #a2711d;
+  --color-accent-500: #c98e26;
+  --color-accent-600: #dcb169;
+  --color-accent-700: #e7d3b0;
+  --color-accent-800: #f1e7d7;
+  --color-accent-900: #f9f5ee;
+}
+
+[data-theme="dark"][data-accent="magenta"],
+:root[data-theme="dark"] [data-accent="magenta"] {
+  --color-accent: #e9a2cf;
+  --color-accent-hover: #efcbe2;
+  --color-accent-active: #f5e4ef;
+  --color-accent-100: #471d37;
+  --color-accent-200: #7a1b57;
+  --color-accent-300: #ad2079;
+  --color-accent-400: #db329d;
+  --color-accent-500: #e471ba;
+  --color-accent-600: #e9a2cf;
+  --color-accent-700: #efcbe2;
+  --color-accent-800: #f5e4ef;
+  --color-accent-900: #fbf3f8;
 }
 
 body {
