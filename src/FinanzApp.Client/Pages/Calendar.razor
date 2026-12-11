@@ -84,9 +84,13 @@
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     <div class="cal-grid">
+        @* Die Kopfzeile ist Schmuck fuers Auge: Sie steht in keiner Beziehung zu den
+           Zellen darunter, die ein Vorleseprogramm nachschlagen koennte. Der Wochentag
+           gehoert deshalb in den Namen jedes Kaestchens -- und hier nur weggehoert, sonst
+           kaemen sieben Bruchstuecke vor dem ersten Tag. *@
         @foreach (var kopf in Wochentage)
         {
-            <div class="cal-head">@kopf</div>
+            <div class="cal-head" aria-hidden="true">@kopf</div>
         }
 
         @foreach (var tag in Sichtbar())
@@ -95,6 +99,9 @@
 
             <button type="button"
                     class="cal-day @(tag.Month != monat.Month ? "aussen" : null) @(tag == gewaehlt ? "gewaehlt" : null) @(tag == Heute ? "heute" : null)"
+                    aria-label="@Tagesname(tag, eintraege.Count)"
+                    aria-pressed="@(tag == gewaehlt)"
+                    aria-current="@(tag == Heute ? "date" : null)"
                     @onclick="() => gewaehlt = tag">
                 <span class="cal-num num">@tag.Day</span>
 
@@ -194,6 +201,31 @@
     /// feste Zahl hält das Gitter außerdem ruhig: Sonst sprängen die Zeilen beim Blättern.
     /// </remarks>
     private const int Kaestchen = 42;
+
+    /// <summary>
+    /// Der Name, den ein Vorleseprogramm fuer ein Kaestchen ausspricht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Im Kaestchen steht nur die Tageszahl. Der Monat haengt ueber dem Gitter, die
+    /// Wochentage stehen in einer Kopfzeile, die mit keiner Zelle verbunden ist, und die
+    /// Marken im Kaestchen sind Abkuerzungen. Wer sich die Seite vorlesen laesst, hoerte
+    /// deshalb „elf“ und danach Bruchstuecke -- ohne Wochentag, ohne Monat, und ohne zu
+    /// erfahren, ob an dem Tag ueberhaupt etwas ansteht.</para>
+    /// <para>Die Zahl der Eintraege gehoert in den Namen und nicht nur ins Bild: Sie ist der
+    /// einzige Grund, ein Kaestchen anzusteuern. Was dort steht, zeigt die Liste unter dem
+    /// Gitter, sobald der Tag gewaehlt ist.</para>
+    /// </remarks>
+    private string Tagesname(DateOnly tag, int eintraege)
+    {
+        var was = eintraege switch
+        {
+            0 => "nichts eingetragen",
+            1 => "ein Eintrag",
+            _ => $"{eintraege} Einträge",
+        };
+
+        return $"{tag:dddd, d. MMMM yyyy}{(tag == Heute ? ", heute" : string.Empty)}, {was}";
+    }
 
     private CalendarRangeDto? bereich;
     private DateOnly monat = Monatsanfang(Heute);
