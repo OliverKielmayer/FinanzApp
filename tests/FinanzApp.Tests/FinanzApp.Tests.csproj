@@ -35,6 +35,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:
+         Sie laesst sich nur gegen den echten Bestand beurteilen, nicht aus dem Code
+         herleiten - und sie reisst lautlos, wenn sie zu eng ist. -->
+    <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs"
+             Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
     <!-- Die ausgelieferte Startseite. Beim Veroeffentlichen wandert sie unveraendert mit, und
          HtmlPlatzhalterTests prueft, dass nichts darin steht, was erst ein Bauschritt
          aufloesen muesste. -->

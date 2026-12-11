@@ -815,6 +815,23 @@
                 </div>
             }
 
+            @*
+                Der Weg zu den aelteren Buchungen. Am Bildschirm gemessen stand im Kopf
+                „dreihundert von dreihundert", und untendrunter endete die Liste nach
+                hundert Zeilen — die uebrigen waren ueber diese Maske gar nicht erreichbar.
+                Die Zahl im Kopf sagt, wie viele zum Filter passen; diese hier sagt, wie
+                viele dastehen. Erst beide zusammen sind eine Aussage.
+            *@
+            @if (list.FilteredCount > list.Items.Count)
+            {
+                <div class="doc-more">
+                    <button type="button" class="btn btn-secondary" @onclick="MehrZeigenAsync">
+                        Weitere @Math.Min(Nachschlag, list.FilteredCount - list.Items.Count) anzeigen
+                    </button>
+                    <span class="meta">@list.Items.Count von @list.FilteredCount</span>
+                </div>
+            }
+
             <div class="spacer"></div>
         </section>
 
@@ -1512,10 +1529,34 @@ else if (sheetTransaction is { } sheet)
         }
     }
 
-    private async Task ReloadListAsync(CancellationToken ct = default)
+    /// <summary>Wie viele Buchungen auf einmal dazukommen — und wie viele am Anfang stehen.</summary>
+    private const int Nachschlag = 100;
+
+    private int gezeigt = Nachschlag;
+
+    /// <summary>Legt nach — als einziger Weg, der den Deckel nicht wieder zuklappt.</summary>
+    private Task MehrZeigenAsync()
     {
+        gezeigt += Nachschlag;
+        return ReloadListAsync(vonVorn: false);
+    }
+
+    /// <param name="vonVorn">
+    /// Ob der Deckel wieder bei hundert anfaengt. Bei jedem Filterwechsel ja: Wer von
+    /// fuenfhundert Zeilen auf einen Suchbegriff wechselt, bekaeme sonst dessen Treffer in
+    /// einer Liste, deren Laenge aus einem Blick davor stammt — und beim naechsten Wechsel
+    /// waere nicht mehr zu sagen, warum gerade so viele dastehen.
+    /// </param>
+    private async Task ReloadListAsync(CancellationToken ct = default, bool vonVorn = true)
+    {
+        if (vonVorn)
+        {
+            gezeigt = Nachschlag;
+        }
+
         list = await Api.GetTransactionsAsync(
-            search, accountFilter, categoryFilter, kindFilter, onlyOpen, propertyFilter, ct);
+            search, accountFilter, categoryFilter, kindFilter, onlyOpen, propertyFilter,
+            gezeigt, ct);
 
         // Eine Auswahl, die der Filter nicht mehr zeigt, ist keine Auswahl mehr — sonst beträfe
         // die Stapelvergabe Zeilen, die niemand vor sich hat.

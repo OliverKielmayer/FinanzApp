@@ -15,6 +15,23 @@ namespace FinanzApp.Api.Endpoints;
 /// </remarks>
 public static class ApiEndpoints
 {
+    /// <summary>Wie viele Buchungen ein Abruf hoechstens traegt.</summary>
+    /// <remarks>
+    /// Nicht geschaetzt, sondern gegen einen echten Bestand gerechnet: Zwei Girokonten
+    /// eines Haushalts tragen in wenigen Jahren mehr Buchungen, als die alte Grenze
+    /// zuliess — sie lag unter dem vorhandenen Bestand, und die Maske konnte die
+    /// aelteren Buchungen damit gar nicht mehr erreichen. Diese hier traegt ein
+    /// Vielfaches davon.
+    ///
+    /// Wer sie neu beurteilt, misst die Haeufigkeit je Buchungsart gegen den Bestand und
+    /// schaetzt sie nicht: Ausgaben und Eingaenge liegen fast eine Zehnerpotenz
+    /// auseinander, und eine zu enge Grenze reisst lautlos.
+    ///
+    /// Sie ist eine Schranke gegen Unfug, keine Seitenlaenge: Die Maske holt in Schueben
+    /// von hundert und kommt hier nur an, wenn jemand sehr oft nachlegt.
+    /// </remarks>
+    private const int MostTransactions = 5000;
+
     public static void MapApi(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api").WithTags("FinanzApp").RequireAuthorization();
@@ -177,7 +194,7 @@ public static class ApiEndpoints
                 int? skip, int? take, int? objekt, TransactionService service, CancellationToken ct)
             => Results.Ok(await service.GetPageAsync(
                 search, account, category, kind, offen ?? false,
-                skip ?? 0, Math.Clamp(take ?? 100, 1, 500), objekt, ct)));
+                skip ?? 0, Math.Clamp(take ?? 100, 1, MostTransactions), objekt, ct)));
 
         api.MapDelete("/transactions/{id:int}", async (
                 int id, TransactionService service, CancellationToken ct)

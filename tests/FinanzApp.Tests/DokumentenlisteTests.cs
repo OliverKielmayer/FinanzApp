@@ -178,3 +178,90 @@ public sealed class DokumentenlisteTests
         Assert.DoesNotContain("display: block", regel.Value, StringComparison.Ordinal);
     }
 }
+
+/// <summary>
+/// Der Weg zu den aelteren Buchungen in der Kontenmaske.
+/// </summary>
+/// <remarks>
+/// Am Bildschirm gemessen nannte der Kopf eine Zahl, und die Liste endete nach hundert
+/// Zeilen. Alles darueber hinaus war ueber diese Maske <em>gar nicht erreichbar</em> — kein
+/// Knopf, kein Blaettern, kein Nachladen beim Scrollen. Die Zahl im Kopf verschwieg das,
+/// weil sie etwas anderes zaehlt als das, was dasteht.
+/// </remarks>
+public sealed class BuchungslisteTests
+{
+    private static string Maske()
+        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "Accounts.razor"));
+
+    /// <summary>Die Maske sagt, wie viele Zeilen sie holt.</summary>
+    /// <remarks>
+    /// Ohne das entscheidet die Voreinstellung des Endpunkts, und die Maske kaeme nie
+    /// darueber hinaus.
+    /// </remarks>
+    [Fact]
+    public void Die_Maske_bestimmt_selbst_wie_viele_Zeilen_sie_holt()
+    {
+        var maske = Maske();
+
+        Assert.Contains("private int gezeigt = Nachschlag;", maske, StringComparison.Ordinal);
+        Assert.Contains("onlyOpen, propertyFilter,\n            gezeigt, ct);", maske.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    /// <summary>Unter der Liste steht ein Knopf, der nachlegt.</summary>
+    [Fact]
+    public void Unter_der_Liste_steht_ein_Knopf()
+    {
+        var maske = Maske();
+
+        Assert.Contains("list.FilteredCount > list.Items.Count", maske, StringComparison.Ordinal);
+        Assert.Contains("MehrZeigenAsync", maske, StringComparison.Ordinal);
+        Assert.Contains("gezeigt += Nachschlag;", maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Der Knopf sagt, wie viele dastehen und wie viele es sind.</summary>
+    /// <remarks>
+    /// Die Zahl im Kopf zaehlt, wie viele zum Filter passen; diese hier, wie viele
+    /// gerendert sind. Erst beide zusammen sind eine Aussage — und genau das fehlte.
+    /// </remarks>
+    [Fact]
+    public void Der_Knopf_nennt_beides()
+    {
+        Assert.Contains("@list.Items.Count von @list.FilteredCount", Maske(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Jeder Filterwechsel faengt wieder bei hundert an, das Nachlegen nicht.</summary>
+    /// <remarks>
+    /// Beides noetig. Ohne das Zuruecksetzen bekaeme ein Suchbegriff seine Treffer in einer
+    /// Liste, deren Laenge aus dem Blick davor stammt. Setzte dagegen auch das Nachlegen
+    /// zurueck, haengte der Knopf fest: Er holte hundert, zeigte hundert und meldete
+    /// weiterhin, dass mehr da sind.
+    /// </remarks>
+    [Fact]
+    public void Der_Deckel_klappt_beim_Filterwechsel_zu_und_beim_Nachlegen_nicht()
+    {
+        var maske = Maske().ReplaceLineEndings("\n");
+
+        Assert.Contains("ReloadListAsync(vonVorn: false)", maske, StringComparison.Ordinal);
+        Assert.Contains("bool vonVorn = true)", maske, StringComparison.Ordinal);
+        Assert.Contains("if (vonVorn)\n        {\n            gezeigt = Nachschlag;\n        }",
+            maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Die Obergrenze des Endpunkts traegt den echten Bestand.</summary>
+    /// <remarks>
+    /// Sie lag unter dem vorhandenen Bestand — die Maske konnte die aelteren Buchungen
+    /// also auch dann nicht erreichen, wenn sie danach fragte. Eine zu enge Grenze reisst
+    /// lautlos: Die Liste endet einfach, ohne zu sagen, dass da noch etwas ist.
+    /// </remarks>
+    [Fact]
+    public void Die_Obergrenze_liegt_ueber_dem_Bestand()
+    {
+        var quelle = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Endpunkte", "ApiEndpoints.cs"));
+
+        var treffer = Regex.Match(quelle, @"const int MostTransactions = (\d+);");
+        Assert.True(treffer.Success, "Die Obergrenze hat keinen Namen mehr.");
+        Assert.True(int.Parse(treffer.Groups[1].Value) >= 2000,
+            "Die Obergrenze traegt keine drei Jahre Zuwachs.");
+    }
+}
