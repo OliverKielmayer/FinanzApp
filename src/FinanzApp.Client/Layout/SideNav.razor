@@ -24,6 +24,7 @@
             {
                 <a href="@screen.Route" class="sidenav-item @(screen == Current ? "active" : null)"
                    aria-current="@(screen == Current ? "page" : null)">
+                    <NavIcon Route="@screen.Route" />
                     <span class="sidenav-item-name">@screen.Title</span>
                     @if (Badge(screen) is { } badge)
                     {

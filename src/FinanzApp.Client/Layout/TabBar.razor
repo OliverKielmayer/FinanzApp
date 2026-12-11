@@ -4,6 +4,12 @@
 
     Das Raster verteilt gleich breite Spalten, so viele wie Einträge da sind. Dass die sechste
     Zelle überhaupt hineinpasst, ist gemessen und nicht geschätzt: siehe ScreenCatalog.
+
+    Über jeder Beschriftung steht das Sinnbild des Bereichs. Es hat den Markenbalken ersetzt,
+    der vorher dort stand: zwei Pixel hoch, unsichtbar bis zur aktiven Zelle, und damit ein
+    Hinweis erst dann, wenn man ohnehin schon weiß, wo man ist. Dass die aktive Zelle sich
+    abhebt, sagen jetzt Fläche und Farbe -- und das Sinnbild sagt in jeder Zelle, wohin sie
+    führt.
 *@
 <nav class="tabbar" aria-label="Hauptbereiche">
     @foreach (var tab in ScreenCatalog.Tabs.Where(t => CanWrite || !t.RequiresWrite))
@@ -12,7 +18,7 @@
         {
             <button type="button" class="tabbar-item" @onclick="OnAreas"
                     aria-haspopup="dialog">
-                <span class="tabbar-mark"></span>
+                <NavIcon Route="@tab.Route" />
                 <span class="tabbar-label">@tab.TabLabel</span>
             </button>
         }
@@ -20,7 +26,7 @@
         {
             <a href="@tab.Route" class="tabbar-item @(tab == Current ? "active" : null)"
                aria-current="@(tab == Current ? "page" : null)">
-                <span class="tabbar-mark"></span>
+                <NavIcon Route="@tab.Route" />
                 <span class="tabbar-label">@tab.TabLabel</span>
             </a>
         }

@@ -1,0 +1,22 @@
+@*
+    Das Sinnbild eines Bereichs.
+
+    Es ist fuer Vorleser unsichtbar: Daneben steht immer der Name des Bereichs, und zwar
+    als Text und nicht als Bild. Ein zweiter Name waere kein Gewinn, sondern eine
+    Wiederholung in jeder Zeile.
+
+    Wo es keine Zeichnung gibt, steht nichts -- kein leerer Kasten, kein Platzhalter. Dass
+    kein Bereich dabei leer ausgeht, prueft SinnbildTests und nicht das Auge.
+*@
+@if (NavIcons.Fuer(Route) is { } zeichnung)
+{
+    <svg class="navicon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">@((MarkupString)zeichnung)</svg>
+}
+
+@code {
+    /// <summary>Die Route des Bereichs — der Schluessel zur Zeichnung.</summary>
+    [Parameter, EditorRequired]
+    public string Route { get; set; } = default!;
+}

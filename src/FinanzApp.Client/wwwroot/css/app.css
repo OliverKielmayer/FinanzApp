@@ -273,10 +273,14 @@ body {
   border-right: 0;
 }
 
-.tabbar-mark {
-  height: 2px;
-  width: 22px;
-  background: transparent;
+/* Das Sinnbild eines Bereichs. Es nennt keine Farbe, sondern erbt sie -- deshalb
+   wechselt es den Farbton mit und wird im Akzent gezeichnet, sobald seine Zeile
+   gilt. flex: none, weil ein SVG in einer Flex-Spalte sonst gestaucht wird. */
+.navicon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--color-neutral-700);
 }
 
 .tabbar-label {
@@ -291,8 +295,8 @@ body {
   background: color-mix(in srgb, var(--color-accent) 7%, transparent);
 }
 
-.tabbar-item.active .tabbar-mark {
-  background: var(--color-accent);
+.tabbar-item.active .navicon {
+  color: var(--color-accent);
 }
 
 .tabbar-item.active .tabbar-label {
@@ -2052,8 +2056,12 @@ body {
 
   .sidenav-item {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+
+    /* Mittig statt auf der Schriftlinie: Ein Sinnbild hat keine Grundlinie, an der
+       sich etwas ausrichten koennte -- es haengt sonst zu tief. Die Zahl rechts
+       wird vom margin-left des Abzeichens an den Rand geschoben; vorher tat das
+       space-between, und das verteilte jetzt drei Teile statt zwei. */
+    align-items: center;
     gap: 10px;
     width: 100%;
     padding: 11px 16px;
@@ -2070,6 +2078,7 @@ body {
 
   .sidenav-item-badge {
     flex: none;
+    margin-left: auto;
     font-size: 11px;
     font-weight: 400;
     color: var(--color-neutral-600);
@@ -2101,6 +2110,18 @@ body {
 
   .sidenav-item:hover {
     background: color-mix(in srgb, var(--color-text) 6%, transparent);
+  }
+
+  /* Ein Strich von 1,6 Pixeln ist in der Seitenleiste zu kraeftig fuer 17 Pixel
+     Hoehe: Das Sinnbild wuerde schwerer wiegen als der Name daneben. */
+  .sidenav-item .navicon {
+    width: 17px;
+    height: 17px;
+    stroke-width: 1.5;
+  }
+
+  .sidenav-item.active .navicon {
+    color: var(--color-accent);
   }
 
   .sidenav-item.active {
@@ -3702,8 +3723,8 @@ body {
   color: var(--color-accent);
 }
 
-.tabbar-action .tabbar-mark {
-  background: var(--color-accent);
+.tabbar-action .navicon {
+  color: var(--color-accent);
 }
 
 .sidenav-action {
