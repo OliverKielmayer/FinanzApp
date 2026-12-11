@@ -55,6 +55,43 @@
     </div>
 </div>
 
+@*
+    Die Belege zur gemessenen Zahl — unmittelbar unter ihr und vor der fortgeschriebenen
+    Liste. Auf diesem Schirm stehen zwei Aufschlüsselungen zu zwei verschiedenen Zahlen; die
+    Reihenfolge ist das einzige, was sie auseinanderhält. Vorher gab es nur die untere, und
+    sie las sich wie die Herleitung der oberen Zahl.
+*@
+@if (Data.IncurredItems.Count > 0)
+{
+    <div class="list-head">
+        <span class="label-strong">Wofür gezahlt wurde · Gemessen</span>
+        <span class="list-count num">@Data.IncurredItems.Count</span>
+    </div>
+
+    @foreach (var zeile in Data.IncurredItems)
+    {
+        <div class="row obj-row">
+            <span class="stack">
+                <span class="report-row-name">@zeile.Name</span>
+                <span class="meta">@Buchungen(zeile.Bookings)</span>
+            </span>
+
+            @*
+                Ohne Art und ohne Anteil: Beide gehören zur fortgeschriebenen Liste. Die Art
+                trennt dort Zins von Tilgung, und das ist eine Aussage über eine Rate, nicht
+                über eine Buchung. Ein Anteil wiederum wäre hier der Anteil an der gemessenen
+                Summe — dieselbe Spalte mit einem anderen Nenner, und niemand sähe es.
+            *@
+            <span class="balance-value num obj-amount">@State.Euro0(zeile.YearAmount)</span>
+        </div>
+    }
+
+    @if (Data.IncurredCoversHousehold)
+    {
+        <div class="tx-totals-note">@Reichweite()</div>
+    }
+}
+
 <div class="list-head">
     <span class="label-strong">Wohin es geht · Jahreswerte</span>
     <span class="list-count num">@Data.Items.Count</span>
@@ -277,6 +314,27 @@ else
     /// Ohne eine einzige Buchung steht das da, statt eine Null als Ergebnis auszugeben: die Null
     /// wäre richtig und würde doch etwas anderes behaupten, nämlich dass nichts angefallen ist.
     /// </remarks>
+    /// <summary>Wie viele Buchungen hinter einer Zeile stehen.</summary>
+    /// <remarks>
+    /// Ein Betrag allein sagt nicht, ob er aus einer Rechnung kommt oder aus zwölf. Beim Objekt
+    /// ist das der Unterschied zwischen einem einmaligen Handwerker und einer laufenden Last.
+    /// </remarks>
+    private static string Buchungen(int anzahl)
+        => anzahl == 1 ? "eine Buchung" : $"{anzahl} Buchungen";
+
+    /// <summary>
+    /// Der Hinweis, dass die gemessene Zahl weiter reicht als das gewählte Objekt.
+    /// </summary>
+    /// <remarks>
+    /// Steht nur bei mehr als einem Objekt. Bei einem einzigen wäre er wahr und trotzdem
+    /// Unsinn — es gibt nichts, womit die Zahl verwechselt werden könnte.
+    /// </remarks>
+    private static string Reichweite()
+        => "Gemessen wird über das Kennzeichen „objektbezogen“ an der Kategorie, und eine "
+           + "Kategorie gehört keinem Objekt. Diese Zahl gilt deshalb dem ganzen Haushalt und "
+           + "steht an jedem Objekt gleich. Die Aufteilung entstünde beim Einordnen der "
+           + "Buchung, nicht beim Rechnen.";
+
     private string Gemessen()
     {
         var zeitraum = $"{Data.IncurredFrom:MM}–{Data.IncurredTo:MM}/{Data.IncurredTo:yyyy}";

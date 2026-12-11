@@ -64,6 +64,36 @@ public sealed record PropertyReportDto
     /// <summary>Wie viele Buchungen die gemessene Zahl tragen.</summary>
     public required int IncurredBookings { get; init; }
 
+    /// <summary>
+    /// Woraus die gemessene Zahl besteht — je Kategorie.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Aufschlüsselung daneben (<see cref="Items"/>) gehört zur <em>fortgeschriebenen</em>
+    /// Zahl und kommt aus Verträgen. Bis es diese Liste gab, stand die gemessene Zahl ohne jeden
+    /// Beleg da — ein Betrag und die Zahl der Buchungen, aber nicht, welche. Zwei Zahlen
+    /// nebeneinander, von denen nur eine herleitbar ist, laden dazu ein, die andere für die
+    /// genauere zu halten.</para>
+    /// <para>Geordnet nach Betrag, absteigend. Kategorien ohne Buchung im Zeitraum stehen nicht
+    /// darin — eine Zeile mit null Euro behauptet, es sei gemessen worden, wo nichts war.</para>
+    /// </remarks>
+    public required IReadOnlyList<PropertyIncurredRowDto> IncurredItems { get; init; }
+
+    /// <summary>
+    /// Ob die gemessene Zahl dem ganzen Haushalt gilt statt dem gewählten Objekt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das Kennzeichen <em>objektbezogen</em> sitzt an der Kategorie, und eine Kategorie
+    /// gehört keinem Objekt — „Handwerker“ ist Handwerker, gleich an welchem Haus. Bei einem
+    /// einzigen Objekt macht das keinen Unterschied und die Angabe steht auf <c>false</c>. Ab
+    /// dem zweiten steht an beiden Objekten dieselbe Zahl, und <b>dann muss sie das sagen</b>.
+    /// </para>
+    /// <para>Die Alternative wäre, nach <c>Transaction.PropertyId</c> zu filtern. Das Feld gibt
+    /// es, aber es steht nur an Einlagen; der Filter lieferte zwei leere Zahlen statt einer
+    /// richtigen. Lieber eine ehrliche Zahl mit zu weiter Reichweite als zwei genaue, die
+    /// nichts enthalten.</para>
+    /// </remarks>
+    public required bool IncurredCoversHousehold { get; init; }
+
     /// <summary>Wohnfläche in m² — <c>null</c>, wenn keine hinterlegt ist.</summary>
     public decimal? LivingArea { get; init; }
 
@@ -201,6 +231,25 @@ public sealed record PropertyLoanSplitDto
 }
 
 /// <summary>Eine Kategorie, die nicht zu den Objektkosten zählt.</summary>
+/// <summary>
+/// Eine Kategorie und was im gemessenen Zeitraum wirklich darauf gebucht wurde.
+/// </summary>
+/// <remarks>
+/// Die Buchungszahl steht dabei, weil ein Betrag allein nicht sagt, ob er aus einer großen
+/// Rechnung kommt oder aus zwölf kleinen. Beim Objekt ist das der Unterschied zwischen einem
+/// einmaligen Handwerker und einer laufenden Last.
+/// </remarks>
+public sealed record PropertyIncurredRowDto
+{
+    public required string Name { get; init; }
+
+    /// <summary>Was im gemessenen Zeitraum darauf gebucht wurde.</summary>
+    public required decimal YearAmount { get; init; }
+
+    /// <summary>Wie viele Buchungen diesen Betrag tragen.</summary>
+    public required int Bookings { get; init; }
+}
+
 public sealed record PropertyExcludedDto
 {
     public required string Name { get; init; }

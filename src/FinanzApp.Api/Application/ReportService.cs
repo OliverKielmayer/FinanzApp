@@ -836,7 +836,7 @@ public sealed class ReportService(
             })
             .ToList();
 
-        var (angefallen, buchungen) = await IncurredAsync(ct);
+        var (angefallen, buchungen, angefallenZeilen) = await IncurredAsync(ct);
         var monatsAnfang = new DateOnly(clock.Today.Year, clock.Today.Month, 1);
 
         // Der Abfluss kommt aus derselben Rechnung wie der Kontoschirm — nicht aus einer zweiten.
@@ -861,6 +861,8 @@ public sealed class ReportService(
             IncurredFrom = new DateOnly(clock.Today.Year, 1, 1),
             IncurredTo = clock.Today,
             IncurredBookings = buchungen,
+            IncurredItems = angefallenZeilen,
+            IncurredCoversHousehold = objekte.Count > 1,
 
             LivingArea = objekt.LivingArea,
             PerSquareMetre = objekt.LivingArea is { } flaeche && flaeche > 0m
@@ -1001,20 +1003,54 @@ public sealed class ReportService(
     /// verbrauchen nichts. Eine Rückzahlung auf dieselbe Kategorie mindert den Betrag, weil sie
     /// die Kosten wirklich mindert.
     /// </remarks>
-    private async Task<(decimal Amount, int Count)> IncurredAsync(CancellationToken ct)
+    /// <summary>
+    /// Was im laufenden Jahr wirklich angefallen ist — Summe und Herkunft je Kategorie.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Summe und Zeilen aus einem Lauf.</b> Zwei Abfragen über dieselbe Menge wären
+    /// zwei Gelegenheiten, sie verschieden zu filtern — und die Summe stünde dann über Zeilen,
+    /// die sie nicht ergeben.</para>
+    /// <para><b>Die Zahl gilt dem Haushalt, nicht dem einzelnen Objekt.</b> Das Kennzeichen
+    /// <em>objektbezogen</em> sitzt an der <see cref="Category">Kategorie</see>, und eine
+    /// Kategorie gehört keinem Objekt: „Handwerker“ ist Handwerker, gleich an welchem Haus.
+    /// Eine Buchung trägt zwar <c>PropertyId</c>, aber nur als Einlage für die
+    /// Beteiligungsrechnung — im echten Bestand keine einzige von Hunderten.
+    /// </para>
+    /// <para>Deshalb wird hier <b>nicht</b> nach Objekt gefiltert, obwohl die Kennung vorliegt.
+    /// Ein Filter, der auf einem Feld fußt, das niemand füllt, lieferte bei zwei Objekten zwei
+    /// leere Zahlen statt einer richtigen. Stattdessen sagt <paramref name="mehrereObjekte"/>
+    /// dem Schirm, dass er die Zahl nicht dem gewählten Objekt zuschreiben darf — eine Zahl,
+    /// die über ihre Reichweite schweigt, wird als die engere gelesen.</para>
+    /// <para>Zu schließen wäre das nur mit einer Zuordnung an der Buchung selbst, und die
+    /// entstünde nicht beim Rechnen, sondern beim Einordnen.</para>
+    /// </remarks>
+    private async Task<(decimal Amount, int Count, List<PropertyIncurredRowDto> Rows)>
+        IncurredAsync(CancellationToken ct)
     {
         var von = new DateOnly(clock.Today.Year, 1, 1);
 
-        var betraege = await db.Transactions.AsNoTracking()
+        var saetze = await db.Transactions.AsNoTracking()
             .Where(BookingKinds.Counting)
             .Where(t => t.Category != null
                         && t.Category.PropertyRelated
                         && t.BookingDate >= von
                         && t.BookingDate <= clock.Today)
-            .Select(t => t.Amount)
+            .Select(t => new { Name = t.Category!.Name, t.Amount })
             .ToListAsync(ct);
 
-        return (decimal.Round(-betraege.Sum(), 2), betraege.Count);
+        var zeilen = saetze
+            .GroupBy(s => s.Name, StringComparer.Ordinal)
+            .Select(g => new PropertyIncurredRowDto
+            {
+                Name = g.Key,
+                YearAmount = decimal.Round(-g.Sum(s => s.Amount), 2),
+                Bookings = g.Count(),
+            })
+            .OrderByDescending(z => z.YearAmount)
+            .ThenBy(z => z.Name, StringComparer.Ordinal)
+            .ToList();
+
+        return (decimal.Round(-saetze.Sum(s => s.Amount), 2), saetze.Count, zeilen);
     }
 
     /// <summary>

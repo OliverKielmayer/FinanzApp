@@ -492,4 +492,180 @@ public sealed class PropertyReportTests : IDisposable
     }
 
     public void Dispose() => database.Dispose();
+    // ── Woraus die gemessene Zahl besteht ─────────────────────────────────────────────────
+
+    /// <summary>Ein zweites Objekt, nur damit es mehr als eines gibt.</summary>
+    /// <remarks>
+    /// Ohne Anteile, ohne Darlehen, ohne Fläche: Für die Frage, ob die gemessene Zahl ihre
+    /// Reichweite nennt, zählt allein, dass der Haushalt zwei Häuser führt.
+    /// </remarks>
+    private void ZweitesObjekt()
+    {
+        using var context = database.Context(haushalt, oliver);
+
+        context.Properties.Add(new Property
+        {
+            Name = "Zweites Haus",
+            MarketValue = 200000m,
+            PurchaseDate = new DateOnly(2022, 1, 1),
+        });
+
+        context.SaveChanges();
+    }
+
+    /// <summary>
+    /// Die gemessene Zahl zerfällt in ihre Kategorien, und die Teile ergeben sie wieder.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Aufschlüsselung daneben gehört zur <em>fortgeschriebenen</em> Zahl. Bis es
+    /// diese Liste gab, stand die gemessene ohne Beleg da — und las sich wie die Summe der
+    /// Posten darunter, die sie nie war.</para>
+    /// <para>Geprüft wird die Summe <b>und</b> die Zeilen. Nur die Zeilen zu prüfen ließe offen,
+    /// ob die Kachel darüber dieselbe Menge zählt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_gemessene_Zahl_zerfaellt_in_ihre_Kategorien()
+    {
+        Objekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+        Buchung("Handwerker", 200m, objektbezogen: true);
+        Buchung("Abgaben Haus", 120m, objektbezogen: true);
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.Equal(620m, bericht!.Incurred);
+        Assert.Equal(2, bericht.IncurredItems.Count);
+        Assert.Equal(620m, bericht.IncurredItems.Sum(z => z.YearAmount));
+
+        var handwerker = bericht.IncurredItems.Single(z => z.Name == "Handwerker");
+        Assert.Equal(500m, handwerker.YearAmount);
+        Assert.Equal(2, handwerker.Bookings);
+    }
+
+    /// <summary>
+    /// Die Buchungszahlen der Zeilen ergeben die der Kachel.
+    /// </summary>
+    /// <remarks>
+    /// Zwei Zählungen derselben Menge, und beide stehen auf demselben Schirm. Liefen sie
+    /// auseinander, stünde „aus zwölf Buchungen“ über neun Zeilen — und niemand wüsste, welche
+    /// der beiden Zahlen stimmt.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Buchungszahlen_der_Zeilen_ergeben_die_der_Kachel()
+    {
+        Objekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+        Buchung("Handwerker", 200m, objektbezogen: true);
+        Buchung("Renovierung", 90m, objektbezogen: true);
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.Equal(3, bericht!.IncurredBookings);
+        Assert.Equal(3, bericht.IncurredItems.Sum(z => z.Bookings));
+    }
+
+    /// <summary>Was kein Kennzeichen trägt, steht auch nicht in der Aufschlüsselung.</summary>
+    /// <remarks>
+    /// Dieselbe Menge wie die Kachel, und die zählt nur Objektbezogenes. Eine Zeile mehr hieße,
+    /// dass Lebenshaltung in die Objektkosten gerutscht ist — und jede €/m²-Zahl wäre falsch.
+    /// </remarks>
+    [Fact]
+    public async Task Was_nicht_objektbezogen_ist_steht_nicht_darin()
+    {
+        Objekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+        Buchung("Lebensmittel", 450m, objektbezogen: false);
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.Equal(300m, bericht!.Incurred);
+        Assert.Equal(["Handwerker"], bericht.IncurredItems.Select(z => z.Name));
+    }
+
+    /// <summary>
+    /// Eine objektbezogene Kategorie ohne Buchung erzeugt keine Zeile.
+    /// </summary>
+    /// <remarks>
+    /// Eine Zeile mit null Euro behauptet, es sei gemessen worden, wo nichts war — und sie
+    /// stünde Jahr für Jahr da, weil das Kennzeichen bleibt.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Kategorie_ohne_Buchung_erzeugt_keine_Zeile()
+    {
+        Objekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+
+        // Dieselbe Kategorie, aber außerhalb des gemessenen Jahres.
+        Buchung("Renovierung", 80m, objektbezogen: true, am: new DateOnly(2025, 6, 1));
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.Equal(["Handwerker"], bericht!.IncurredItems.Select(z => z.Name));
+    }
+
+    /// <summary>Die Zeilen stehen nach Betrag, die größte oben.</summary>
+    /// <remarks>
+    /// Wer wissen will, wo das Geld hingeht, liest die erste Zeile. Alphabetisch sortiert
+    /// stünde „Abgaben“ über „Handwerker“, und die Antwort stünde in der Mitte.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Zeilen_stehen_nach_Betrag()
+    {
+        Objekt();
+        Buchung("Abgaben Haus", 120m, objektbezogen: true);
+        Buchung("Handwerker", 500m, objektbezogen: true);
+        Buchung("Renovierung", 300m, objektbezogen: true);
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.Equal(
+            ["Handwerker", "Renovierung", "Abgaben Haus"],
+            bericht!.IncurredItems.Select(z => z.Name));
+    }
+
+    /// <summary>Bei einem Objekt schweigt der Hinweis auf die Reichweite.</summary>
+    /// <remarks>
+    /// Er wäre wahr und trotzdem Unsinn: Es gibt nichts, womit die Zahl verwechselt werden
+    /// könnte. Ein Hinweis, der immer dasteht, wird nicht gelesen.
+    /// </remarks>
+    [Fact]
+    public async Task Bei_einem_Objekt_schweigt_der_Reichweitenhinweis()
+    {
+        Objekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+
+        var bericht = await Berichte(oliver).GetPropertyReportAsync(null);
+
+        Assert.False(bericht!.IncurredCoversHousehold);
+    }
+
+    /// <summary>
+    /// Ab dem zweiten Objekt sagt die gemessene Zahl, dass sie dem Haushalt gilt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das Kennzeichen sitzt an der Kategorie, und „Handwerker“ ist Handwerker, gleich an
+    /// welchem Haus. An beiden Objekten stünde dieselbe Zahl — und sie sähe aus, als gälte sie
+    /// dem gewählten.</para>
+    /// <para>Geprüft wird auch, dass sie <em>wirklich</em> an beiden gleich ist. Ohne das bliebe
+    /// offen, ob der Hinweis bloß vorsichtshalber dasteht.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ab_dem_zweiten_Objekt_nennt_die_Zahl_ihre_Reichweite()
+    {
+        Objekt();
+        ZweitesObjekt();
+        Buchung("Handwerker", 300m, objektbezogen: true);
+
+        var dienst = Berichte(oliver);
+        var erstes = await dienst.GetPropertyReportAsync(objekt);
+        var zweites = await dienst.GetPropertyReportAsync(
+            (await dienst.GetPropertyReportAsync(null))!.Properties
+                .Single(o => o.Id != objekt).Id);
+
+        Assert.True(erstes!.IncurredCoversHousehold);
+        Assert.True(zweites!.IncurredCoversHousehold);
+        Assert.Equal(erstes.Incurred, zweites.Incurred);
+        Assert.NotEqual(erstes.PropertyId, zweites.PropertyId);
+    }
+
 }
