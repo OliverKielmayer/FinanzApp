@@ -49,19 +49,35 @@ public sealed class DocumentService(
     /// </param>
     public async Task<DocumentPageDto> GetPageAsync(
         DocumentArea? area = null, string? search = null, bool withoutLink = false,
+        int? propertyId = null,
         CancellationToken ct = default)
     {
         var documents = await LoadAsync(ct);
         var imText = await TextHitsAsync(search, ct);
 
+        // Dieselbe Quelle wie am Objekt: GetForTargetAsync liest dieselben Verknuepfungen.
+        // Zwei Abfragen, die beide „die Belege dieses Hauses" meinen, muessten sonst
+        // getrennt richtig bleiben -- und auffallen wuerde es an der selteneren.
+        HashSet<int>? amObjekt = null;
+        string? objektName = null;
+
+        if (propertyId is { } objekt)
+        {
+            amObjekt = [.. (await GetForTargetAsync(LinkTargetType.Property, objekt, ct)).Select(d => d.Id)];
+            objektName = await db.Properties.AsNoTracking()
+                .Where(x => x.Id == objekt).Select(x => x.Name).FirstOrDefaultAsync(ct);
+        }
+
         var filtered = documents
             .Where(d => area is null || d.Area == area)
             .Where(d => !withoutLink || d.LinkedLabel is null)
             .Where(d => string.IsNullOrWhiteSpace(search) || Matches(d, search, imText))
+            .Where(d => amObjekt is null || amObjekt.Contains(d.Id))
             .ToList();
 
         return new DocumentPageDto
         {
+            PropertyName = objektName,
             Items = filtered,
             TotalCount = documents.Count,
             MissingFileCount = documents.Count(d => !d.FileExists),

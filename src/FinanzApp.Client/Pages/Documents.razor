@@ -19,6 +19,23 @@
 </div>
 
 <div class="filter-chips">
+    @*
+        Der Objektfilter steht vorn — wie in der Buchungsliste und aus demselben Grund: Die
+        Reihe scrollt am Telefon, und ausgerechnet der Filter, den man nicht selbst gesetzt
+        hat, stünde sonst halb über dem rechten Rand.
+
+        Der Name kommt mit derselben Antwort wie die Liste. Steht dort nichts, obwohl
+        gefiltert wurde, gibt es das Objekt nicht — und dann sagt der Chip genau das, statt
+        zu schweigen und eine leere Ablage zu hinterlassen, die wie ein Defekt aussieht.
+    *@
+    @if (propertyFilter is not null)
+    {
+        <button type="button" class="chip active" @onclick="ClearProperty"
+                title="Objektfilter abwerfen">
+            @(propertyName ?? "Objekt gibt es nicht") ×
+        </button>
+    }
+
     @foreach (var option in Areas)
     {
         <button type="button" class="chip @(area == option.Area ? "active" : null)"
@@ -232,7 +249,13 @@
     private bool catching;
     private bool scanning;
 
+    /// <summary>Auf welches Objekt gefiltert wird — aus der Adresszeile.</summary>
+    [SupplyParameterFromQuery(Name = "objekt")]
+    public int? PropertyFromQuery { get; set; }
+
     private DocumentArea? area;
+    private int? propertyFilter;
+    private string? propertyName;
     private bool withoutLink;
     private int withoutLinkCount;
     private string search = string.Empty;
@@ -240,10 +263,14 @@
 
     protected override async Task LoadAsync()
     {
+        propertyFilter = PropertyFromQuery;
+
         if (string.IsNullOrWhiteSpace(search))
         {
-            var page = await Api.GetDocumentsAsync(area, withoutLink: withoutLink);
+            var page = await Api.GetDocumentsAsync(area, withoutLink: withoutLink,
+                propertyId: propertyFilter);
             documents = page.Items;
+            propertyName = page.PropertyName;
             objects = [];
             total = page.TotalCount;
             missing = page.MissingFileCount;
@@ -263,9 +290,38 @@
             documents = [.. documents.Where(d => d.LinkedLabel is null)];
         }
 
-        objects = result.Objects;
+        // Die Suche geht über einen eigenen Endpunkt, der auch Objekte trifft und den
+        // Objektfilter nicht kennt. Die Regel hier nachzubauen hiesse, sie zweimal zu
+        // haben; stattdessen holt sich die Maske die Menge von demselben Dienst, der sie
+        // auch sonst bestimmt, und schneidet die Treffer damit.
+        if (propertyFilter is { } objekt)
+        {
+            var amObjekt = await Api.GetDocumentsAsync(propertyId: objekt);
+            var erlaubt = amObjekt.Items.Select(d => d.Id).ToHashSet();
+            documents = [.. documents.Where(d => erlaubt.Contains(d.Id))];
+            propertyName = amObjekt.PropertyName;
+        }
+
+        // Die Objekttreffer der Suche gehören zu anderen Objekten als dem gefilterten.
+        // Sie hier stehen zu lassen, hiesse: ein Filter, der für eine Hälfte der Antwort
+        // gilt und für die andere nicht.
+        objects = propertyFilter is null ? result.Objects : [];
         total = documents.Count;
         missing = documents.Count(d => !d.FileExists);
+    }
+
+    /// <summary>Wirft den Objektfilter ab — samt dem Wert in der Adresszeile.</summary>
+    /// <remarks>
+    /// Ohne das Umschreiben der Adresse käme er beim nächsten Laden zurück: Die Maske liest
+    /// ihn von dort, und ein Filter, der sich nicht abwerfen lässt, ist keiner.
+    /// </remarks>
+    private Task ClearProperty()
+    {
+        propertyFilter = null;
+        propertyName = null;
+        PropertyFromQuery = null;
+        Navigation.NavigateTo("/dokumente", replace: true);
+        return ReloadAsync();
     }
 
     private Task ToggleWithoutLink()

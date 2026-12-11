@@ -38,9 +38,9 @@ public static class ExtensionEndpoints
         var api = app.MapGroup("/api/documents").WithTags("Dokumente").RequireAuthorization();
 
         api.MapGet("/", async (
-                DocumentArea? area, string? search, bool? ohneObjekt,
+                DocumentArea? area, string? search, bool? ohneObjekt, int? objekt,
                 DocumentService service, CancellationToken ct)
-            => Results.Ok(await service.GetPageAsync(area, search, ohneObjekt ?? false, ct)));
+            => Results.Ok(await service.GetPageAsync(area, search, ohneObjekt ?? false, objekt, ct)));
 
         api.MapGet("/types", async (DocumentService service, CancellationToken ct)
             => Results.Ok(await service.GetTypesAsync(ct)));

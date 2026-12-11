@@ -259,10 +259,24 @@
 
         <div class="list-head">
             <span class="label-strong">Dokumente</span>
-            <span class="list-count num">@property.Documents.Count</span>
+            <span class="list-head-end">
+                <span class="list-count num">@property.Documents.Count</span>
+                @*
+                    Derselbe Deckel wie bei den Buchungen, aus demselben Grund: Am echten
+                    Bestand war diese eine Liste ein Viertel der Seite. Die Ablage kann
+                    suchen und nach Bereichen filtern; diese Seite kann es nicht.
+                *@
+                @if (property.Documents.Count > MostShownDocuments)
+                {
+                    <button type="button" class="section-link"
+                            @onclick="@(() => Navigation.NavigateTo($"/dokumente?objekt={property.Id}"))">
+                        Alle @property.Documents.Count ansehen
+                    </button>
+                }
+            </span>
         </div>
 
-        @foreach (var document in property.Documents)
+        @foreach (var document in property.Documents.Take(MostShownDocuments))
         {
             <button type="button" class="tap doc-row @(document.FileExists ? null : "missing")"
                     @onclick="@(() => Navigation.NavigateTo($"/dokumente/{document.Id}"))">
@@ -278,6 +292,15 @@
 </AsyncView>
 
 @code {
+    /// <summary>
+    /// Wie viele Dokumente die Objektseite zeigt.
+    /// </summary>
+    /// <remarks>
+    /// Mehr als bei den Buchungen: Eine Dokumentenzeile ist zwei Zeilen hoch und nicht vier,
+    /// und ein Titel wie „Jahresabrechnung 2025“ sagt für sich schon, was es ist.
+    /// </remarks>
+    private const int MostShownDocuments = 6;
+
     /// <summary>
     /// Wie viele Buchungen die Objektseite zeigt.
     /// </summary>

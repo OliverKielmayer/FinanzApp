@@ -35,6 +35,16 @@ public sealed record DocumentListItemDto
 
 public sealed record DocumentPageDto
 {
+    /// <summary>
+    /// Der Name des Objekts, auf das gefiltert wurde — sonst <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Wie bei der Buchungsliste: Der Name kommt mit derselben Antwort wie die Liste und
+    /// nicht aus einem zweiten Abruf. Ein Filter, der „Objekt 7“ anzeigt, ist für den Leser
+    /// keiner; und zwei Abrufe könnten auseinanderlaufen.
+    /// </remarks>
+    public string? PropertyName { get; init; }
+
     public required IReadOnlyList<DocumentListItemDto> Items { get; init; }
     public required int TotalCount { get; init; }
     public required int MissingFileCount { get; init; }

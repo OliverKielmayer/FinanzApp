@@ -24,9 +24,14 @@ public static class FinanzAppApiExtensions
 
     public static Task<DocumentPageDto> GetDocumentsAsync(
         this FinanzAppApi api, DocumentArea? area = null, string? search = null,
-        bool withoutLink = false, CancellationToken ct = default)
+        bool withoutLink = false, int? propertyId = null, CancellationToken ct = default)
     {
         var query = new List<string>();
+        if (propertyId is { } objekt)
+        {
+            query.Add("objekt=" + objekt);
+        }
+
         if (area is { } value)
         {
             query.Add("area=" + value);
