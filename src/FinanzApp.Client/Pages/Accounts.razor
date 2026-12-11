@@ -623,22 +623,16 @@
             @* Filterchips: auf dem Telefon eine scrollende Reihe, ab Tablet umbrechend. Das Konto
                steht nicht mehr darunter — es wird in der ersten Spalte gewählt. *@
             <div class="filter-row">
-                <button type="button" class="chip @(kindFilter is null && !onlyOpen ? "active" : null)"
-                        @onclick="() => SetKind(null)">Alle Arten</button>
-                <button type="button" class="chip @(kindFilter == TransactionKind.Income ? "active" : null)"
-                        @onclick="() => SetKind(TransactionKind.Income)">Einnahmen</button>
-                <button type="button" class="chip @(kindFilter == TransactionKind.Expense ? "active" : null)"
-                        @onclick="() => SetKind(TransactionKind.Expense)">Ausgaben</button>
-                <button type="button" class="chip @(kindFilter == TransactionKind.Transfer ? "active" : null)"
-                        @onclick="() => SetKind(TransactionKind.Transfer)">Umbuchungen</button>
-                <button type="button" class="chip @(onlyOpen ? "active" : null)"
-                        @onclick="ToggleOnlyOpen">Ohne Kategorie</button>
-
                 @*
                     Der Objektfilter steht neben den anderen und nicht über ihnen: Er ist einer
                     von ihnen und soll sich genauso abwerfen lassen. Er erscheint nur, wenn er
                     gilt — ein Knopf „Haus“ über jeder Buchungsliste wäre ein Filter, den
                     niemand gewählt hat.
+
+                    Aber er steht vorn. Die Reihe scrollt am Telefon, und am Bildschirm
+                    gemessen stand er als letzter halb über dem rechten Rand — ausgerechnet
+                    der Filter, den man nicht selbst gesetzt hat und als einziger wieder
+                    loswerden will.
 
                     Der Name kommt mit der Antwort und nicht aus einem zweiten Abruf. Steht
                     dort nichts, obwohl gefiltert wurde, gibt es das Objekt nicht, und dann
@@ -652,6 +646,18 @@
                         @(list?.PropertyName ?? "Objekt gibt es nicht") ×
                     </button>
                 }
+
+                <button type="button" class="chip @(kindFilter is null && !onlyOpen ? "active" : null)"
+                        @onclick="() => SetKind(null)">Alle Arten</button>
+                <button type="button" class="chip @(kindFilter == TransactionKind.Income ? "active" : null)"
+                        @onclick="() => SetKind(TransactionKind.Income)">Einnahmen</button>
+                <button type="button" class="chip @(kindFilter == TransactionKind.Expense ? "active" : null)"
+                        @onclick="() => SetKind(TransactionKind.Expense)">Ausgaben</button>
+                <button type="button" class="chip @(kindFilter == TransactionKind.Transfer ? "active" : null)"
+                        @onclick="() => SetKind(TransactionKind.Transfer)">Umbuchungen</button>
+                <button type="button" class="chip @(onlyOpen ? "active" : null)"
+                        @onclick="ToggleOnlyOpen">Ohne Kategorie</button>
+
             </div>
 
             @*
