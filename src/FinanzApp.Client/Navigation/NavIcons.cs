@@ -22,10 +22,16 @@ public static class NavIcons
         = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // ── Alltag ──────────────────────────────────────────────────────────────
-            // Haus: das Zuhause der Anwendung, die erste Zelle der unteren Leiste.
+            // Anzeige mit Zeiger: alles auf einen Blick. Erst stand hier das Haus -- bis
+            // am Bildschirm auffiel, dass der Schluessel bei „Wohnen & Immobilien" eine
+            // Lupe war. Ein Kreis mit einem Strich daran heisst „Suchen", und die zwei
+            // Zaehne, die das haetten verhindern sollen, waren bei siebzehn Pixeln knapp
+            // zwei breit. Also hat „Wohnen" das Haus bekommen -- dort stimmt es ohnehin
+            // besser -- und die Uebersicht etwas Eigenes.
             ["/"] = """
-                <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/>
-                <path d="M9.5 20.5V14h5v6.5"/>
+                <path d="M4 17a8 8 0 0 1 16 0"/>
+                <path d="m12 17 4.5-4"/>
+                <circle cx="12" cy="17" r="1.25"/>
                 """,
 
             // Klemmbrett mit Haken: etwas liegt an und wird abgehakt.
@@ -78,11 +84,13 @@ public static class NavIcons
                 <path d="M15 7h5v5"/>
                 """,
 
-            // Austrieb: was jetzt eingezahlt wird, steht spaeter da.
+            // Austrieb: was jetzt eingezahlt wird, steht spaeter da. Die Blaetter sind
+            // groesser als beim ersten Entwurf -- der war bei siebzehn Pixeln ein Strich
+            // mit zwei Haerchen.
             ["/vorsorge"] = """
-                <path d="M12 20.5V12"/>
-                <path d="M12 12.5C12 9 9.5 6.5 6 6.5c0 3.5 2.5 6 6 6z"/>
-                <path d="M12.5 14c0-3 2-5 5-5 0 3-2 5-5 5z"/>
+                <path d="M12 20.5v-7.5"/>
+                <path d="M12 13.5C12 9.3 8.9 6.2 4.7 6.2c0 4.2 3.1 7.3 7.3 7.3z"/>
+                <path d="M12 12c0-3.4 2.4-5.8 5.8-5.8 0 3.4-2.4 5.8-5.8 5.8z"/>
                 """,
 
             ["/darlehen"] = """
@@ -140,11 +148,9 @@ public static class NavIcons
                 <path d="M12 12.5v8"/>
                 """,
 
-            // Schluessel statt Haus: das Haus steht schon auf der Uebersicht.
             ["/wohnen"] = """
-                <circle cx="8.75" cy="8.75" r="4.25"/>
-                <path d="m11.9 11.9 8.1 8.1"/>
-                <path d="m16.5 16.5 2.25-2.25"/>
+                <path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/>
+                <path d="M9.5 20.5V14h5v6.5"/>
                 """,
 
             ["/fahrzeuge"] = """
