@@ -1893,6 +1893,16 @@ body {
   display: none;
 }
 
+/* Der Knopf, der nachlegt. Mittig und mit Luft: Er beendet die Liste, statt wie eine
+   weitere Zeile auszusehen. */
+.doc-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 0 8px;
+}
+
 .doc-row.open {
   background: var(--color-accent-100);
 }
@@ -2272,21 +2282,72 @@ body {
     overflow-x: visible;
   }
 
-  /* Ab Tablet steht die Vorschau neben der Liste, statt sie zu ersetzen. */
+  /* Ab Tablet steht die Vorschau neben der Liste, statt sie zu ersetzen.
+
+     Die eigene Hoehe ist noetig, damit die Spalten weiter unten ueberhaupt eine erben
+     koennen — ein Prozentsatz von nichts ist nichts. Und stretch statt start, weil
+     start sie sonst doch wieder auf ihren Inhalt schrumpfte. */
   .doc-split {
     display: grid;
     grid-template-columns: 1fr 300px;
-    align-items: start;
+    height: 100%;
+    align-items: stretch;
   }
 
-  .doc-split.list-only .doc-detail,
-  .doc-split.detail-open .doc-master {
+  .doc-split.list-only .doc-detail {
     display: block;
+  }
+
+  /* Getrennt von der Zeile darueber, und zwar flex: Die Regel hebt das Verstecken
+     vom Telefon wieder auf, ist aber spezifischer als .doc-master weiter unten —
+     mit „display: block" nahm sie der Spalte ihre Flex-Form zurueck, und die Liste
+     hoerte auf zu scrollen, sobald ein Beleg offen war. Am Bildschirm gesehen: Die
+     Seite wuchs beim Anklicken von achthundert auf siebentausend Bildpunkte. */
+  .doc-split.detail-open .doc-master {
+    display: flex;
+  }
+
+  /* Jede Spalte scrollt fuer sich — dieselbe Form wie bei den Buchungen und aus
+     demselben Grund: Gemessen waren das hier hundertneunundsiebzig Zeilen und
+     zwoelftausend Bildpunkte am Stueck, der laengste Bildschirm der Anwendung.
+     Scrollte die Seite als Ganzes, naehme der dreissigste Beleg Suche, Filter und
+     Vorschau mit aus dem Bild — und genau die braucht man, waehrend man die Liste
+     durchgeht.
+
+     Die eigene Hoehe am Raster ist noetig, damit die Spalten ueberhaupt eine erben
+     koennen, und das stretch hebt das align-items:start darueber wieder auf. */
+  .app-main:has(.doc-split) {
+    overflow: hidden;
+  }
+
+  .app-content:has(.doc-split) {
+    height: 100%;
+  }
+
+  .doc-master {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+
+    /* Ohne das streckt sich der Rahmen auf seinen Inhalt statt zu scrollen: Ein
+       Flex-Kind gibt seine Mindesthoehe nicht von selbst auf. */
+    min-height: 0;
+  }
+
+  .doc-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 
   .doc-detail {
     border-left: 1px solid var(--color-text);
-    min-height: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
 
   /* Zweispaltig: Beleg links, Inhalt rechts (Handoff v4, Abschnitt 2). */
@@ -2345,6 +2406,7 @@ body {
   .doc-split {
     grid-template-columns: 1fr 380px;
   }
+
 
   .sheet {
     width: 480px;

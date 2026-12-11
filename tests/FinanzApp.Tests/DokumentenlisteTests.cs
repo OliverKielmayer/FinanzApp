@@ -1,0 +1,180 @@
+using System.Text.RegularExpressions;
+
+namespace FinanzApp.Tests;
+
+/// <summary>
+/// Der Deckel auf der Dokumentenliste und die Spalten, die fuer sich scrollen.
+/// </summary>
+/// <remarks>
+/// <para>Gemessen am echten Bestand waren das hundertneunundsiebzig Zeilen und zwoelftausend
+/// Bildpunkte — der laengste Bildschirm der Anwendung. Zwei Dinge halten das jetzt klein,
+/// und beide sind still: Faellt eines aus, sieht die Seite genauso aus wie vorher, nur
+/// laenger. Niemand bemerkt das an einem Tag mit zwanzig Belegen.</para>
+/// <para>Beim Bauen ist genau das zweimal passiert — einmal fehlte dem Raster die eigene
+/// Hoehe, einmal nahm eine spezifischere Regel der Spalte ihre Flex-Form zurueck, sobald ein
+/// Beleg offen war. Beides sah bei fluechtigem Blick richtig aus.</para>
+/// </remarks>
+public sealed class DokumentenlisteTests
+{
+    private static string Maske()
+        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "Documents.razor"));
+
+    private static string Stilblatt()
+        => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Stilblaetter", "app.css"));
+
+    /// <summary>Der Block ab Tabletbreite, in dem die Spalten ihre Hoehe bekommen.</summary>
+    private static string AbTablet()
+    {
+        var text = Stilblatt();
+        var anfang = text.IndexOf("@media (min-width: 768px)", StringComparison.Ordinal);
+        Assert.True(anfang >= 0, "Den Block ab Tabletbreite gibt es nicht mehr.");
+
+        var naechster = text.IndexOf("@media", anfang + 10, StringComparison.Ordinal);
+        return naechster < 0 ? text[anfang..] : text[anfang..naechster];
+    }
+
+    // ── Der Deckel ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>Die Liste zeigt nur einen Ausschnitt.</summary>
+    /// <remarks>
+    /// Ohne das stehen alle Belege untereinander. Das faellt erst auf, wenn es viele sind —
+    /// und dann ist es laengst so.
+    /// </remarks>
+    [Fact]
+    public void Die_Liste_zeigt_nur_einen_Ausschnitt()
+    {
+        Assert.Contains("documents.Take(gezeigt)", Maske(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Unter dem Ausschnitt steht ein Knopf, der nachlegt.</summary>
+    /// <remarks>
+    /// Ein Deckel ohne Knopf ist kein Deckel, sondern ein Verlust: Die uebrigen Belege waeren
+    /// ueber die Maske gar nicht mehr erreichbar.
+    /// </remarks>
+    [Fact]
+    public void Unter_dem_Ausschnitt_steht_ein_Knopf()
+    {
+        var maske = Maske();
+
+        Assert.Contains("documents.Count > gezeigt", maske, StringComparison.Ordinal);
+        Assert.Contains("MehrZeigen", maske, StringComparison.Ordinal);
+        Assert.Contains("gezeigt += Nachschlag", maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Der Knopf sagt, wie viele es insgesamt sind.</summary>
+    /// <remarks>
+    /// Sonst verschweigt der Deckel, wie viel er zudeckt — und wer fuenfzig Zeilen sieht,
+    /// haelt fuenfzig fuer alles.
+    /// </remarks>
+    [Fact]
+    public void Der_Knopf_nennt_die_Gesamtzahl()
+    {
+        Assert.Contains("@gezeigt von @documents.Count", Maske(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Jeder neue Blick faengt wieder oben an.</summary>
+    /// <remarks>
+    /// Bliebe der Deckel offen, stuenden nach einer Suche mit drei Treffern immer noch
+    /// hundertfuenfzig Zeilen bereit — und beim naechsten Filter waere nicht mehr zu sagen,
+    /// warum gerade so viele.
+    /// </remarks>
+    [Fact]
+    public void Jeder_neue_Blick_faengt_oben_an()
+    {
+        var maske = Maske();
+        var laden = maske.IndexOf("protected override async Task LoadAsync()", StringComparison.Ordinal);
+        Assert.True(laden >= 0, "LoadAsync gibt es nicht mehr.");
+
+        var ende = maske.IndexOf("\n    }", laden, StringComparison.Ordinal);
+        Assert.Contains("gezeigt = Nachschlag;", maske[laden..ende], StringComparison.Ordinal);
+    }
+
+    /// <summary>Die Zahl unter der Liste bleibt die volle.</summary>
+    /// <remarks>
+    /// Sie zaehlt den Bestand und nicht den Ausschnitt. Zeigte sie den Ausschnitt, haette man
+    /// zwei Zahlen, die dasselbe zu sagen scheinen und es nicht tun.
+    /// </remarks>
+    [Fact]
+    public void Der_Fuss_zaehlt_den_ganzen_Bestand()
+    {
+        Assert.Contains("@total @(total == 1 ? \"Dokument\" : \"Dokumente\")", Maske(), StringComparison.Ordinal);
+    }
+
+    // ── Die Spalten, die fuer sich scrollen ────────────────────────────────────────────
+
+    /// <summary>Die Liste steht in einem eigenen Rahmen.</summary>
+    [Fact]
+    public void Die_Liste_steht_in_einem_eigenen_Rahmen()
+    {
+        var maske = Maske();
+
+        Assert.Contains("<div class=\"doc-list\">", maske, StringComparison.Ordinal);
+
+        // Der Rahmen umschliesst die Liste und nicht die Suche: Stuende die Suche darin,
+        // scrollte sie mit aus dem Bild — und genau das soll er verhindern.
+        var rahmen = maske.IndexOf("<div class=\"doc-list\">", StringComparison.Ordinal);
+        var suche = maske.IndexOf("class=\"searchbar\"", StringComparison.Ordinal);
+        var filter = maske.IndexOf("class=\"filter-chips\"", StringComparison.Ordinal);
+
+        Assert.True(suche < rahmen, "Das Suchfeld steht im Rahmen und scrollt mit.");
+        Assert.True(filter < rahmen, "Die Filterreihe steht im Rahmen und scrollt mit.");
+    }
+
+    /// <summary>
+    /// Das Raster hat eine eigene Hoehe — ohne sie erben die Spalten keine.
+    /// </summary>
+    /// <remarks>
+    /// Daran ist der erste Versuch gescheitert: Alle Regeln waren da, die Spalte trug
+    /// <c>height: 100%</c>, und die Seite blieb trotzdem zwoelftausend Bildpunkte lang. Ein
+    /// Prozentsatz von nichts ist nichts.
+    /// </remarks>
+    [Fact]
+    public void Das_Raster_hat_eine_eigene_Hoehe()
+    {
+        var block = AbTablet();
+        var regel = Regex.Match(block, @"\.doc-split \{[^}]*\}", RegexOptions.Singleline);
+
+        Assert.True(regel.Success, "Das Raster hat ab Tabletbreite keine eigene Regel mehr.");
+        Assert.Contains("height: 100%", regel.Value, StringComparison.Ordinal);
+        Assert.Contains("align-items: stretch", regel.Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>Der Rahmen scrollt fuer sich, die Seite nicht.</summary>
+    [Fact]
+    public void Der_Rahmen_scrollt_fuer_sich()
+    {
+        var block = AbTablet();
+
+        Assert.Contains(".app-main:has(.doc-split)", block, StringComparison.Ordinal);
+        Assert.Contains(".app-content:has(.doc-split)", block, StringComparison.Ordinal);
+
+        var liste = Regex.Match(block, @"\.doc-list \{[^}]*\}", RegexOptions.Singleline);
+        Assert.True(liste.Success, "Der Rahmen hat ab Tabletbreite keine Regel.");
+        Assert.Contains("overflow-y: auto", liste.Value, StringComparison.Ordinal);
+
+        // Ohne das streckt sich der Rahmen auf seinen Inhalt, statt zu scrollen.
+        Assert.Contains("min-height: 0", liste.Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Die Spalte behaelt ihre Flex-Form auch mit geoeffnetem Beleg.
+    /// </summary>
+    /// <remarks>
+    /// Die Regel, die das Verstecken vom Telefon wieder aufhebt, ist spezifischer als die
+    /// Spalte selbst. Stand dort <c>display: block</c>, nahm sie der Spalte beim Anklicken
+    /// eines Belegs ihre Form zurueck — die Liste hoerte auf zu scrollen und die Seite wuchs
+    /// von achthundert auf siebentausend Bildpunkte. Am Bildschirm gemessen; im Quelltext
+    /// sah beides richtig aus.
+    /// </remarks>
+    [Fact]
+    public void Die_Spalte_behaelt_ihre_Form_mit_geoeffnetem_Beleg()
+    {
+        var block = AbTablet();
+        var regel = Regex.Match(
+            block, @"\.doc-split\.detail-open \.doc-master \{[^}]*\}", RegexOptions.Singleline);
+
+        Assert.True(regel.Success, "Die Regel fuer die Spalte mit offenem Beleg fehlt.");
+        Assert.Contains("display: flex", regel.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("display: block", regel.Value, StringComparison.Ordinal);
+    }
+}

@@ -55,6 +55,13 @@
     }
 </div>
 
+@*
+    Die Liste in einem eigenen Rahmen: Ab Tablet scrollt sie fuer sich, waehrend Suchfeld
+    und Filterreihe darueber stehen bleiben. Ohne den Rahmen waere das Suchfeld bei Beleg
+    hundertfuenfzig weit ausserhalb des Bildes — man muesste erst zurueckscrollen, um die
+    Suche zu benutzen, die das Scrollen ueberfluessig gemacht haette.
+*@
+<div class="doc-list">
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (objects.Count > 0)
     {
@@ -94,7 +101,7 @@
         </div>
     }
 
-    @foreach (var document in documents)
+    @foreach (var document in documents.Take(gezeigt))
     {
         <button type="button"
                 class="tap doc-row @(document.FileExists ? null : "missing") @(Id == document.Id ? "open" : null)"
@@ -104,6 +111,25 @@
                 <span class="doc-meta">@Describe(document)</span>
             </span>
         </button>
+    }
+
+    @*
+        Der Deckel. Gemessen waren das hundertneunundsiebzig Zeilen und zwoelftausend
+        Bildpunkte — am Telefon der laengste Bildschirm der Anwendung. Die Zahl darunter
+        bleibt die volle, damit der Knopf nicht verschweigt, wie viel noch kommt.
+
+        Nicht blaettern, sondern nachlegen: Eine Seitenzahl verlangt zu wissen, auf welcher
+        Seite etwas steht; hier sucht man ohnehin ueber Suche und Filter, und wer scrollt,
+        will weiterlesen und nicht navigieren.
+    *@
+    @if (documents.Count > gezeigt)
+    {
+        <div class="doc-more">
+            <button type="button" class="btn btn-secondary" @onclick="MehrZeigen">
+                Weitere @Math.Min(Nachschlag, documents.Count - gezeigt) anzeigen
+            </button>
+            <span class="meta">@gezeigt von @documents.Count</span>
+        </div>
     }
 
     @if (total > 0)
@@ -172,6 +198,7 @@
         </AuthorizeView>
     }
 </AsyncView>
+</div>
 </div>
 
 <div class="doc-detail">
@@ -253,6 +280,11 @@
     [SupplyParameterFromQuery(Name = "objekt")]
     public int? PropertyFromQuery { get; set; }
 
+    /// <summary>Wie viele Zeilen auf einmal dazukommen — und wie viele am Anfang stehen.</summary>
+    private const int Nachschlag = 50;
+
+    private int gezeigt = Nachschlag;
+
     private DocumentArea? area;
     private int? propertyFilter;
     private string? propertyName;
@@ -261,9 +293,16 @@
     private string search = string.Empty;
     private CancellationTokenSource? debounce;
 
+    private void MehrZeigen() => gezeigt += Nachschlag;
+
     protected override async Task LoadAsync()
     {
         propertyFilter = PropertyFromQuery;
+
+        // Jeder neue Blick faengt oben an. Bliebe der Deckel offen, stuenden nach einer
+        // Suche mit drei Treffern immer noch hundertfuenfzig Zeilen bereit — und beim
+        // naechsten Filter waere nicht mehr zu sagen, warum.
+        gezeigt = Nachschlag;
 
         if (string.IsNullOrWhiteSpace(search))
         {
