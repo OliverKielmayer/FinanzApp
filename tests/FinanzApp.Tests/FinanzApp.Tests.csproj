@@ -47,6 +47,12 @@
              Link="Stilblaetter\industry.css" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\app.css"
              Link="Stilblaetter\app.css" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Die mitgelieferten Schriften. SchriftenTests prueft an ihnen, dass jede Zusage im
+         Stilblatt eine Datei hat und die Lizenz mitgeht - beides laesst sich ohne die Dateien
+         selbst nicht feststellen, nur behaupten. -->
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\schriften\*"
+             Link="Schriften\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

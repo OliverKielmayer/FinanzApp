@@ -1011,7 +1011,6 @@ Technisch offen:
   `NoBillTextExtractor` für die Belegerkennung; beide hängen hinter der Schnittstelle, die später
   eine echte Umsetzung bekommt.
 - **Umbuchungen legen noch keine Gegenbuchung an.**
-- **Barlow und Barlow Condensed kommen von Google Fonts** — für den Produktivbetrieb selbst hosten.
 - **Backups**: die Datenbank wird gesichert, die Dateien unter `DocumentRoot` nicht. Das gehört in
   ein Dateisystem-Backup. Eine Prüffunktion „sind alle referenzierten Dateien vorhanden?“ ist
   vorgesehen; der Zustand „Datei nicht gefunden“ ist dafür bereits gestaltet.

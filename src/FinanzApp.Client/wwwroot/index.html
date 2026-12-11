@@ -7,10 +7,9 @@
     <title>Privates Büro</title>
     <base href="/" />
 
-    <!-- Barlow und Barlow Condensed werden von industry.css nachgeladen. Im Produktivbetrieb
-         selbst hosten, siehe „Offene Punkte“ in der README. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Barlow und Barlow Condensed liegen unter wwwroot/schriften und werden von
+         industry.css eingebunden. Hier standen zwei preconnect-Zeilen auf Google; sie sind mit
+         dem @import weggefallen. Die Anwendung ruft damit beim Start nichts mehr nach außen. -->
 
     <link rel="stylesheet" href="css/industry.css" />
     <link rel="stylesheet" href="css/app.css" />
