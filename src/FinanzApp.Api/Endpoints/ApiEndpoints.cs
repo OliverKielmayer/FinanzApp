@@ -174,10 +174,10 @@ public static class ApiEndpoints
 
         api.MapGet("/transactions", async (
                 string? search, int? account, int? category, TransactionKind? kind, bool? offen,
-                int? skip, int? take, TransactionService service, CancellationToken ct)
+                int? skip, int? take, int? objekt, TransactionService service, CancellationToken ct)
             => Results.Ok(await service.GetPageAsync(
                 search, account, category, kind, offen ?? false,
-                skip ?? 0, Math.Clamp(take ?? 100, 1, 500), ct)));
+                skip ?? 0, Math.Clamp(take ?? 100, 1, 500), objekt, ct)));
 
         api.MapDelete("/transactions/{id:int}", async (
                 int id, TransactionService service, CancellationToken ct)

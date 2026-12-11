@@ -352,6 +352,17 @@ public sealed record PropertyDetailDto
     /// alles andere ein Schluss. Wer das nicht sieht, hält beides für dasselbe.</para>
     /// </remarks>
     public required IReadOnlyList<LinkedPaymentDto> Bookings { get; init; }
+
+    /// <summary>
+    /// Wie viele Buchungen es insgesamt zu diesem Objekt gibt.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Bookings"/> trägt nur die neuesten — die Liste ist ein Beleg, kein
+    /// Kontoauszug. Ohne diese Zahl könnte die Seite nicht sagen, wie viele hinter
+    /// „alle ansehen“ warten, und müsste entweder schweigen oder die Länge der eigenen
+    /// Liste behaupten. Beides wäre falsch.
+    /// </remarks>
+    public required int BookingTotal { get; init; }
 }
 
 public sealed record PropertyLoanRefDto

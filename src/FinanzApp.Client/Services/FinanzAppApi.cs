@@ -278,9 +278,15 @@ public sealed class FinanzAppApi(HttpClient http)
         int? categoryId = null,
         TransactionKind? kind = null,
         bool uncategorizedOnly = false,
+        int? propertyId = null,
         CancellationToken ct = default)
     {
         var parts = new List<string>();
+        if (propertyId is { } objekt)
+        {
+            parts.Add("objekt=" + objekt);
+        }
+
         if (!string.IsNullOrWhiteSpace(search))
         {
             parts.Add("search=" + Uri.EscapeDataString(search));

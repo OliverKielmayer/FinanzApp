@@ -74,6 +74,17 @@ public sealed record TransactionPageDto
     /// <summary>Treffer der aktuellen Suche.</summary>
     public required int FilteredCount { get; init; }
 
+    /// <summary>
+    /// Der Name des Objekts, auf das gefiltert wurde — sonst <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Der Name kommt von hier und nicht aus einem zweiten Abruf des Clients: Ein Filter, der
+    /// „Objekt 7“ anzeigt, ist für den Leser keiner, und zwei Abrufe könnten auseinanderlaufen
+    /// — der Filter zeigte dann den Namen eines Objekts, nach dem gar nicht gefiltert wurde.
+    /// Steht hier nichts, obwohl gefiltert wurde, gibt es das Objekt nicht.
+    /// </remarks>
+    public string? PropertyName { get; init; }
+
     /// <summary>Buchungen insgesamt, ohne Suchfilter.</summary>
     public required int TotalCount { get; init; }
 

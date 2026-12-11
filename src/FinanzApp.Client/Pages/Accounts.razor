@@ -633,6 +633,25 @@
                         @onclick="() => SetKind(TransactionKind.Transfer)">Umbuchungen</button>
                 <button type="button" class="chip @(onlyOpen ? "active" : null)"
                         @onclick="ToggleOnlyOpen">Ohne Kategorie</button>
+
+                @*
+                    Der Objektfilter steht neben den anderen und nicht über ihnen: Er ist einer
+                    von ihnen und soll sich genauso abwerfen lassen. Er erscheint nur, wenn er
+                    gilt — ein Knopf „Haus“ über jeder Buchungsliste wäre ein Filter, den
+                    niemand gewählt hat.
+
+                    Der Name kommt mit der Antwort und nicht aus einem zweiten Abruf. Steht
+                    dort nichts, obwohl gefiltert wurde, gibt es das Objekt nicht, und dann
+                    sagt der Chip genau das — statt zu schweigen und eine leere Liste zu
+                    hinterlassen, die wie ein Fehler aussieht.
+                *@
+                @if (propertyFilter is not null)
+                {
+                    <button type="button" class="chip active" @onclick="ClearProperty"
+                            title="Objektfilter abwerfen">
+                        @(list?.PropertyName ?? "Objekt gibt es nicht") ×
+                    </button>
+                }
             </div>
 
             @*
@@ -1292,9 +1311,40 @@ else if (sheetTransaction is { } sheet)
     [SupplyParameterFromQuery(Name = "offen")]
     public string? OpenFromQuery { get; set; }
 
+    /// <summary>
+    /// Nur Buchungen zu einem Objekt — <c>/konten?objekt=7</c>.
+    /// </summary>
+    /// <remarks>
+    /// Das Ziel von „alle ansehen“ auf der Objektseite. Welche Buchungen zu einem Objekt
+    /// gehören, entscheidet dort und hier dieselbe Regel im Server
+    /// (<c>PropertyBookingMatcher</c>) — zwei Fassungen liefen auseinander, und die Zahl im
+    /// Link stimmte dann nicht mit der Liste dahinter überein.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "objekt")]
+    public int? PropertyFromQuery { get; set; }
+
+    /// <summary>
+    /// Welche Buchung gleich aufgeschlagen werden soll — <c>/konten?buchung=1234</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine Zeile auf der Objektseite führt hierher. Ohne diesen Parameter landete der
+    /// Klick auf einer Liste, in der man die angeklickte Buchung erst wiederfinden müsste —
+    /// und der Verwendungszweck, der dort auf eine Zeile beschnitten ist, wäre nirgends ganz
+    /// zu lesen.</para>
+    /// <para>Wird sie nicht gefunden, passiert nichts weiter: Die Liste steht da, gefiltert
+    /// wie verlangt. Eine Buchung kann gelöscht worden sein, und ein Lesezeichen darf nicht
+    /// in eine Fehlermeldung laufen.</para>
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "buchung")]
+    public int? TransactionFromQuery { get; set; }
+
+    /// <summary>Auf welches Objekt gefiltert wird. <c>null</c> heisst: auf keines.</summary>
+    private int? propertyFilter;
+
     private bool HasFilter => !string.IsNullOrWhiteSpace(search)
                               || accountFilter is not null || categoryFilter is not null
-                              || kindFilter is not null || onlyOpen;
+                              || kindFilter is not null || onlyOpen
+                              || propertyFilter is not null;
 
     /// <summary>
     /// Ein Filter <em>außer</em> dem Konto.
@@ -1437,6 +1487,7 @@ else if (sheetTransaction is { } sheet)
         // erschiene kurz die ungefilterte und spränge danach um.
         categoryFilter = CategoryFromQuery;
         onlyOpen = OpenFromQuery is "true" or "1" or "";
+        propertyFilter = PropertyFromQuery;
 
         // Wer über „In Buchungen zeigen“ hereinkommt, trägt den Filter schon mit. Zugeklappt
         // stünde er als Wort da, aber ohne die Nachbarn, zwischen denen er gewählt wurde.
@@ -1446,11 +1497,19 @@ else if (sheetTransaction is { } sheet)
         categories = await Api.GetCategoriesAsync();
         joint = await Api.GetJointAccountsAsync();
         await ReloadListAsync();
+
+        // Erst jetzt, denn vorher gibt es keine Liste, in der sie stehen könnte.
+        if (TransactionFromQuery is { } gesucht
+            && list.Items.FirstOrDefault(x => x.Id == gesucht) is { } gefunden)
+        {
+            OpenSheet(gefunden);
+        }
     }
 
     private async Task ReloadListAsync(CancellationToken ct = default)
     {
-        list = await Api.GetTransactionsAsync(search, accountFilter, categoryFilter, kindFilter, onlyOpen, ct);
+        list = await Api.GetTransactionsAsync(
+            search, accountFilter, categoryFilter, kindFilter, onlyOpen, propertyFilter, ct);
 
         // Eine Auswahl, die der Filter nicht mehr zeigt, ist keine Auswahl mehr — sonst beträfe
         // die Stapelvergabe Zeilen, die niemand vor sich hat.
@@ -1552,7 +1611,19 @@ else if (sheetTransaction is { } sheet)
         categoryFilter = null;
         kindFilter = null;
         onlyOpen = false;
+        propertyFilter = null;
     });
+
+    /// <remarks>
+    /// Auch die Adresse muss den Filter loswerden: Bliebe <c>?objekt=</c> stehen, käme er beim
+    /// Neuladen oder über die Zurück-Taste wieder — ein Filter, der sich nicht abwerfen lässt,
+    /// ist schlimmer als keiner.
+    /// </remarks>
+    private Task ClearProperty()
+    {
+        Navigation.NavigateTo("/konten", replace: true);
+        return Filter(() => propertyFilter = null);
+    }
 
     private Task Filter(Action change) => RunAsync(async () =>
     {

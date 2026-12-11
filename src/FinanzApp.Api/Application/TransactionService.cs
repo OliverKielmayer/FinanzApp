@@ -26,19 +26,41 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
         bool uncategorizedOnly = false,
         int skip = 0,
         int take = 100,
+        int? propertyId = null,
         CancellationToken ct = default)
     {
         var all = await LoadAsync(ct);
+
+    // Angelegt statt hereingereicht: Der Matcher ist eine Regel ueber denselben Daten und
+    // kein austauschbarer Mitspieler -- er haelt nichts, was zwischen zwei Aufrufen gelten
+    // muesste. Haette er eine Stelle in der Verdrahtung, muesste jede Pruefstelle beider
+    // Dienste ihn mitreichen, ohne dass irgendeine davon etwas anderes einsetzen wollte.
+        //
+        // Welche Buchungen zu einem Objekt gehoeren, entscheidet dieselbe Regel wie auf der
+        // Objektseite -- eine zweite Fassung liefe auseinander, und auffallen wuerde es an
+        // der selteneren Stelle: „Alle zwoelf ansehen" fuehrte dann auf neun.
+        HashSet<int>? amObjekt = null;
+        string? objektName = null;
+
+        if (propertyId is { } objekt)
+        {
+            amObjekt = [.. (await new PropertyBookingMatcher(db).MatchesAsync(objekt, ct))
+                .Select(m => m.TransactionId)];
+            objektName = await db.Properties.AsNoTracking()
+                .Where(x => x.Id == objekt).Select(x => x.Name).FirstOrDefaultAsync(ct);
+        }
 
         IReadOnlyList<TransactionDto> filtered = [.. all.Where(t =>
             Matches(t, search)
             && (accountId is not { } account || t.AccountId == account)
             && (categoryId is not { } category || t.CategoryId == category)
             && (kind is not { } wanted || t.Kind == wanted)
-            && (!uncategorizedOnly || t.IsUncategorized))];
+            && (!uncategorizedOnly || t.IsUncategorized)
+            && (amObjekt is null || amObjekt.Contains(t.Id)))];
 
         return new TransactionPageDto
         {
+            PropertyName = objektName,
             Items = [.. filtered.Skip(skip).Take(take)],
             FilteredCount = filtered.Count,
             TotalCount = all.Count,

@@ -192,7 +192,16 @@
         *@
         <div class="list-head">
             <span class="label-strong">Buchungen</span>
-            <span class="list-count num">@property.Bookings.Count</span>
+            <span class="list-head-end">
+                <span class="list-count num">@property.BookingTotal</span>
+                @if (property.BookingTotal > MostShownBookings)
+                {
+                    <button type="button" class="section-link"
+                            @onclick="@(() => Navigation.NavigateTo($"/konten?objekt={property.Id}"))">
+                        Alle @property.BookingTotal ansehen
+                    </button>
+                }
+            </span>
         </div>
 
         @if (property.Bookings.Count == 0)
@@ -212,10 +221,24 @@
             </div>
         }
 
-        @foreach (var buchung in property.Bookings)
+        @*
+            Die neuesten, nicht alle. Zwölf Buchungen waren hier ein Drittel der ganzen Seite,
+            und wer eine bestimmte suchte, scrollte an allen anderen vorbei. Die übrigen
+            stehen hinter „alle ansehen“ — dort, wo es Suche und Filter gibt, statt dass
+            beides hier nachgebaut würde.
+
+            Jede Zeile führt in ihre eigene Buchung. Der Verwendungszweck steht deshalb auf
+            einer Zeile und nicht mehr in voller Länge: Was dort ausgeschrieben war — EREF,
+            MREF, CRED, IBAN, BIC —, ist Maschinenschrift, und zwölfmal untereinander war sie
+            kein Beleg mehr, sondern Rauschen. Ganz steht sie in den Details, dieselbe Form
+            wie in der Buchungsliste.
+        *@
+        @foreach (var buchung in property.Bookings.Take(MostShownBookings))
         {
-            <div class="row payment">
-                <div class="stack">
+            <button type="button" class="tap row payment"
+                    @onclick="@(() => Navigation.NavigateTo(
+                        $"/konten?objekt={property.Id}&buchung={buchung.TransactionId}"))">
+                <span class="stack">
                     <span class="balance-label plain">@buchung.Payee</span>
                     <span class="meta num">
                         @GermanFormat.Date(buchung.BookingDate) · @buchung.AccountName
@@ -227,11 +250,11 @@
                     }
                     @if (buchung.Reference is { Length: > 0 } zweck)
                     {
-                        <span class="meta break">@zweck</span>
+                        <span class="meta clipped">@zweck</span>
                     }
-                </div>
+                </span>
                 <span class="balance-value num">@State.Euro(buchung.Amount)</span>
-            </div>
+            </button>
         }
 
         <div class="list-head">
@@ -255,6 +278,17 @@
 </AsyncView>
 
 @code {
+    /// <summary>
+    /// Wie viele Buchungen die Objektseite zeigt.
+    /// </summary>
+    /// <remarks>
+    /// Der Abschnitt ist eine Probe, kein Kontoauszug: Er soll zeigen, <em>dass</em> und
+    /// <em>wofür</em> hier Geld abgeht, nicht jede einzelne Abbuchung. Wer alle will, geht
+    /// über „alle ansehen“ zu den Konten — der Server holt dort dieselbe Menge über dieselbe
+    /// Regel.
+    /// </remarks>
+    private const int MostShownBookings = 4;
+
     [Parameter] public int Id { get; set; }
 
     private PropertyDetailDto? data;
