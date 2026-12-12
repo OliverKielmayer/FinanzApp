@@ -41,6 +41,8 @@
          Grenze bestuende jede ertraegliche Pruefung und riesse trotzdem irgendwann. -->
     <Content Include="..\..\src\FinanzApp.Api\Application\PolicyService.cs"
              Link="Dienste\PolicyService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\PurchaseService.cs"
+             Link="Dienste\PurchaseService.cs" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:
          Sie laesst sich nur gegen den echten Bestand beurteilen, nicht aus dem Code

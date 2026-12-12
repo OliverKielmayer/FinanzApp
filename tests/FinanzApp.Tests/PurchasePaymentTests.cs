@@ -241,4 +241,88 @@ public sealed class PurchasePaymentTests : IDisposable
             Directory.Delete(root, recursive: true);
         }
     }
+
+    // ── Kein Zeitfenster ───────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Jahre zurückliegender Kauf findet seine Zahlung, auch nach viel neuerem Verkehr.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Suche holte früher die neuesten eintausendfünfhundert Ausgaben und suchte
+    /// nur darin — unabhängig vom Kaufdatum. Eine Grenze, die an „jetzt" hängt statt an der
+    /// Anschaffung, trifft genau die alten Käufe: Wächst der Bestand über sie hinaus, fällt
+    /// die Zahlung aus der Auswahl, und die Seite zeigt nichts statt „Auswahl zu klein".</para>
+    /// <para>Jetzt grenzt der Betrag ein, wie am Vorgang. Das ist verlustfrei, denn
+    /// <c>PaymentMatching</c> verlangt den Betrag ohnehin auf den Cent.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_alter_Kauf_findet_seine_Zahlung()
+    {
+        var kauf = Anschaffung(96.71m, "Rechnung Nr. 884412 über 96,71 EUR",
+            gekauft: new DateOnly(2024, 6, 10));
+
+        Buchung(96.71m, "Musterversand", "884412 Musterversand", new DateOnly(2024, 6, 12));
+
+        // Viel neuerer Verkehr, der mit dem Kauf nichts zu tun hat.
+        for (var i = 0; i < 200; i++)
+        {
+            Buchung(23.47m, "Irgendwer", "Abo", new DateOnly(2024, 7, 1).AddDays(i * 3));
+        }
+
+        var zahlung = Assert.Single(await ZahlungenAsync(kauf));
+
+        Assert.Equal(new DateOnly(2024, 6, 12), zahlung.BookingDate);
+    }
+
+    /// <summary>
+    /// Ein krummer Betrag wird auf den Cent getroffen.
+    /// </summary>
+    /// <remarks>
+    /// Der Schnitt läuft jetzt in der Datenbank über <c>Amount</c>, und Geld steht dort in
+    /// Cent. Ginge die Umrechnung schief, fände die Suche nichts mehr — lautlos, denn eine
+    /// leere Liste ist bei einer Anschaffung ohne passende Buchung der Normalfall. Deshalb
+    /// ein Betrag mit Nachkommastellen und daneben einer, der um einen Cent danebenliegt.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Betragsschnitt_trifft_auf_den_Cent()
+    {
+        var kauf = Anschaffung(184.29m, "Rechnung Nr. 775500 über 184,29 EUR");
+
+        Buchung(184.28m, "Musterversand", "775500 Musterversand", new DateOnly(2026, 11, 7));
+        Buchung(184.29m, "Musterversand", "775500 Musterversand", new DateOnly(2026, 11, 8));
+        Buchung(184.30m, "Musterversand", "775500 Musterversand", new DateOnly(2026, 11, 9));
+
+        var zahlung = Assert.Single(await ZahlungenAsync(kauf));
+
+        Assert.Equal(184.29m, zahlung.Amount);
+    }
+
+    /// <summary>
+    /// Die Zahlungssuche trägt überhaupt keine Obergrenze.
+    /// </summary>
+    /// <remarks>
+    /// Am Quelltext gelesen und nicht am Verhalten, aus demselben Grund wie beim Vertrag:
+    /// Eine Grenze lässt sich am Verhalten erst nachweisen, wenn der Test so viele Buchungen
+    /// stellt, wie sie zulässt. Gegen die alte Grenze von eintausendfünfhundert müsste die
+    /// Prüfung darüber eintausendfünfhundert Zeilen anlegen, und eine großzügigere bestünde
+    /// sie dann wieder. Mitgeprüft wird, dass der Betrag den Schnitt macht — ohne ihn wäre
+    /// die fehlende Grenze ein Einlesen des ganzen Bestands.
+    /// </remarks>
+    [Fact]
+    public void Die_Zahlungssuche_traegt_keine_Obergrenze()
+    {
+        var quelle = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Dienste", "PurchaseService.cs"));
+
+        var anfang = quelle.IndexOf(
+            "var buchungen = await db.Transactions", StringComparison.Ordinal);
+
+        Assert.True(anfang >= 0, "Die Zahlungssuche sieht nicht mehr so aus.");
+
+        var abfrage = quelle[anfang..quelle.IndexOf("ToListAsync(ct);", anfang, StringComparison.Ordinal)];
+
+        Assert.DoesNotContain(".Take(", abfrage, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Skip(", abfrage, StringComparison.Ordinal);
+        Assert.Contains("t.Amount == abgang", abfrage, StringComparison.Ordinal);
+    }
 }

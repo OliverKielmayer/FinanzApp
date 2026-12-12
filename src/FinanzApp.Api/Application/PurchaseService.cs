@@ -86,14 +86,6 @@ public sealed class PurchaseService(
         };
     }
 
-    /// <summary>Wie weit zurück Buchungen für den Abgleich geholt werden.</summary>
-    /// <remarks>
-    /// Das Fenster schneidet <see cref="PaymentMatching"/> selbst zu; hier geht es nur darum,
-    /// nicht den ganzen Bestand in den Speicher zu ziehen. Grosszuegig gewählt, weil eine
-    /// Anschaffung auch Jahre zurückliegen kann.
-    /// </remarks>
-    private const int MostBookings = 1500;
-
     /// <summary>
     /// Die Buchungen, die diese Anschaffung bezahlt haben.
     /// </summary>
@@ -155,12 +147,20 @@ public sealed class PurchaseService(
             return [];
         }
 
+        // Eingegrenzt über den Betrag, nicht über die Menge — derselbe Schnitt wie am
+        // Vorgang. <see cref="PaymentMatching"/> verlangt den Betrag auf den Cent, also
+        // wirft das nichts weg, was je passen könnte.
+        //
+        // Hier standen die neuesten eintausendfünfhundert Ausgaben. Eine Grenze, die an
+        // „jetzt" hängt statt an der Anschaffung, trifft genau die alten Käufe: Wächst der
+        // Bestand über sie hinaus, fällt die Zahlung eines Jahre zurückliegenden Kaufs aus
+        // der Auswahl. Der Bildschirm meldet dann nicht „Auswahl zu klein", er zeigt nichts
+        // — und nichts daran sieht falsch aus.
+        var abgang = -preis;
+
         var buchungen = await db.Transactions.AsNoTracking()
             .Include(t => t.Account)
-            .Where(t => t.Kind == TransactionKind.Expense)
-            .OrderByDescending(t => t.BookingDate)
-            .ThenByDescending(t => t.Id)
-            .Take(MostBookings)
+            .Where(t => t.Kind == TransactionKind.Expense && t.Amount == abgang)
             .ToListAsync(ct);
 
         var treffer = PaymentMatching.For(
