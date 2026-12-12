@@ -45,6 +45,17 @@ services:
       Mail__User: ${MAIL_BENUTZER:-}
       Mail__Password: ${MAIL_PASSWORT:-}
 
+      # Claude liest ein ganzes Blatt -- Bild oder PDF -- und liefert den Text mit. Gedacht
+      # fuer abfotografierte Belege: Fuer die gibt es hier keine Texterkennung, das
+      # mitgelieferte Programm laeuft nur unter Windows.
+      #
+      # Dies ist die eine Stelle, an der ein Beleg diesen Rechner verlaesst. Aus, solange
+      # kein Schluessel danebensteht, und der gehoert in die .env -- nie in eine Datei, die
+      # im Verzeichnis landet.
+      Claude__Enabled: "${CLAUDE_AKTIV:-false}"
+      Claude__ApiKey: ${CLAUDE_SCHLUESSEL:-}
+      Claude__Model: ${CLAUDE_MODELL:-claude-haiku-5-5}
+
       # Das Sprachmodell. Aus, solange nichts danebensteht. Eingeschaltet zeigt die Adresse auf
       # den Rechner, auf dem der Container laeuft - host.docker.internal ist dessen Windows-Seite.
       Sprachmodell__Enabled: "${SPRACHMODELL_AKTIV:-false}"

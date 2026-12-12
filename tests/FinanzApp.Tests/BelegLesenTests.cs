@@ -145,6 +145,32 @@ public sealed class BelegLesenTests : IDisposable
         Assert.False(abschnitt.GetProperty("Enabled").GetBoolean());
     }
 
+    /// <summary>
+    /// Der Schlüssel kommt im Container überhaupt an.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne diese Zeilen in der Aufstellung liesse sich der Zugang gar nicht
+    /// einrichten: Im Betrieb gibt es keine user-secrets, und die versionierte Einstellung
+    /// trägt zu Recht keinen Schlüssel. Der Knopf erschiene dann nie, und niemand wüsste,
+    /// woran es liegt.</para>
+    /// <para>Dass das keine erfundene Sorge ist, steht am Postausgang: Der blieb stumm aus,
+    /// weil das Kennwort unter einem Namen stand, den niemand las.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Schluessel_kommt_im_Container_an()
+    {
+        var aufstellung = Lies("Aufstellung", "docker-compose.yml");
+
+        Assert.Contains("Claude__ApiKey: ${CLAUDE_SCHLUESSEL", aufstellung, StringComparison.Ordinal);
+        Assert.Contains("Claude__Enabled:", aufstellung, StringComparison.Ordinal);
+
+        // Und die Vorlage nennt ihn, sonst trüge sie ihn niemand ein — leer, versteht sich.
+        var vorlage = Lies("Aufstellung", "env.example");
+
+        Assert.Contains("CLAUDE_SCHLUESSEL=\n", vorlage.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("CLAUDE_AKTIV=false", vorlage, StringComparison.Ordinal);
+    }
+
     /// <summary>Das voreingestellte Modell ist das, worauf man sich geeinigt hat.</summary>
     [Fact]
     public void Haiku_ist_voreingestellt()
@@ -350,6 +376,9 @@ public sealed class BelegLesenTests : IDisposable
     }
 
     // ── Gerüst ────────────────────────────────────────────────────────────────────────────
+
+    private static string Lies(params string[] teile)
+        => File.ReadAllText(Path.Combine([AppContext.BaseDirectory, .. teile]));
 
     private static string Bildschirm()
         => File.ReadAllText(

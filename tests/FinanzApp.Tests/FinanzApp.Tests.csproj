@@ -49,6 +49,10 @@
          herleiten - und sie reisst lautlos, wenn sie zu eng ist. -->
     <Content Include="..\..\src\FinanzApp.Api\Application\DocumentReadingService.cs"
              Link="Dienste\DocumentReadingService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docker-compose.yml"
+             Link="Aufstellung\docker-compose.yml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\.env.example"
+             Link="Aufstellung\env.example" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\appsettings.json"
              Link="Einstellungen\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs"
