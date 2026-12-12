@@ -1347,6 +1347,21 @@ else if (sheetTransaction is { } sheet)
     public int? PropertyFromQuery { get; set; }
 
     /// <summary>
+    /// Welches Konto vorgewählt sein soll — <c>/konten?konto=3</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das Ziel einer Kontozeile auf <c>/bestand</c>. Ohne diesen Parameter führte
+    /// jede dieser Zeilen auf dieselbe ungefilterte Liste: Die Zeile nannte ein Konto und
+    /// öffnete alle. Für die übrigen Klassen gibt es dafür eine Seite je Gegenstand; für
+    /// ein Konto gibt es keine, also übernimmt der Filter diese Rolle.</para>
+    /// <para>Eine unbekannte Kennung filtert auf nichts statt zu scheitern — das Konto
+    /// kann gelöscht worden sein, und ein Lesezeichen darf nicht in eine Fehlermeldung
+    /// laufen. Dieselbe Entscheidung wie bei <c>buchung</c> eine Zeile tiefer.</para>
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "konto")]
+    public int? AccountFromQuery { get; set; }
+
+    /// <summary>
     /// Welche Buchung gleich aufgeschlagen werden soll — <c>/konten?buchung=1234</c>.
     /// </summary>
     /// <remarks>
@@ -1511,6 +1526,7 @@ else if (sheetTransaction is { } sheet)
         categoryFilter = CategoryFromQuery;
         onlyOpen = OpenFromQuery is "true" or "1" or "";
         propertyFilter = PropertyFromQuery;
+        accountFilter = AccountFromQuery;
 
         // Wer über „In Buchungen zeigen“ hereinkommt, trägt den Filter schon mit. Zugeklappt
         // stünde er als Wort da, aber ohne die Nachbarn, zwischen denen er gewählt wurde.

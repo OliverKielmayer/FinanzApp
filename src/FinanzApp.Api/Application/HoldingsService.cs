@@ -125,7 +125,7 @@ public sealed class HoldingsService(
                 HoldingClass.Accounts, konto.Name, HoldingMeta.ForAccount(konto),
                 value: salden.TryGetValue(konto.Id, out var saldo) ? saldo : 0m,
                 note: $"Stand {GermanFormat.Date(konto.BalanceAsOf)}",
-                route: "/konten"));
+                route: $"/konten?konto={konto.Id}"));
         }
 
         foreach (var depot in await db.Depots.AsNoTracking().OrderBy(d => d.Id).ToListAsync(ct))
@@ -142,6 +142,8 @@ public sealed class HoldingsService(
                 note: bestand.Positions.Count == 0
                     ? null
                     : $"Kurs {GermanFormat.Date(DateOnly.FromDateTime(bestand.PricedAt))}",
+
+                // Wie beim Arbeitsverhaeltnis: keine Seite je Depot, der Bereich ist das Ziel.
                 route: "/depot"));
         }
 
@@ -153,7 +155,7 @@ public sealed class HoldingsService(
                     HoldingClass.Pension, police.Name, HoldingMeta.ForPension(police),
                     value: police.CurrentValue,
                     note: police.ValuationDate is { } tag ? $"Stand {GermanFormat.Date(tag)}" : null,
-                    route: "/vorsorge"));
+                    route: $"/police/{police.Id}"));
 
                 continue;
             }
@@ -163,7 +165,7 @@ public sealed class HoldingsService(
                 yearlyCost: Yearly(police.Premium, police.PremiumInterval),
                 note: null,
                 urgent: police.NoticeReminderOn is not null,
-                route: "/absicherung"));
+                route: $"/police/{police.Id}"));
         }
 
         foreach (var objekt in await db.Properties.AsNoTracking().OrderBy(p => p.Id).ToListAsync(ct))
@@ -173,7 +175,7 @@ public sealed class HoldingsService(
                 value: objekt.MarketValue,
                 isTangible: true,
                 note: null,
-                route: "/wohnen"));
+                route: $"/wohnen/{objekt.Id}"));
         }
 
         foreach (var vertrag in await db.Contracts.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct))
@@ -182,7 +184,7 @@ public sealed class HoldingsService(
                 HoldingClass.Housing, vertrag.Name, HoldingMeta.ForContract(vertrag),
                 yearlyCost: vertrag.YearAmount,
                 note: null,
-                route: "/wohnen"));
+                route: $"/vertraege/{vertrag.Id}"));
         }
 
         // Der Fahrzeugdienst rechnet die Zwoelfmonatskosten aus echten Buchungen samt
@@ -195,7 +197,7 @@ public sealed class HoldingsService(
                 yearlyCost: fahrzeug.CostsLastTwelveMonths,
                 note: null,
                 urgent: fahrzeug.HasDeadline,
-                route: "/fahrzeuge"));
+                route: $"/fahrzeuge/{fahrzeug.Id}"));
         }
 
         foreach (var stelle in await db.Employments.AsNoTracking()
@@ -209,6 +211,8 @@ public sealed class HoldingsService(
                 // Nur Laufendes trägt eine Jahreszahl. Der Prototyp summierte beide
                 // Verhältnisse zu 127.200 €, während der Bereich selbst 77.760 € nannte.
                 yearlyIncome: laeuft ? stelle.GrossMonthly * 12m : null,
+                // Ohne Kennung, anders als die uebrigen Zeilen: Es gibt keine Seite fuer
+                // ein einzelnes Arbeitsverhaeltnis. Der Bereich selbst ist das Ziel.
                 note: laeuft ? "Brutto pro Jahr" : "beendet",
                 route: "/arbeit"));
         }
@@ -233,7 +237,7 @@ public sealed class HoldingsService(
         {
             zeilen.Add(Row(
                 HoldingClass.Purchases, anschaffung.Name, HoldingMeta.ForPurchase(anschaffung),
-                route: "/anschaffungen"));
+                route: $"/anschaffungen/{anschaffung.Id}"));
         }
 
         return zeilen;

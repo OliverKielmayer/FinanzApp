@@ -62,15 +62,176 @@ public sealed class BildschirmwegeTests : IDisposable
         // Navigationsgruppe „Bestand" — die es nicht mehr gibt.
         Assert.True(klassen.Count >= 9, $"Nur {klassen.Count} Objektklassen im Katalog.");
 
-        // Das Darlehen trägt seine Kennung mit — „/darlehen?id=3“ führt auf dieselbe Seite.
-        var ohneZeile = klassen
-            .Where(route => !zeilen.Any(z =>
-                z.Route == route || z.Route.StartsWith(route + "?", StringComparison.Ordinal)))
+        // Vertrag und Katalog müssen dasselbe meinen. Genau hier riss es am 08.12.2026:
+        // acht Klassen gegen neun.
+        Assert.Equal(Enum.GetValues<HoldingClass>().Length, klassen.Count);
+
+        // Jede Klasse trägt wirklich eine Zeile. Ohne diese Hälfte bliebe die Prüfung grün,
+        // wenn eine Klasse zwar im Katalog stünde, aber nie eine Zeile erzeugte.
+        var ohneZeile = Enum.GetValues<HoldingClass>()
+            .Where(k => !zeilen.Any(z => z.Class == k))
             .ToList();
 
         Assert.True(
             ohneZeile.Count == 0,
-            "Keine Zeile des Bestands führt auf: " + string.Join(", ", ohneZeile));
+            "Keine Zeile im Bestand für: " + string.Join(", ", ohneZeile));
+
+        // Und jede Klassenseite steht in einem Bereich, also im Blatt „Alle Bereiche“.
+        //
+        // Diese Hälfte trug früher die Zeile selbst: Sie führte auf die Klassenseite, und
+        // damit war die Seite erreichbar. Seit eine Zeile zu ihrem Gegenstand führt
+        // („/police/23“ statt „/absicherung“), tut sie das nicht mehr — die Erreichbarkeit
+        // hängt jetzt am Blatt, das die Tab-Leiste öffnet. Ohne diese Zeilen hätte der
+        // Umbau die Zusage still ausgehöhlt, und die Prüfung hätte weiter grün gemeldet.
+        var inKeinemBereich = ScreenCatalog.HoldingClasses
+            .Where(s => !ScreenCatalog.NavGroups.Any(g => g.Item3.Contains(s)))
+            .Select(s => s.Route)
+            .ToList();
+
+        Assert.True(
+            inKeinemBereich.Count == 0,
+            "In keinem Bereich und damit am Telefon nicht erreichbar: "
+            + string.Join(", ", inKeinemBereich));
+    }
+
+    /// <summary>
+    /// Eine Zeile führt zu ihrem Gegenstand und nicht zur Liste aller.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis zum 12.12.2026 trug jede Zeile die Route ihrer Klasse: Ein Klick auf ein
+    /// benanntes Konto öffnete <c>/konten</c>, einer auf eine benannte Police
+    /// <c>/absicherung</c>. Die Zeile nannte eines und öffnete alle. Beim Darlehen war es
+    /// schon einmal aufgefallen und dort einzeln behoben worden — der Kommentar steht noch
+    /// im Dienst.</para>
+    /// <para>Geprüft wird nicht, wie die Route geschrieben ist, sondern dass zwei Dinge
+    /// derselben Klasse <b>verschiedene</b> Ziele haben. Eine Prüfung auf feste Zeichenketten
+    /// bestünde auch dann, wenn jemand alle Zeilen auf dieselbe neue Adresse legt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Zeile_fuehrt_zum_Gegenstand_und_nicht_zur_Liste()
+    {
+        await SeedAsync();
+        await EineAnschaffungAsync();
+        await NochEinesJeKlasseAsync();
+
+        var zeilen = (await Bestand().GetAsync()).Rows;
+
+        var mehrfach = zeilen
+            .Where(z => !OhneEigeneSeite.Contains(z.Class))
+            .GroupBy(z => z.Class)
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        // Eine Klasse mit einer einzigen Zeile kann gar nicht kollidieren — dort liefe die
+        // Prüfung leer. Beim Eichen hat genau das zugeschlagen: Konten und Anschaffungen
+        // führten im Demo-Bestand je eine Sache, und beide bestanden den Rückbau auf die
+        // Klassenroute. Deshalb muss jede Klasse zwei tragen, und ein Zweites wird eigens
+        // angelegt, wo der Bestand nur eines hat.
+        var zuDuenn = Enum.GetValues<HoldingClass>()
+            .Where(k => !OhneEigeneSeite.Contains(k))
+            .Where(k => zeilen.Count(z => z.Class == k) < 2)
+            .ToList();
+
+        Assert.True(
+            zuDuenn.Count == 0,
+            "Nur eine Zeile, die Prüfung liefe dort leer: " + string.Join(", ", zuDuenn));
+
+        foreach (var gruppe in mehrfach)
+        {
+            var ziele = gruppe.Select(z => z.Route).ToList();
+
+            Assert.True(
+                ziele.Distinct().Count() == ziele.Count,
+                $"{gruppe.Key}: {ziele.Count} Zeilen, aber nur {ziele.Distinct().Count()} "
+                + "verschiedene Ziele — " + string.Join(", ", ziele.Distinct()));
+        }
+    }
+
+    /// <summary>
+    /// Jedes Ziel einer Zeile gibt es wirklich.
+    /// </summary>
+    /// <remarks>
+    /// Eine Route wird im Dienst als Zeichenkette gebaut; ob am anderen Ende ein Bildschirm
+    /// steht, sagt dort nichts. Diese Prüfung liest die <c>@@page</c>-Angaben aller Masken und
+    /// hält die Ziele dagegen. Ein Tippfehler oder eine erfundene Adresse fällt damit beim
+    /// Bauen auf statt bei einem Klick ins Leere.
+    /// </remarks>
+    [Fact]
+    public async Task Jedes_Ziel_einer_Zeile_gibt_es_wirklich()
+    {
+        await SeedAsync();
+        await EineAnschaffungAsync();
+
+        var seiten = Seitenrouten();
+        Assert.True(seiten.Count >= 20, $"Nur {seiten.Count} Masken gefunden — Kopie fehlt?");
+
+        var zeilen = (await Bestand().GetAsync()).Rows;
+
+        var insLeere = zeilen
+            .Select(z => z.Route.Split('?')[0])
+            .Distinct()
+            .Where(pfad => !seiten.Any(m => m.IsMatch(pfad)))
+            .ToList();
+
+        Assert.True(insLeere.Count == 0, "Kein Bildschirm hört auf: " + string.Join(", ", insLeere));
+    }
+
+    /// <summary>
+    /// Die Kennung in der Kontozeile wird am anderen Ende auch gelesen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für ein Konto gibt es keine eigene Seite; die Zeile führt deshalb auf
+    /// <c>/konten?konto=3</c>, und der Filter übernimmt die Rolle der Detailseite. Die
+    /// Prüfungen darüber sehen das nicht: Dort sind die Ziele verschieden und
+    /// <c>/konten</c> gibt es — ein Parameter, den niemand liest, bestünde beide.</para>
+    /// <para>Das wäre keine kleine Unsauberkeit, sondern derselbe Fehler wie zuvor: Die
+    /// Zeile nennt ein Konto und öffnet alle, nur steht diesmal eine Kennung in der Adresse,
+    /// die das Gegenteil behauptet.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Kennung_der_Kontozeile_wird_gelesen()
+    {
+        var maske = Bildschirm("Pages", "Accounts.razor");
+
+        Assert.Contains("[SupplyParameterFromQuery(Name = \"konto\")]", maske);
+        Assert.Contains("accountFilter = AccountFromQuery;", maske);
+    }
+
+    /// <summary>
+    /// Klassen ohne Seite je Gegenstand — dort <em>ist</em> der Bereich das Ziel.
+    /// </summary>
+    /// <remarks>
+    /// Keine Nachlässigkeit, sondern eine Entscheidung: Es gibt keinen Bildschirm für ein
+    /// einzelnes Depot und keinen für ein einzelnes Arbeitsverhältnis. Steht einer davon
+    /// eines Tages da, gehört die Klasse hier heraus — und die Prüfung darüber verlangt es
+    /// dann von selbst.
+    /// </remarks>
+    private static readonly HoldingClass[] OhneEigeneSeite = [HoldingClass.Depot, HoldingClass.Work];
+
+    /// <summary>Die Adressen aller Masken, als Muster — <c>{Id:int}</c> wird zum Platzhalter.</summary>
+    private static List<Regex> Seitenrouten()
+    {
+        var muster = new List<Regex>();
+
+        foreach (var datei in Directory.GetFiles(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme"), "*.razor",
+            SearchOption.AllDirectories))
+        {
+            foreach (Match treffer in Regex.Matches(
+                File.ReadAllText(datei), @"^@page\s+""([^""]+)""", RegexOptions.Multiline))
+            {
+                // Erst die geschweiften Teile durch ein Zeichen ersetzen, das Escape nicht
+                // anfasst — sonst müsste man hinterher geschütztem Text ansehen, was einmal
+                // ein Platzhalter war.
+                var roh = Regex.Replace(treffer.Groups[1].Value, @"\{[^}]*\}", "\u0001");
+
+                muster.Add(new Regex(
+                    "^" + Regex.Escape(roh).Replace("\u0001", "[^/]+") + "$",
+                    RegexOptions.IgnoreCase));
+            }
+        }
+
+        return muster;
     }
 
     /// <summary>
@@ -151,6 +312,52 @@ public sealed class BildschirmwegeTests : IDisposable
             HouseholdId = database.HouseholdId,
             Name = "Waschmaschine",
             PurchaseDate = new DateOnly(2026, 3, 14),
+        });
+
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>Ein zweites Stück in den dünnen Klassen.</summary>
+    /// <remarks>
+    /// Konto, Anschaffung und Darlehen führt der Demo-Bestand nur je einmal. Eine Klasse mit
+    /// einer Zeile kann nicht zeigen, ob zwei Zeilen auseinandergehen — Konto und
+    /// Anschaffung bestanden den Rückbau auf die Klassenroute, bis es hier ein Zweites gab.
+    /// </remarks>
+    private async Task NochEinesJeKlasseAsync()
+    {
+        using var context = database.Context();
+
+        context.Accounts.Add(new Account
+        {
+            HouseholdId = database.HouseholdId,
+            Name = "Zweitkonto", ShortName = "Zweit", BankName = "Musterbank",
+            Kind = AccountKind.Savings, BalanceAsOf = new DateOnly(2026, 12, 8),
+        });
+
+        context.Purchases.Add(new Purchase
+        {
+            HouseholdId = database.HouseholdId,
+            Name = "Trockner",
+            PurchaseDate = new DateOnly(2026, 4, 2),
+        });
+
+        context.Loans.Add(new Loan
+        {
+            HouseholdId = database.HouseholdId,
+            Name = "Zweitdarlehen", Lender = "Musterbank", RemainingDebt = 40_000m,
+            InterestRatePercent = 2.9m, Installment = 310m,
+            NextPaymentDate = new DateOnly(2027, 1, 5),
+        });
+
+        // „Wohnen" trägt Immobilien und Verträge zugleich. Bei einer einzigen Immobilie
+        // blieben alle Ziele der Klasse verschieden, auch wenn ihres auf die Liste zeigte —
+        // die Verträge allein hielten die Prüfung grün. Erst eine zweite Immobilie stellt
+        // die Frage, die hier gestellt werden soll.
+        context.Properties.Add(new Property
+        {
+            HouseholdId = database.HouseholdId,
+            Name = "Zweithaus", Kind = PropertyKind.House, MarketValue = 210_000m,
+            Address = "Nebenweg 2",
         });
 
         await context.SaveChangesAsync();
