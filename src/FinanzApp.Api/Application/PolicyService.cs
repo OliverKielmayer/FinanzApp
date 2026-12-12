@@ -334,11 +334,18 @@ public sealed class PolicyService(FinanzAppDbContext db, DocumentService documen
             return [];
         }
 
+        // Ohne Zeitfenster. Frueher waren es die neuesten vierhundert Ausgaben -- gegen
+        // den echten Bestand gemessen reichte das keine sieben Monate zurueck, und jede
+        // Police verlor dadurch stillschweigend ihre aelteren Beitraege. Die Zahl neben
+        // der Liste zaehlte die uebriggebliebenen und sah endgueltig aus.
+        //
+        // Der Haushaltsfilter des Kontexts begrenzt die Menge ohnehin; eine zweite
+        // Grenze, die an „jetzt" haengt statt am Vertrag, kann nur falsch liegen.
         var rows = await db.Transactions.AsNoTracking()
             .Include(t => t.Account)
             .Where(t => t.Kind == TransactionKind.Expense)
             .OrderByDescending(t => t.BookingDate)
-            .Take(400)
+            .ThenByDescending(t => t.Id)
             .ToListAsync(ct);
 
         return
@@ -346,7 +353,6 @@ public sealed class PolicyService(FinanzAppDbContext db, DocumentService documen
             .. rows
                 .Select(t => new { Buchung = t, Fund = Match(t, nummer) })
                 .Where(x => x.Fund is not null)
-                .Take(12)
                 .Select(x => new LinkedPaymentDto
                 {
                     TransactionId = x.Buchung.Id,

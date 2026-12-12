@@ -35,6 +35,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Der Vertragsdienst. PolicyPaymentTests liest an ihm nach, dass die Beitragssuche
+         keine Obergrenze traegt - eine Grenze laesst sich am Verhalten erst nachweisen,
+         wenn der Test so viele Buchungen stellt, wie sie zulaesst. Eine grosszuegige
+         Grenze bestuende jede ertraegliche Pruefung und riesse trotzdem irgendwann. -->
+    <Content Include="..\..\src\FinanzApp.Api\Application\PolicyService.cs"
+             Link="Dienste\PolicyService.cs" CopyToOutputDirectory="PreserveNewest" />
+
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:
          Sie laesst sich nur gegen den echten Bestand beurteilen, nicht aus dem Code
          herleiten - und sie reisst lautlos, wenn sie zu eng ist. -->
