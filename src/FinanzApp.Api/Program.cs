@@ -196,6 +196,30 @@ else
     builder.Services.AddSingleton<IDocumentActionFinder, NoDocumentActionFinder>();
 }
 
+// Claude liest ein ganzes Blatt — und das ist die eine Stelle, an der ein Beleg das Haus
+// verlässt. Überall sonst gilt hier das Gegenteil, siehe den Absatz darüber.
+//
+// Der Grund, aus dem es sie trotzdem gibt: Im Container läuft keine Texterkennung. Das
+// mitgelieferte Programm ist ein Windows-Programm, die Anwendung läuft unter Linux. Ein
+// abfotografiertes Blatt bekommt dort gar keinen Text — ohne ihn greift keine Leseregel,
+// keine Suche und keine Zuordnung.
+//
+// Nichts geht von selbst hinaus. Es gibt keinen Nachlauf über den Bestand, sondern einen
+// Knopf an einem einzelnen Beleg, und was zurückkommt, ist ein Vorschlag, den ein Mensch
+// bestätigt. Ohne Schlüssel erscheint der Knopf nicht.
+var claude = builder.Configuration.GetSection(ClaudeOptions.SectionName)
+                 .Get<ClaudeOptions>() ?? new ClaudeOptions();
+builder.Services.AddSingleton(claude);
+
+if (claude.Enabled && claude.ApiKey.Length > 0)
+{
+    builder.Services.AddSingleton<IDocumentReader, ClaudeDocumentReader>();
+}
+else
+{
+    builder.Services.AddSingleton<IDocumentReader, NoDocumentReader>();
+}
+
 // Der Leser hinter derselben Art Schnittstelle, und hinter ihm zwei: die Textebene eines PDF
 // und, für Fotos und Scans, eine Texterkennung. Welcher zuständig ist, entscheiden die ersten
 // Bytes der Datei.
@@ -223,6 +247,7 @@ builder.Services.AddScoped<PensionGrowthService>();
 builder.Services.AddScoped<ObjectLabelService>();
 builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentActionService>();
+builder.Services.AddScoped<DocumentReadingService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<AnlagenService>();

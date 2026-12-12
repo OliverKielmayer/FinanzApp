@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.20.0" />
     <PackageReference Include="libfintx.FinTS" Version="1.4.0" />
     <PackageReference Include="MailKit" Version="4.17.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" />
@@ -65,13 +66,9 @@
       Problem, das dieser Schritt loest. Hier faellt es nicht auf, wo das Programm schon
       einmal gebaut wurde - nur beim ersten Mal, bei jemand anderem.
     -->
-    <MSBuild Projects="..\FinanzApp.Texterkennung\FinanzApp.Texterkennung.csproj"
-             Targets="Restore"
-             Properties="Configuration=$(Configuration)" />
+    <MSBuild Projects="..\FinanzApp.Texterkennung\FinanzApp.Texterkennung.csproj" Targets="Restore" Properties="Configuration=$(Configuration)" />
 
-    <MSBuild Projects="..\FinanzApp.Texterkennung\FinanzApp.Texterkennung.csproj"
-             Targets="Build"
-             Properties="Configuration=$(Configuration)">
+    <MSBuild Projects="..\FinanzApp.Texterkennung\FinanzApp.Texterkennung.csproj" Targets="Build" Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" ItemName="Erkennungsprogramm" />
     </MSBuild>
 
@@ -79,9 +76,7 @@
       <Erkennungsdateien Include="%(Erkennungsprogramm.RootDir)%(Erkennungsprogramm.Directory)**\*" />
     </ItemGroup>
 
-    <Copy SourceFiles="@(Erkennungsdateien)"
-          DestinationFolder="$(OutDir)texterkennung\%(RecursiveDir)"
-          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Erkennungsdateien)" DestinationFolder="$(OutDir)texterkennung\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>

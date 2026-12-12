@@ -72,6 +72,21 @@ public static class ExtensionEndpoints
             => Results.Ok(await service.ScanAsync(limit ?? 20, ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Ob der Knopf „Mit Claude lesen" erscheint. Ohne Schlüssel erscheint er nicht —
+        // ein Knopf, der sicher scheitert, ist schlimmer als keiner.
+        api.MapGet("/lesedienst", (DocumentReadingService service)
+            => Results.Ok(new DocumentReaderStateDto { Available = service.Available }));
+
+        // Einen einzelnen Beleg lesen lassen. Bewusst je Beleg und ohne Sammellauf: Ein Knopf,
+        // der hundert Belege auf einmal hinausschickt, ist etwas anderes als einer, der einen
+        // schickt, auch wenn beide gleich aussehen. Gespeichert wird hier nichts.
+        api.MapPost("/{id:int}/lesen", async (
+                int id, DocumentReadingService service, CancellationToken ct)
+            => await service.ReadAsync(id, ct) is { } gelesen
+                ? Results.Ok(gelesen)
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapGet("/search", async (string q, DocumentService service, CancellationToken ct)
             => Results.Ok(await service.SearchAsync(q, ct)));
 

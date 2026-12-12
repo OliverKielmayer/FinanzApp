@@ -441,7 +441,78 @@
                         @(beleg.ValuesLabel ?? "Werte lesen")
                     </button>
                 }
+
+                @*
+                    Erscheint nur, wenn ein Zugang eingerichtet ist. Ein Knopf, der sicher
+                    scheitert, verspricht etwas, was es nicht gibt.
+
+                    Hier verlässt ein Blatt das Haus — als einzige Stelle der Anwendung. Das
+                    steht am Knopf und nicht in einer Meldung hinterher: Wer darauf drückt,
+                    soll es vorher wissen, nicht nachher.
+                *@
+                @if (lesedienst)
+                {
+                    <button type="button" class="btn btn-ghost" disabled="@(busy || claudeLiest)"
+                            title="Schickt dieses Blatt an Claude. Es verlässt dabei diesen Rechner."
+                            @onclick="LesenAsync">
+                        @(claudeLiest ? "Claude liest …" : "Mit Claude lesen")
+                    </button>
+                }
             </AuthorizeView>
+
+            @*
+                Was gelesen wurde. Bewusst ein Vorschlag und nichts Gespeichertes: Ein Modell
+                erfindet Beträge überzeugend, und ein erfundener Betrag in der Ablage sieht
+                aus wie ein gelesener. Abgelegt wird allein der abgeschriebene Text — den
+                legt diese Anwendung bei jedem anderen Beleg auch selbst ab.
+            *@
+            @if (claudeFund is { } fund)
+            {
+                <div class="reading-panel">
+                    <div class="reading-head">
+                        <strong>Gelesen von @fund.Model</strong>
+                        <button type="button" class="btn btn-ghost"
+                                @onclick="@(() => claudeFund = null)">Schließen</button>
+                    </div>
+
+                    <dl class="reading-grid">
+                        @if (fund.Sender is { Length: > 0 } wer)
+                        {
+                            <dt>Absender</dt><dd>@wer</dd>
+                        }
+                        @if (fund.DocumentDate is { } wann)
+                        {
+                            <dt>Datum</dt><dd>@wann.ToString("dd.MM.yyyy")</dd>
+                        }
+                        @if (fund.Amount is { } betrag)
+                        {
+                            <dt>Betrag</dt><dd>@betrag.ToString("N2") €</dd>
+                        }
+                        @if (fund.DueDate is { } frist)
+                        {
+                            <dt>Zahlbar bis</dt><dd>@frist.ToString("dd.MM.yyyy")</dd>
+                        }
+                        @if (fund.Number is { Length: > 0 } nummer)
+                        {
+                            <dt>Nummer</dt><dd>@nummer</dd>
+                        }
+                        @if (fund.Kind is { Length: > 0 } art)
+                        {
+                            <dt>Art</dt><dd>@art</dd>
+                        }
+                    </dl>
+
+                    <p class="triage-hint">
+                        @(fund.TextStored
+                            ? "Der abgeschriebene Text wurde abgelegt — der Beleg ist jetzt durchsuchbar. Die Werte oben sind Vorschläge und nicht gespeichert."
+                            : "Der Beleg hatte schon einen Text; der bleibt stehen. Die Werte oben sind Vorschläge und nicht gespeichert.")
+                    </p>
+                </div>
+            }
+            else if (lesefehler is { Length: > 0 } schiefgegangen)
+            {
+                <p class="triage-hint">@schiefgegangen</p>
+            }
 
             @* Blättern und zurück sind kein Schreiben — die stehen jedem offen. *@
             @if (NaechsterId is { } weiter)
@@ -677,12 +748,78 @@
     /// </remarks>
     private bool CanAssign => !busy && typeId is not null;
 
+    /// <summary>Ob ein Lesedienst eingerichtet ist.</summary>
+    private bool lesedienst;
+
+    /// <summary>Ob Claude gerade liest.</summary>
+    private bool claudeLiest;
+
+    /// <summary>Was Claude zuletzt las — ein Vorschlag, nichts Gespeichertes.</summary>
+    private DocumentReadingDto? claudeFund;
+
+    /// <summary>Was schiefging, in einem Satz.</summary>
+    private string? lesefehler;
+
     protected override async Task LoadAsync()
     {
         data = await Api.GetScanInboxAsync();
         types = await Api.GetAssignableDocumentTypesAsync();
 
+        // Einmal fragen, nicht je Beleg: Die Antwort hängt an der Einrichtung und nicht am
+        // Blatt. Scheitert sie, bleibt der Knopf weg — das ist der Zustand ohne Zugang.
+        try
+        {
+            lesedienst = (await Api.GetDocumentReaderStateAsync()).Available;
+        }
+        catch
+        {
+            lesedienst = false;
+        }
+
         Vorbelegen();
+    }
+
+    /// <summary>
+    /// Schickt dieses eine Blatt an Claude.
+    /// </summary>
+    /// <remarks>
+    /// Je Beleg und auf Knopfdruck. Es gibt bewusst keinen Sammellauf: Ein Knopf, der
+    /// hundert Belege auf einmal hinausschickt, ist etwas anderes als einer, der einen
+    /// schickt — auch wenn beide gleich aussehen.
+    /// </remarks>
+    private async Task LesenAsync()
+    {
+        if (Aktueller is not { } beleg || claudeLiest)
+        {
+            return;
+        }
+
+        claudeLiest = true;
+        claudeFund = null;
+        lesefehler = null;
+
+        try
+        {
+            claudeFund = await Api.ReadDocumentAsync(beleg.Id);
+
+            if (claudeFund is null)
+            {
+                lesefehler = "Claude hat nichts zurückgegeben. Der Beleg ist unverändert.";
+            }
+            else
+            {
+                // Der abgeschriebene Text steht jetzt am Beleg — die Liste zeigt ihn an.
+                data = await Api.GetScanInboxAsync();
+            }
+        }
+        catch
+        {
+            lesefehler = "Der Beleg ließ sich nicht lesen. Er ist unverändert.";
+        }
+        finally
+        {
+            claudeLiest = false;
+        }
     }
 
     /// <summary>

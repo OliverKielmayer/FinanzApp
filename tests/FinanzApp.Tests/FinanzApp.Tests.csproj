@@ -47,6 +47,10 @@
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:
          Sie laesst sich nur gegen den echten Bestand beurteilen, nicht aus dem Code
          herleiten - und sie reisst lautlos, wenn sie zu eng ist. -->
+    <Content Include="..\..\src\FinanzApp.Api\Application\DocumentReadingService.cs"
+             Link="Dienste\DocumentReadingService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\appsettings.json"
+             Link="Einstellungen\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs"
              Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 

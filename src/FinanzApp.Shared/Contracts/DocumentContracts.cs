@@ -288,3 +288,52 @@ public sealed record BackfillDatesAndNamesResultDto
     /// <summary>Ob überhaupt etwas geschehen ist.</summary>
     public bool Nichts => Gekennzeichnet == 0 && Datiert == 0 && Umbenannt == 0 && Gefordert == 0;
 }
+
+/// <summary>
+/// Was Claude von einem Blatt gelesen hat — ein <em>Vorschlag</em>, kein Befund.
+/// </summary>
+/// <remarks>
+/// <para>Nichts davon ist gespeichert. Der Posteingang zeigt die Felder ausgefüllt an, und
+/// abgelegt wird, was bestätigt wird. Ein Modell erfindet Beträge und Daten überzeugend, und
+/// ein erfundener Betrag in der Ablage sieht aus wie ein gelesener.</para>
+/// <para><see cref="Text"/> ist der eigentliche Gewinn: Für ein abfotografiertes Blatt gibt
+/// es im Container keine Texterkennung, und ohne Text greift keine Leseregel und keine Suche.
+/// </para>
+/// </remarks>
+public sealed record DocumentReadingDto
+{
+    public required int DocumentId { get; init; }
+
+    /// <summary>Der gelesene Text des Blattes.</summary>
+    public required string Text { get; init; }
+
+    /// <summary>
+    /// Ob dieser Text auch abgelegt wurde.
+    /// </summary>
+    /// <remarks>
+    /// Falsch heisst: Der Beleg hatte schon einen Text, und der bleibt stehen. Die Maske
+    /// sagt das, damit niemand glaubt, die Suche finde den Beleg jetzt unter neuen Worten.
+    /// </remarks>
+    public required bool TextStored { get; init; }
+
+    public DateOnly? DocumentDate { get; init; }
+    public decimal? Amount { get; init; }
+    public DateOnly? DueDate { get; init; }
+    public string? Sender { get; init; }
+    public string? Number { get; init; }
+    public string? Kind { get; init; }
+    public string? Title { get; init; }
+
+    /// <summary>Welches Modell geantwortet hat.</summary>
+    public required string Model { get; init; }
+}
+
+/// <summary>Ob ein Lesedienst eingerichtet ist.</summary>
+/// <remarks>
+/// Die Maske fragt das, bevor sie den Knopf zeigt. Ein Knopf, der sicher scheitert, ist
+/// schlimmer als keiner: Er verspricht etwas, was nicht eingerichtet ist.
+/// </remarks>
+public sealed record DocumentReaderStateDto
+{
+    public required bool Available { get; init; }
+}

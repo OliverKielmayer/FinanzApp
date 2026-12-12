@@ -4104,6 +4104,46 @@ body {
   min-width: 0;
 }
 
+/* Was Claude von einem Blatt gelesen hat. Steht abgesetzt, weil es ein Vorschlag ist
+   und nichts Abgelegtes -- die Umrandung macht den Unterschied sichtbar, den der Satz
+   darunter ausspricht. */
+.reading-panel {
+  margin: 0 16px 4px;
+  padding: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-divider);
+  border-radius: 8px;
+}
+
+.reading-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.reading-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.reading-grid dt {
+  color: var(--color-neutral-600);
+}
+
+.reading-grid dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-panel .triage-hint {
+  margin: 10px 0 0;
+}
+
 .triage-hint {
   margin: 0 16px 4px;
   padding: 10px 12px;

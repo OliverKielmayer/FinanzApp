@@ -105,6 +105,23 @@ public static class FinanzAppApiExtensions
         => api.SendAsync<object?, ActionScanResultDto>(
             HttpMethod.Post, $"api/documents/durchsehen?limit={limit}", null, ct);
 
+    /// <summary>Ob ein Lesedienst eingerichtet ist — sonst erscheint der Knopf nicht.</summary>
+    public static Task<DocumentReaderStateDto> GetDocumentReaderStateAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<DocumentReaderStateDto>("api/documents/lesedienst", ct);
+
+    /// <summary>
+    /// Lässt einen einzelnen Beleg von Claude lesen.
+    /// </summary>
+    /// <remarks>
+    /// Je Beleg, nie über den Bestand: Hier verlässt ein Blatt das Haus, und das soll man
+    /// jedes Mal tun, nicht einmal für hundert.
+    /// </remarks>
+    public static Task<DocumentReadingDto?> ReadDocumentAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendAsync<object?, DocumentReadingDto?>(
+            HttpMethod.Post, $"api/documents/{id}/lesen", null, ct);
+
     /// <summary>Stellt ein Dokument auf „nur ich“ oder zurück auf den Haushalt.</summary>
     public static Task SetDocumentSharingAsync(
         this FinanzAppApi api, int id, DocumentSharing sharing, CancellationToken ct = default)

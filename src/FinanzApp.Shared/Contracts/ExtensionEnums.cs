@@ -69,6 +69,17 @@ public enum TextSource
 
     /// <summary>Aus einer Datei, in der der Text einfach dasteht — CSV, TXT, XML.</summary>
     Text = 3,
+
+    /// <summary>
+    /// Abgeschrieben von einem Sprachmodell, das das Blatt selbst angesehen hat.
+    /// </summary>
+    /// <remarks>
+    /// Steht eigens neben <see cref="Recognition"/>, obwohl beides „gelesenes Bild“ heißt:
+    /// Eine Texterkennung verliest sich an einzelnen Zeichen, ein Modell kann eine ganze
+    /// Zeile erfinden, die plausibel aussieht. Wer später wissen will, welchem Text er wie
+    /// weit traut, braucht die Unterscheidung — hinterher ist sie nicht mehr herstellbar.
+    /// </remarks>
+    LanguageModel = 4,
 }
 
 /// <summary>
