@@ -34,8 +34,8 @@
         </span>
     </div>
 
-    <div class="picker">
-        <span class="label-strong">Datei</span>
+    <div class="picker photo-picker">
+        <span class="label-strong"><span class="pointer-only">Datei</span><span class="touch-only">Foto</span></span>
         <div class="note-field">
             @* capture="environment" öffnet auf dem Handy direkt die Kamera-App des Geräts. *@
             <InputFile class="input" accept=".pdf,image/*" capture="environment"
@@ -48,7 +48,9 @@
         nicht zu erreichen. Dieser Weg öffnet sie mit Vorschau, und er ist auf beiden Geräten
         derselbe.
     *@
-    <div class="picker last">
+    @* Nur am Rechner. Am Telefon fuehrt das Feld darueber schon in die Kamera-App,
+       und die kann mehr als eine Vorschau im Browser. *@
+    <div class="picker last pointer-only">
         <span class="label-strong">Kamera</span>
         @if (camera)
         {

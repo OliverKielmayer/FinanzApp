@@ -1777,6 +1777,43 @@ body {
   background: transparent;
 }
 
+/* ── Rechner oder Telefon ───────────────────────────────
+
+   Dasselbe Dateifeld fuehrt am Rechner in den Dateiwaehler und am Telefon in die
+   Kamera-App des Geraets -- dafuer sorgt capture="environment" am Feld. Es heisst
+   deshalb an beiden Geraeten anders.
+
+   Entschieden wird am Zeigegeraet und nicht an der Fensterbreite: Ob capture eine
+   Kamera oeffnet, haengt am Geraet und nicht daran, wie breit jemand sein Fenster
+   gezogen hat. "hover: none" steht dabei, damit ein Notebook mit Tastbildschirm
+   nicht als Telefon gilt -- dort gibt es beides, und die Maus ist das Hauptgeraet.
+
+   Beide Klassen verstecken nur. display: revert gibt dem Element seinen eigenen
+   Normalwert zurueck, statt ihm einen aufzuzwingen; so taugen sie fuer ein Wort in
+   einer Zeile genauso wie fuer einen ganzen Abschnitt. */
+.touch-only {
+  display: none;
+}
+
+@media (pointer: coarse) and (hover: none) {
+  .touch-only {
+    display: revert;
+  }
+
+  .pointer-only {
+    display: none;
+  }
+
+  /* Faellt der Kameraabschnitt weg, schliesst das Feld darueber die Maske ab und
+     traegt deren staerkere Schlusslinie. Zwei Klassen und nicht eine: .picker steht
+     weiter unten im Blatt und setzt border-bottom als Kurzform, was die Breite
+     zuruecksetzt. Bei gleicher Staerke gewinnt die spaetere Regel -- hier gewinnt
+     die staerkere. */
+  .picker.photo-picker {
+    border-bottom-width: 2px;
+  }
+}
+
 .picker {
   padding: 14px 16px;
   border-bottom: 1px solid var(--color-divider);
