@@ -768,7 +768,14 @@ body {
   font-size: 15px;
 }
 
-.triage {
+/* Der Banner "N offene Vorgaenge". Er hiess bis zum 13.12.2026 .triage und teilte
+   sich den Namen mit dem Bildschirm "Beleg pruefen", der weiter unten im Blatt
+   .triage { display: grid } setzt. Die spaetere Regel gewinnt -- der Banner war
+   also nie die Zeile, als die er gedacht war, sondern stand gestapelt: Sinnbild,
+   Titel, Unterzeile und Pfeil jeweils untereinander. Aufgefallen beim Messen der
+   Hoehe auf einem schmalen Telefon, wo diese vier Zeilen den Rest unter den Rand
+   schoben. Zwei Bedeutungen, ein Name: darum heisst er jetzt anders. */
+.openwork {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -783,26 +790,26 @@ body {
   text-align: left;
 }
 
-.triage-wrap {
+.openwork-wrap {
   padding: 0 16px;
 }
 
-.triage:hover {
+.openwork:hover {
   background: var(--color-accent-200);
 }
 
-.triage-title {
+.openwork-title {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-accent-800);
 }
 
-.triage-sub {
+.openwork-sub {
   font-size: 11px;
   color: var(--color-accent-800);
 }
 
-.triage-arrow {
+.openwork-arrow {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
   font-size: 18px;
@@ -811,7 +818,7 @@ body {
 
 /* Das Sinnbild im Vorgangsbanner. Es erbt die Farbe der Zeile, wie ueberall --
    darum hier nur die Groesse und der Platz, den es nicht verlieren darf. */
-.triage-icon {
+.openwork-icon {
   display: inline-flex;
   flex: none;
   color: var(--color-accent);
@@ -825,13 +832,16 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 18px 16px 14px;
+  /* Knapper als zuerst gebaut. Auf einem Telefon von dreihundertzwanzig Pixeln sind
+     vom Startbildschirm nur die obersten knapp fuenfhundert zu sehen, und jede Zeile
+     Polster hier schiebt die letzten Buchungen weiter nach unten. */
+  padding: 14px 16px 10px;
 }
 
 .greeting-hello {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
-  font-size: 26px;
+  font-size: 23px;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -864,8 +874,11 @@ body {
 .start-tile {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 14px 16px;
+  /* Enger als zuerst gebaut: Die beiden Kacheln waren zusammen mit Anrede und Banner
+     so hoch, dass auf einem schmalen Telefon von den letzten Buchungen nichts mehr
+     zu sehen war. Gespart wird am Platz zwischen den Teilen, nicht an der Zahl. */
+  gap: 6px;
+  padding: 12px 12px 14px;
   border-right: 1px solid var(--color-divider);
   border-bottom: 1px solid var(--color-divider);
 }
@@ -948,9 +961,14 @@ body {
 }
 
 /* .navicon setzt seine Farbe selbst auf Grau; hier gewinnt der Akzent. */
+.start-tile-icon {
+  width: 28px;
+  height: 28px;
+}
+
 .quick-icon .navicon,
 .start-tile-icon .navicon,
-.triage-icon .navicon {
+.openwork-icon .navicon {
   color: var(--color-accent);
 }
 
@@ -7124,6 +7142,7 @@ button.repeat-value:disabled {
   border-radius: var(--radius-sm);
 }
 
+.openwork,
 .triage,
 .triage-hint,
 .notice,
@@ -7223,7 +7242,7 @@ button.repeat-value:disabled {
 }
 
 /* Trägt selbst schon eine Karte; hier nur einrücken. */
-.app-content > .triage-wrap { margin: 6px 10px; }
+.app-content > .openwork-wrap { margin: 6px 10px; }
 
 /* ── Zeilenfolgen ───────────────────────────────────────────────────────── */
 .app-content > [class*="-row"] {
@@ -7306,7 +7325,7 @@ button.repeat-value:disabled {
 .household-name, .joint-name, .ledger-title, .member-name, .notice-title,
 .picker-row-name, .position-name, .profile-name, .quote-title, .repeat-name,
 .report-payee-name, .report-row-name, .report-row-title, .setting-name,
-.sheet-section-title, .sheet-title, .tax-title, .triage-title,
+.sheet-section-title, .sheet-title, .tax-title, .openwork-title,
 .tx-detail-title, .work-title {
   overflow-wrap: break-word;
 }

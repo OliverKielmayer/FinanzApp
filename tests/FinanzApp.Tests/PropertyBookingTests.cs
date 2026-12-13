@@ -258,7 +258,7 @@ public sealed class PropertyBookingTests : IDisposable
     public async Task Die_Einlage_auf_dieses_Objekt_steht_mit_ihrem_eigenen_Grund()
     {
         Darlehen("Immo Darlehen", "Musterkasse", 1_472.18m);
-        Buchung("Carmen", 1_472.18m, "Einlage",
+        Buchung("Mustermann", 1_472.18m, "Einlage",
             art: TransactionKind.Deposit, fuerObjekt: objekt);
 
         var zeile = Assert.Single(await BuchungenAsync());

@@ -698,16 +698,16 @@
             @if (list.FilteredUncategorizedCount > 0)
             {
                 <AuthorizeView Roles="Owner,Member" Context="triage">
-                    <div class="triage-wrap">
-                        <button type="button" class="triage" @onclick="StartTriage">
+                    <div class="openwork-wrap">
+                        <button type="button" class="openwork" @onclick="StartTriage">
                             <span class="stack">
-                                <span class="triage-title">
+                                <span class="openwork-title">
                                     @list.FilteredUncategorizedCount
                                     @(list.FilteredUncategorizedCount == 1 ? "Buchung" : "Buchungen") ohne Kategorie
                                 </span>
-                                <span class="triage-sub">Jetzt zuordnen</span>
+                                <span class="openwork-sub">Jetzt zuordnen</span>
                             </span>
-                            <span class="triage-arrow" aria-hidden="true">→</span>
+                            <span class="openwork-arrow" aria-hidden="true">→</span>
                         </button>
                     </div>
                 </AuthorizeView>

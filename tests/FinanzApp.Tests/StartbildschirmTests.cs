@@ -164,7 +164,7 @@ public sealed class StartbildschirmTests
     /// <summary>Angeredet wird mit dem Rufnamen, nicht mit dem ganzen Namen.</summary>
     [Theory]
     [InlineData("Martin Mustermann", "Martin")]
-    [InlineData("  Carmen  ", "Carmen")]
+    [InlineData("  Martina  ", "Martina")]
     [InlineData("Anna Maria Muster", "Anna")]
     [InlineData(null, "")]
     [InlineData("", "")]
@@ -248,7 +248,7 @@ public sealed class StartbildschirmTests
     [InlineData("feed-title")]
     [InlineData("feed-amount")]
     [InlineData("feed-empty")]
-    [InlineData("triage-icon")]
+    [InlineData("openwork-icon")]
     public void Jede_Klasse_des_Startbildschirms_steht_im_Stilblatt(string klasse)
     {
         Assert.True(Start().Contains(klasse, StringComparison.Ordinal),
@@ -338,6 +338,32 @@ public sealed class StartbildschirmTests
 
         Assert.True(regel.Success, "Die Regel f\u00fcr die Zahl der Kachel fehlt.");
         Assert.Contains("margin-top: auto", regel.Groups[1].Value);
+    }
+
+    /// <summary>Jeder Name des Startbildschirms gehört ihm allein.</summary>
+    /// <remarks>
+    /// Der Vorgangsbanner hiess einmal .triage — so wie der Bildschirm „Beleg
+    /// prüfen“, der weiter unten im selben Blatt .triage { display: grid } setzt.
+    /// Die spätere Regel gewinnt, also stand der Banner gestapelt statt in einer
+    /// Zeile, und niemand sah es: Das Blatt war gültig, die Seite baute, alle
+    /// Zusicherungen blieben grün. Ein zweites Mal fängt diese Zählung es ab.
+    /// </remarks>
+    [Theory]
+    [InlineData("openwork")]
+    [InlineData("greeting")]
+    [InlineData("start-tiles")]
+    [InlineData("start-tile")]
+    [InlineData("quick-grid")]
+    [InlineData("quick-tile")]
+    [InlineData("feed")]
+    public void Jeder_Name_des_Startbildschirms_gehoert_ihm_allein(string klasse)
+    {
+        var male = System.Text.RegularExpressions.Regex.Matches(
+            Stilblatt(), $@"(?m)^\.{System.Text.RegularExpressions.Regex.Escape(klasse)}\s*\{{").Count;
+
+        Assert.True(male == 1,
+            $".{klasse} ist {male}x als eigene Regel gesetzt. Bei mehr als einer gewinnt "
+            + "die sp\u00e4tere, und der Bildschirm sieht anders aus, als seine Regel sagt.");
     }
 
     /// <summary>Das Stilblatt nennt keine eigene Farbe für den Startbildschirm.</summary>

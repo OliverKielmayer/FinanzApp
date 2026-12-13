@@ -39,7 +39,7 @@
                 <button type="button" class="tap start-tile"
                         @onclick="@(() => Navigation.NavigateTo("/liquiditaet"))">
                     <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/liquiditaet" /></span>
-                    <span class="start-tile-label">Bleibt übrig · @GermanFormat.MonthName(cash.Month)</span>
+                    <span class="start-tile-label">Übrig · @GermanFormat.MonthName(cash.Month)</span>
                     <span class="start-tile-value num">@State.Euro0(cash.Remaining, withPlusSign: true)</span>
                 </button>
             }
@@ -54,16 +54,16 @@
 
         @if (work is { OpenCount: > 0 } summary)
         {
-            <div class="triage-wrap">
-                <button type="button" class="triage" @onclick="@(() => Navigation.NavigateTo("/vorgaenge"))">
-                    <span class="triage-icon" aria-hidden="true"><NavIcon Route="/vorgaenge" /></span>
+            <div class="openwork-wrap">
+                <button type="button" class="openwork" @onclick="@(() => Navigation.NavigateTo("/vorgaenge"))">
+                    <span class="openwork-icon" aria-hidden="true"><NavIcon Route="/vorgaenge" /></span>
                     <span class="stack">
-                        <span class="triage-title">
+                        <span class="openwork-title">
                             @summary.OpenCount @(summary.OpenCount == 1 ? "offener Vorgang" : "offene Vorgänge")
                         </span>
-                        <span class="triage-sub num">@DescribeWork(summary)</span>
+                        <span class="openwork-sub num">@DescribeWork(summary)</span>
                     </span>
-                    <span class="triage-arrow" aria-hidden="true">→</span>
+                    <span class="openwork-arrow" aria-hidden="true">→</span>
                 </button>
             </div>
         }
@@ -168,8 +168,8 @@
     /// </remarks>
     public static IReadOnlyList<QuickTile> QuickTiles { get; } =
     [
-        new("/scannen", "Beleg einlesen"),
-        new("/import", "Buchungen einlesen"),
+        new("/scannen", "Scannen"),
+        new("/import", "Import"),
         new("/dokumente", "Dokumente"),
         new("/auswertungen", "Auswertungen"),
     ];
