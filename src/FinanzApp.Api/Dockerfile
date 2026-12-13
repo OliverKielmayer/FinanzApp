@@ -6,10 +6,7 @@
 # wurde, und laeuft damit unter jedem Namen.
 #
 # Gebaut wird vom Wurzelverzeichnis aus (context: .), weil die API auf Client und Shared
-# verweist. Die Texterkennung bleibt aussen vor: Sie zielt auf net10.0-windows, und der Schritt,
-# der sie mitnimmt, haengt an einer Windows-Bedingung. Im Container gibt es sie also nicht, und
-# das heisst: eingescannte Bilder werden abgelegt und nicht gelesen. PDFs mit Textebene sind
-# davon nicht betroffen - das sind 135 der 172 Belege im echten Bestand.
+# verweist.
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
@@ -21,12 +18,35 @@ COPY Directory.Build.props ./
 COPY src/FinanzApp.Shared/FinanzApp.Shared.csproj src/FinanzApp.Shared/
 COPY src/FinanzApp.Client/FinanzApp.Client.csproj src/FinanzApp.Client/
 COPY src/FinanzApp.Api/FinanzApp.Api.csproj src/FinanzApp.Api/
-RUN dotnet restore src/FinanzApp.Api/FinanzApp.Api.csproj
+COPY src/FinanzApp.Texterkennung.Tesseract/FinanzApp.Texterkennung.Tesseract.csproj src/FinanzApp.Texterkennung.Tesseract/
+RUN dotnet restore src/FinanzApp.Api/FinanzApp.Api.csproj \
+ && dotnet restore src/FinanzApp.Texterkennung.Tesseract/FinanzApp.Texterkennung.Tesseract.csproj
 
 COPY src/ src/
 RUN dotnet publish src/FinanzApp.Api/FinanzApp.Api.csproj -c Release -o /app --no-restore
 
+# Die Texterkennung kommt mit, so wie unter Windows auch - nur ist es dort ein anderes
+# Programm. Beide heissen gleich und antworten gleich; die API sucht neben sich im Ordner
+# "texterkennung" und muss nicht wissen, welches davon sie findet.
+RUN dotnet publish src/FinanzApp.Texterkennung.Tesseract/FinanzApp.Texterkennung.Tesseract.csproj \
+    -c Release -o /app/texterkennung --no-restore
+
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+
+# Tesseract samt deutschem Sprachpaket.
+#
+# Ohne das bekommt ein eingescanntes Blatt im Container gar keinen Text - und ohne Text greift
+# keine Leseregel, findet keine Suche und steht kein Datum vom Blatt. Das betrifft jedes Foto
+# vom Telefon und jeden Flachbettscan: ein Bild in einem PDF-Umschlag, null Schriftobjekte.
+#
+# Das deutsche Paket ist kein Beiwerk. Eine englische Erkennung verliest deutsche Woerter,
+# ohne es zu melden - sie liefert Text, nur den falschen.
+#
+# Das kostet rund hundert Megabyte im Abbild. Gemessen an einem Beleg, der stumm in der Ablage
+# liegt und den niemand wiederfindet, ist das billig.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu \
+ && rm -rf /var/lib/apt/lists/*
 
 # Zeitzonen und Sprachdaten liegen schon im Abbild - nachgemessen am 06.12.2026: Mit
 # TZ=Europe/Berlin meldet der Container CET, 1234.56 wird zu "1.234,56", der Monat heisst

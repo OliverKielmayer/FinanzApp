@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Dasselbe Programm wie FinanzApp.Texterkennung, nur fuer Linux.
+
+    Die Erkennung von Windows liegt in WinRT und gibt es im Container nicht. Was die API
+    braucht, ist aber kein bestimmtes Erkennungsprogramm, sondern eine Antwort in einer
+    verabredeten Form: Text mit Koordinaten. Das steht so schon im Schwesterprojekt - "damit
+    laesst es sich gegen eine andere Erkennung austauschen, ohne dass die API davon erfaehrt".
+    Hier wird dieser Satz eingeloest.
+
+    Gleicher Dateiname, mit Absicht: Die API sucht neben sich nach dem Programm und findet
+    unter Windows "FinanzApp.Texterkennung.exe", unter Linux "FinanzApp.Texterkennung". Sie
+    muss nicht wissen, welches davon dort liegt.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <AssemblyName>FinanzApp.Texterkennung</AssemblyName>
+    <RootNamespace>FinanzApp.Texterkennung.Tesseract</RootNamespace>
+  </PropertyGroup>
+
+</Project>

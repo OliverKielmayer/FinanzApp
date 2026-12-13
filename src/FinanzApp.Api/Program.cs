@@ -343,6 +343,17 @@ builder.Services.AddHostedService<QuoteRefreshWorker>();
 
 var app = builder.Build();
 
+// Beim Start einmal sagen, ob Scans gelesen werden koennen.
+//
+// Ohne Erkennung bekommt ein eingescanntes Blatt gar keinen Text, und ohne Text greift keine
+// Leseregel und findet keine Suche. Der Beleg liegt dann da und ist nicht wiederzufinden --
+// lautlos. Wer danach sucht, sucht im Leseweg und nicht an der Stelle, an der es fehlt.
+app.Logger.LogInformation(
+    string.IsNullOrWhiteSpace(ocrOptions.Command)
+        ? "Texterkennung: keine eingerichtet. Eingescannte Blaetter bekommen keinen Text."
+        : "Texterkennung: {Befehl}, Sprache {Sprache}.",
+    ocrOptions.Command, ocrOptions.Language);
+
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FinanzAppDbContext>();

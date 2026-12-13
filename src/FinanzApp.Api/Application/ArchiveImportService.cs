@@ -42,6 +42,19 @@ public sealed class ArchiveOptions
     /// </remarks>
     public string Skip { get; set; } = ".svn;.git;Scaneingang";
 
+    /// <summary>
+    /// Auch ohne eingerichtete Texterkennung nachziehen.
+    /// </summary>
+    /// <remarks>
+    /// Voreingestellt nein, und das ist eine Schranke und keine Schikane. Ein eingescanntes
+    /// Blatt ist ein Bild; ohne Erkennung bekommt es keinen Text, kein Datum vom Blatt und
+    /// keine Leseregel — es liegt in der Ablage und ist über die Suche nicht zu finden. Bei
+    /// einem einzelnen Beleg sieht man das im Posteingang. Beim Bestand sieht es niemand: Der
+    /// kommt dort nicht an, und hinterher weist die Dublettenprüfung ein zweites Einliefern ab.
+    /// Wer eine Ablage aus lauter Text-PDF hat, setzt das hier auf wahr und weiß, was er tut.
+    /// </remarks>
+    public bool AllowWithoutRecognition { get; set; }
+
     public bool Configured => !string.IsNullOrWhiteSpace(Folder);
 }
 
@@ -61,6 +74,7 @@ public sealed class ArchiveOptions
 public sealed class ArchiveImportService(
     ScanIntakeService intake,
     DocumentPathService paths,
+    ImageTextReader erkennung,
     ArchiveOptions options,
     ILogger<ArchiveImportService> log)
 {
@@ -77,6 +91,15 @@ public sealed class ArchiveImportService(
         if (!Directory.Exists(options.Folder))
         {
             return Leer("Den eingetragenen Ordner gibt es auf diesem Rechner nicht.");
+        }
+
+        // Lieber nichts als Hunderte stumme Belege. Siehe ArchiveOptions.AllowWithoutRecognition.
+        if (!erkennung.Configured && !options.AllowWithoutRecognition)
+        {
+            return Leer(
+                "Ohne Texterkennung nicht: Eingescannte Blätter kämen stumm herein — ohne Text, "
+                + "ohne Datum vom Blatt und über die Suche nicht zu finden. Und ein zweites Mal "
+                + "einliefern geht nicht, die Dublettenprüfung weist es ab.");
         }
 
         var endungen = Geteilt(options.Extensions);

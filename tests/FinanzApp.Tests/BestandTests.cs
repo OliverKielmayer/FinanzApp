@@ -4,6 +4,7 @@ using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanzApp.Tests;
@@ -217,9 +218,114 @@ public sealed class BestandTests : IDisposable
     public void Ein_fremder_Ordner_bleibt_ohne_Bereich(string ordner)
         => Assert.Equal(DocumentArea.Other, ArchiveImportService.Bereich(ordner));
 
+    // ── Die Obergrenze je Datei ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Die eingetragene Obergrenze kommt auch an.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gebunden wird über denselben Weg wie in der Anwendung, nicht über einen Blick in
+    /// die Datei. Ein Abschnitt, der anders heißt als der, nach dem gefragt wird, liefert
+    /// stillschweigend den Vorgabewert — die Zahl stünde richtig in der Datei und wirkte
+    /// trotzdem nicht. Ein Blick in die Datei sähe das nicht.</para>
+    /// <para>Woran das hängt: Eröffnungsunterlagen einer Bank und ein Steuerbescheid mit allen
+    /// Anlagen haben dreistellige Megabyte. Was die Grenze abweist, fehlt in der Ablage, und
+    /// das merkt man erst, wenn man es sucht.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Obergrenze_je_Datei_kommt_aus_der_Einstellung_an()
+    {
+        var pfad = Path.Combine(AppContext.BaseDirectory, "Einstellungen", "appsettings.json");
+
+        var optionen = new ConfigurationBuilder()
+            .AddJsonFile(pfad)
+            .Build()
+            .GetSection(DocumentStorageOptions.SectionName)
+            .Get<DocumentStorageOptions>();
+
+        Assert.NotNull(optionen);
+        Assert.True(
+            optionen.MaxFileSizeMegabytes >= 200,
+            $"Die Obergrenze steht bei {optionen.MaxFileSizeMegabytes} MB — zu wenig für "
+            + "Eröffnungsunterlagen und Bescheide mit Anlagen.");
+    }
+
+    // ── Ohne Texterkennung wird gar nicht erst angefangen ─────────────────────────────────
+
+    private readonly string archiv =
+        Path.Combine(Path.GetTempPath(), "finanzapp-tests", Guid.NewGuid().ToString("N"));
+
+    private ArchiveImportService Bestandsdienst(
+        FinanzAppDbContext context, string erkennungsbefehl, bool trotzdem = false)
+    {
+        Directory.CreateDirectory(archiv);
+        File.WriteAllText(Path.Combine(archiv, "beleg.pdf"), "%PDF-1.4 Beleg");
+
+        return new ArchiveImportService(
+            Service(Unbekannt(), context),
+            TestDatabase.PathService(root),
+            new ImageTextReader(
+                new OcrOptions { Command = erkennungsbefehl },
+                NullLogger<ImageTextReader>.Instance),
+            new ArchiveOptions { Folder = archiv, AllowWithoutRecognition = trotzdem },
+            NullLogger<ArchiveImportService>.Instance);
+    }
+
+    /// <summary>
+    /// Ohne eingerichtete Texterkennung läuft der Bestandsimport nicht an.
+    /// </summary>
+    /// <remarks>
+    /// Ein eingescanntes Blatt ist ein Bild. Ohne Erkennung bekommt es keinen Text, kein Datum
+    /// vom Blatt und keine Leseregel — es liegt in der Ablage und ist über die Suche nicht zu
+    /// finden. Bei einem einzelnen Beleg sieht man das im Posteingang. Beim Bestand sieht es
+    /// niemand: Der kommt dort nicht an, und hinterher weist die Dublettenprüfung ein zweites
+    /// Einliefern ab. Der Fehler wäre also still und nicht mehr zu heilen.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Texterkennung_wird_gar_nicht_erst_angefangen()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, erkennungsbefehl: string.Empty).RunAsync(10);
+
+        Assert.Equal(0, ergebnis.Seen);
+        Assert.Equal(0, ergebnis.Added);
+        Assert.Contains("Texterkennung", ergebnis.Note, StringComparison.Ordinal);
+    }
+
+    /// <summary>Wer es ausdrücklich will, darf trotzdem.</summary>
+    /// <remarks>
+    /// Eine Schranke und keine Schikane: Wer eine Ablage aus lauter Text-PDF hat, braucht keine
+    /// Erkennung und soll nicht an ihr scheitern.
+    /// </remarks>
+    [Fact]
+    public async Task Wer_es_ausdruecklich_will_zieht_auch_ohne_Erkennung_nach()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, string.Empty, trotzdem: true).RunAsync(10);
+
+        Assert.Equal(1, ergebnis.Seen);
+        Assert.Equal(1, ergebnis.Added);
+    }
+
+    /// <summary>Mit eingerichteter Erkennung läuft er ohnehin.</summary>
+    [Fact]
+    public async Task Mit_Texterkennung_laeuft_er()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, erkennungsbefehl: "irgendein-programm").RunAsync(10);
+
+        Assert.Equal(1, ergebnis.Added);
+    }
+
     public void Dispose()
     {
         database.Dispose();
+
+        if (Directory.Exists(archiv))
+        {
+            Directory.Delete(archiv, recursive: true);
+        }
+
 
         if (Directory.Exists(root))
         {

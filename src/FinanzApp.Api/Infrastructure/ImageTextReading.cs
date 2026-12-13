@@ -28,6 +28,14 @@ public sealed class OcrOptions
     /// <summary>Der Dateiname des Erkennungsprogramms.</summary>
     public const string BundledFileName = "FinanzApp.Texterkennung.exe";
 
+    /// <summary>Derselbe Name ohne Endung — so heißt das Programm unter Linux.</summary>
+    /// <remarks>
+    /// Zwei Programme, ein Name: Unter Windows nutzt es die eingebaute Erkennung, im Container
+    /// Tesseract. Welches davon neben der Anwendung liegt, muss sie nicht wissen — beide
+    /// antworten in derselben Form.
+    /// </remarks>
+    public const string BundledFileNameUnix = "FinanzApp.Texterkennung";
+
     /// <summary>
     /// Das Erkennungsprogramm. Leer heißt: nachsehen, ob eins mitgekommen ist.
     /// </summary>
@@ -55,8 +63,11 @@ public sealed class OcrOptions
             return null;
         }
 
-        var pfad = Path.Combine(baseDirectory, BundledFolder, BundledFileName);
-        return File.Exists(pfad) ? pfad : null;
+        var ordner = Path.Combine(baseDirectory, BundledFolder);
+
+        return new[] { BundledFileName, BundledFileNameUnix }
+            .Select(name => Path.Combine(ordner, name))
+            .FirstOrDefault(File.Exists);
     }
 
     /// <summary>Die Sprache des Papiers, nicht die des Rechners.</summary>

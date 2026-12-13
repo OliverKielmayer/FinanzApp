@@ -86,6 +86,9 @@
     <!-- Nur für den Ordnerdienst: geprüft wird, wann eine Datei als fertig geschrieben gilt und
          wohin sie danach wandert. Beides ist reine Dateiarbeit und läuft auf jedem System. -->
     <ProjectReference Include="..\..\src\FinanzApp.Ordnerdienst\FinanzApp.Ordnerdienst.csproj" />
+    <!-- Nur für die Texterkennung des Containers: geprüft wird, wie die Tabelle gelesen wird,
+         die Tesseract ausgibt. Das geht ohne Tesseract auf diesem Rechner. -->
+    <ProjectReference Include="..\..\src\FinanzApp.Texterkennung.Tesseract\FinanzApp.Texterkennung.Tesseract.csproj" />
   </ItemGroup>
 
 </Project>
