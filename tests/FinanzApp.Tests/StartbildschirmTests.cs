@@ -322,6 +322,24 @@ public sealed class StartbildschirmTests
             $"Mindestbreite {mindestens}px: Bei 320 Pixeln Fensterbreite bleibt nur eine Spalte.");
     }
 
+    /// <summary>Die beiden Zahlen stehen auf gleicher Höhe, auch wenn eine Beschriftung umbricht.</summary>
+    /// <remarks>
+    /// Das Raster macht beide Kacheln gleich hoch, aber nicht beide Beschriftungen gleich
+    /// lang. Auf einem Telefon von dreihundertzwanzig Pixeln braucht „Bleibt übrig ·
+    /// Dezember“ zwei Zeilen und „Gesamtvermögen“ eine — die beiden Zahlen standen dadurch
+    /// sechzehn Pixel versetzt. Unten bündig stimmt es bei jeder Länge, auch bei einem
+    /// Monatsnamen, den heute niemand im Blick hat.
+    /// </remarks>
+    [Fact]
+    public void Die_beiden_Zahlen_stehen_auf_gleicher_Hoehe()
+    {
+        var regel = System.Text.RegularExpressions.Regex.Match(
+            Stilblatt(), @"\.start-tile-value\s*\{([^}]*)\}");
+
+        Assert.True(regel.Success, "Die Regel f\u00fcr die Zahl der Kachel fehlt.");
+        Assert.Contains("margin-top: auto", regel.Groups[1].Value);
+    }
+
     /// <summary>Das Stilblatt nennt keine eigene Farbe für den Startbildschirm.</summary>
     /// <remarks>
     /// Der Entwurf, an dem sich der Umbau orientiert, färbt Zuflüsse grün und Abflüsse

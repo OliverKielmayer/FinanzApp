@@ -882,6 +882,12 @@ body {
 }
 
 .start-tile-value {
+  /* An den Boden der Kachel. Das Raster macht beide Kacheln gleich hoch, aber nicht
+     beide Beschriftungen gleich lang: "Bleibt uebrig . Dezember" braucht auf einem
+     schmalen Telefon zwei Zeilen, "Gesamtvermoegen" eine. Ohne diese Zeile standen die
+     beiden Zahlen sechzehn Pixel versetzt -- am Telefon des Nutzers gesehen, hier
+     nachgemessen. Unten buendig stimmt es bei jeder Beschriftungslaenge. */
+  margin-top: auto;
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
   /* Mitwachsend, weil die Kachel es auch tut. Bei 320 Pixeln ist sie 149 breit, davon
