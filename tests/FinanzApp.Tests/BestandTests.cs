@@ -338,6 +338,46 @@ public sealed class BestandTests : IDisposable
             NullLogger<ArchiveImportService>.Instance);
     }
 
+    // ── Nur die eingestellten Dateiarten ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// Was nicht zu den eingestellten Dateiarten gehört, wird nicht angefasst.
+    /// </summary>
+    /// <remarks>
+    /// Die Ablage wird in einem Lauf durchgegangen und die Dateiart im Code geprüft, nicht
+    /// über ein Suchmuster je Art. Das spart auf einer langsamen Einhängung einen Lauf je
+    /// Art — kostet aber die Sicherheit, die das Suchmuster mitbrachte. Also hier geprüft.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_fremde_Dateiart_bleibt_liegen()
+    {
+        using var context = database.Context();
+        var dienst = Bestandsdienst(context, "programm", belege: 1);
+
+        File.WriteAllText(Path.Combine(archiv, "notiz.txt"), "kein Beleg");
+        File.WriteAllText(Path.Combine(archiv, "tabelle.xlsx"), "auch nicht");
+
+        var ergebnis = await dienst.RunAsync(max: 10);
+
+        Assert.Equal(1, ergebnis.Seen);
+        Assert.Equal(1, ergebnis.Added);
+        Assert.Equal(1, ergebnis.Position);
+    }
+
+    /// <summary>Eine Dateiart wird ohne Rücksicht auf Groß- und Kleinschreibung erkannt.</summary>
+    [Fact]
+    public async Task Die_Schreibweise_der_Dateiart_ist_gleichgueltig()
+    {
+        using var context = database.Context();
+        var dienst = Bestandsdienst(context, "programm", belege: 1);
+
+        File.WriteAllText(Path.Combine(archiv, "GROSS.PDF"), "%PDF-1.4 Gross");
+
+        var ergebnis = await dienst.RunAsync(max: 10);
+
+        Assert.Equal(2, ergebnis.Seen);
+    }
+
     // ── Ein Durchgang setzt fort, wo der letzte aufhörte ──────────────────────────────────
 
     /// <summary>

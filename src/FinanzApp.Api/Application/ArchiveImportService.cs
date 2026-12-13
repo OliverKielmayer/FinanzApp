@@ -166,11 +166,20 @@ public sealed class ArchiveImportService(
         var weitere = false;
         var uhr = Stopwatch.StartNew();
 
-        var stelle = Math.Max(abStelle, 0);
+        var ueberspringen = Math.Max(abStelle, 0);
+        var stelle = 0;
 
-        foreach (var weg in Dateien(endungen, auslassen).Skip(stelle))
+        foreach (var datei in Dateien(endungen, auslassen))
         {
             ct.ThrowIfCancellationRequested();
+
+            // Vor der Stelle wird nur gezählt. Kein Öffnen, kein Lesen, keine Rückfrage ans
+            // Dateisystem — sonst wäre das Fortsetzen keines.
+            if (stelle < ueberspringen)
+            {
+                stelle++;
+                continue;
+            }
 
             if (neu >= max || uhr.Elapsed.TotalSeconds >= options.MaxSecondsPerRun)
             {
@@ -181,8 +190,7 @@ public sealed class ArchiveImportService(
             // Erst zählen, dann arbeiten: Bricht der Durchgang gleich danach ab, soll der
             // nächste bei dieser Datei wieder anfangen und nicht hinter ihr.
             stelle++;
-
-            var datei = new FileInfo(weg);
+            var weg = datei.FullName;
 
             if (ab is { } grenze && datei.LastWriteTime < grenze)
             {
@@ -279,7 +287,20 @@ public sealed class ArchiveImportService(
     private static bool Enthaelt(string wort, params string[] teile)
         => teile.Any(t => wort.Contains(t, StringComparison.Ordinal));
 
-    private IEnumerable<string> Dateien(string[] endungen, string[] auslassen)
+    /// <summary>
+    /// Läuft die Ablage einmal ab und gibt zurück, was in Frage kommt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Einmal, nicht einmal je Dateiart. Vorher stand hier eine Schleife über die
+    /// Endungen, und jede fragte das Dateisystem neu — bei vier Dateiarten also vier Läufe
+    /// über denselben Baum. Auf einer Einhängung von Windows nach Linux kostet ein Lauf über
+    /// eine gewachsene Ablage zehn Sekunden und mehr; viermal davon ist der größte Posten
+    /// eines Durchgangs, noch bevor eine einzige Datei geöffnet wurde.</para>
+    /// <para>Und <see cref="FileInfo"/> kommt aus der Abfrage selbst. Größe und Datum stehen
+    /// dort schon; sie hinterher je Datei noch einmal zu erfragen, sind tausende Rückfragen
+    /// über dieselbe langsame Einhängung.</para>
+    /// </remarks>
+    private IEnumerable<FileInfo> Dateien(string[] endungen, string[] auslassen)
     {
         var regeln = new EnumerationOptions
         {
@@ -288,14 +309,14 @@ public sealed class ArchiveImportService(
             AttributesToSkip = FileAttributes.System,
         };
 
-        foreach (var endung in endungen)
+        foreach (var datei in new DirectoryInfo(options.Folder).EnumerateFiles("*", regeln))
         {
-            foreach (var weg in Directory.EnumerateFiles(options.Folder, $"*{endung}", regeln))
+            var passt = endungen.Any(
+                e => datei.Extension.Equals(e, StringComparison.OrdinalIgnoreCase));
+
+            if (passt && !Uebergehen(datei.FullName, auslassen))
             {
-                if (!Uebergehen(weg, auslassen))
-                {
-                    yield return weg;
-                }
+                yield return datei;
             }
         }
     }
