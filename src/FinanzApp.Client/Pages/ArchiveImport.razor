@@ -50,12 +50,19 @@
             }
         </div>
 
-        @if (laeuft || uebernommen > 0 || fertig)
+        @* „gelaufen" und nicht „uebernommen > 0": Ein Durchgang, der nichts mitbringt,
+           ist das haeufigste Ergebnis -- und war bis hierher das einzige, das spurlos
+           verschwand. Mit ihm verschwand der Hinweis, der erklaert haette, warum. Die Seite
+           sah dann aus, als haette niemand gedrueckt. *@
+        @if (laeuft || gelaufen)
         {
             <div class="blueprint">
 
                 <h2 class="block-title">
-                    @(laeuft ? "Läuft …" : anhalten ? "Angehalten" : "Fertig")
+                    @(laeuft ? "Läuft …"
+                        : anhalten ? "Angehalten"
+                        : fertig ? "Fertig"
+                        : "Abgebrochen")
                 </h2>
 
                 @* Jeder Durchgang faengt vorn an und laeuft bis zur eingestellten Zahl neuer
@@ -101,6 +108,9 @@
     private bool anhalten;
     private bool fertig;
 
+    /// <summary>Es wurde mindestens einmal gedrückt — unabhängig davon, was herauskam.</summary>
+    private bool gelaufen;
+
     private int stelle;
     private int uebernommen;
     private int dubletten;
@@ -117,6 +127,7 @@
         laeuft = true;
         anhalten = false;
         fertig = false;
+        gelaufen = false;
         stelle = 0;
         uebernommen = dubletten = uebersprungen = fehlgeschlagen = 0;
         hinweis = string.Empty;
@@ -168,9 +179,11 @@
         {
             // Die Zeitgrenze des Browsers. "A task was canceled" sagt niemandem etwas -- und
             // vor allem nicht das Wichtigste: Es ist nichts verloren.
-            hinweis = "Der Durchgang hat zu lange gebraucht und wurde abgebrochen. Was bis "
-                      + "dahin abgelegt war, bleibt. Noch einmal drücken setzt fort — was "
-                      + "schon da ist, wird übersprungen.";
+            hinweis = "Die Verbindung zum Durchgang ist abgerissen — entweder hat er zu "
+                      + "lange gebraucht, oder diese Seite war zwischendurch weg; am Telefon "
+                      + "reicht dafür ein gesperrter Bildschirm. Was bis dahin abgelegt war, "
+                      + "bleibt. Noch einmal drücken setzt fort — was schon da ist, wird "
+                      + "übersprungen.";
         }
         catch (Exception ex)
         {
@@ -179,6 +192,7 @@
         finally
         {
             laeuft = false;
+            gelaufen = true;
         }
     }
 }
