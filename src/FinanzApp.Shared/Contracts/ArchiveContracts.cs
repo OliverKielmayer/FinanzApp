@@ -30,6 +30,18 @@ public sealed record ArchiveImportResultDto
     /// <summary>Es liegt noch etwas da — ein weiterer Durchgang lohnt.</summary>
     public required bool More { get; init; }
 
+    /// <summary>
+    /// Wie weit dieser Durchgang gekommen ist — die Stelle, an der der nächste ansetzt.
+    /// </summary>
+    /// <remarks>
+    /// Ohne sie finge jeder Durchgang vorn an und läse jede Datei noch einmal, nur um am
+    /// Abdruck zu erkennen, dass sie schon da ist. Bei einer gewachsenen Ablage sind das
+    /// Gigabytes je Durchgang — mehr, als in die Zeitgrenze passt. Dann käme kein Durchgang
+    /// mehr bis ans Ende, jeder meldete „es kommt noch etwas", und der Schirm riefe ewig
+    /// nach, ohne dass etwas vorangeht.
+    /// </remarks>
+    public required int Position { get; init; }
+
     /// <summary>Ein Satz für den Menschen davor.</summary>
     public required string Note { get; init; }
 

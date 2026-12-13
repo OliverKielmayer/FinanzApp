@@ -129,7 +129,14 @@ public sealed class ArchiveImportService(
         return string.Empty;
     }
 
-    public async Task<ArchiveImportResultDto> RunAsync(int max, CancellationToken ct = default)
+    /// <param name="max">Höchstens so viele neue Belege in einem Durchgang.</param>
+    /// <param name="abStelle">
+    /// An welcher Stelle der Ablage angesetzt wird. Was davor liegt, wird übersprungen, ohne
+    /// es zu lesen — das ist der Unterschied zwischen „schon geprüft“ und „noch einmal
+    /// gigabyteweise durchgelesen“.
+    /// </param>
+    public async Task<ArchiveImportResultDto> RunAsync(
+        int max, int abStelle = 0, CancellationToken ct = default)
     {
         if (!options.Configured)
         {
@@ -159,7 +166,9 @@ public sealed class ArchiveImportService(
         var weitere = false;
         var uhr = Stopwatch.StartNew();
 
-        foreach (var weg in Dateien(endungen, auslassen))
+        var stelle = Math.Max(abStelle, 0);
+
+        foreach (var weg in Dateien(endungen, auslassen).Skip(stelle))
         {
             ct.ThrowIfCancellationRequested();
 
@@ -168,6 +177,10 @@ public sealed class ArchiveImportService(
                 weitere = true;
                 break;
             }
+
+            // Erst zählen, dann arbeiten: Bricht der Durchgang gleich danach ab, soll der
+            // nächste bei dieser Datei wieder anfangen und nicht hinter ihr.
+            stelle++;
 
             var datei = new FileInfo(weg);
 
@@ -224,6 +237,7 @@ public sealed class ArchiveImportService(
             Skipped = uebergangen,
             Failed = gescheitert,
             More = weitere,
+            Position = stelle,
             Note = Satz(neu, doppelt, uebergangen, gescheitert, weitere),
             Problems = faelle,
         };
@@ -320,6 +334,7 @@ public sealed class ArchiveImportService(
     private static ArchiveImportResultDto Leer(string hinweis) => new()
     {
         Seen = 0, Added = 0, Duplicates = 0, Skipped = 0, Failed = 0, More = false,
+        Position = 0,
         Note = hinweis,
     };
 

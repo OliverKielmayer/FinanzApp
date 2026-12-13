@@ -785,8 +785,9 @@ public static class ExtensionEndpoints
             .RequireAuthorization(AuthPolicies.Write);
 
         api.MapPost("/bestand", async (
-                int? max, ArchiveImportService service, CancellationToken ct)
-                => Results.Ok(await service.RunAsync(Math.Clamp(max ?? 50, 1, 500), ct)))
+                int? max, int? ab, ArchiveImportService service, CancellationToken ct)
+                => Results.Ok(await service.RunAsync(
+                    Math.Clamp(max ?? 50, 1, 500), Math.Max(ab ?? 0, 0), ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
         // Der Prüfschritt für einen bereits abgelegten Beleg — der Weg für alles, was der

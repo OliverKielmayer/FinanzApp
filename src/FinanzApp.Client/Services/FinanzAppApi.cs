@@ -577,9 +577,9 @@ public sealed class FinanzAppApi(HttpClient http)
     /// Browsers. Der Bildschirm ruft so lange nach, bis nichts mehr nachkommt.
     /// </remarks>
     public Task<ArchiveImportResultDto> RunArchiveImportAsync(
-        int max, CancellationToken ct = default)
+        int max, int ab = 0, CancellationToken ct = default)
         => PostAsync<object?, ArchiveImportResultDto>(
-            $"api/scan/bestand?max={max}", null, ct);
+            $"api/scan/bestand?max={max}&ab={ab}", null, ct);
 
     internal async Task<T> GetAsync<T>(string url, CancellationToken ct)
         => await GetOrNullAsync<T>(url, nullOnNotFound: false, ct)

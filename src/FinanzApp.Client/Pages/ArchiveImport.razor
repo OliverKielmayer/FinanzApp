@@ -64,6 +64,7 @@
                    die dieselbe Datei mehrfach zaehlt. *@
                 <p class="create-help">
                     <b class="num">@uebernommen</b> übernommen.
+                    Bis Datei <span class="num">@stelle</span> gekommen.
                     Im letzten Durchgang: <span class="num">@dubletten</span> waren schon da,
                     <span class="num">@uebersprungen</span> übersprungen.
                     @if (fehlgeschlagen > 0)
@@ -100,6 +101,7 @@
     private bool anhalten;
     private bool fertig;
 
+    private int stelle;
     private int uebernommen;
     private int dubletten;
     private int uebersprungen;
@@ -115,6 +117,7 @@
         laeuft = true;
         anhalten = false;
         fertig = false;
+        stelle = 0;
         uebernommen = dubletten = uebersprungen = fehlgeschlagen = 0;
         hinweis = string.Empty;
         probleme.Clear();
@@ -123,7 +126,9 @@
         {
             while (!anhalten)
             {
-                var ergebnis = await Api.RunArchiveImportAsync(ProDurchgang);
+                var vorher = stelle;
+                var ergebnis = await Api.RunArchiveImportAsync(ProDurchgang, stelle);
+                stelle = ergebnis.Position;
 
                 uebernommen += ergebnis.Added;
                 fehlgeschlagen += ergebnis.Failed;
@@ -144,6 +149,17 @@
                 if (!ergebnis.More)
                 {
                     fertig = true;
+                    break;
+                }
+
+                // Eine Bremse gegen das Rufen ins Leere. Kommt ein Durchgang weder voran noch
+                // bringt er etwas mit, dann bringt der nächste es auch nicht -- und ohne diese
+                // Stelle riefe der Schirm endlos weiter, während niemandem auffiele, dass
+                // nichts mehr passiert.
+                if (ergebnis.Position <= vorher && ergebnis.Added == 0)
+                {
+                    hinweis = "Der Durchgang kam nicht von der Stelle. Hier wird abgebrochen, "
+                              + "statt ins Leere weiterzurufen.";
                     break;
                 }
             }

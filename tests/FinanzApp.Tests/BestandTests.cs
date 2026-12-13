@@ -338,6 +338,69 @@ public sealed class BestandTests : IDisposable
             NullLogger<ArchiveImportService>.Instance);
     }
 
+    // ── Ein Durchgang setzt fort, wo der letzte aufhörte ──────────────────────────────────
+
+    /// <summary>
+    /// Der nächste Durchgang fängt dort an, wo der letzte stehengeblieben ist.
+    /// </summary>
+    /// <remarks>
+    /// <para>Fängt jeder Durchgang vorn an, liest er jede Datei noch einmal — nur um am
+    /// Abdruck zu erkennen, dass sie längst da ist. Bei einer gewachsenen Ablage sind das
+    /// Gigabytes je Durchgang. Zusammen mit der Zeitgrenze wird daraus eine Falle: Kein
+    /// Durchgang kommt mehr bis ans Ende, jeder meldet „es kommt noch etwas“, der Schirm ruft
+    /// erneut — und das endlos, ohne dass ein einziger Beleg dazukommt.</para>
+    /// <para>Genau das ist beim zweiten Lauf gegen die echte Ablage passiert. Die Belege
+    /// waren schon alle drin bis auf einen, und der stand ganz hinten.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_naechste_Durchgang_setzt_fort()
+    {
+        using var context = database.Context();
+
+        var erster = await Bestandsdienst(context, "programm", belege: 4).RunAsync(max: 2);
+
+        Assert.Equal(2, erster.Added);
+        Assert.True(erster.More);
+        Assert.Equal(2, erster.Position);
+
+        using var zweiter = database.Context();
+        var rest = await Bestandsdienst(zweiter, "programm", belege: 4)
+            .RunAsync(max: 2, abStelle: erster.Position);
+
+        Assert.Equal(2, rest.Added);
+        Assert.False(rest.More);
+        Assert.Equal(4, rest.Position);
+    }
+
+    /// <summary>Was vor der Stelle liegt, wird nicht einmal angesehen.</summary>
+    /// <remarks>
+    /// Das ist der ganze Zweck: nicht „schon geprüft und verworfen“, sondern gar nicht erst
+    /// gelesen. Deshalb zählt hier <c>Seen</c> und nicht <c>Duplicates</c>.
+    /// </remarks>
+    [Fact]
+    public async Task Was_vor_der_Stelle_liegt_wird_nicht_gelesen()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, "programm", belege: 4)
+            .RunAsync(max: 10, abStelle: 3);
+
+        Assert.Equal(1, ergebnis.Seen);
+        Assert.Equal(1, ergebnis.Added);
+    }
+
+    /// <summary>Eine Stelle hinter dem Ende tut nichts und behauptet nichts.</summary>
+    [Fact]
+    public async Task Hinter_dem_Ende_ist_Schluss()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, "programm", belege: 2)
+            .RunAsync(max: 10, abStelle: 99);
+
+        Assert.Equal(0, ergebnis.Seen);
+        Assert.Equal(0, ergebnis.Added);
+        Assert.False(ergebnis.More, "Es kommt nichts mehr — das darf er nicht behaupten.");
+    }
+
     // ── Ein Durchgang endet an der Uhr ────────────────────────────────────────────────────
 
     /// <summary>
