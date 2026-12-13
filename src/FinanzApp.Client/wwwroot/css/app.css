@@ -848,7 +848,15 @@ body {
    statt eine Luecke stehen zu lassen. */
 .start-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  /* Hundertdreissig und nicht hundertfuenfzig. Bei 320 Pixeln Fensterbreite -- einem
+     iPhone im vergroesserten Anzeigemodus -- bleiben dem Raster nach Rand und Rahmen
+     genau 298 Pixel; zweimal 150 sind 300. Zwei Pixel, und das Raster fiel auf eine
+     Spalte: die Kacheln wurden turmhoch und der Schnellzugriff rutschte unter den
+     Rand. Am echten Telefon gesehen, hier nachgemessen. auto-fit bleibt richtig --
+     leere Spuren fallen zusammen, also teilen sich die zwei Kacheln auch auf einem
+     breiten Schirm die ganze Flaeche, und faellt die linke weg, nimmt die rechte
+     alles. */
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   border-top: 1px solid var(--color-text);
   margin-right: -1px;
 }
@@ -876,7 +884,10 @@ body {
 .start-tile-value {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
-  font-size: 28px;
+  /* Mitwachsend, weil die Kachel es auch tut. Bei 320 Pixeln ist sie 149 breit, davon
+     121 fuer die Zahl -- gemessen: sieben Stellen brauchen bei 28 Pixeln 124, bei 24
+     nur 105. Ab 375 Pixeln greift die Obergrenze, dort steht wieder die volle Groesse. */
+  font-size: clamp(22px, 7.5vw, 28px);
   line-height: 1;
   letter-spacing: -0.03em;
 }

@@ -297,6 +297,31 @@ public sealed class StartbildschirmTests
         => Assert.Equal(2, System.Text.RegularExpressions.Regex
             .Matches(Start(), "class=\"list-head\"").Count);
 
+    /// <summary>Die Kachelreihe trägt zwei Spalten auch auf dem schmalsten Telefon.</summary>
+    /// <remarks>
+    /// <para>Gerechnet: Bei 320 Pixeln Fensterbreite — einem iPhone im vergrößerten
+    /// Anzeigemodus — bleiben dem Raster 298 Pixel: die Fensterbreite abzüglich zweimal zehn
+    /// Rand der Karte und zweimal einem Pixel Rahmen. Zwei Spalten entstehen nur, wenn die
+    /// Mindestbreite höchstens die Hälfte davon verlangt.</para>
+    /// <para>Mit hundertfünfzig waren es zwei Pixel zu viel. Das Raster fiel auf eine Spalte,
+    /// die beiden Kacheln wurden turmhoch, und der Schnellzugriff — der Grund des ganzen
+    /// Umbaus — stand unterhalb des Bildrands. Auf dem Telefon des Nutzers gesehen; in der
+    /// Browserbreite, mit der geprüft worden war, passte es.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Kachelreihe_traegt_zwei_Spalten_auf_dem_schmalsten_Telefon()
+    {
+        var regel = System.Text.RegularExpressions.Regex.Match(
+            Stilblatt(), @"\.start-tiles\s*\{[^}]*minmax\((\d+)px");
+
+        Assert.True(regel.Success, "Die Kachelreihe hat kein minmax mehr.");
+
+        var mindestens = int.Parse(regel.Groups[1].Value);
+
+        Assert.True(mindestens <= 149,
+            $"Mindestbreite {mindestens}px: Bei 320 Pixeln Fensterbreite bleibt nur eine Spalte.");
+    }
+
     /// <summary>Das Stilblatt nennt keine eigene Farbe für den Startbildschirm.</summary>
     /// <remarks>
     /// Der Entwurf, an dem sich der Umbau orientiert, färbt Zuflüsse grün und Abflüsse
