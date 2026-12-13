@@ -1,0 +1,272 @@
+using FinanzApp.Api.Infrastructure;
+using FinanzApp.Shared.Contracts;
+
+namespace FinanzApp.Api.Application;
+
+/// <summary>
+/// Einstellungen für das Nachziehen einer gewachsenen Ablage.
+/// </summary>
+/// <remarks>
+/// Ein leerer <see cref="Folder"/> heißt: kein Nachziehen. Das ist die Voreinstellung und
+/// soll es bleiben — der Weg liest einen Ordner des Benutzers, und welcher das ist, weiß
+/// niemand außer ihm. Er gehört in die eigene Einrichtung, nicht in die mitgelieferte Datei.
+/// </remarks>
+public sealed class ArchiveOptions
+{
+    public const string SectionName = "Bestand";
+
+    /// <summary>Die Wurzel der Ablage. Leer heißt: abgeschaltet.</summary>
+    public string Folder { get; set; } = string.Empty;
+
+    /// <summary>Welche Dateiarten geholt werden, mit Punkt, durch Strichpunkt getrennt.</summary>
+    public string Extensions { get; set; } = ".pdf";
+
+    /// <summary>
+    /// Nur Dateien, die seitdem geändert wurden. Leer heißt: alle.
+    /// </summary>
+    /// <remarks>
+    /// Das Dateidatum, nicht das Datum im Beleg — das kennt man erst nach dem Lesen. In diese
+    /// Richtung ist das unbedenklich: Ein Schreiben von 2025 kann nicht vor 2025 auf der Platte
+    /// gelegen haben. Es kommen nur ein paar ältere mit, und die bekommen beim Einlesen ihr
+    /// richtiges Datum.
+    /// </remarks>
+    public DateOnly? From { get; set; }
+
+    /// <summary>
+    /// Ordnernamen, die übersprungen werden, durch Strichpunkt getrennt.
+    /// </summary>
+    /// <remarks>
+    /// Voreingestellt sind die Arbeitskopien von Versionsverwaltungen und der überwachte
+    /// Scaneingang. Wer eine Sicherungskopie seiner Ablage danebenliegen hat, trägt sie hier
+    /// nach: Die Dublettenprüfung fängt sie zwar, aber erst nachdem jede Datei gelesen wurde.
+    /// </remarks>
+    public string Skip { get; set; } = ".svn;.git;Scaneingang";
+
+    public bool Configured => !string.IsNullOrWhiteSpace(Folder);
+}
+
+/// <summary>
+/// Zieht eine über Jahre gewachsene Ablage in die Anwendung nach.
+/// </summary>
+/// <remarks>
+/// <para>Derselbe Weg wie jede andere Einlieferung: ablegen, lesen, zuordnen. Zwei
+/// Unterschiede, und beide stehen in <see cref="IntakeSource.Archive"/>: Es entsteht kein
+/// Eintrag im Posteingang, und der Ordner, in dem eine Datei lag, gilt als Bereich, wenn
+/// keine Leseregel etwas Besseres weiß.</para>
+/// <para>Der Ordnername ist dabei ein schwaches, aber ehrliches Zeichen. Gemessen an einer
+/// echten Ablage griff auf dem nachgezogenen Material fast nie eine Leseregel — die Regeln
+/// sind für den täglichen Zulauf geschrieben. Ohne den Ordner läge danach alles unter
+/// „Sonstiges“, und ein Bereichsfilter, der nur eine einzige Schublade kennt, ist keiner.</para>
+/// </remarks>
+public sealed class ArchiveImportService(
+    ScanIntakeService intake,
+    DocumentPathService paths,
+    ArchiveOptions options,
+    ILogger<ArchiveImportService> log)
+{
+    /// <summary>Höchstens so viele Fälle werden zurückgemeldet.</summary>
+    private const int ProblemeHoechstens = 20;
+
+    public async Task<ArchiveImportResultDto> RunAsync(int max, CancellationToken ct = default)
+    {
+        if (!options.Configured)
+        {
+            return Leer("Es ist keine Ablage eingetragen — unter „Bestand“ fehlt der Ordner.");
+        }
+
+        if (!Directory.Exists(options.Folder))
+        {
+            return Leer("Den eingetragenen Ordner gibt es auf diesem Rechner nicht.");
+        }
+
+        var endungen = Geteilt(options.Extensions);
+        var auslassen = Geteilt(options.Skip);
+        var ab = options.From?.ToDateTime(TimeOnly.MinValue);
+
+        int gesehen = 0, neu = 0, doppelt = 0, uebergangen = 0, gescheitert = 0;
+        var faelle = new List<ArchiveImportProblemDto>();
+        var weitere = false;
+
+        foreach (var weg in Dateien(endungen, auslassen))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (neu >= max)
+            {
+                weitere = true;
+                break;
+            }
+
+            var datei = new FileInfo(weg);
+
+            if (ab is { } grenze && datei.LastWriteTime < grenze)
+            {
+                uebergangen++;
+                continue;
+            }
+
+            if (datei.Length == 0 || datei.Length > paths.MaxFileSizeBytes)
+            {
+                uebergangen++;
+                Merken(faelle, weg, datei.Length == 0
+                    ? "leer"
+                    : $"größer als {paths.MaxFileSizeBytes / 1024 / 1024} MB");
+                continue;
+            }
+
+            gesehen++;
+
+            try
+            {
+                await using var strom = File.OpenRead(weg);
+
+                var ergebnis = await intake.TakeInAsync(
+                    strom, datei.Name,
+                    source: Herkunft(weg),
+                    via: IntakeSource.Archive,
+                    bereich: Bereich(Oberordner(weg)),
+                    ct: ct);
+
+                if (ergebnis.Outcome == ScanIntakeOutcome.Duplicate)
+                {
+                    doppelt++;
+                }
+                else
+                {
+                    neu++;
+                }
+            }
+            catch (Exception ex)
+            {
+                gescheitert++;
+                Merken(faelle, weg, ex.Message);
+                log.LogWarning(ex, "Bestand: {Datei} ließ sich nicht einliefern", datei.Name);
+            }
+        }
+
+        return new ArchiveImportResultDto
+        {
+            Seen = gesehen,
+            Added = neu,
+            Duplicates = doppelt,
+            Skipped = uebergangen,
+            Failed = gescheitert,
+            More = weitere,
+            Note = Satz(neu, doppelt, uebergangen, gescheitert, weitere),
+            Problems = faelle,
+        };
+    }
+
+    /// <summary>
+    /// Der Bereich aus dem Ordnernamen.
+    /// </summary>
+    /// <remarks>
+    /// Wörter, nicht Ordner: Welche Ordner jemand führt, weiß die Anwendung nicht, und eine
+    /// Tabelle mit den Ordnernamen eines bestimmten Menschen wäre in einem Programm, das viele
+    /// benutzen, keine Regel, sondern ein Zufall. „Gesundheit“, „Arzt“ und „Medizin“ meinen
+    /// dagegen überall dasselbe. Wo nichts passt, bleibt es bei „Sonstiges“ — das ist richtig
+    /// und nicht etwa ein Versagen: Ein falsch geratener Bereich wäre schlimmer als keiner.
+    /// </remarks>
+    internal static DocumentArea Bereich(string ordner)
+    {
+        var o = ordner.ToLowerInvariant();
+
+        return o switch
+        {
+            _ when Enthaelt(o, "versicher", "police") => DocumentArea.Insurance,
+            _ when Enthaelt(o, "gesundheit", "arzt", "ärzt", "medizin", "zahn", "klinik")
+                => DocumentArea.Health,
+            _ when Enthaelt(o, "wohn", "immobil", "haus", "miet", "grundstück", "eigentum")
+                => DocumentArea.Housing,
+            _ when Enthaelt(o, "arbeit", "beruf", "gehalt", "lohn", "arbeitgeber")
+                => DocumentArea.Work,
+            _ when Enthaelt(o, "finanz", "steuer", "bank", "konto", "depot", "darlehen")
+                => DocumentArea.Finance,
+            _ when Enthaelt(o, "fahrzeug", "auto", "kfz", "wagen", "motorrad")
+                => DocumentArea.Vehicle,
+            _ when Enthaelt(o, "persönlich", "personlich", "privat", "ausweis", "urkunde")
+                => DocumentArea.Personal,
+            _ => DocumentArea.Other,
+        };
+    }
+
+    private static bool Enthaelt(string wort, params string[] teile)
+        => teile.Any(t => wort.Contains(t, StringComparison.Ordinal));
+
+    private IEnumerable<string> Dateien(string[] endungen, string[] auslassen)
+    {
+        var regeln = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.System,
+        };
+
+        foreach (var endung in endungen)
+        {
+            foreach (var weg in Directory.EnumerateFiles(options.Folder, $"*{endung}", regeln))
+            {
+                if (!Uebergehen(weg, auslassen))
+                {
+                    yield return weg;
+                }
+            }
+        }
+    }
+
+    /// <summary>Ein Ordner der Auslassliste irgendwo im Weg — nicht ein Teil eines Namens.</summary>
+    private bool Uebergehen(string weg, string[] auslassen)
+        => Path.GetRelativePath(options.Folder, weg)
+            .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .Any(teil => auslassen.Contains(teil, StringComparer.OrdinalIgnoreCase));
+
+    private string Oberordner(string weg)
+    {
+        var kurz = Path.GetRelativePath(options.Folder, weg);
+        var teile = kurz.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return teile.Length > 1 ? teile[0] : string.Empty;
+    }
+
+    /// <summary>Woher der Beleg stammt — der Ordner, nicht der ganze Weg.</summary>
+    private string Herkunft(string weg)
+    {
+        var ordner = Path.GetDirectoryName(Path.GetRelativePath(options.Folder, weg));
+        return string.IsNullOrEmpty(ordner) ? "Bestand" : ordner;
+    }
+
+    private static void Merken(List<ArchiveImportProblemDto> faelle, string weg, string grund)
+    {
+        if (faelle.Count < ProblemeHoechstens)
+        {
+            faelle.Add(new ArchiveImportProblemDto { Path = weg, Reason = grund });
+        }
+    }
+
+    private static string[] Geteilt(string wert)
+        => wert.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private static ArchiveImportResultDto Leer(string hinweis) => new()
+    {
+        Seen = 0, Added = 0, Duplicates = 0, Skipped = 0, Failed = 0, More = false,
+        Note = hinweis,
+    };
+
+    private static string Satz(int neu, int doppelt, int uebergangen, int gescheitert, bool weitere)
+    {
+        var teile = new List<string>();
+
+        teile.Add(neu switch
+        {
+            0 => "Nichts Neues abgelegt",
+            1 => "Ein Beleg abgelegt",
+            _ => $"{neu} Belege abgelegt",
+        });
+
+        if (doppelt > 0) { teile.Add($"{doppelt} lagen schon da"); }
+        if (uebergangen > 0) { teile.Add($"{uebergangen} übergangen"); }
+        if (gescheitert > 0) { teile.Add($"{gescheitert} gescheitert"); }
+
+        var satz = string.Join(", ", teile) + ".";
+        return weitere ? satz + " Es liegt noch mehr da." : satz;
+    }
+}

@@ -729,7 +729,7 @@ public static class ExtensionEndpoints
             try
             {
                 return Results.Ok(
-                    await service.AnalyseAsync(content, file.FileName, IntakeSource.Camera, ct));
+                    await service.AnalyseAsync(content, file.FileName, IntakeSource.Camera, ct: ct));
             }
             catch (ArgumentException ex)
             {
@@ -764,13 +764,23 @@ public static class ExtensionEndpoints
             {
                 await using var content = file.OpenReadStream();
                 return Results.Ok(await service.TakeInAsync(
-                    content, file.FileName, source, via ?? IntakeSource.None, ct));
+                    content, file.FileName, source, via ?? IntakeSource.None, ct: ct));
             }
             catch (ArgumentException ex)
             {
                 return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
             }
         }).RequireAuthorization(AuthPolicies.Write).DisableAntiforgery();
+
+        // Ein Durchgang durch die gewachsene Ablage. Er nimmt sich eine begrenzte Zahl Belege
+        // vor und hört dann auf — ein Aufruf, der eine Viertelstunde läuft, sagt niemandem, wie
+        // weit er ist, und ein Abbruch in der Mitte sähe aus wie „nichts passiert“. Wiederholt
+        // aufgerufen setzt er fort: Was schon abgelegt ist, erkennt die Dublettenprüfung am
+        // Abdruck der Datei, lange bevor sie gelesen wird.
+        api.MapPost("/documents/bestand", async (
+                int? max, ArchiveImportService service, CancellationToken ct)
+                => Results.Ok(await service.RunAsync(Math.Clamp(max ?? 50, 1, 500), ct)))
+            .RequireAuthorization(AuthPolicies.Write);
 
         // Der Prüfschritt für einen bereits abgelegten Beleg — der Weg für alles, was der
         // Ordnerdienst eingeliefert hat. Ohne ihn bliebe ein eingelieferter Beleg für immer
@@ -968,7 +978,7 @@ public static class ExtensionEndpoints
             {
                 await using var content = file.OpenReadStream();
                 return Results.Ok(await service.TakeInAsync(
-                    content, file.FileName, null, IntakeSource.Camera, ct));
+                    content, file.FileName, null, IntakeSource.Camera, ct: ct));
             }
             catch (Exception ex) when (ex is ArgumentException or StatementFormatException)
             {

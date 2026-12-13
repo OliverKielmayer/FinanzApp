@@ -25,12 +25,14 @@ public enum DocumentArea
 }
 
 /// <summary>
-/// Auf welchem Weg ein Beleg in den Posteingang kam.
+/// Auf welchem Weg ein Beleg hereinkam.
 /// </summary>
 /// <remarks>
 /// <para>Die drei Wege, die der Posteingang zusammenfasst. Sie unterscheiden sich darin, wer
 /// den Beleg angefasst hat: Bei der Kamera stand jemand davor und hat ausgelöst, beim Ordner
 /// und beim Postfach hat ein Dienst ihn hereingereicht, ohne zu fragen.</para>
+/// <para>Der vierte, <c>Archive</c>, endet als einziger nicht im Posteingang: Er zieht eine
+/// gewachsene Ablage nach, und das ist kein Zugang, auf den jemand wartet.</para>
 /// <para><c>None</c> heißt nicht „unbekannter Weg“, sondern „kein Weg eingetragen“: So steht
 /// alles da, was vor der Einführung des Feldes hereinkam und sich nicht nachtragen ließ.</para>
 /// </remarks>
@@ -46,6 +48,15 @@ public enum IntakeSource
 
     /// <summary>Von Hand erfasst: mit der Kamera aufgenommen oder als Datei gewählt.</summary>
     Camera = 3,
+
+    /// <summary>Aus einer gewachsenen Ablage nachgezogen — Bestand, nicht Zugang.</summary>
+    /// <remarks>
+    /// Der einzige Weg, der nicht im Posteingang endet. Der Posteingang ist eine Arbeitsliste
+    /// für das, was gerade hereinkam. Hunderte jahrealte Zettel darin wären keine Liste mehr:
+    /// Sie begraben die wenigen, die wirklich auf eine Entscheidung warten. Gefunden wird der
+    /// Bestand trotzdem — über Text, Dateiname und Bereich.
+    /// </remarks>
+    Archive = 4,
 }
 
 /// <summary>

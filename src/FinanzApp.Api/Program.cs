@@ -277,6 +277,13 @@ builder.Services.AddScoped<HealthBalanceService>();
 builder.Services.AddScoped<DocumentScanService>();
 builder.Services.AddSingleton<AssetSheetParser>();
 builder.Services.AddScoped<ScanIntakeService>();
+
+// Das Nachziehen einer gewachsenen Ablage. Ohne eingetragenen Ordner tut es nichts, und das
+// ist die Voreinstellung: Welchen Ordner jemand nachziehen will, weiss nur er selbst.
+builder.Services.AddSingleton(
+    builder.Configuration.GetSection(ArchiveOptions.SectionName).Get<ArchiveOptions>()
+    ?? new ArchiveOptions());
+builder.Services.AddScoped<ArchiveImportService>();
 builder.Services.AddScoped<PolicyValueImportService>();
 builder.Services.AddScoped<TaxYearService>();
 

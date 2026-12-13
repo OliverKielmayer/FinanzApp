@@ -40,9 +40,14 @@ public sealed class DocumentScanService(
     /// erst nach einer Bestätigung entsteht, ist verloren, sobald jemand abbricht. Die Werte
     /// dagegen warten.
     /// </remarks>
+    /// <param name="bereich">
+    /// Die Schublade, falls der Einlieferer sie kennt — beim nachgezogenen Bestand der
+    /// Ordner, in dem die Datei lag. Sie greift nur, wo keine Leseregel gefasst hat: Was die
+    /// Belegart sagt, weiß mehr als ein Ordnername.
+    /// </param>
     public async Task<ScanAnalysisDto> AnalyseAsync(
         Stream content, string fileName, IntakeSource via = IntakeSource.None,
-        CancellationToken ct = default)
+        DocumentArea? bereich = null, CancellationToken ct = default)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
@@ -66,7 +71,7 @@ public sealed class DocumentScanService(
 
         if (art is null)
         {
-            return await UnknownAsync(buffer, fileName, inhalt, via, ct);
+            return await UnknownAsync(buffer, fileName, inhalt, via, bereich, ct);
         }
 
         var gelesen = extractor.Read(art, inhalt);
@@ -327,15 +332,35 @@ public sealed class DocumentScanService(
         };
 
     /// <summary>
+    /// Wohin ein Beleg kommt, den keine Leseregel einordnet.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für den täglichen Zulauf: „Sonstiges“. Der Vorschlag aus dem Text steht daneben
+    /// und bewegt nichts — ein Vorschlag, der die Datei gleich verschiebt, wäre keiner mehr,
+    /// und im Posteingang steht ein Mensch davor, der ihn annimmt oder eben nicht.</para>
+    /// <para>Beim nachgezogenen Bestand steht dort niemand, denn er kommt nicht in den
+    /// Posteingang. Was hier nicht entschieden wird, wird nie entschieden, und „Sonstiges“ für
+    /// einen ganzen Bestand ist keine Schublade, sondern ein Haufen. Deshalb gilt dort, was
+    /// das Papier selbst hergibt, und erst danach der Ordner, in dem es lag — in dieser
+    /// Reihenfolge: Ein Gebührenbescheid, der im Ordner „Gesundheit“ lag, ist keiner.</para>
+    /// </remarks>
+    private static DocumentArea Schublade(
+        IntakeSource via, FilingSuggestion? vorschlag, DocumentArea? bereich)
+        => via != IntakeSource.Archive
+            ? DocumentArea.Other
+            : vorschlag?.Area ?? bereich ?? DocumentArea.Other;
+
+    /// <summary>
     /// Ein Dokument, dessen Typ nicht erkannt wurde.
     /// </summary>
     /// <remarks>
-    /// Es wird trotzdem abgelegt — im Bereich „Sonstiges“, ohne Vorschlag. Eine Datei, die die
-    /// Analyse nicht versteht, ist kein Fehler des Nutzers und darf nicht verloren gehen.
+    /// Es wird trotzdem abgelegt. Eine Datei, die die Analyse nicht versteht, ist kein Fehler
+    /// des Nutzers und darf nicht verloren gehen. Wohin sie kommt, entscheidet
+    /// <see cref="Schublade"/>.
     /// </remarks>
     private async Task<ScanAnalysisDto> UnknownAsync(
         MemoryStream buffer, string fileName, PdfContent inhalt, IntakeSource via,
-        CancellationToken ct)
+        DocumentArea? bereich, CancellationToken ct)
     {
         buffer.Position = 0;
 
@@ -345,7 +370,7 @@ public sealed class DocumentScanService(
         var vorschlag = FilingSuggestions.For(inhalt.PlainText);
 
         var ablage = await documents.UploadAsync(
-            buffer, fileName, DocumentArea.Other,
+            buffer, fileName, Schublade(via, vorschlag, bereich),
             title: null, documentTypeId: null, documentDate: null,
             contentText: inhalt.PlainText, textSource: inhalt.Source, ct: ct);
 

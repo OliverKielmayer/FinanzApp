@@ -53,9 +53,14 @@ public sealed class ScanIntakeService(
     /// <para>Gekürzt wird jetzt der ganze Satz und nicht nur sein Ende. Zweihundert Zeichen
     /// reichen für jeden Pfad und jeden Betreff, den ein Mensch noch lesen will.</para>
     /// </remarks>
+    /// <param name="bereich">
+    /// Die Schublade, falls der Einlieferer sie kennt — beim nachgezogenen Bestand der Ordner,
+    /// in dem die Datei lag. Sie greift nur, wo keine Leseregel gefasst hat.
+    /// </param>
     public async Task<ScanIntakeResultDto> TakeInAsync(
         Stream content, string fileName, string? source,
-        IntakeSource via = IntakeSource.None, CancellationToken ct = default)
+        IntakeSource via = IntakeSource.None, DocumentArea? bereich = null,
+        CancellationToken ct = default)
     {
         // Nicht jede eingelieferte Datei ist ein Beleg. Die Vermögensübersicht des Maklers ist
         // eine Tabelle mit einer Zeile je Vertrag; sie durch die Belegerkennung zu schicken
@@ -90,7 +95,7 @@ public sealed class ScanIntakeService(
             return await TakeInStatementAsync(puffer, fileName, auszug, source, via, ct);
         }
 
-        var analyse = await scans.AnalyseAsync(puffer, fileName, via, ct);
+        var analyse = await scans.AnalyseAsync(puffer, fileName, via, bereich, ct);
         var art = DocumentKindLibrary.All.FirstOrDefault(a => a.Key == analyse.KindKey);
 
         var typ = art is null ? null : await MatchTypeAsync(art, ct);
@@ -105,8 +110,8 @@ public sealed class ScanIntakeService(
         // niemand wegräumen kann.
         var erkannt = art is not null && verknuepft;
 
-        var eingang = await inbox.AddAsync(
-            analyse.DocumentId, analyse.TargetName, analyse.PageCount, erkannt,
+        var eingang = await EingangAsync(
+            via, analyse.DocumentId, analyse.TargetName, analyse.PageCount, erkannt,
             analyse.SameFilingDocumentId, ct);
 
         var fehlt = Missing(art, verknuepft, typ is not null, analyse);
@@ -249,9 +254,9 @@ public sealed class ScanIntakeService(
 
         // „prüfen“ und nicht „erkannt“: erkannt hieße im Eingang, dass nur noch das Ja fehlt.
         // Hier fehlt mehr — Kategorie, Konto und die Dublettenprüfung gegen den Bestand.
-        var eingang = await inbox.AddAsync(
-            ablage.DocumentId, sender: auszug.BankName, pageCount: null, recognised: false,
-            doppelt?.Id, ct);
+        var eingang = await EingangAsync(
+            via, ablage.DocumentId, sender: auszug.BankName, pageCount: null, recognised: false,
+            duplicateOf: doppelt?.Id, ct: ct);
 
         return new ScanIntakeResultDto
         {
@@ -361,9 +366,9 @@ public sealed class ScanIntakeService(
         // Auch hier: zwei Übersichten zum selben Stichtag bekämen denselben Ablagenamen.
         var doppelt = await documents.FindSameFilingAsync(ablage.DocumentId, ct);
 
-        var eingang = await inbox.AddAsync(
-            ablage.DocumentId, sender: AssetSheetKind.Label, pageCount: null, recognised: false,
-            doppelt?.Id, ct);
+        var eingang = await EingangAsync(
+            via, ablage.DocumentId, sender: AssetSheetKind.Label, pageCount: null,
+            recognised: false, duplicateOf: doppelt?.Id, ct: ct);
 
         return new ScanIntakeResultDto
         {
@@ -438,6 +443,28 @@ public sealed class ScanIntakeService(
     /// Die Herkunft steht als Beschreibung dort, wo sie hingehört: am Dokument. Wer im Eingang
     /// eine Datei findet, die er nicht erwartet hat, sieht damit, aus welchem Ordner sie kam.
     /// </remarks>
+    /// <summary>
+    /// Der Eintrag im Posteingang — für den nachgezogenen Bestand keiner.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Posteingang ist eine Arbeitsliste für das, was gerade hereinkam. Zieht jemand
+    /// eine gewachsene Ablage nach, sind das Hunderte Belege auf einmal, und fast keiner davon
+    /// wird von einer Leseregel erkannt — die Regeln sind für den täglichen Zulauf geschrieben,
+    /// nicht für ein Archiv. Sie alle in die Arbeitsliste zu legen hieße, die wenigen darin zu
+    /// begraben, die wirklich auf eine Entscheidung warten.</para>
+    /// <para>Verloren ist deshalb nichts: Der Bestand liegt in der Ablage, trägt seinen Text,
+    /// seinen Dateinamen und seinen Bereich und ist über die Suche zu finden. Er wartet nur
+    /// nicht auf jemanden.</para>
+    /// <para>Eine Stelle für alle drei Wege durch diesen Dienst. Drei eigene Abfragen wären
+    /// drei Gelegenheiten, die Regel beim nächsten Mal an einer davon zu vergessen.</para>
+    /// </remarks>
+    private async Task<int?> EingangAsync(
+        IntakeSource via, int documentId, string? sender, int? pageCount, bool recognised,
+        int? duplicateOf, CancellationToken ct)
+        => via == IntakeSource.Archive
+            ? null
+            : await inbox.AddAsync(documentId, sender, pageCount, recognised, duplicateOf, ct);
+
     private async Task StampAsync(
         int documentId, int? typeId, string? typeName, string? source, IntakeSource via,
         CancellationToken ct)
