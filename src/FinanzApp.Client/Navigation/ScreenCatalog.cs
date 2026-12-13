@@ -171,6 +171,8 @@ public static class ScreenCatalog
         // einem Sammelbecken — ein Weg, den man sich herleiten kann.
         new("/ladestrom", "Beruf", "Ladestrom", IsDetail: true),
 
+        new("/einstellungen/bestand", "System", "Bestand nachziehen", IsDetail: true),
+
         new("/kategorien", "Ordnung", "Kategorien", IsDetail: true),
         new("/dokumenttypen", "Ordnung", "Dokumenttypen", IsDetail: true),
         new("/kategorieregeln", "Ordnung", "Kategorieregeln", IsDetail: true),

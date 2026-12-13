@@ -55,6 +55,13 @@
              Link="Aufstellung\env.example" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\appsettings.json"
              Link="Einstellungen\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+
+    <!-- Der Quelltext des API-Clients als Datei daneben. Die Pruefung liest aus ihm jeden
+         Pfad heraus, den der Client ruft, und haelt ihn gegen die Wege, die der Server
+         wirklich anmeldet. Ueber Typen allein ginge das nicht: Ein Pfad ist eine
+         Zeichenkette, und eine falsche uebersetzt genauso fehlerfrei wie eine richtige. -->
+    <Content Include="..\..\src\FinanzApp.Client\Services\FinanzAppApi.cs"
+             Link="Quellen\FinanzAppApi.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs"
              Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 

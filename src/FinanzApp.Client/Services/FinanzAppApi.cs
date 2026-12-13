@@ -564,6 +564,23 @@ public sealed class FinanzAppApi(HttpClient http)
     public Task<AppOverviewDto> GetAppOverviewAsync(CancellationToken ct = default)
         => GetAsync<AppOverviewDto>("api/overview", ct);
 
+    /// <summary>Ob und womit nachgezogen werden kann — bevor jemand drückt.</summary>
+    public Task<ArchiveImportStateDto> GetArchiveImportStateAsync(CancellationToken ct = default)
+        => GetAsync<ArchiveImportStateDto>("api/scan/bestand", ct);
+
+    /// <summary>
+    /// Zieht eine Scheibe aus der gewachsenen Ablage nach.
+    /// </summary>
+    /// <remarks>
+    /// Eine Scheibe und nicht alles: Ein Durchlauf über eine gewachsene Ablage dauert Minuten,
+    /// und eine einzelne Anfrage, die so lange offen steht, läuft in die Zeitgrenze des
+    /// Browsers. Der Bildschirm ruft so lange nach, bis nichts mehr nachkommt.
+    /// </remarks>
+    public Task<ArchiveImportResultDto> RunArchiveImportAsync(
+        int max, CancellationToken ct = default)
+        => PostAsync<object?, ArchiveImportResultDto>(
+            $"api/scan/bestand?max={max}", null, ct);
+
     internal async Task<T> GetAsync<T>(string url, CancellationToken ct)
         => await GetOrNullAsync<T>(url, nullOnNotFound: false, ct)
            ?? throw new ApiException("Die Antwort des Servers war leer.");

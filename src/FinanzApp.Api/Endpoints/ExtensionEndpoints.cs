@@ -777,7 +777,14 @@ public static class ExtensionEndpoints
         // weit er ist, und ein Abbruch in der Mitte sähe aus wie „nichts passiert“. Wiederholt
         // aufgerufen setzt er fort: Was schon abgelegt ist, erkennt die Dublettenprüfung am
         // Abdruck der Datei, lange bevor sie gelesen wird.
-        api.MapPost("/documents/bestand", async (
+        // Was fehlt, bevor jemand drückt. Ordner und Texterkennung stehen beide ausserhalb
+        // der Anwendung; wer nur einen Knopf sieht, drückt ihn und weiss hinterher nicht,
+        // woran es lag.
+        api.MapGet("/bestand", (ArchiveImportService service)
+                => Results.Ok(service.State()))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPost("/bestand", async (
                 int? max, ArchiveImportService service, CancellationToken ct)
                 => Results.Ok(await service.RunAsync(Math.Clamp(max ?? 50, 1, 500), ct)))
             .RequireAuthorization(AuthPolicies.Write);

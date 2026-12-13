@@ -218,6 +218,61 @@ public sealed class BestandTests : IDisposable
     public void Ein_fremder_Ordner_bleibt_ohne_Bereich(string ordner)
         => Assert.Equal(DocumentArea.Other, ArchiveImportService.Bereich(ordner));
 
+    // ── Was aus der Einstellung ankommt ───────────────────────────────────────────────────
+
+    private static ArchiveOptions? Gebunden(params (string Schluessel, string? Wert)[] zeilen)
+        => new ConfigurationBuilder()
+            .AddInMemoryCollection(zeilen.ToDictionary(z => z.Schluessel, z => z.Wert))
+            .Build()
+            .GetSection(ArchiveOptions.SectionName)
+            .Get<ArchiveOptions>();
+
+    [Fact]
+    public void Ordner_Stichtag_und_Auslassliste_kommen_an()
+    {
+        var o = Gebunden(
+            ("Bestand:Folder", "/archiv"),
+            ("Bestand:From", "2025-01-01"),
+            ("Bestand:Skip", ".svn;Sicherung"));
+
+        Assert.NotNull(o);
+        Assert.True(o.Configured);
+        Assert.Equal(new DateOnly(2025, 1, 1), o.From);
+        Assert.Equal(".svn;Sicherung", o.Skip);
+    }
+
+    /// <summary>
+    /// Ohne eingetragenen Ordner läuft nichts — und genau so steht es voreingestellt da.
+    /// </summary>
+    /// <remarks>
+    /// Compose kann eine Einhängung nicht weglassen, also steht dort immer ein Ordner. Was
+    /// entscheidet, ist allein dieser Eintrag: Ist er leer, wird nichts nachgezogen, gleich
+    /// was eingehängt ist.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Ordner_ist_das_Nachziehen_aus()
+    {
+        var o = Gebunden(("Bestand:Folder", ""), ("Bestand:From", ""));
+
+        Assert.NotNull(o);
+        Assert.False(o.Configured);
+    }
+
+    /// <summary>Ein leerer Stichtag heißt „alle“ und nicht „Fehler“.</summary>
+    /// <remarks>
+    /// So kommt er aus Compose an, wenn niemand ihn gesetzt hat. Würde die Bindung daran
+    /// scheitern, startete die ganze Anwendung nicht mehr — wegen einer Einstellung, die
+    /// niemand gebraucht hat.
+    /// </remarks>
+    [Fact]
+    public void Ein_leerer_Stichtag_ist_kein_Fehler()
+    {
+        var o = Gebunden(("Bestand:Folder", "/archiv"), ("Bestand:From", ""));
+
+        Assert.NotNull(o);
+        Assert.Null(o.From);
+    }
+
     // ── Die Obergrenze je Datei ───────────────────────────────────────────────────────────
 
     /// <summary>

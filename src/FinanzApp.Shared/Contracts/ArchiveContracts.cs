@@ -37,6 +37,35 @@ public sealed record ArchiveImportResultDto
     public IReadOnlyList<ArchiveImportProblemDto> Problems { get; init; } = [];
 }
 
+/// <summary>
+/// Ob und womit nachgezogen werden kann — bevor jemand drückt.
+/// </summary>
+/// <remarks>
+/// Beides steht ausserhalb der Anwendung: der Ordner in der Einrichtung des Containers, die
+/// Texterkennung im Abbild. Wer davorsteht und nur einen Knopf sieht, drückt ihn, bekommt
+/// „nichts passiert“ und weiss nicht, woran es lag.
+/// </remarks>
+public sealed record ArchiveImportStateDto
+{
+    /// <summary>Ein Ordner ist eingetragen.</summary>
+    public required bool Configured { get; init; }
+
+    /// <summary>Der Ordner, wie der Container ihn sieht.</summary>
+    public required string Folder { get; init; }
+
+    /// <summary>Eine Texterkennung ist eingerichtet.</summary>
+    public required bool RecognitionReady { get; init; }
+
+    /// <summary>Nur Dateien, die seitdem geändert wurden.</summary>
+    public DateOnly? From { get; init; }
+
+    /// <summary>Welche Dateiarten geholt werden.</summary>
+    public required string Extensions { get; init; }
+
+    /// <summary>Was fehlt, in einem Satz — leer, wenn nichts fehlt.</summary>
+    public required string Missing { get; init; }
+}
+
 /// <summary>Eine Datei, die nicht durchging, und warum.</summary>
 public sealed record ArchiveImportProblemDto
 {

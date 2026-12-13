@@ -1,0 +1,160 @@
+@page "/einstellungen/bestand"
+@attribute [Authorize]
+@inherits AppPage
+
+<PageTitle>Bestand nachziehen — Privates Büro</PageTitle>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (zustand is { } z)
+    {
+        <div class="blueprint">
+
+            <h2 class="block-title">Gewachsene Ablage nachziehen</h2>
+
+            <p class="create-help">
+                Holt Belege aus einem Ordner, der über Jahre neben der Anwendung gewachsen ist.
+                Jeder wird gelesen, abgelegt und einem Bereich zugeordnet — aber keiner landet im
+                Posteingang: Ein Bestand ist kein Zulauf, und niemand arbeitet Jahre rückwärts ab.
+                Was schon in der Ablage liegt, erkennt die Dublettenprüfung am Inhalt und lässt es
+                liegen. Die Originale werden nur gelesen.
+            </p>
+
+            @if (z.Missing.Length > 0)
+            {
+                @* Ordner und Texterkennung stehen beide ausserhalb der Anwendung. Ein Knopf, der
+                   nur „nichts passiert" sagt, laesst den Suchenden an der falschen Stelle suchen. *@
+                <p class="create-help"><b>So geht es noch nicht.</b> @z.Missing</p>
+            }
+            else
+            {
+                <p class="create-help">
+                    Ordner <b>@z.Folder</b> · @z.Extensions@(z.From is { } ab
+                        ? $" · nur was seit dem {ab:dd.MM.yyyy} geändert wurde"
+                        : " · ohne Stichtag")
+                </p>
+
+                <div class="stack">
+                    @if (laeuft)
+                    {
+                        <button type="button" class="btn btn-secondary" @onclick="() => anhalten = true">
+                            Anhalten
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="NachziehenAsync">
+                            @(fertig ? "Noch einmal" : "Nachziehen")
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (laeuft || uebernommen > 0 || fertig)
+        {
+            <div class="blueprint">
+
+                <h2 class="block-title">
+                    @(laeuft ? "Läuft …" : anhalten ? "Angehalten" : "Fertig")
+                </h2>
+
+                @* Jeder Durchgang faengt vorn an und laeuft bis zur eingestellten Zahl neuer
+                   Belege. Darum ist „uebernommen" eine Summe ueber alle Durchgaenge, waehrend
+                   die anderen drei den letzten beschreiben. Alles zu addieren waere eine Zahl,
+                   die dieselbe Datei mehrfach zaehlt. *@
+                <p class="create-help">
+                    <b class="num">@uebernommen</b> übernommen.
+                    Im letzten Durchgang: <span class="num">@dubletten</span> waren schon da,
+                    <span class="num">@uebersprungen</span> übersprungen.
+                    @if (fehlgeschlagen > 0)
+                    {
+                        <text><b class="num">@fehlgeschlagen</b> fehlgeschlagen.</text>
+                    }
+                </p>
+
+                @if (hinweis.Length > 0)
+                {
+                    <p class="create-help">@hinweis</p>
+                }
+
+                @foreach (var problem in probleme)
+                {
+                    <p class="create-help">@problem.Path — @problem.Reason</p>
+                }
+            </div>
+        }
+    }
+
+    <div class="spacer"></div>
+</AsyncView>
+
+@code {
+    // Eine Scheibe je Abruf statt alles in einem. Ein Durchlauf ueber eine gewachsene Ablage
+    // dauert Minuten; eine einzelne Anfrage, die so lange offen steht, laeuft in die Zeitgrenze
+    // des Browsers, und dann steht da ein Fehler, obwohl alles geklappt hat.
+    private const int ProDurchgang = 50;
+
+    private ArchiveImportStateDto? zustand;
+
+    private bool laeuft;
+    private bool anhalten;
+    private bool fertig;
+
+    private int uebernommen;
+    private int dubletten;
+    private int uebersprungen;
+    private int fehlgeschlagen;
+    private string hinweis = string.Empty;
+    private readonly List<ArchiveImportProblemDto> probleme = [];
+
+    protected override async Task LoadAsync()
+        => zustand = await Api.GetArchiveImportStateAsync();
+
+    private async Task NachziehenAsync()
+    {
+        laeuft = true;
+        anhalten = false;
+        fertig = false;
+        uebernommen = dubletten = uebersprungen = fehlgeschlagen = 0;
+        hinweis = string.Empty;
+        probleme.Clear();
+
+        try
+        {
+            while (!anhalten)
+            {
+                var ergebnis = await Api.RunArchiveImportAsync(ProDurchgang);
+
+                uebernommen += ergebnis.Added;
+                fehlgeschlagen += ergebnis.Failed;
+                dubletten = ergebnis.Duplicates;
+                uebersprungen = ergebnis.Skipped;
+                hinweis = ergebnis.Note;
+
+                foreach (var problem in ergebnis.Problems)
+                {
+                    if (probleme.Count < 20)
+                    {
+                        probleme.Add(problem);
+                    }
+                }
+
+                StateHasChanged();
+
+                if (!ergebnis.More)
+                {
+                    fertig = true;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            hinweis = ex.Message;
+        }
+        finally
+        {
+            laeuft = false;
+        }
+    }
+}

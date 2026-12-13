@@ -81,6 +81,39 @@ public sealed class ArchiveImportService(
     /// <summary>Höchstens so viele Fälle werden zurückgemeldet.</summary>
     private const int ProblemeHoechstens = 20;
 
+    /// <summary>Was der Bildschirm zeigen kann, bevor jemand drückt.</summary>
+    public ArchiveImportStateDto State() => new()
+    {
+        Configured = options.Configured,
+        Folder = options.Folder,
+        RecognitionReady = erkennung.Configured,
+        From = options.From,
+        Extensions = options.Extensions,
+        Missing = Fehlt(),
+    };
+
+    private string Fehlt()
+    {
+        if (!options.Configured)
+        {
+            return "Es ist kein Ordner eingetragen. Er steht in der Einrichtung des Containers "
+                   + "und nicht in der Anwendung.";
+        }
+
+        if (!Directory.Exists(options.Folder))
+        {
+            return "Den eingetragenen Ordner gibt es auf diesem Rechner nicht.";
+        }
+
+        if (!erkennung.Configured && !options.AllowWithoutRecognition)
+        {
+            return "Es ist keine Texterkennung eingerichtet. Eingescannte Blätter kämen stumm "
+                   + "herein und wären über die Suche nicht zu finden.";
+        }
+
+        return string.Empty;
+    }
+
     public async Task<ArchiveImportResultDto> RunAsync(int max, CancellationToken ct = default)
     {
         if (!options.Configured)

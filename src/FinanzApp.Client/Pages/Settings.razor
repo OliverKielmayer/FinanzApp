@@ -256,6 +256,17 @@
             $"{overview.DocumentTypeCount}",
             "/dokumenttypen");
 
+        // Nur wer schreiben darf: Der Endpunkt weist jeden anderen ab, und eine Zeile, die in
+        // eine Absage fuehrt, ist schlechter als keine.
+        if (Auth.User?.CanWrite == true)
+        {
+            yield return new SettingRow(
+                "Bestand nachziehen",
+                "Belege aus einer gewachsenen Ablage holen — ohne Umweg über den Posteingang",
+                "einmalig",
+                "/einstellungen/bestand");
+        }
+
         // Die Zeile führt ins Depot: dort steht das Band mit dem Zustand, und dort ist auch
         // der Knopf. Eine Einstellungsseite, die den Abruf selbst anstößt, hätte zwei Orte für
         // dieselbe Handlung.

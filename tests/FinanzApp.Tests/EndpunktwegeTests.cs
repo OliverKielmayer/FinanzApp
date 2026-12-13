@@ -1,0 +1,193 @@
+using System.Text.RegularExpressions;
+using FinanzApp.Api.Endpoints;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FinanzApp.Tests;
+
+/// <summary>
+/// Jeder Aufruf des Clients trifft einen Endpunkt — mit demselben Verb.
+/// </summary>
+/// <remarks>
+/// <para>Anlass war ein Endpunkt, der eingecheckt war und nie antwortete. Er stand in einer
+/// Gruppe mit eigenem Präfix, und der Pfad, den ich daneben in den Client schrieb, setzte
+/// dieses Präfix nicht davor. Der Server antwortete mit der Startseite statt mit Daten — der
+/// Rückfall für alles, was keine API-Route trifft. Es gab keinen Fehler, nirgends: nicht beim
+/// Bauen, nicht beim Start, nicht im Protokoll.</para>
+/// <para>Ein Pfad ist eine Zeichenkette. Eine falsche übersetzt genauso fehlerfrei wie eine
+/// richtige, und erst der Aufruf zeigt es — wenn ihn jemand macht. Darum hier: beide Seiten
+/// nebeneinander, Zeile für Zeile.</para>
+/// <para>Das Verb gehört dazu. Ohne es ginge ein GET auf einen Weg durch, an dem nur ein POST
+/// hängt — der Weg stünde ja in der Liste. Das ist keine Theorie: Beim Eichen dieser Prüfung
+/// blieb genau dieser Fall grün, solange nur Pfade verglichen wurden.</para>
+/// </remarks>
+public sealed class EndpunktwegeTests
+{
+    /// <summary>
+    /// Beantwortet jede Frage nach einem Dienst mit ja.
+    /// </summary>
+    /// <remarks>
+    /// Beim Anmelden leitet die Minimal-API her, woher jeder Parameter kommt — aus dem Rumpf,
+    /// aus dem Weg oder aus den Diensten. Kennt sie einen Typ nicht, bricht sie ab. Hier wird
+    /// kein Endpunkt gerufen, nur sein Weg gelesen; woher ein Parameter käme, ist dafür ohne
+    /// Belang. Die Alternative wäre, die halbe Anwendung samt Datenbank hochzufahren, um eine
+    /// Liste von Zeichenketten zu bekommen.
+    /// </remarks>
+    private sealed class AllesIstEinDienst : IServiceProviderIsService
+    {
+        public bool IsService(Type serviceType) => true;
+    }
+
+    /// <summary>
+    /// Schiebt <see cref="AllesIstEinDienst"/> vor den eingebauten.
+    /// </summary>
+    /// <remarks>
+    /// Eine eigene Anmeldung reicht nicht: Der Behälter trägt seine eigene Auskunft zuletzt
+    /// nach und gewinnt damit. Also wird davor abgefangen statt dahinter angemeldet.
+    /// </remarks>
+    private sealed class MitEigenerAuskunft(IServiceProvider innen) : IServiceProvider
+    {
+        public object? GetService(Type serviceType)
+            => serviceType == typeof(IServiceProviderIsService)
+                ? new AllesIstEinDienst()
+                : innen.GetService(serviceType);
+    }
+
+    /// <summary>Nimmt Endpunkte entgegen, ohne eine Anwendung zu sein.</summary>
+    private sealed class Wegesammler(IServiceProvider dienste) : IEndpointRouteBuilder
+    {
+        public ICollection<EndpointDataSource> DataSources { get; } = new List<EndpointDataSource>();
+
+        public IServiceProvider ServiceProvider { get; } = dienste;
+
+        public IApplicationBuilder CreateApplicationBuilder()
+            => new ApplicationBuilder(ServiceProvider);
+    }
+
+    private readonly record struct Aufruf(string Verb, string Weg)
+    {
+        public override string ToString() => $"{Verb} {Weg}";
+    }
+
+    /// <summary>Die Wege, die der Server wirklich anmeldet, je Verb.</summary>
+    private static IReadOnlySet<Aufruf> Serverwege()
+    {
+        var dienste = new ServiceCollection()
+            .AddRouting()
+            .AddLogging()
+            .AddAuthorization()
+            .BuildServiceProvider();
+
+        var sammler = new Wegesammler(new MitEigenerAuskunft(dienste));
+
+        // Dieselben drei Anmeldungen wie in Program.cs. Fehlte eine, sähe diese Prüfung
+        // deren Endpunkte nicht und meldete die Aufrufe des Clients fälschlich als tot.
+        sammler.MapAuth();
+        sammler.MapApi();
+        sammler.MapExtensions();
+
+        return sammler.DataSources
+            .SelectMany(quelle => quelle.Endpoints)
+            .OfType<RouteEndpoint>()
+            .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["*"])
+                .Select(verb => new Aufruf(
+                    verb.ToUpperInvariant(),
+                    Vereinheitlichen(e.RoutePattern.RawText ?? string.Empty))))
+            .ToHashSet();
+    }
+
+    /// <summary>
+    /// Findet im Quelltext des Clients jeden Aufruf samt Verb.
+    /// </summary>
+    /// <remarks>
+    /// Das Verb steht an einer von zwei Stellen: im Namen des Helfers (<c>GetAsync</c>,
+    /// <c>PostFormAsync</c>) oder als erstes Argument (<c>SendWithoutResultAsync</c>). Der
+    /// Pfad folgt unmittelbar; dass er auch über mehrere Zeilen folgen darf, ist der Grund
+    /// für <see cref="RegexOptions.Singleline"/>.
+    /// </remarks>
+    private static IReadOnlyList<Aufruf> Clientaufrufe()
+    {
+        var quelle = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Quellen", "FinanzAppApi.cs"));
+
+        return Regex.Matches(
+                quelle,
+                @"\b(?<helfer>\w*Async)\s*(?:<[^()]*>)?\s*\(\s*"
+                + @"(?:HttpMethod\.(?<verb>\w+)\s*,\s*)?\$?@?""(?<weg>api/[^""]*)""",
+                RegexOptions.Singleline)
+            .Select(m => new Aufruf(
+                Verb(m.Groups["verb"].Value, m.Groups["helfer"].Value),
+                Vereinheitlichen(m.Groups["weg"].Value)))
+            .Distinct()
+            .ToList();
+    }
+
+    /// <summary>Das Verb aus dem Argument, sonst aus dem Namen des Helfers.</summary>
+    private static string Verb(string ausArgument, string helfer)
+    {
+        if (ausArgument.Length > 0)
+        {
+            return ausArgument.ToUpperInvariant();
+        }
+
+        foreach (var kandidat in new[] { "Delete", "Patch", "Post", "Put", "Get" })
+        {
+            if (helfer.StartsWith(kandidat, StringComparison.Ordinal))
+            {
+                return kandidat.ToUpperInvariant();
+            }
+        }
+
+        // Ein Helfer, dessen Name kein Verb nennt. Dann bleibt der Weg, und der Stern passt
+        // in der Gegenüberstellung auf jedes Verb — lieber ungenau als gar nicht geprüft.
+        return "*";
+    }
+
+    /// <summary>
+    /// Macht beide Seiten vergleichbar.
+    /// </summary>
+    /// <remarks>
+    /// Was eingesetzt wird, ist beiderseits gleichgültig: Der Client schreibt dort den Wert
+    /// einer Variablen hin, der Server den Namen seines Platzhalters samt etwaiger Bedingung.
+    /// Was zählt, ist die Form des Weges. Der Fragenteil gehört nicht zum Weg.
+    /// </remarks>
+    private static string Vereinheitlichen(string weg)
+    {
+        var ohneFrage = weg.Split('?')[0];
+        var ohnePlatzhalter = Regex.Replace(ohneFrage, @"\{[^}]*\}", "{}");
+        return "/" + ohnePlatzhalter.Trim('/');
+    }
+
+    private static bool Trifft(IReadOnlySet<Aufruf> server, Aufruf aufruf)
+        => server.Contains(aufruf)
+           || server.Contains(aufruf with { Verb = "*" })
+           || (aufruf.Verb == "*" && server.Any(s => s.Weg == aufruf.Weg));
+
+    [Fact]
+    public void Jeder_Aufruf_des_Clients_trifft_einen_Endpunkt()
+    {
+        var server = Serverwege();
+        var client = Clientaufrufe();
+
+        // Zuerst messen, ob überhaupt gemessen wird. Fände die Auslese nichts mehr — ein
+        // umbenannter Helfer, ein anderer Aufbau der Pfade —, bliebe die Prüfung grün und
+        // sagte nichts mehr aus. Eine schweigende Prüfung ist schlimmer als keine: Sie sieht
+        // aus wie Deckung.
+        Assert.True(
+            client.Count > 50,
+            $"Nur {client.Count} Aufrufe im Quelltext des Clients gefunden — die Auslese "
+            + "greift nicht mehr.");
+        Assert.True(
+            server.Count > 50,
+            $"Nur {server.Count} Wege beim Server gefunden — die Anmeldung greift nicht mehr.");
+
+        var daneben = client.Where(a => !Trifft(server, a)).ToList();
+
+        Assert.True(
+            daneben.Count == 0,
+            "Diese Aufrufe macht der Client, aber kein Endpunkt hört darauf:\n  "
+            + string.Join("\n  ", daneben));
+    }
+}
