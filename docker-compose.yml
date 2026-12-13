@@ -69,6 +69,10 @@ services:
       # zwar, aber erst nachdem jede Datei gelesen wurde.
       Bestand__Folder: "${FINANZAPP_ARCHIV:+/archiv}"
       Bestand__From: ${BESTAND_AB:-}
+
+      # Welche Dateiarten geholt werden. Bilder lohnen nur mit Texterkennung: Ohne sie kaeme
+      # ein Foto ohne ein Wort herein und waere ueber die Suche nicht zu finden.
+      Bestand__Extensions: ${BESTAND_DATEIARTEN:-.pdf}
       Bestand__Skip: ${BESTAND_AUSLASSEN:-.svn;.git;Scaneingang}
 
       # Das Sprachmodell. Aus, solange nichts danebensteht. Eingeschaltet zeigt die Adresse auf
