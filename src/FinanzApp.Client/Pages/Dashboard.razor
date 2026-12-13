@@ -38,16 +38,20 @@
             {
                 <button type="button" class="tap start-tile"
                         @onclick="@(() => Navigation.NavigateTo("/liquiditaet"))">
-                    <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/liquiditaet" /></span>
-                    <span class="start-tile-label">Übrig · @GermanFormat.MonthName(cash.Month)</span>
+                    <span class="start-tile-head">
+                        <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/liquiditaet" /></span>
+                        <span class="start-tile-label">Übrig · @GermanFormat.MonthShort(cash.Month)</span>
+                    </span>
                     <span class="start-tile-value num">@State.Euro0(cash.Remaining, withPlusSign: true)</span>
                 </button>
             }
 
             <button type="button" class="tap start-tile"
                     @onclick="@(() => Navigation.NavigateTo("/vermoegen"))">
-                <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/vermoegen" /></span>
-                <span class="start-tile-label">Gesamtvermögen</span>
+                <span class="start-tile-head">
+                    <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/vermoegen" /></span>
+                    <span class="start-tile-label">Vermögen</span>
+                </span>
                 <span class="start-tile-value num">@State.Euro0(dashboard.NetWorth.Net)</span>
             </button>
         </div>

@@ -46,7 +46,8 @@ window.finanzapp.kamera = (function () {
                     grund: window.isSecureContext
                         ? 'Dieser Browser bietet keinen Kamerazugriff an.'
                         : 'Die Kamera braucht eine gesicherte Verbindung. Über http erlaubt der '
-                          + 'Browser sie nur auf diesem Rechner selbst (localhost).'
+                          + 'Browser sie nur auf diesem Rechner selbst (localhost). Am Telefon '
+                          + 'führt das Feld „Datei“ oben trotzdem zum Fotoapparat.'
                 };
             }
 

@@ -235,6 +235,7 @@ public sealed class StartbildschirmTests
     [InlineData("greeting-sub")]
     [InlineData("start-tiles")]
     [InlineData("start-tile")]
+    [InlineData("start-tile-head")]
     [InlineData("start-tile-icon")]
     [InlineData("start-tile-label")]
     [InlineData("start-tile-value")]
@@ -353,6 +354,8 @@ public sealed class StartbildschirmTests
     [InlineData("greeting")]
     [InlineData("start-tiles")]
     [InlineData("start-tile")]
+    [InlineData("start-tile-head")]
+    [InlineData("start-tile-icon")]
     [InlineData("quick-grid")]
     [InlineData("quick-tile")]
     [InlineData("feed")]
@@ -364,6 +367,26 @@ public sealed class StartbildschirmTests
         Assert.True(male == 1,
             $".{klasse} ist {male}x als eigene Regel gesetzt. Bei mehr als einer gewinnt "
             + "die sp\u00e4tere, und der Bildschirm sieht anders aus, als seine Regel sagt.");
+    }
+
+    /// <summary>Die Beschriftungen der beiden Kacheln bleiben einzeilig.</summary>
+    /// <remarks>
+    /// Gemessen am lebenden Bildschirm bei dreihundertzwanzig Pixeln: Neben dem Sinnbild
+    /// bleiben der Beschriftung achtundneunzig Pixel. „Gesamtvermögen“ braucht
+    /// hundertzwei und lief stumm über den Rand, „Übrig · Dezember“ hundert und brach um,
+    /// „Übrig · September“ hätte hundertsechs gebraucht. Kurzform und kürzeres Wort
+    /// liegen bei siebenundsechzig und achtundfünfzig — Luft genug für jeden Monat.
+    /// Diese Zusicherung hält beides fest; die Breite selbst kann sie nicht messen.
+    /// </remarks>
+    [Fact]
+    public void Die_Kacheln_tragen_die_kurzen_Beschriftungen()
+    {
+        var start = Start();
+
+        Assert.Contains("GermanFormat.MonthShort(", start, StringComparison.Ordinal);
+        Assert.DoesNotContain("GermanFormat.MonthName(", start, StringComparison.Ordinal);
+        Assert.Contains(">Verm\u00f6gen<", start, StringComparison.Ordinal);
+        Assert.DoesNotContain(">Gesamtverm\u00f6gen<", start, StringComparison.Ordinal);
     }
 
     /// <summary>Das Stilblatt nennt keine eigene Farbe für den Startbildschirm.</summary>

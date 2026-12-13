@@ -90,6 +90,13 @@ public static class GermanFormat
     public static string MonthAxis(DateOnly value)
         => MonthsShort[value.Month - 1] + " " + (value.Year % 100).ToString("00", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Monatsname in Kurzform: <c>DEZ</c>. Für Beschriftungen, denen die volle Breite
+    /// fehlt — auf einem Telefon von dreihundertzwanzig Pixeln braucht
+    /// „Übrig · September“ mehr Platz, als die Kachel hat.
+    /// </summary>
+    public static string MonthShort(int month) => MonthsShort[month - 1];
+
     /// <summary>Voller Monatsname für Überschriften wie „Budgets August“.</summary>
     public static string MonthName(int month) => month switch
     {

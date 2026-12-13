@@ -948,8 +948,7 @@ body {
 /* Das getoente Feld hinter dem Sinnbild. Dieselbe Mischung wie bei der aktiven
    Zelle der Tab-Leiste -- der Akzent zu sieben Prozent, damit er den Farbton
    des Nutzers mitnimmt, ohne eine eigene Farbe zu nennen. */
-.quick-icon,
-.start-tile-icon {
+.quick-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -960,12 +959,29 @@ body {
   border-radius: var(--radius-sm);
 }
 
-/* .navicon setzt seine Farbe selbst auf Grau; hier gewinnt der Akzent. */
+/* Oben auf dem Startbildschirm ist das Sinnbild kein Knopf, sondern steht neben
+   seiner Beschriftung -- ohne Plaettchen und in der normalen Groesse. Gemessen auf
+   einem Telefon von dreihundertzwanzig Pixeln: Mit Plaettchen blieben der
+   Beschriftung neunundachtzig Pixel, "Gesamtvermoegen" braucht hundertzwei, und sie
+   brach um. Ohne Plaettchen sind es hundertdrei -- und die Kachel wird dabei von
+   hundertsieben auf unter achtzig flacher, was zwei Buchungszeilen mehr sichtbar
+   macht. */
 .start-tile-icon {
-  width: 28px;
-  height: 28px;
+  display: inline-flex;
+  flex: none;
 }
 
+/* Sinnbild und Beschriftung in einer Reihe. Die Zahl steht darunter und bleibt die
+   Hauptsache -- der Platz, den die Reihe spart, ist der Platz, den vorher das
+   Sinnbild ueber der Beschriftung brauchte. */
+.start-tile-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* .navicon setzt seine Farbe selbst auf Grau; hier gewinnt der Akzent. */
 .quick-icon .navicon,
 .start-tile-icon .navicon,
 .openwork-icon .navicon {
