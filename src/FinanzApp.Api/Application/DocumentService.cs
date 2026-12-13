@@ -53,7 +53,7 @@ public sealed class DocumentService(
         CancellationToken ct = default)
     {
         var documents = await LoadAsync(ct);
-        var imText = await TextHitsAsync(search, ct);
+        var teile = await ZerlegenAsync(search, ct);
 
         // Dieselbe Quelle wie am Objekt: GetForTargetAsync liest dieselben Verknuepfungen.
         // Zwei Abfragen, die beide „die Belege dieses Hauses" meinen, muessten sonst
@@ -71,7 +71,7 @@ public sealed class DocumentService(
         var filtered = documents
             .Where(d => area is null || d.Area == area)
             .Where(d => !withoutLink || d.LinkedLabel is null)
-            .Where(d => string.IsNullOrWhiteSpace(search) || Matches(d, search, imText))
+            .Where(d => teile.Count == 0 || Matches(d, teile))
             .Where(d => amObjekt is null || amObjekt.Contains(d.Id))
             .ToList();
 
@@ -97,14 +97,22 @@ public sealed class DocumentService(
             return new DocumentSearchResultDto { Documents = [], Objects = [] };
         }
 
-        var imText = await TextHitsAsync(term, ct);
-        var documents = (await LoadAsync(ct)).Where(d => Matches(d, term, imText)).ToList();
+        var teile = await ZerlegenAsync(term, ct);
+
+        if (teile.Count == 0)
+        {
+            return new DocumentSearchResultDto { Documents = [], Objects = [] };
+        }
+
+        var documents = (await LoadAsync(ct)).Where(d => Matches(d, teile)).ToList();
         var objects = new List<ObjectHitDto>();
 
         void Add(LinkTargetType type, int id, string label, string subtitle)
         {
-            if (label.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || subtitle.Contains(term, StringComparison.OrdinalIgnoreCase))
+            // Jedes Wort muss passen, aber nicht alle im selben Feld: Ein Wort darf den
+            // Namen treffen und das naechste den Untertitel derselben Police.
+            if (teile.All(t => label.Contains(t.Wort, StringComparison.OrdinalIgnoreCase)
+                               || subtitle.Contains(t.Wort, StringComparison.OrdinalIgnoreCase)))
             {
                 objects.Add(new ObjectHitDto
                 {
@@ -1037,14 +1045,65 @@ public sealed class DocumentService(
     /// wird beim Einlesen ohnehin gewonnen, und eine Rechnungsnummer oder ein Absender steht
     /// darin, ohne dass ihn jemand abgeschrieben hat.</para>
     /// </remarks>
-    private static bool Matches(DocumentListItemDto document, string term, IReadOnlySet<int> imText)
-        => document.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+    /// <summary>
+    /// Ein Dokument passt, wenn <em>jedes</em> Wort der Eingabe passt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Nicht jedes Wort im selben Feld: Ein Name darf im Text stehen und die
+    /// Jahreszahl im Datum. Genau das ist der Zweck. Wer regelmaessig Post von derselben
+    /// Stelle bekommt, hat deren Namen in vielen Belegen; erst die Jahreszahl daneben
+    /// macht aus der Liste eine Antwort.</para>
+    /// <para>Vorher wurde die ganze Eingabe als ein Stueck gesucht. Ein Mensch tippt aber,
+    /// woran er sich erinnert, in der Reihenfolge, in der es ihm einfaellt, und diese
+    /// Zeichenfolge steht so in keinem Feld. Zwei Woerter fanden damit nichts — nicht zu
+    /// wenig, sondern gar nichts, und das sieht aus wie „gibt es nicht“.</para>
+    /// </remarks>
+    private static bool Matches(DocumentListItemDto document, IReadOnlyList<Suchteil> teile)
+        => teile.All(t => Trifft(document, t));
+
+    /// <summary>Ein einzelnes Wort gegen ein Dokument.</summary>
+    private static bool Trifft(DocumentListItemDto document, Suchteil teil)
+    {
+        var term = teil.Wort;
+
+        return document.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
            || document.FileName.Contains(term, StringComparison.OrdinalIgnoreCase)
            || (document.TypeName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
            || (document.LinkedLabel?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
            || document.Tags.Any(t => t.Contains(term, StringComparison.OrdinalIgnoreCase))
            || Datumsformen(document.DocumentDate).Contains(term, StringComparison.OrdinalIgnoreCase)
-           || imText.Contains(document.Id);
+           || teil.ImText.Contains(document.Id);
+    }
+
+    /// <summary>Ein Wort der Eingabe samt den Dokumenten, in deren Text es steht.</summary>
+    private readonly record struct Suchteil(string Wort, IReadOnlySet<int> ImText);
+
+    /// <summary>
+    /// Zerlegt die Eingabe an den Leerzeichen und holt fuer jedes Wort die Volltexttreffer.
+    /// </summary>
+    /// <remarks>
+    /// Eine Abfrage je Wort. Das ist mehr als eine, aber jede ist dieselbe wie bisher, und
+    /// die Zahl der Woerter ist die Zahl der Woerter, die jemand tippt — nicht die Zahl der
+    /// Dokumente. Bei einem einzigen Wort ist das Verhalten unveraendert.
+    /// </remarks>
+    private async Task<IReadOnlyList<Suchteil>> ZerlegenAsync(string? search, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return [];
+        }
+
+        var worte = search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries
+                                                | StringSplitOptions.TrimEntries);
+        var teile = new List<Suchteil>(worte.Length);
+
+        foreach (var wort in worte)
+        {
+            teile.Add(new Suchteil(wort, await TextHitsAsync(wort, ct)));
+        }
+
+        return teile;
+    }
 
     /// <summary>
     /// Das Dokumentdatum in allen Schreibweisen, nach denen jemand suchen würde.

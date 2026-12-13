@@ -917,7 +917,12 @@ body {
    achtzig Pixel -- genug fuer das Sinnbild und zwei Zeilen Beschriftung. */
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* auto-fit statt einer festen Zahl: Wie viele Kacheln hier stehen, entscheidet
+     Dashboard.Sichtbar -- ohne Schreibrecht faellt das Scannen weg, und die Liste
+     selbst aendert sich, wenn ein Weg ueberfluessig wird. Eine feste Spaltenzahl
+     liesse dann eine Luecke stehen. Leere Spuren fallen bei auto-fit zusammen, die
+     verbleibenden Kacheln teilen sich die Breite. */
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
   gap: 8px;
   padding: 0 12px 12px;
 }

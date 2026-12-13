@@ -389,6 +389,27 @@ public sealed class StartbildschirmTests
         Assert.DoesNotContain(">Gesamtverm\u00f6gen<", start, StringComparison.Ordinal);
     }
 
+    /// <summary>Das Raster des Schnellzugriffs schreibt keine Kachelzahl fest.</summary>
+    /// <remarks>
+    /// Wie viele Kacheln dort stehen, entscheidet <see cref="Dashboard.Sichtbar"/> und nicht
+    /// das Stilblatt: Ohne Schreibrecht fällt eine weg, und die Liste selbst ändert sich,
+    /// sobald ein Weg überflüssig wird. Eine feste Spaltenzahl im Blatt lässt dann eine
+    /// Lücke stehen — ohne Fehler, ohne Hinweis, nur schief.
+    /// </remarks>
+    [Fact]
+    public void Das_Raster_des_Schnellzugriffs_folgt_der_Anzahl()
+    {
+        var regel = System.Text.RegularExpressions.Regex.Match(
+            Stilblatt(), @"\.quick-grid\s*\{[^}]*grid-template-columns:\s*([^;]+);");
+
+        Assert.True(regel.Success, "Das Raster des Schnellzugriffs hat keine Spalten mehr.");
+
+        var spalten = regel.Groups[1].Value;
+
+        Assert.Contains("auto-fit", spalten, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"repeat\(\s*\d", spalten);
+    }
+
     /// <summary>Das Stilblatt nennt keine eigene Farbe für den Startbildschirm.</summary>
     /// <remarks>
     /// Der Entwurf, an dem sich der Umbau orientiert, färbt Zuflüsse grün und Abflüsse
