@@ -1,0 +1,264 @@
+@page "/vermoegen"
+@attribute [Authorize]
+@inherits AppPage
+
+@*
+    Was bis zum 13.12.2026 auf der Uebersicht stand: Kurve, Bilanz, Vermoegenswerte,
+    Monatskennzahlen und Budgets.
+
+    Warum es umgezogen ist: Der Startbildschirm trug rund fuenfundzwanzig Zahlen. Er war
+    damit eine Auswertung und kein Einstieg -- wer die App oeffnet, will meist etwas tun
+    und nicht etwas nachrechnen. Umgezogen heisst hier ausdruecklich nicht gestrichen:
+    Jede Zahl, jede Kurve und jede Zeile steht unveraendert hier, einen Fingertipp von der
+    Kachel "Gesamtvermoegen" entfernt.
+*@
+
+<PageTitle>Vermögen — Privates Büro</PageTitle>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (data is { } dashboard)
+    {
+        <section class="section">
+            @* Dieselbe Zahl wie in der Navigationskennzahl „Heute“ und im Kopf des Bestands.
+               Die Dreiteilung steht darunter, nie als zweiter Hauptwert daneben. *@
+            <span class="label-muted">Gesamtvermögen netto</span>
+            <span class="hero-value num">@State.Euro(dashboard.NetWorth.Net)</span>
+            <div class="hero-deltas">
+                @* Die Aufteilung gehört unter die Summe. Ohne sie steht eine Zahl da, die
+                   Konten und ein Haus in einen Topf wirft, ohne es zu sagen. *@
+                <span class="hero-delta-secondary num">
+                    Finanzvermögen @State.Euro(dashboard.NetWorth.FinancialAssets) ·
+                    Sachwerte @State.Euro(dashboard.NetWorth.TangibleAssets) ·
+                    Verbindlichkeiten @State.Euro(-dashboard.NetWorth.Liabilities)@(Forderung(dashboard.NetWorth))
+                </span>
+
+                @* Die Veränderung stammt aus der Reihe des Finanzvermögens — und sagt es.
+                   Für Sachwerte gibt es keine Monatsreihe. *@
+                <span class="hero-delta-primary num">
+                    @State.Euro(dashboard.NetWorth.DeltaPreviousMonth, withPlusSign: true)
+                    Finanzvermögen zum Vormonat ·
+                    @GermanFormat.Percent(dashboard.NetWorth.DeltaYearPercent, 1, withPlusSign: true) im Jahr
+                </span>
+            </div>
+        </section>
+
+        @* Chart und Bilanz stehen ab Tablet nebeneinander (Handoff v4, Abschnitt 2).
+           Dafür müssen sie Geschwister sein — die Kacheln rücken darunter. *@
+        <div class="chart-balance">
+            <section class="section">
+                <div class="section-head">
+                    <span class="label-strong">Vermögensentwicklung</span>
+                    <span class="meta">@MonthSpanLabel(dashboard.History)</span>
+                </div>
+
+                @* Die Kurve zeichnet das Finanzvermögen nach Verbindlichkeiten, nicht die
+                   Summe im Kopf. Ohne diesen Satz wäre sie eine zweite Zahl unter demselben
+                   Wort. *@
+                <span class="meta">Finanzvermögen abzüglich Verbindlichkeiten</span>
+                <Sparkline Values="dashboard.History" Height="96" Top="10" Bottom="88" ShowMidline="true"
+                           Label="Vermögensentwicklung der letzten Monate" />
+                <div class="chart-axis">
+                    @foreach (var label in AxisLabels(dashboard.History))
+                    {
+                        <span>@label</span>
+                    }
+                </div>
+            </section>
+
+            <section class="balance">
+                @* Der Block hat drei Zeilen, von denen zwei „Vermögen“ heißen und eine
+                   „Verbindlichkeiten“. Ohne Namen liest man ihn als Fortsetzung des Charts. *@
+                <span class="label-strong">Bilanz</span>
+
+                <div class="balance-row">
+                    <span class="balance-label">Finanzvermögen</span>
+                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.FinancialAssets)</span>
+                </div>
+
+                @* Reihenfolge Finanzvermögen → Verbindlichkeiten → Sachwerte → Summe: wer die
+                   drei Zeilen liest, kommt rechnerisch auf die vierte. *@
+                <button type="button" class="tap balance-row" @onclick="OpenLoan">
+                    <span class="stack">
+                        <span class="balance-label plain">@dashboard.Liability.Label</span>
+                        <span class="meta">
+                            @dashboard.Liability.Subtitle@(Haftung(dashboard.Liability))
+                        </span>
+                    </span>
+                    <span class="balance-value debt num">@State.Euro(-dashboard.Liability.Amount)</span>
+                </button>
+
+                <div class="balance-row">
+                    <span class="stack">
+                        <span class="balance-label plain">Sachwerte</span>
+                        <span class="meta">@TangibleNote(dashboard.NetWorth)</span>
+                    </span>
+                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.TangibleAssets)</span>
+                </div>
+
+                <div class="balance-row total">
+                    <span class="balance-label">Gesamtvermögen netto</span>
+                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.Net)</span>
+                </div>
+            </section>
+        </div>
+
+        <div class="list-head">
+            <span class="label-strong">Vermögenswerte</span>
+            <span class="label-muted num">Anteil am Finanzvermögen</span>
+        </div>
+
+        <div class="asset-grid">
+            @foreach (var asset in dashboard.Assets)
+            {
+                <button type="button" class="tap asset-tile" @onclick="() => Navigation.NavigateTo(asset.Route)">
+                    <span class="asset-tile-label">@asset.Label</span>
+                    <span class="asset-tile-value num">@State.Euro(asset.Value)</span>
+                    <span class="meta">@asset.Subtitle</span>
+                    <ProgressBar Ratio="asset.ShareOfFinancialAssets" Height="4"
+                                 Label="@($"Anteil {asset.Label} am Finanzvermögen")" />
+                </button>
+            }
+        </div>
+
+        <section class="kpi">
+            <div class="kpi-cell">
+                <span class="label-muted">Einnahmen</span>
+                <span class="kpi-value num">@State.Euro0(dashboard.Month.Income)</span>
+            </div>
+            <div class="kpi-cell">
+                <span class="label-muted">Ausgaben</span>
+                <span class="kpi-value num">@State.Euro0(dashboard.Month.Expenses)</span>
+            </div>
+            <div class="kpi-cell">
+                <span class="label-muted">Sparquote</span>
+                <span class="kpi-value accent num">@GermanFormat.Percent(dashboard.Month.SavingsRatePercent)</span>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="section-head">
+                <span class="label-strong">Budgets @GermanFormat.MonthName(dashboard.Month.Month)</span>
+                <button type="button" class="section-link" @onclick="@(() => Navigation.NavigateTo("/budgets"))">
+                    Alle ansehen
+                </button>
+            </div>
+
+            @foreach (var budget in dashboard.TopBudgets)
+            {
+                <div class="budget-mini">
+                    <div class="budget-mini-line">
+                        <span>@budget.Name</span>
+                        <span class="num @(budget.IsOverspent ? "budget-row-figures over" : null)">
+                            @State.Euro0(budget.Spent) / @State.Euro0(budget.Planned)
+                        </span>
+                    </div>
+                    <ProgressBar Ratio="budget.Ratio" Height="6"
+                                 Variant="@(budget.IsOverspent ? "over" : "neutral")"
+                                 Label="@($"Auslastung Budget {budget.Name}")" />
+                </div>
+            }
+        </section>
+
+        <div class="actions">
+            <button type="button" class="btn btn-ghost"
+                    @onclick="@(() => Navigation.NavigateTo("/auswertungen"))">Auswertungen</button>
+        </div>
+
+        <div class="spacer"></div>
+    }
+</AsyncView>
+
+@code {
+    private DashboardDto? data;
+
+    protected override async Task LoadAsync()
+    {
+        data = await Api.GetDashboardAsync();
+    }
+
+    /// <summary>
+    /// Wovon der Haftungsanteil ein Anteil ist — nur wenn er einer ist.
+    /// </summary>
+    /// <remarks>
+    /// Die Zeile trägt den eigenen Anteil, damit sie der Kopfzeile nicht widerspricht. Ohne
+    /// diesen Zusatz sähe sie aus wie die ganze Restschuld, und der Tilgungsplan dahinter nennt
+    /// eine andere Zahl.
+    /// </remarks>
+    private string Haftung(LiabilityDto schuld)
+        => schuld.Amount == schuld.AmountTotal
+            ? string.Empty
+            : " · dein Anteil von " + State.Euro0(schuld.AmountTotal);
+
+    /// <summary>
+    /// Die vierte Größe in der Aufteilung — nur wenn es sie gibt.
+    /// </summary>
+    /// <remarks>
+    /// Eine Forderung an Beteiligte entsteht, wo ein Objekt mehreren gehört und einer mehr
+    /// eingebracht hat. Wo es sie nicht gibt, gehört sie nicht in die Zeile: eine Null wäre
+    /// eine Aussage über etwas, das nicht existiert.
+    /// </remarks>
+    private string Forderung(NetWorthDto vermoegen)
+        => vermoegen.Receivables == 0m
+            ? string.Empty
+            : " · Forderungen " + State.Euro(vermoegen.Receivables);
+
+    /// <summary>
+    /// Was die Sachwerte ausmacht — und ob dort ein Anteil steht statt des ganzen Werts.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gehört ein Objekt mehreren, zählt hier der eigene Anteil. Ohne diesen Satz stünde
+    /// in der Bilanz die Hälfte des Marktwerts, und der Objektschirm nennt daneben den ganzen —
+    /// zwei Zahlen, die einander widersprechen, obwohl beide stimmen.</para>
+    /// <para>Die Herkunft steht mit dabei, und „Marktwert“ gehört dazu: Eine Zahl in einer
+    /// Bilanz ohne Herkunft ist eine Behauptung, und eine Schätzung ist kein Kontostand.</para>
+    /// </remarks>
+    private string TangibleNote(NetWorthDto vermoegen)
+    {
+        if (vermoegen.TangibleCount == 0)
+        {
+            return "keine erfasst";
+        }
+
+        var zahl = $"{vermoegen.TangibleCount} "
+                   + (vermoegen.TangibleCount == 1 ? "Immobilie" : "Immobilien");
+
+        return vermoegen.TangibleAssets == vermoegen.TangibleTotal
+            ? zahl + " · Marktwert"
+            : zahl + " · dein Anteil von " + State.Euro0(vermoegen.TangibleTotal) + " Marktwert";
+    }
+
+    private void OpenLoan()
+    {
+        var loanId = data?.Liability.LoanId ?? 0;
+        Navigation.NavigateTo(loanId > 0 ? $"/darlehen?id={loanId}" : "/darlehen");
+    }
+
+    /// <summary>„12 Monate“ — die Länge der Reihe, nicht fest verdrahtet.</summary>
+    private static string MonthSpanLabel(IReadOnlyList<TimeSeriesPointDto> history)
+        => history.Count switch
+        {
+            0 or 1 => "laufender Monat",
+            _ => history.Count + " Monate",
+        };
+
+    /// <summary>Erster, mittlerer und letzter Monat der Reihe.</summary>
+    private static IEnumerable<string> AxisLabels(IReadOnlyList<TimeSeriesPointDto> history)
+    {
+        if (history.Count == 0)
+        {
+            yield break;
+        }
+
+        yield return GermanFormat.MonthAxis(history[0].Month);
+
+        if (history.Count > 2)
+        {
+            yield return GermanFormat.MonthAxis(history[(history.Count - 1) / 2].Month);
+        }
+
+        if (history.Count > 1)
+        {
+            yield return GermanFormat.MonthAxis(history[^1].Month);
+        }
+    }
+}

@@ -1,36 +1,62 @@
 @page "/"
 @attribute [Authorize]
 @inherits AppPage
+@inject FinanzAppAuthStateProvider Auth
 
-<PageTitle>Vermögen — Privates Büro</PageTitle>
+@*
+    Der Einstieg in die Anwendung.
+
+    Bis zum 13.12.2026 stand hier eine Auswertung: rund fuenfundzwanzig Zahlen, darunter
+    Kurve, Bilanz, Vermoegenswerte, Monatskennzahlen und Budgets. Wer die App oeffnet,
+    will aber meist etwas tun und nicht etwas nachrechnen -- und die beiden einzigen
+    Schnellwege lagen als graue Textknoepfe ganz unten, hinter allem anderen.
+
+    Jetzt traegt der Bildschirm vier Dinge: eine Anrede, zwei Kacheln mit je *einer* Zahl,
+    was offen ist, und den Schnellzugriff. Die Zahlen sind nicht weg, sondern eine Ebene
+    tiefer -- auf "/vermoegen", wohin die rechte Kachel fuehrt.
+
+    Jede Zeile traegt ihr Sinnbild. Die Zeichnungen lagen seit dem Umbau der Tab-Leiste
+    fertig in NavIcons und wurden hier nie benutzt.
+*@
+
+<PageTitle>Übersicht — Privates Büro</PageTitle>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (data is { } dashboard)
     {
-        @*
-            Neu über dem bisherigen Inhalt: was diesen Monat übrig bleibt, und was offen ist.
-            Das Nettovermögen rückt eine Sektion nach unten, sonst bleibt alles wie es war.
-        *@
-        @if (liquidity is { } cash)
-        {
-            <button type="button" class="tap hero" @onclick="@(() => Navigation.NavigateTo("/liquiditaet"))">
-                <span class="label-muted">Bleibt übrig · @GermanFormat.MonthName(cash.Month)</span>
-                <span class="hero-value num">@State.Euro(cash.Remaining, withPlusSign: true)</span>
-                <span class="hero-deltas">
-                    <span class="hero-delta-secondary num">
-                        Einnahmen @State.Euro0(cash.Income) · Ausgaben @State.Euro0(cash.Expenses)
-                    </span>
-                    <span class="hero-delta-primary num">
-                        Sparquote @GermanFormat.Percent(cash.SavingsRatePercent)
-                    </span>
-                </span>
+        @* Die Anrede traegt bewusst keine Zahl. Sie sagt, wessen Buero das hier ist --
+           in einem Haushalt mit mehreren Benutzern ist das keine Zierde. *@
+        <div class="greeting">
+            <span class="greeting-hello">@Anrede()</span>
+            <span class="greeting-sub">@Untertitel()</span>
+        </div>
+
+        @* Zwei Kacheln, je eine Zahl. Links, was dieser Monat uebrig laesst; rechts, was
+           insgesamt da ist. Beide fuehren dorthin, wo die Zahl hergeleitet wird. *@
+        <div class="start-tiles">
+            @if (liquidity is { } cash)
+            {
+                <button type="button" class="tap start-tile"
+                        @onclick="@(() => Navigation.NavigateTo("/liquiditaet"))">
+                    <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/liquiditaet" /></span>
+                    <span class="start-tile-label">Bleibt übrig · @GermanFormat.MonthName(cash.Month)</span>
+                    <span class="start-tile-value num">@State.Euro0(cash.Remaining, withPlusSign: true)</span>
+                </button>
+            }
+
+            <button type="button" class="tap start-tile"
+                    @onclick="@(() => Navigation.NavigateTo("/vermoegen"))">
+                <span class="start-tile-icon" aria-hidden="true"><NavIcon Route="/vermoegen" /></span>
+                <span class="start-tile-label">Gesamtvermögen</span>
+                <span class="start-tile-value num">@State.Euro0(dashboard.NetWorth.Net)</span>
             </button>
-        }
+        </div>
 
         @if (work is { OpenCount: > 0 } summary)
         {
             <div class="triage-wrap">
                 <button type="button" class="triage" @onclick="@(() => Navigation.NavigateTo("/vorgaenge"))">
+                    <span class="triage-icon" aria-hidden="true"><NavIcon Route="/vorgaenge" /></span>
                     <span class="stack">
                         <span class="triage-title">
                             @summary.OpenCount @(summary.OpenCount == 1 ? "offener Vorgang" : "offene Vorgänge")
@@ -42,160 +68,68 @@
             </div>
         }
 
-        <section class="section">
-            @* Dieselbe Zahl wie in der Navigationskennzahl „Heute“ und im Kopf des Bestands.
-               Die Dreiteilung steht darunter, nie als zweiter Hauptwert daneben. *@
-            <span class="label-muted">Gesamtvermögen netto</span>
-            <span class="hero-value num">@State.Euro(dashboard.NetWorth.Net)</span>
-            <div class="hero-deltas">
-                @* Die Aufteilung gehört unter die Summe. Ohne sie steht eine Zahl da, die
-                   Konten und ein Haus in einen Topf wirft, ohne es zu sagen. *@
-                <span class="hero-delta-secondary num">
-                    Finanzvermögen @State.Euro(dashboard.NetWorth.FinancialAssets) ·
-                    Sachwerte @State.Euro(dashboard.NetWorth.TangibleAssets) ·
-                    Verbindlichkeiten @State.Euro(-dashboard.NetWorth.Liabilities)@(Forderung(dashboard.NetWorth))
-                </span>
+        <div class="list-head">
+            <span class="label-strong">Schnellzugriff</span>
+        </div>
 
-                @* Die Veränderung stammt aus der Reihe des Finanzvermögens — und sagt es.
-                   Für Sachwerte gibt es keine Monatsreihe. *@
-                <span class="hero-delta-primary num">
-                    @State.Euro(dashboard.NetWorth.DeltaPreviousMonth, withPlusSign: true)
-                    Finanzvermögen zum Vormonat ·
-                    @GermanFormat.Percent(dashboard.NetWorth.DeltaYearPercent, 1, withPlusSign: true) im Jahr
-                </span>
-            </div>
-        </section>
-
-        @* Chart und Bilanz stehen ab Tablet nebeneinander (Handoff v4, Abschnitt 2).
-           Dafür müssen sie Geschwister sein — die Kacheln rücken darunter. *@
-        <div class="chart-balance">
-            <section class="section">
-                <div class="section-head">
-                    <span class="label-strong">Vermögensentwicklung</span>
-                    <span class="meta">@MonthSpanLabel(dashboard.History)</span>
-                </div>
-
-                @* Die Kurve zeichnet das Finanzvermögen nach Verbindlichkeiten, nicht die
-                   Summe im Kopf. Ohne diesen Satz wäre sie eine zweite Zahl unter demselben
-                   Wort. *@
-                <span class="meta">Finanzvermögen abzüglich Verbindlichkeiten</span>
-                <Sparkline Values="dashboard.History" Height="96" Top="10" Bottom="88" ShowMidline="true"
-                           Label="Vermögensentwicklung der letzten Monate" />
-                <div class="chart-axis">
-                    @foreach (var label in AxisLabels(dashboard.History))
-                    {
-                        <span>@label</span>
-                    }
-                </div>
-            </section>
-
-            <section class="balance">
-                @* Der Block hat drei Zeilen, von denen zwei „Vermögen“ heißen und eine
-                   „Verbindlichkeiten“. Ohne Namen liest man ihn als Fortsetzung des Charts. *@
-                <span class="label-strong">Bilanz</span>
-
-                <div class="balance-row">
-                    <span class="balance-label">Finanzvermögen</span>
-                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.FinancialAssets)</span>
-                </div>
-
-                @* Reihenfolge Finanzvermögen → Verbindlichkeiten → Sachwerte → Summe: wer die
-                   drei Zeilen liest, kommt rechnerisch auf die vierte. *@
-                <button type="button" class="tap balance-row" @onclick="OpenLoan">
-                    <span class="stack">
-                        <span class="balance-label plain">@dashboard.Liability.Label</span>
-                        <span class="meta">
-                            @dashboard.Liability.Subtitle@(Haftung(dashboard.Liability))
-                        </span>
-                    </span>
-                    <span class="balance-value debt num">@State.Euro(-dashboard.Liability.Amount)</span>
+        <div class="quick-grid">
+            @foreach (var kachel in Sichtbar(Auth.User?.CanWrite ?? false))
+            {
+                <button type="button" class="tap quick-tile"
+                        @onclick="@(() => Navigation.NavigateTo(kachel.Route))">
+                    <span class="quick-icon" aria-hidden="true"><NavIcon Route="@kachel.Route" /></span>
+                    <span class="quick-label">@kachel.Label</span>
                 </button>
-
-                <div class="balance-row">
-                    <span class="stack">
-                        <span class="balance-label plain">Sachwerte</span>
-                        <span class="meta">@TangibleNote(dashboard.NetWorth)</span>
-                    </span>
-                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.TangibleAssets)</span>
-                </div>
-
-                <div class="balance-row total">
-                    <span class="balance-label">Gesamtvermögen netto</span>
-                    <span class="balance-value num">@State.Euro(dashboard.NetWorth.Net)</span>
-                </div>
-            </section>
+            }
         </div>
 
         <div class="list-head">
-            <span class="label-strong">Vermögenswerte</span>
-            <span class="label-muted num">Anteil am Finanzvermögen</span>
+            <span class="label-strong">Letzte Buchungen</span>
+            <button type="button" class="section-link"
+                    @onclick="@(() => Navigation.NavigateTo("/konten"))">Alle anzeigen</button>
         </div>
 
-        <div class="asset-grid">
-            @foreach (var asset in dashboard.Assets)
-            {
-                <button type="button" class="tap asset-tile" @onclick="() => Navigation.NavigateTo(asset.Route)">
-                    <span class="asset-tile-label">@asset.Label</span>
-                    <span class="asset-tile-value num">@State.Euro(asset.Value)</span>
-                    <span class="meta">@asset.Subtitle</span>
-                    <ProgressBar Ratio="asset.ShareOfFinancialAssets" Height="4"
-                                 Label="@($"Anteil {asset.Label} am Finanzvermögen")" />
-                </button>
-            }
-        </div>
-
-        <section class="kpi">
-            <div class="kpi-cell">
-                <span class="label-muted">Einnahmen</span>
-                <span class="kpi-value num">@State.Euro0(dashboard.Month.Income)</span>
-            </div>
-            <div class="kpi-cell">
-                <span class="label-muted">Ausgaben</span>
-                <span class="kpi-value num">@State.Euro0(dashboard.Month.Expenses)</span>
-            </div>
-            <div class="kpi-cell">
-                <span class="label-muted">Sparquote</span>
-                <span class="kpi-value accent num">@GermanFormat.Percent(dashboard.Month.SavingsRatePercent)</span>
-            </div>
-        </section>
-
-        <section class="section">
-            <div class="section-head">
-                <span class="label-strong">Budgets @GermanFormat.MonthName(dashboard.Month.Month)</span>
-                <button type="button" class="section-link" @onclick="@(() => Navigation.NavigateTo("/budgets"))">
-                    Alle ansehen
-                </button>
-            </div>
-
-            @foreach (var budget in dashboard.TopBudgets)
-            {
-                <div class="budget-mini">
-                    <div class="budget-mini-line">
-                        <span>@budget.Name</span>
-                        <span class="num @(budget.IsOverspent ? "budget-row-figures over" : null)">
-                            @State.Euro0(budget.Spent) / @State.Euro0(budget.Planned)
+        @if (letzte is { Count: > 0 })
+        {
+            <div class="feed">
+                @foreach (var buchung in letzte)
+                {
+                    @* Die Richtung kommt aus dem Vorzeichen des Betrags und nicht aus der
+                       Buchungsart: Eine abgehende Umbuchung ist keine Ausgabe, verlaesst das
+                       Konto aber trotzdem -- und genau das zeigt der Pfeil. *@
+                    <div class="feed-row">
+                        <span class="feed-icon @(buchung.Amount < 0 ? "out" : "in")" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                 stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                                @if (buchung.Amount < 0)
+                                {
+                                    <path d="M12 19V5" />
+                                    <path d="m6 11 6-6 6 6" />
+                                }
+                                else
+                                {
+                                    <path d="M12 5v14" />
+                                    <path d="m6 13 6 6 6-6" />
+                                }
+                            </svg>
+                        </span>
+                        <span class="stack">
+                            <span class="feed-title">@buchung.Payee</span>
+                            <span class="meta">@Wann(buchung.BookingDate)@Kategorie(buchung)</span>
+                        </span>
+                        <span class="feed-amount num @(buchung.Amount < 0 ? "out" : "in")">
+                            @State.Euro0(buchung.Amount, withPlusSign: true)
                         </span>
                     </div>
-                    <ProgressBar Ratio="budget.Ratio" Height="6"
-                                 Variant="@(budget.IsOverspent ? "over" : "neutral")"
-                                 Label="@($"Auslastung Budget {budget.Name}")" />
-                </div>
-            }
-        </section>
-
-        @*
-            Die Auswertungen haben keinen Punkt in der Tab-Leiste, und am Telefon gibt es keine
-            Seitennavigation. Sie hängen hier, weil sie dieselben Zahlen vertiefen, die darüber
-            stehen: Kostentrend und Fixkosten rechnen über Einnahmen und Ausgaben, die Budgets
-            daneben über dieselben Kategorien. Ohne diesen Knopf war die Seite am Telefon nur
-            über den Umweg eines einzelnen Vertrags zu erreichen.
-        *@
-        <div class="actions">
-            <button type="button" class="btn btn-primary"
-                    @onclick="@(() => Navigation.NavigateTo("/import"))">Buchungen einlesen</button>
-            <button type="button" class="btn btn-ghost"
-                    @onclick="@(() => Navigation.NavigateTo("/auswertungen"))">Auswertungen</button>
-        </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="feed">
+                <p class="meta feed-empty">Noch keine Buchungen erfasst.</p>
+            </div>
+        }
 
         <div class="spacer"></div>
     }
@@ -205,12 +139,93 @@
     private DashboardDto? data;
     private LiquidityDto? liquidity;
     private OpenWorkSummaryDto? work;
+    private IReadOnlyList<TransactionDto>? letzte;
+
+    /// <summary>Wie viele Buchungen der Feed zeigt.</summary>
+    private const int FeedLaenge = 4;
 
     protected override async Task LoadAsync()
     {
         data = await Api.GetDashboardAsync();
         liquidity = await Api.GetLiquidityAsync();
         work = await Api.GetWorkSummaryAsync();
+        letzte = (await Api.GetTransactionsAsync(take: FeedLaenge)).Items;
+    }
+
+    /// <summary>Eine Kachel des Schnellzugriffs: wohin sie führt und was an ihr steht.</summary>
+    public readonly record struct QuickTile(string Route, string Label);
+
+    /// <summary>
+    /// Die vier Wege, die der Startbildschirm abkürzt — vom Nutzer gewählt am 13.12.2026.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bewusst nichts, was die Leiste am unteren Rand ohnehin schon trägt: Vorgänge,
+    /// Eingang, Finanzen und Objekte sind dort je einen Tipp entfernt, und eine zweite
+    /// Abkürzung daneben wäre keine.</para>
+    /// <para>Die Beschriftung steht hier und kommt nicht aus <see cref="Screen.Title"/>: Der
+    /// Titel von <c>/import</c> lautet „Import­vorschau“ samt bedingtem Trennzeichen — als
+    /// Titelzeile richtig, unter einem Sinnbild von vierundzwanzig Pixeln unlesbar.</para>
+    /// </remarks>
+    public static IReadOnlyList<QuickTile> QuickTiles { get; } =
+    [
+        new("/scannen", "Beleg einlesen"),
+        new("/import", "Buchungen einlesen"),
+        new("/dokumente", "Dokumente"),
+        new("/auswertungen", "Auswertungen"),
+    ];
+
+    /// <summary>Die Kacheln, die ein Benutzer mit diesem Recht sehen darf.</summary>
+    /// <remarks>
+    /// <para>Das Schreibrecht kommt aus <see cref="ScreenCatalog"/> und nicht aus einer zweiten
+    /// Liste hier: Sonst führte eine Kachel ins Leere, sobald ein Bildschirm dort das Recht
+    /// bekommt oder verliert.</para>
+    /// <para>Als eigene Funktion über dem Recht und nicht über dem angemeldeten Benutzer, damit
+    /// sich beide Fälle prüfen lassen, ohne eine Sitzung aufzubauen. Eine Schranke, die im
+    /// Ablauf steckt, lässt sich nicht eichen — der Fehlweg und der bewachte Weg geben dann
+    /// dasselbe zurück.</para>
+    /// </remarks>
+    public static IReadOnlyList<QuickTile> Sichtbar(bool darfSchreiben)
+        => [.. QuickTiles.Where(k => darfSchreiben || !ScreenCatalog.Resolve(k.Route).RequiresWrite)];
+
+    /// <summary>Die Anrede mit dem Rufnamen — „Guten Morgen, Oliver“.</summary>
+    private string Anrede()
+    {
+        var ruf = Rufname(Auth.User?.Name);
+        var gruss = Tageszeit(DateTime.Now.Hour);
+
+        return ruf.Length == 0 ? gruss : $"{gruss}, {ruf}";
+    }
+
+    /// <summary>
+    /// Der Rufname aus dem vollen Namen — alles bis zum ersten Leerzeichen.
+    /// </summary>
+    /// <remarks>
+    /// Eine Anrede mit vollem Namen klingt wie ein Behördenbrief. Wo kein Name hinterlegt ist,
+    /// gibt es keinen Ersatz: Dann steht der Gruß allein, und niemand wird falsch angeredet.
+    /// </remarks>
+    public static string Rufname(string? voll)
+        => string.IsNullOrWhiteSpace(voll) ? string.Empty : voll.Trim().Split(' ')[0];
+
+    /// <summary>Welcher Gruß zu welcher Stunde gehört.</summary>
+    /// <remarks>
+    /// Als eigene Funktion über der Stunde und nicht über <c>DateTime.Now</c>, damit sich jede
+    /// Grenze prüfen lässt, ohne auf die richtige Tageszeit zu warten.
+    /// </remarks>
+    public static string Tageszeit(int stunde) => stunde switch
+    {
+        >= 5 and < 11 => "Guten Morgen",
+        >= 11 and < 18 => "Guten Tag",
+        _ => "Guten Abend",
+    };
+
+    /// <summary>Die Zeile unter der Anrede — der Haushalt, wenn einer bekannt ist.</summary>
+    private string Untertitel()
+    {
+        var haushalt = Auth.User?.HouseholdName;
+
+        return string.IsNullOrWhiteSpace(haushalt)
+            ? "Dein Büro auf einen Blick"
+            : $"{haushalt} auf einen Blick";
     }
 
     /// <summary>Die Untertitelzeile des Banners nennt, was die Vorgänge ausmacht.</summary>
@@ -238,89 +253,29 @@
         return parts.Count == 0 ? "Jetzt ansehen" : string.Join(" · ", parts);
     }
 
-    /// <summary>
-    /// Wovon der Haftungsanteil ein Anteil ist — nur wenn er einer ist.
-    /// </summary>
+    /// <summary>Wie lange eine Buchung her ist — in Worten, solange es sich lohnt.</summary>
     /// <remarks>
-    /// Die Zeile trägt den eigenen Anteil, damit sie der Kopfzeile nicht widerspricht. Ohne
-    /// diesen Zusatz sähe sie aus wie die ganze Restschuld, und der Tilgungsplan dahinter nennt
-    /// eine andere Zahl.
+    /// Ein Datum ist im Feed die schlechtere Auskunft: „Gestern“ sagt sofort, was „12.12.“ erst
+    /// nach einer Rechnung sagt. Ab einer Woche kippt es, denn „vor sechs Tagen“ ist seinerseits
+    /// eine Rechenaufgabe.
     /// </remarks>
-    private string Haftung(LiabilityDto schuld)
-        => schuld.Amount == schuld.AmountTotal
-            ? string.Empty
-            : " · dein Anteil von " + State.Euro0(schuld.AmountTotal);
-
-    /// <summary>
-    /// Die vierte Größe in der Aufteilung — nur wenn es sie gibt.
-    /// </summary>
-    /// <remarks>
-    /// Eine Forderung an Beteiligte entsteht, wo ein Objekt mehreren gehört und einer mehr
-    /// eingebracht hat. Wo es sie nicht gibt, gehört sie nicht in die Zeile: eine Null wäre
-    /// eine Aussage über etwas, das nicht existiert.
-    /// </remarks>
-    private string Forderung(NetWorthDto vermoegen)
-        => vermoegen.Receivables == 0m
-            ? string.Empty
-            : " · Forderungen " + State.Euro(vermoegen.Receivables);
-
-    /// <summary>
-    /// Was die Sachwerte ausmacht — und ob dort ein Anteil steht statt des ganzen Werts.
-    /// </summary>
-    /// <remarks>
-    /// <para>Gehört ein Objekt mehreren, zählt hier der eigene Anteil. Ohne diesen Satz stünde
-    /// in der Bilanz die Hälfte des Marktwerts, und der Objektschirm nennt daneben den ganzen —
-    /// zwei Zahlen, die einander widersprechen, obwohl beide stimmen.</para>
-    /// <para>Die Herkunft steht mit dabei, und „Marktwert“ gehört dazu: Eine Zahl in einer
-    /// Bilanz ohne Herkunft ist eine Behauptung, und eine Schätzung ist kein Kontostand.</para>
-    /// </remarks>
-    private string TangibleNote(NetWorthDto vermoegen)
+    public static string Wann(DateOnly tag, DateOnly? heute = null)
     {
-        if (vermoegen.TangibleCount == 0)
+        var jetzt = heute ?? DateOnly.FromDateTime(DateTime.Now);
+        var tage = jetzt.DayNumber - tag.DayNumber;
+
+        return tage switch
         {
-            return "keine erfasst";
-        }
-
-        var zahl = $"{vermoegen.TangibleCount} "
-                   + (vermoegen.TangibleCount == 1 ? "Immobilie" : "Immobilien");
-
-        return vermoegen.TangibleAssets == vermoegen.TangibleTotal
-            ? zahl + " · Marktwert"
-            : zahl + " · dein Anteil von " + State.Euro0(vermoegen.TangibleTotal) + " Marktwert";
-    }
-
-    private void OpenLoan()
-    {
-        var loanId = data?.Liability.LoanId ?? 0;
-        Navigation.NavigateTo(loanId > 0 ? $"/darlehen?id={loanId}" : "/darlehen");
-    }
-
-    /// <summary>„12 Monate“ — die Länge der Reihe, nicht fest verdrahtet.</summary>
-    private static string MonthSpanLabel(IReadOnlyList<TimeSeriesPointDto> history)
-        => history.Count switch
-        {
-            0 or 1 => "laufender Monat",
-            _ => history.Count + " Monate",
+            0 => "Heute",
+            1 => "Gestern",
+            > 1 and < 7 => $"vor {tage} Tagen",
+            _ => GermanFormat.Date(tag),
         };
-
-    /// <summary>Erster, mittlerer und letzter Monat der Reihe.</summary>
-    private static IEnumerable<string> AxisLabels(IReadOnlyList<TimeSeriesPointDto> history)
-    {
-        if (history.Count == 0)
-        {
-            yield break;
-        }
-
-        yield return GermanFormat.MonthAxis(history[0].Month);
-
-        if (history.Count > 2)
-        {
-            yield return GermanFormat.MonthAxis(history[(history.Count - 1) / 2].Month);
-        }
-
-        if (history.Count > 1)
-        {
-            yield return GermanFormat.MonthAxis(history[^1].Month);
-        }
     }
+
+    /// <summary>Die Kategorie hinter dem Zeitpunkt — nur wenn eine zugeordnet ist.</summary>
+    private static string Kategorie(TransactionDto buchung)
+        => string.IsNullOrWhiteSpace(buchung.CategoryName)
+            ? string.Empty
+            : " · " + buchung.CategoryName;
 }

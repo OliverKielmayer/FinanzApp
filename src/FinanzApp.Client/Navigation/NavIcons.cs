@@ -73,6 +73,15 @@ public static class NavIcons
                 """,
 
             // ── Finanzen ────────────────────────────────────────────────────────────
+            // Gestapelte Muenzen: was zusammengekommen ist. Bewusst kein Tresor und
+            // keine Karte -- beides waere bei siebzehn Pixeln kaum vom Kaestchen bei
+            // "Konten & Buchungen" zu unterscheiden.
+            ["/vermoegen"] = """
+                <path d="M19 7a7 3 0 0 1-14 0 7 3 0 0 1 14 0"/>
+                <path d="M5 7v4c0 1.66 3.13 3 7 3s7-1.34 7-3V7"/>
+                <path d="M5 11v4c0 1.66 3.13 3 7 3s7-1.34 7-3v-4"/>
+                """,
+
             ["/konten"] = """
                 <path d="M3 6.5h18a.5.5 0 0 1 .5.5v10a.5.5 0 0 1-.5.5H3a.5.5 0 0 1-.5-.5V7a.5.5 0 0 1 .5-.5z"/>
                 <circle cx="12" cy="12" r="2.75"/>

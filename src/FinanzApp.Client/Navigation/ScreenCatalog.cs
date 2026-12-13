@@ -126,6 +126,10 @@ public static class ScreenCatalog
             Group: NavGroup.Documents, DetailTitle: "Dokument"),
 
         // ── Finanzen ──────────────────────────────────────────────────────────────────
+        // Traegt seit dem 13.12.2026 das, was vorher auf der Uebersicht stand: Kurve,
+        // Bilanz, Vermoegenswerte, Monatskennzahlen, Budgets. Die Uebersicht fuehrt ueber
+        // die Kachel "Gesamtvermoegen" hinein.
+        new("/vermoegen", "Finanzen", "Vermögen", IsDetail: true, Group: NavGroup.Finance),
         new("/depot", "Investments", "Depot", IsDetail: true, Group: NavGroup.Finance, IsHoldingClass: true),
         new("/vorsorge", "Finanzen", "Vorsorge & Kapital", IsDetail: true,
             Group: NavGroup.Finance, IsHoldingClass: true),
