@@ -311,10 +311,17 @@ public sealed class BestandTests : IDisposable
         Path.Combine(Path.GetTempPath(), "finanzapp-tests", Guid.NewGuid().ToString("N"));
 
     private ArchiveImportService Bestandsdienst(
-        FinanzAppDbContext context, string erkennungsbefehl, bool trotzdem = false)
+        FinanzAppDbContext context,
+        string erkennungsbefehl,
+        bool trotzdem = false,
+        int sekunden = 120,
+        int belege = 1)
     {
         Directory.CreateDirectory(archiv);
-        File.WriteAllText(Path.Combine(archiv, "beleg.pdf"), "%PDF-1.4 Beleg");
+        for (var i = 0; i < belege; i++)
+        {
+            File.WriteAllText(Path.Combine(archiv, $"beleg{i}.pdf"), $"%PDF-1.4 Beleg {i}");
+        }
 
         return new ArchiveImportService(
             Service(Unbekannt(), context),
@@ -322,8 +329,51 @@ public sealed class BestandTests : IDisposable
             new ImageTextReader(
                 new OcrOptions { Command = erkennungsbefehl },
                 NullLogger<ImageTextReader>.Instance),
-            new ArchiveOptions { Folder = archiv, AllowWithoutRecognition = trotzdem },
+            new ArchiveOptions
+            {
+                Folder = archiv,
+                AllowWithoutRecognition = trotzdem,
+                MaxSecondsPerRun = sekunden,
+            },
             NullLogger<ArchiveImportService>.Instance);
+    }
+
+    // ── Ein Durchgang endet an der Uhr ────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ist die Zeit um, hört der Durchgang auf und sagt, dass noch etwas kommt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Obergrenze an Belegen allein reicht nicht. Wie lange ein Beleg braucht, steht
+    /// vorher nicht fest: Ein Text-PDF ist in Sekundenbruchteilen gelesen, ein eingescanntes
+    /// Blatt geht durch die Texterkennung und braucht ein Vielfaches davon — je Seite. Eine
+    /// Zahl, die bei dem einen passt, lässt den anderen in die Zeitgrenze des Browsers laufen,
+    /// und dann steht ein Fehler da, obwohl alles geklappt hat.</para>
+    /// <para>Genau so ist es beim ersten Lauf gegen die echte Ablage passiert: Der erste
+    /// Durchgang kam durch, der zweite wurde mittendrin abgebrochen. Abgelegt war, was er bis
+    /// dahin geschafft hatte — aber der Schirm meldete einen Fehler und hörte auf nachzurufen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ist_die_Zeit_um_endet_der_Durchgang()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, "programm", sekunden: 0, belege: 2)
+            .RunAsync(100);
+
+        Assert.Equal(0, ergebnis.Added);
+        Assert.True(ergebnis.More, "Der Durchgang muss sagen, dass noch etwas kommt.");
+    }
+
+    /// <summary>Mit Zeit im Rücken läuft er durch und meldet nichts Weiteres.</summary>
+    [Fact]
+    public async Task Mit_Zeit_laeuft_er_durch()
+    {
+        using var context = database.Context();
+        var ergebnis = await Bestandsdienst(context, "programm", sekunden: 120, belege: 2)
+            .RunAsync(100);
+
+        Assert.Equal(2, ergebnis.Added);
+        Assert.False(ergebnis.More, "Es kommt nichts mehr — das darf er nicht behaupten.");
     }
 
     /// <summary>

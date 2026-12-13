@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
 
@@ -41,6 +42,20 @@ public sealed class ArchiveOptions
     /// nach: Die Dublettenprüfung fängt sie zwar, aber erst nachdem jede Datei gelesen wurde.
     /// </remarks>
     public string Skip { get; set; } = ".svn;.git;Scaneingang";
+
+    /// <summary>
+    /// Wie lange ein Durchgang höchstens läuft, in Sekunden.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Obergrenze an Belegen allein reicht nicht. Wie lange ein Beleg braucht, steht
+    /// vorher nicht fest: Ein Text-PDF ist in Sekundenbruchteilen gelesen, ein eingescanntes
+    /// Blatt geht durch die Texterkennung und braucht Sekunden bis Zehntelminuten — je Seite.
+    /// Eine Zahl, die bei dem einen passt, lässt den anderen in die Zeitgrenze des Browsers
+    /// laufen, und dann steht ein Fehler da, obwohl alles geklappt hat.</para>
+    /// <para>Deshalb endet ein Durchgang an der Uhr, nicht am Zähler. Was er geschafft hat,
+    /// ist abgelegt; der nächste setzt fort.</para>
+    /// </remarks>
+    public int MaxSecondsPerRun { get; set; } = 120;
 
     /// <summary>
     /// Auch ohne eingerichtete Texterkennung nachziehen.
@@ -142,12 +157,13 @@ public sealed class ArchiveImportService(
         int gesehen = 0, neu = 0, doppelt = 0, uebergangen = 0, gescheitert = 0;
         var faelle = new List<ArchiveImportProblemDto>();
         var weitere = false;
+        var uhr = Stopwatch.StartNew();
 
         foreach (var weg in Dateien(endungen, auslassen))
         {
             ct.ThrowIfCancellationRequested();
 
-            if (neu >= max)
+            if (neu >= max || uhr.Elapsed.TotalSeconds >= options.MaxSecondsPerRun)
             {
                 weitere = true;
                 break;

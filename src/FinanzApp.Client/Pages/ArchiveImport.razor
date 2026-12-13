@@ -148,6 +148,14 @@
                 }
             }
         }
+        catch (TaskCanceledException)
+        {
+            // Die Zeitgrenze des Browsers. "A task was canceled" sagt niemandem etwas -- und
+            // vor allem nicht das Wichtigste: Es ist nichts verloren.
+            hinweis = "Der Durchgang hat zu lange gebraucht und wurde abgebrochen. Was bis "
+                      + "dahin abgelegt war, bleibt. Noch einmal drücken setzt fort — was "
+                      + "schon da ist, wird übersprungen.";
+        }
         catch (Exception ex)
         {
             hinweis = ex.Message;

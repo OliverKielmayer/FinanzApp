@@ -75,6 +75,11 @@ services:
       Bestand__Extensions: ${BESTAND_DATEIARTEN:-.pdf}
       Bestand__Skip: ${BESTAND_AUSLASSEN:-.svn;.git;Scaneingang}
 
+      # Wie lange ein Durchgang hoechstens laeuft. Der Schirm ruft so lange nach, bis nichts
+      # mehr nachkommt; die Grenze haelt die einzelne Anfrage unter der Zeitgrenze des
+      # Browsers. Die steht im Client auf fuenf Minuten.
+      Bestand__MaxSecondsPerRun: ${BESTAND_SEKUNDEN_JE_DURCHGANG:-120}
+
       # Das Sprachmodell. Aus, solange nichts danebensteht. Eingeschaltet zeigt die Adresse auf
       # den Rechner, auf dem der Container laeuft - host.docker.internal ist dessen Windows-Seite.
       Sprachmodell__Enabled: "${SPRACHMODELL_AKTIV:-false}"
