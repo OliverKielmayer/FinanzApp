@@ -124,6 +124,14 @@
 
     private async Task NachziehenAsync()
     {
+        // Zwei Laeufe gleichzeitig raeumen einander die Anzeige leer: Der zweite setzt alles
+        // zurueck, der erste schreibt beim Beenden „laeuft = false" darueber. Uebrig bleibt
+        // ein Schirm, der behauptet, fertig zu sein, waehrend noch gearbeitet wird.
+        if (laeuft)
+        {
+            return;
+        }
+
         laeuft = true;
         anhalten = false;
         fertig = false;
@@ -187,12 +195,24 @@
         }
         catch (Exception ex)
         {
-            hinweis = ex.Message;
+            // Manche Fehler tragen keinen Text. Dann ist der Name immer noch mehr als nichts.
+            hinweis = string.IsNullOrWhiteSpace(ex.Message) ? ex.GetType().Name : ex.Message;
         }
         finally
         {
             laeuft = false;
             gelaufen = true;
+
+            // Der letzte Ausweg. Endet ein Lauf weder sauber noch angehalten noch mit einer
+            // Meldung, dann ist ein Weg genommen worden, den niemand vorgesehen hat -- und
+            // schweigen waere das Schlechteste. Ein Schirm, der „abgebrochen" sagt und sonst
+            // nichts, schickt die Suche an die falsche Stelle.
+            if (!fertig && !anhalten && hinweis.Length == 0)
+            {
+                hinweis = "Der Lauf ist zu Ende, ohne ein Ergebnis zu hinterlassen. Das "
+                          + "sollte nicht vorkommen. Abgelegt wurde dabei nichts — noch "
+                          + "einmal drücken ist gefahrlos.";
+            }
         }
     }
 }

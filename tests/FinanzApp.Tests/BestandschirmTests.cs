@@ -65,6 +65,57 @@ public sealed class BestandschirmTests
         Assert.Contains("\"Abgebrochen\"", Schirm());
     }
 
+    /// <summary>Ein Lauf endet nie, ohne etwas zu sagen.</summary>
+    /// <remarks>
+    /// <para>Am 13.12.2026 stand nach einem Lauf vom Telefon „Abgebrochen“ da, alle Zahlen auf
+    /// null und kein Hinweis. Durch den Quelltext gelesen gibt es diesen Weg nicht: Jeder
+    /// Abbruch setzt eine Meldung, der saubere Schluss heißt „Fertig“. Also wurde ein Weg
+    /// genommen, den niemand vorgesehen hatte.</para>
+    /// <para>Daraus folgt nicht, den Weg zu suchen, sondern ihn unmöglich zu machen: Wer nicht
+    /// sagen kann, was passiert ist, sagt wenigstens das. Ein Schirm, der schweigt, schickt die
+    /// Suche an die falsche Stelle — hier zwei Abende lang.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Lauf_ohne_jede_Meldung_sagt_wenigstens_das()
+    {
+        var schluss = Regex.Match(Schirm(), @"finally\s*\{(?<rumpf>(?:[^{}]|\{[^{}]*\})*)\}");
+
+        Assert.True(schluss.Success, "Kein finally-Block zu finden.");
+        Assert.Contains("hinweis.Length == 0", schluss.Groups["rumpf"].Value);
+    }
+
+    /// <summary>Ein zweiter Druck startet keinen zweiten Lauf.</summary>
+    /// <remarks>
+    /// Zwei Läufe räumen einander die Anzeige leer: Der zweite setzt alles zurück, der erste
+    /// schreibt beim Beenden „laeuft = false“ darüber. Übrig bleibt ein Schirm, der behauptet,
+    /// fertig zu sein, während noch gearbeitet wird — genau das Bild vom 13.12.2026.
+    /// </remarks>
+    [Fact]
+    public void Ein_zweiter_Druck_startet_keinen_zweiten_Lauf()
+    {
+        var text = Schirm();
+        var beginn = text.IndexOf("private async Task NachziehenAsync()", StringComparison.Ordinal);
+
+        Assert.True(beginn > 0, "Die Methode ist nicht zu finden.");
+
+        var kopf = text[beginn..];
+        var wache = kopf.IndexOf("if (laeuft)", StringComparison.Ordinal);
+        var ersteZuweisung = kopf.IndexOf("laeuft = true", StringComparison.Ordinal);
+
+        Assert.True(wache > 0, "Keine Wache gegen den zweiten Druck.");
+        Assert.True(ersteZuweisung > 0, "Der Start ist nicht zu finden.");
+        Assert.True(
+            wache < ersteZuweisung,
+            "Die Wache steht hinter dem Start — dann hat sie nichts zu wachen.");
+    }
+
+    /// <summary>Ein Fehler ohne Text wird wenigstens beim Namen genannt.</summary>
+    [Fact]
+    public void Ein_Fehler_ohne_Text_nennt_seine_Art()
+    {
+        Assert.Contains("ex.GetType().Name", Schirm());
+    }
+
     /// <summary>Die Abbruchmeldung nennt auch den Fall, der am Telefon eintritt.</summary>
     /// <remarks>
     /// Die alte Fassung nannte nur die Zeitgrenze. Am Telefon reicht aber ein gesperrter
