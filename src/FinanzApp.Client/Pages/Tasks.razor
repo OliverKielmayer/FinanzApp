@@ -605,7 +605,13 @@
     /// Die Zeile erklärt, woher der Eintrag kommt — automatisch erzeugte Aufgaben wären sonst
     /// nicht nachvollziehbar.
     /// </summary>
-    private static string Describe(TaskItemDto item)
+    /// <remarks>
+    /// Öffentlich, damit eine Prüfung die fertige Zeile lesen kann, statt den Quelltext dieser
+    /// Seite nach Wörtern zu durchsuchen. Dieselbe Entscheidung wie bei
+    /// <see cref="Dashboard.Wann"/>, und aus Erfahrung: Eine Suche über die ganze Datei findet
+    /// ihr Wort auch dann noch, wenn es an der Stelle, auf die es ankommt, längst fehlt.
+    /// </remarks>
+    public static string Describe(TaskItemDto item, DateOnly? heute = null)
     {
         var parts = new List<string>();
 
@@ -658,6 +664,12 @@
                 : $"alle {Zahlwort(item.RepeatEvery)} "
                   + Takte.First(t => t.Wert == takt.ToString()).Wort);
         }
+
+        // Zuletzt, und an jeder Zeile: Was zu tun ist, sagt er nicht — aber er ist das
+        // Einzige, woran sich zwei Zeilen zu derselben Sache unterscheiden lassen. Nur dort
+        // zu zeigen, wo keine Frist steht, versteckte ihn ausgerechnet bei den Mail-Vorgängen,
+        // bei denen er gefehlt hat.
+        parts.Add("angelegt " + GermanFormat.WannKlein(item.CreatedOn, heute));
 
         return string.Join(" · ", parts);
     }

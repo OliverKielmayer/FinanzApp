@@ -256,25 +256,15 @@
         return parts.Count == 0 ? "Jetzt ansehen" : string.Join(" · ", parts);
     }
 
-    /// <summary>Wie lange eine Buchung her ist — in Worten, solange es sich lohnt.</summary>
+    /// <summary>
+    /// Wie lange eine Buchung her ist — in Worten, solange es sich lohnt.
+    /// </summary>
     /// <remarks>
-    /// Ein Datum ist im Feed die schlechtere Auskunft: „Gestern“ sagt sofort, was „12.12.“ erst
-    /// nach einer Rechnung sagt. Ab einer Woche kippt es, denn „vor sechs Tagen“ ist seinerseits
-    /// eine Rechenaufgabe.
+    /// Die Staffelung steht seit dem 14.12.2026 in <see cref="GermanFormat.Wann"/>: Die
+    /// Vorgangszeile braucht dieselbe, und von einer Seite in die andere zu greifen wäre ein
+    /// zweiter Weg zu derselben Regel gewesen.
     /// </remarks>
-    public static string Wann(DateOnly tag, DateOnly? heute = null)
-    {
-        var jetzt = heute ?? DateOnly.FromDateTime(DateTime.Now);
-        var tage = jetzt.DayNumber - tag.DayNumber;
-
-        return tage switch
-        {
-            0 => "Heute",
-            1 => "Gestern",
-            > 1 and < 7 => $"vor {tage} Tagen",
-            _ => GermanFormat.Date(tag),
-        };
-    }
+    public static string Wann(DateOnly tag, DateOnly? heute = null) => GermanFormat.Wann(tag, heute);
 
     /// <summary>Die Kategorie hinter dem Zeitpunkt — nur wenn eine zugeordnet ist.</summary>
     private static string Kategorie(TransactionDto buchung)

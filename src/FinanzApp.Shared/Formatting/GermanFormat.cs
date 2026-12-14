@@ -83,6 +83,46 @@ public static class GermanFormat
     /// <summary>Zeitstempel <c>22.08.2026, 17:35</c> für Kursstände.</summary>
     public static string DateTime(DateTime value) => value.ToString("dd.MM.yyyy, HH:mm", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Wie lange etwas her ist — in Worten, solange es sich lohnt.
+    /// </summary>
+    /// <remarks>
+    /// <para>„Gestern“ sagt sofort, was „12.12.“ erst nach einer Rechnung sagt. Ab einer Woche
+    /// kippt es, denn „vor sechs Tagen“ ist seinerseits eine Rechenaufgabe.</para>
+    /// <para>Die Regel stand bis zum 14.12.2026 im Startbildschirm und war von dort nicht zu
+    /// erreichen, ohne eine Seite aus einer anderen aufzurufen. Sie steht hier, weil eine
+    /// zweite Abschrift derselben Staffelung eines Tages auseinanderläuft — und zwar still,
+    /// denn beide Fassungen sehen für sich richtig aus.</para>
+    /// </remarks>
+    public static string Wann(DateOnly tag, DateOnly? heute = null)
+    {
+        var jetzt = heute ?? DateOnly.FromDateTime(System.DateTime.Now);
+        var tage = jetzt.DayNumber - tag.DayNumber;
+
+        return tage switch
+        {
+            0 => "Heute",
+            1 => "Gestern",
+            > 1 and < 7 => $"vor {tage} Tagen",
+            _ => Date(tag),
+        };
+    }
+
+    /// <summary>
+    /// Dasselbe zum Anhängen hinter ein Wort: „angelegt heute“.
+    /// </summary>
+    /// <remarks>
+    /// <b>Nur der erste Buchstabe.</b> Das ganze Wort kleinzuschreiben machte aus „vor 3 Tagen“
+    /// ein „vor 3 tagen“ — im Deutschen ist das falsch, und ein Datum hat gar keinen
+    /// Großbuchstaben, an dem sich etwas ändern ließe. Eine zweite Staffelung mit kleinen
+    /// Wörtern wäre die Regel ein zweites Mal; hier ist es dieselbe, einmal angefasst.
+    /// </remarks>
+    public static string WannKlein(DateOnly tag, DateOnly? heute = null)
+    {
+        var wort = Wann(tag, heute);
+        return char.IsUpper(wort[0]) ? char.ToLowerInvariant(wort[0]) + wort[1..] : wort;
+    }
+
     /// <summary>Monat <c>09/2026</c> für den Tilgungsplan.</summary>
     public static string MonthYear(DateOnly value) => value.ToString("MM/yyyy", CultureInfo.InvariantCulture);
 

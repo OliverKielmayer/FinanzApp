@@ -10,6 +10,20 @@ public sealed record TaskItemDto
     public bool TitleEdited { get; init; }
 
     public string? Detail { get; init; }
+
+    /// <summary>
+    /// Der Tag, an dem der Vorgang entstand.
+    /// </summary>
+    /// <remarks>
+    /// <para>Er steht an der Zeile, weil zwei Zeilen zu <em>derselben</em> Sache sonst gleich
+    /// alt aussehen. Genau das trat am 14.12.2026 am lebenden Bestand ein: Eine wieder
+    /// eingeworfene Mail erzeugte einen zweiten Vorgang, und auf dem Schirm trugen beide
+    /// dasselbe Datum — das der Mail. Welcher der neue war, stand nirgends.</para>
+    /// <para><b>Ein Tag und kein Zeitpunkt.</b> Die Uhrzeit beantwortet keine Frage, die in
+    /// einer Liste gestellt wird, und sie legte sich als zweite Zahl neben die Frist.</para>
+    /// </remarks>
+    public required DateOnly CreatedOn { get; init; }
+
     public DateOnly? DueOn { get; init; }
     public required TaskState State { get; init; }
     public required TaskSource Source { get; init; }

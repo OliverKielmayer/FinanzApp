@@ -237,6 +237,7 @@ public sealed class TaskService(
         Title = item.Title,
         TitleEdited = item.TitleEdited,
         Detail = item.Detail,
+        CreatedOn = DateOnly.FromDateTime(item.CreatedAt),
         DueOn = item.DueOn,
         State = item.State,
         Source = item.Source,
