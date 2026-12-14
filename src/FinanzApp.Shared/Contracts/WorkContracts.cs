@@ -73,6 +73,16 @@ public sealed record TaskItemDto
     public IReadOnlyList<TaskPaymentDto> PaymentSuggestions { get; init; } = [];
 }
 
+/// <summary>Einem Vorgang einen Beleg aus der Ablage zuordnen — oder keinen mehr.</summary>
+/// <remarks>
+/// <para><c>null</c> löst die Zuordnung wieder. Wer falsch gegriffen hat, soll es zurücknehmen
+/// können; eine Verknüpfung, die nur entsteht und nie vergeht, lädt zum Nichtstun ein.</para>
+/// </remarks>
+public sealed record LinkTaskDocumentRequest
+{
+    public int? DocumentId { get; init; }
+}
+
 /// <summary>Einem Vorgang einen anderen Titel geben.</summary>
 public sealed record RenameTaskRequest
 {

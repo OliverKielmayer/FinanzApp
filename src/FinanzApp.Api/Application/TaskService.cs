@@ -329,6 +329,66 @@ public sealed class TaskService(
     }
 
     /// <summary>
+    /// Ordnet einem selbst angelegten Vorgang einen Beleg aus der Ablage zu.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Fall, aus dem es entstand: Eine von Hand eingetragene Mail nennt „1 Anhang“,
+    /// der Anhang liegt längst in der Ablage — und die Zeile führt nirgendwohin, weil nichts
+    /// die beiden verbindet. Beim Anlegen lässt sich ein Ziel mitgeben, danach bisher nie
+    /// mehr.</para>
+    /// <para><b>Nur selbst angelegte Vorgänge.</b> Was die Anwendung ableitet, bekommt sein
+    /// Ziel bei jeder Neuberechnung frisch gesetzt; eine hier eingetragene Zuordnung wäre beim
+    /// nächsten Blick auf die Liste spurlos weg. Lieber abgewiesen als lautlos verloren.</para>
+    /// <para><c>null</c> löst die Zuordnung wieder.</para>
+    /// </remarks>
+    public async Task<bool> LinkDocumentAsync(
+        int id, int? documentId, CancellationToken ct = default)
+    {
+        var item = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        if (item is null)
+        {
+            return false;
+        }
+
+        // Dieselbe Tuer wie beim Lesen. Ein Filter, der nur die Liste kuerzt, ist eine halbe.
+        if (!await SichtbarAsync(item, ct: ct))
+        {
+            return false;
+        }
+
+        if (item.Source != TaskSource.Manual)
+        {
+            throw new ArgumentException(
+                "Diesen Vorgang legt die Anwendung selbst an. Sein Ziel wird bei jeder "
+                + "Neuberechnung neu gesetzt — eine Zuordnung von Hand hielte nicht.");
+        }
+
+        if (documentId is not { } beleg)
+        {
+            item.SourceType = null;
+            item.SourceId = null;
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+
+        // Ueber den Dienst und nicht ueber die Kennung allein: Der Haushaltsfilter haengt am
+        // Lesen, und eine fremde Nummer soll hier nicht ankommen.
+        var da = await db.Documents.AnyAsync(d => d.Id == beleg, ct);
+
+        if (!da)
+        {
+            throw new ArgumentException("Diesen Beleg gibt es nicht.");
+        }
+
+        item.SourceType = LinkTargetType.Document;
+        item.SourceId = beleg;
+
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
     /// Eine einzelne Zeile.
     /// </summary>
     /// <remarks>

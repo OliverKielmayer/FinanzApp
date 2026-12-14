@@ -273,6 +273,15 @@ public static class ExtensionEndpoints
 
         // Umbenennen. Was die Anwendung selbst anlegt, heißt nach einem Dateinamen oder einem
         // Mailbetreff — „Scannen_1“ sagt in einer Liste offener Vorgänge nichts.
+        api.MapPatch("/{id:int}/beleg", async (
+                int id, LinkTaskDocumentRequest request, TaskService service,
+                CancellationToken ct)
+            => await Beanstandet(async () => await service.LinkDocumentAsync(
+                    id, request.DocumentId, ct)
+                ? Results.NoContent()
+                : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapPatch("/{id:int}/titel", async (
             int id, RenameTaskRequest request, TaskService service, CancellationToken ct) =>
         {

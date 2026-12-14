@@ -1,118 +1,86 @@
-using System.Reflection;
-using FinanzApp.Api.Application;
-using FinanzApp.Api.Data;
-using FinanzApp.Api.Infrastructure;
-using FinanzApp.Shared.Contracts;
-
 namespace FinanzApp.Tests;
 
 /// <summary>
-/// Die Zeile eines Vorgangs ist an beiden Stellen dieselbe.
+/// Die Vorgangszeile: der Knopf „Beleg“ und der Satz, wenn eine Zeile nirgendwohin führt.
 /// </summary>
 /// <remarks>
-/// <para>Über <see cref="TaskService"/>s <c>ToDto</c> stand von Anfang an die Zusage: <em>„Eine
-/// Aufgabe als Zeile — an einer Stelle, damit zwei Wege dasselbe liefern.“</em> Die Liste hielt
-/// sich nicht daran und zählte alle Felder ein zweites Mal auf.</para>
-/// <para>Am 09.12.2026 kamen Takt und Abstand dazu. Beide standen im Anlegen und fehlten in der
-/// Liste — ein wiederkehrender Vorgang sah dort aus wie jeder andere. Sechzehn Prüfungen waren
-/// grün: Sie fragten nach der Frist, und die stand in beiden Aufzählungen.</para>
-/// <para><b>Was diese Prüfung tut.</b> Sie vergleicht nicht zwei Felder, sondern alle — über
-/// Reflexion. Ein Feld, das jemand in Zukunft nur an einer Stelle füllt, fällt auf, ohne dass
-/// hier eine Zeile nachgetragen werden müsste.</para>
+/// Der Dienst dahinter steht in <see cref="TaskBelegTests"/>. Hier steht die andere Hälfte:
+/// dass es den Knopf gibt, dass er nur dort steht, wo er etwas bewirkt — und dass der Satz
+/// daneben nichts mehr behauptet, was niemand nachgesehen hat.
 /// </remarks>
-public sealed class VorgangszeileTests : IDisposable
+public sealed class VorgangszeileTests
 {
-    private readonly TestDatabase database = new();
-    private readonly IClock clock = TestDatabase.ClockAt(2026, 11, 7);
+    private static string Schirm()
+        => File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Bildschirme", "Pages", "Tasks.razor"));
 
-    /// <summary>
-    /// Was das Anlegen zurückgibt, steht genauso in der Liste.
-    /// </summary>
+    /// <summary>Die Zeile bietet an, einen Beleg zuzuordnen.</summary>
     /// <remarks>
-    /// <para>Ausgenommen sind die beiden Felder, die allein die Liste kennt: der Betrag, den sie
-    /// aus der Sache dahinter holt, und die Zahlungsvorschläge aus dem Abgleich. Beim Anlegen
-    /// gibt es weder das eine noch das andere.</para>
-    /// <para>Angelegt wird mit einem Wert in jedem Feld, das der Vertrag anbietet — ein Feld,
-    /// das auf beiden Seiten leer bleibt, stimmt überein, ohne etwas zu zeigen.</para>
+    /// Ohne diesen Knopf bleibt der Dienst dahinter ein Weg, den niemand geht — gebaut,
+    /// geprüft, unerreichbar.
     /// </remarks>
     [Fact]
-    public async Task Die_Liste_zeigt_dieselbe_Zeile_wie_das_Anlegen()
+    public void Die_Zeile_bietet_einen_Beleg_an()
     {
-        TaskItemDto angelegt;
-
-        using (var context = database.Context())
-        {
-            angelegt = await Vorgaenge(context).CreateAsync(new CreateTaskRequest
-            {
-                Title = "Heizung warten",
-                Detail = "Brennerwartung durch den Kundendienst",
-                DueOn = new DateOnly(2027, 3, 1),
-                RepeatUnit = RecurrenceUnit.Year,
-                RepeatEvery = 2,
-            });
-        }
-
-        TaskItemDto inDerListe;
-
-        using (var context = database.Context())
-        {
-            inDerListe = Assert.Single(
-                (await Vorgaenge(context).GetListAsync(TaskState.Open)).Items);
-        }
-
-        foreach (var feld in Felder)
-        {
-            Assert.Equal(
-                $"{feld.Name}={feld.GetValue(angelegt)}",
-                $"{feld.Name}={feld.GetValue(inDerListe)}");
-        }
+        Assert.Contains("StartAttach", Schirm());
     }
 
-    /// <summary>
-    /// Die Prüfung sieht genug Felder, um etwas zu bedeuten.
-    /// </summary>
+    /// <summary>Nur wo kein Ziel steht — und nur bei selbst angelegten Vorgängen.</summary>
     /// <remarks>
-    /// Liefe die Schleife über eine leere Menge — weil der Vertrag umgebaut wurde oder die
-    /// Ausnahmeliste zu weit greift —, wäre sie still und grün. Die Zahl steht bewusst niedrig:
-    /// Sie soll nicht bei jedem neuen Feld angefasst werden müssen, sondern verhindern, dass
-    /// die Messung eines Tages ins Leere läuft.
+    /// <para>Was die Anwendung selbst ableitet, bekommt sein Ziel bei jeder Neuberechnung
+    /// frisch gesetzt. Der Knopf dort wäre einer, dessen Ergebnis beim nächsten Blick weg ist
+    /// — der Dienst weist es ab, und anbieten soll die Seite es gar nicht erst.</para>
+    /// <para>Und wo schon ein Ziel steht, führt die Zeile bereits irgendwohin.</para>
     /// </remarks>
     [Fact]
-    public void Die_Pruefung_vergleicht_mehr_als_eine_Handvoll_Felder()
-        => Assert.True(Felder.Count >= 8, $"Nur {Felder.Count} Felder im Vergleich.");
-
-    /// <summary>
-    /// Takt und Abstand sind dabei.
-    /// </summary>
-    /// <remarks>
-    /// Die Schleife oben nennt kein Feld beim Namen, und das ist ihre Stärke. Diese Zeile nennt
-    /// die beiden, an denen es aufgefallen ist — damit beim nächsten Umbau nicht jemand die
-    /// Wiederholung aus dem Vertrag nimmt und die Prüfung darüber weiter grün bleibt.
-    /// </remarks>
-    [Fact]
-    public void Takt_und_Abstand_gehoeren_zur_Zeile()
+    public void Der_Knopf_steht_nur_wo_er_etwas_bewirkt()
     {
-        Assert.Contains(Felder, f => f.Name == nameof(TaskItemDto.RepeatUnit));
-        Assert.Contains(Felder, f => f.Name == nameof(TaskItemDto.RepeatEvery));
+        var text = Schirm();
+        var stelle = text.IndexOf("StartAttach(item)", StringComparison.Ordinal);
+
+        Assert.True(stelle > 0, "Der Knopf ist nicht zu finden.");
+
+        // Rueckwaerts bis zur Bedingung, die ihn umschliesst: Die ganze Datei zu durchsuchen
+        // faende „SourceId is null“ auch an einer Stelle, die mit dem Knopf nichts zu tun hat.
+        var davor = text[..stelle];
+        var bedingung = davor[Math.Max(0, davor.Length - 600)..];
+
+        Assert.Contains("TaskSource.Manual", bedingung);
+        Assert.Contains("SourceId is null", bedingung);
     }
 
-    /// <summary>Was allein die Liste kennt — beim Anlegen gibt es das nicht.</summary>
-    private static readonly string[] NurInDerListe =
-    [
-        nameof(TaskItemDto.Amount),
-        nameof(TaskItemDto.PaymentSuggestions),
-    ];
+    /// <summary>Der Satz behauptet nicht mehr, die Ablage sei leer.</summary>
+    /// <remarks>
+    /// Er sagte „zu diesem Vorgang liegt kein Beleg in der Ablage“ — nachgesehen hatte das
+    /// niemand, und bei zwei Zeilen, die „1 Anhang“ nannten, lag der Anhang sehr wohl dort.
+    /// Eine Begründung, die das Nachsehen ersetzt, ist schlimmer als keine: Sie beendet die
+    /// Suche.
+    /// </remarks>
+    [Fact]
+    public void Der_Satz_behauptet_nichts_ueber_die_Ablage()
+    {
+        // Kommentare heraus, nicht Zeichenketten herein: Im Kommentar darueber steht der
+        // alte Satz als Begruendung, und das soll er auch. Zeichenketten aus einer
+        // Razor-Datei zu paaren misslingt dagegen — dort stehen Anfuehrungszeichen auch in
+        // HTML-Attributen, und die Paarung verschiebt sich. Die erste Fassung dieser Pruefung
+        // blieb deshalb gruen, als der alte Satz zurueckkam.
+        var ohneRazorKommentar = System.Text.RegularExpressions.Regex.Replace(
+            Schirm(), @"@\*.*?\*@", string.Empty,
+            System.Text.RegularExpressions.RegexOptions.Singleline);
 
-    private static IReadOnlyList<PropertyInfo> Felder =>
-    [
-        .. typeof(TaskItemDto)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
-            .Where(p => !NurInDerListe.Contains(p.Name))
-            .OrderBy(p => p.Name),
-    ];
+        var ohneKommentare = string.Join(
+            "\n",
+            ohneRazorKommentar
+                .Split('\n')
+                .Where(z => !z.TrimStart().StartsWith("//", StringComparison.Ordinal)));
 
-    private TaskService Vorgaenge(FinanzAppDbContext context)
-        => new(context, clock, new ObjectLabelService(context));
+        Assert.DoesNotContain("kein Beleg in der Ablage", ohneKommentare);
+    }
 
-    public void Dispose() => database.Dispose();
+    /// <summary>Und er sagt, wo es weitergeht.</summary>
+    [Fact]
+    public void Der_Satz_sagt_wohin()
+    {
+        Assert.Contains("lässt sich einer", Schirm());
+    }
 }

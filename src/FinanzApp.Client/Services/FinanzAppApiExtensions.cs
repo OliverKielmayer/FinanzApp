@@ -668,6 +668,13 @@ public static class FinanzAppApiExtensions
         => api.SendWithoutResultAsync(
             HttpMethod.Patch, $"api/tasks/{id}/titel", new RenameTaskRequest { Title = title }, ct);
 
+    /// <summary>Ordnet einem Vorgang einen Beleg zu — <c>null</c> löst die Zuordnung.</summary>
+    public static Task LinkTaskDocumentAsync(
+        this FinanzAppApi api, int id, int? documentId, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/tasks/{id}/beleg",
+            new LinkTaskDocumentRequest { DocumentId = documentId }, ct);
+
     public static Task<ContractDetailDto> AddContractFactAsync(
         this FinanzAppApi api, int contractId, AddContractFactRequest request,
         CancellationToken ct = default)

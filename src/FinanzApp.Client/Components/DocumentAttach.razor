@@ -58,12 +58,29 @@
 
     [Inject] private ToastService Toasts { get; set; } = default!;
 
-    /// <summary>Woran gehängt wird — Art und Nummer des Objekts.</summary>
-    [Parameter, EditorRequired]
+    /// <summary>
+    /// Woran gehängt wird — Art und Nummer des Objekts. Entfällt, wenn <see cref="OnPick"/>
+    /// gesetzt ist.
+    /// </summary>
+    [Parameter]
     public LinkTargetType TargetType { get; set; }
 
-    [Parameter, EditorRequired]
+    [Parameter]
     public int TargetId { get; set; }
+
+    /// <summary>
+    /// Was mit dem gewählten Beleg geschehen soll — statt ihn an ein Objekt zu hängen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Vorgang ist kein Zielobjekt: Er merkt sich den Beleg in seinem eigenen Feld
+    /// und nicht in der Verknüpfungstabelle. Damit die Suche trotzdem dieselbe bleibt —
+    /// dieselbe Entprellung, derselbe Griff in den gelesenen Text — übernimmt der Aufrufer
+    /// nur das Anhängen.</para>
+    /// <para>Zwei Suchen nebeneinander wären zwei Suchen, die auseinanderlaufen. Die eine, die
+    /// „Scannen0002“ über seinen Inhalt findet, und eine zweite, die es nicht tut.</para>
+    /// </remarks>
+    [Parameter]
+    public EventCallback<DocumentListItemDto> OnPick { get; set; }
 
     /// <summary>Wie das Objekt heißt. Steht in der Rückmeldung, damit sie etwas aussagt.</summary>
     [Parameter, EditorRequired]
@@ -156,7 +173,14 @@
         busy = true;
         try
         {
-            await Api.LinkDocumentAsync(treffer.Id, TargetType, TargetId);
+            if (OnPick.HasDelegate)
+            {
+                await OnPick.InvokeAsync(treffer);
+            }
+            else
+            {
+                await Api.LinkDocumentAsync(treffer.Id, TargetType, TargetId);
+            }
 
             term = string.Empty;
             hits = [];

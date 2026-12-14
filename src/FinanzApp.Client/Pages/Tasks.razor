@@ -166,6 +166,26 @@
                     wird an der Rechnung bezahlt; hier abgehakt bliebe sie offen, und der
                     einzige Hinweis darauf wäre weg.
                 *@
+                @*
+                    Beleg zuordnen — nur bei selbst angelegten Vorgängen ohne Ziel.
+
+                    Der Fall, aus dem es entstand: Eine von Hand eingetragene Mail nennt
+                    „1 Anhang“, der Anhang liegt längst in der Ablage, und die Zeile führt
+                    nirgendwohin, weil nichts die beiden verbindet.
+
+                    Was die Anwendung selbst ableitet, bekommt sein Ziel bei jeder
+                    Neuberechnung frisch gesetzt. Dort anzubieten, es von Hand zu setzen, hieße
+                    einen Klick anzubieten, dessen Ergebnis beim nächsten Blick weg ist.
+                *@
+                @if (item.Source == TaskSource.Manual && item.SourceId is null)
+                {
+                    <AuthorizeView Roles="Owner,Member" Context="zuordnen">
+                        <button type="button" class="btn btn-ghost" disabled="@busy"
+                                title="Einen Beleg aus der Ablage zuordnen"
+                                @onclick="() => StartAttach(item)">Beleg</button>
+                    </AuthorizeView>
+                }
+
                 @if (item.CanComplete)
                 {
                     <AuthorizeView Roles="Owner,Member" Context="abhaken">
@@ -175,6 +195,19 @@
                     </AuthorizeView>
                 }
             </div>
+
+            @if (attaching == item.Id)
+            {
+                <div class="work-match">
+                    <DocumentAttach TargetLabel="@item.Title"
+                                    OnPick="treffer => AttachAsync(item, treffer)" />
+
+                    <div class="actions">
+                        <button type="button" class="btn btn-secondary" disabled="@busy"
+                                @onclick="StopAttach">Abbrechen</button>
+                    </div>
+                </div>
+            }
 
             @if (renaming == item.Id)
             {
@@ -322,6 +355,41 @@
             problem = null;
         }
     }
+
+    /// <summary>Welcher Vorgang gerade einen Beleg sucht.</summary>
+    private int? attaching;
+
+    private void StartAttach(TaskItemDto item)
+    {
+        attaching = item.Id;
+        renaming = null;
+        problem = null;
+    }
+
+    private void StopAttach() => attaching = null;
+
+    /// <summary>Merkt den gewählten Beleg am Vorgang und lädt die Liste neu.</summary>
+    /// <remarks>
+    /// Neu laden und nicht die Zeile im Gedächtnis ändern: Ob der Vorgang danach noch offen
+    /// ist und worauf er zeigt, entscheidet der Server. Eine Liste, die sich selbst fortschreibt,
+    /// weicht irgendwann von ihm ab — und niemand sieht, wann.
+    /// </remarks>
+    private Task AttachAsync(TaskItemDto item, DocumentListItemDto treffer) => RunAsync(async () =>
+    {
+        busy = true;
+
+        try
+        {
+            await Api.LinkTaskDocumentAsync(item.Id, treffer.Id);
+
+            attaching = null;
+            await ReloadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
 
     private void StartRename(TaskItemDto item)
     {
@@ -659,13 +727,17 @@
 
         if (route is null)
         {
-            // Der häufigste Fall ist eine Mail ohne Anhang: Betreff und Absender stehen in
-            // der Zeile, der Text der Mail wird nirgends gespeichert. Es gibt also wirklich
-            // nichts zu zeigen — und das soll dastehen statt eines Satzes über Bildschirme.
+            // Was dieser Satz frueher behauptete — „zu diesem Vorgang liegt kein Beleg in der
+            // Ablage“ —, hatte niemand nachgesehen. Bei zwei Zeilen, die „1 Anhang“ nannten,
+            // lag der Anhang sehr wohl dort. Eine Begruendung, die das Nachsehen ersetzt, ist
+            // schlimmer als keine: Sie beendet die Suche.
+            //
+            // Jetzt sagt er nur, was die Zeile weiss — sie zeigt auf nichts — und wohin es
+            // weitergeht.
             Toasts.Show(
                 item.Source == TaskSource.Manual
-                    ? "Zu diesem Vorgang liegt kein Beleg in der Ablage — kam die Mail ohne "
-                      + "Anhang, steht sie nur im Postfach."
+                    ? "Dieser Vorgang zeigt auf keinen Beleg. Über „Beleg“ lässt sich einer "
+                      + "aus der Ablage zuordnen."
                     : "Dieser Vorgang zeigt auf kein Objekt.");
             return;
         }
