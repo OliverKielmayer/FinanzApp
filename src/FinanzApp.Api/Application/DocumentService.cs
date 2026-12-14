@@ -1048,6 +1048,11 @@ public sealed class DocumentService(
             .ThenByDescending(d => d.Id)
             .ToListAsync(ct);
 
+        // Einmal lesen statt einmal je Beleg. Siehe DocumentPathService.Vorhandene: Hier
+        // stand ein Zugriff auf die Platte je Beleg, und sie lagen vor jeder Belegliste und
+        // vor jedem Tastendruck in der Suche.
+        var vorhandene = paths.Vorhandene();
+
         var items = new List<DocumentListItemDto>(rows.Count);
         foreach (var row in rows)
         {
@@ -1078,7 +1083,7 @@ public sealed class DocumentService(
                 LinkedLabel = linkedLabel,
                 Tags = SplitTags(row.Tags),
                 Sharing = row.Sharing,
-                FileExists = paths.Exists(row.RelativePath),
+                FileExists = paths.Exists(row.RelativePath, vorhandene),
             });
         }
 

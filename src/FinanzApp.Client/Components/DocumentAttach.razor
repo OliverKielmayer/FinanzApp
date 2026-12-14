@@ -25,12 +25,14 @@
         {
             <span class="meta">Wird gesucht …</span>
         }
-        else if (term.Trim().Length > 1 && hits.Count == 0)
+        else
         {
-            <span class="meta">Kein Dokument passt zu „@term“.</span>
+        @if (Hinweis is { } satz)
+        {
+            <span class="meta">@satz</span>
         }
 
-        @foreach (var hit in hits)
+        @foreach (var hit in Angezeigt)
         {
             <button type="button" class="tap more-row" disabled="@busy"
                     @onclick="() => LinkAsync(hit)">
@@ -49,6 +51,12 @@
                     </span>
                 </span>
             </button>
+        }
+
+        @if (Weitere > 0)
+        {
+            <span class="meta">… und @Weitere weitere. Genauer tippen grenzt ein.</span>
+        }
         }
     </div>
 </AuthorizeView>
@@ -101,7 +109,18 @@
     [Parameter]
     public EventCallback OnLinked { get; set; }
 
+    /// <summary>
+    /// Wie viele Zeilen die Liste höchstens zeigt.
+    /// </summary>
+    /// <remarks>
+    /// Ein halbes Wort trifft einen grossen Teil der Ablage. Was so lang wird, ist keine
+    /// Auswahl mehr, sondern die Ablage noch einmal — und es schiebt alles andere vom Schirm.
+    /// Wer mehr bräuchte, hat zu wenig getippt, und genau das sagt die Zeile unter der Liste.
+    /// </remarks>
+    private const int Hoechstens = 12;
+
     private IReadOnlyList<DocumentListItemDto> hits = [];
+    private IReadOnlyList<DocumentListItemDto> zuletzt = [];
     private string term = string.Empty;
     private bool searching;
     private bool busy;
@@ -114,6 +133,57 @@
     /// Jeder Anschlag eine Anfrage wäre nicht nur Last, sondern falsche Ergebnisse: die letzte
     /// überholte die vorletzte.
     /// </remarks>
+    /// <summary>Ab wann getippte Zeichen eine Suche sind und keine Anfangsbuchstaben.</summary>
+    private bool Sucht => term.Trim().Length > 1;
+
+    /// <summary>
+    /// Woraus die Liste gerade besteht — den Treffern oder dem Vorschlag.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dass hier überhaupt ein Vorschlag steht, ist der ganze Punkt dieser Fassung. Das
+    /// Feld ging vorher mit einer leeren Liste auf: eine Überschrift, ein leeres Suchfeld,
+    /// sonst nichts. Am Vertrag geht das, denn wer von dort kommt, weiß, welchen Beleg er
+    /// sucht. An einer Zeile, die aus einer Mail entstanden ist, weiß er es nicht — und stand
+    /// dann vor einem Feld, in dem es nichts auszuwählen gab.</para>
+    /// <para>Die zuletzt abgelegten und nicht irgendwelche: Wer einen Beleg zuordnet, hat ihn
+    /// meistens gerade bekommen.</para>
+    /// </remarks>
+    private IReadOnlyList<DocumentListItemDto> Quelle => Sucht ? hits : zuletzt;
+
+    private IEnumerable<DocumentListItemDto> Angezeigt => Quelle.Take(Hoechstens);
+
+    private int Weitere => Math.Max(0, Quelle.Count - Hoechstens);
+
+    /// <summary>Der Satz über der Liste — oder keiner, wenn die Liste für sich spricht.</summary>
+    private string? Hinweis => (Sucht, Quelle.Count) switch
+    {
+        (true, 0) => $"Kein Dokument passt zu „{term}“.",
+        (true, _) => null,
+        (false, 0) => "In der Ablage liegt noch nichts.",
+        (false, _) => "Zuletzt abgelegt — oder tippen, um die ganze Ablage zu durchsuchen.",
+    };
+
+    /// <summary>
+    /// Holt den Vorschlag, sobald das Feld aufgeht.
+    /// </summary>
+    /// <remarks>
+    /// Still, wenn es scheitert: Der Vorschlag ist eine Bequemlichkeit und keine Zusage. Eine
+    /// rote Meldung über etwas, das niemand angefordert hat, erklärte nichts und stünde im
+    /// Weg — das Suchfeld tut es auch ohne ihn.
+    /// </remarks>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var seite = await Api.GetDocumentsAsync();
+            zuletzt = [.. seite.Items.Where(d => !Linked.Contains(d.Id)).Take(Hoechstens)];
+        }
+        catch (ApiException)
+        {
+            zuletzt = [];
+        }
+    }
+
     private async Task OnSearchInput(ChangeEventArgs e)
     {
         term = e.Value?.ToString() ?? string.Empty;

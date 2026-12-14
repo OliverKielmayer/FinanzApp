@@ -87,6 +87,35 @@ public sealed class DocumentPathService
         => Resolve(relativePath) is { } absolute && File.Exists(absolute);
 
     /// <summary>
+    /// Alle vorhandenen Dateien auf einmal — ein Verzeichnislesen statt eines Zugriffs je Beleg.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gemessen im Container über die eingebundene Platte: Ein einzelner Zugriff kostet
+    /// rund drei Millisekunden. Die Belegliste macht einen je Beleg, und die Suche zahlte sie
+    /// bei jedem Tastendruck noch einmal — zusammen die längste Wartezeit der Anwendung.
+    /// Ein Verzeichnislesen liefert dieselbe Auskunft in einem Zug.</para>
+    /// <para><b>Eine Momentaufnahme, kein Zwischenspeicher.</b> Sie gilt für den Aufruf, der
+    /// sie geholt hat, und wird nicht gehalten. Länger aufbewahrt behauptete sie irgendwann
+    /// eine Datei, die inzwischen weg ist — und zwar ohne dass es jemandem auffiele.</para>
+    /// </remarks>
+    public IReadOnlySet<string> Vorhandene()
+        => Directory.Exists(Root)
+            ? Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Wie <see cref="Exists(string)"/>, nur gegen eine schon geholte Momentaufnahme.
+    /// </summary>
+    /// <remarks>
+    /// Derselbe Zaun wie dort: Der Pfad geht durch <see cref="Resolve"/>, bevor nachgesehen
+    /// wird. Ein zweiter Weg, der ihn umginge, wäre ein Weg, auf dem ein Pfad aus dem
+    /// Wurzelordner herausführen dürfte — und die schnellere Auskunft wäre die laxere.
+    /// </remarks>
+    public bool Exists(string relativePath, IReadOnlySet<string> vorhandene)
+        => Resolve(relativePath) is { } absolute && vorhandene.Contains(absolute);
+
+    /// <summary>
     /// Legt eine hochgeladene Datei unter dem Bereichsordner ab und gibt den relativen Pfad zurück.
     /// Ein bereits vergebener Name bekommt einen Zähler — überschrieben wird nie.
     /// </summary>
