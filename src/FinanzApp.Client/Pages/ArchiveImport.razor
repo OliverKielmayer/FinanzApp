@@ -65,14 +65,17 @@
                         : "Abgebrochen")
                 </h2>
 
-                @* Jeder Durchgang faengt vorn an und laeuft bis zur eingestellten Zahl neuer
-                   Belege. Darum ist „uebernommen" eine Summe ueber alle Durchgaenge, waehrend
-                   die anderen drei den letzten beschreiben. Alles zu addieren waere eine Zahl,
-                   die dieselbe Datei mehrfach zaehlt. *@
+                @* Alle vier sind Summen ueber die Durchgaenge. Das darf man nur, seit ein
+                   Durchgang dort ansetzt, wo der letzte aufhoerte -- vorher fing jeder vorn an,
+                   und Addieren haette dieselbe Datei mehrfach gezaehlt. Als das Fortsetzen kam,
+                   blieben zwei davon stehen; die Anzeige beschrieb dann den letzten Durchgang
+                   und nicht den Lauf. Nach einem Lauf, dessen letzter Durchgang nur einen Rest
+                   umfasst, meldete sie „keiner lag schon da" -- obwohl der erste Hunderte
+                   wiedererkannt hatte. *@
                 <p class="create-help">
                     <b class="num">@uebernommen</b> übernommen.
                     Bis Datei <span class="num">@stelle</span> gekommen.
-                    Im letzten Durchgang: <span class="num">@dubletten</span> waren schon da,
+                    <span class="num">@dubletten</span> lagen schon da,
                     <span class="num">@uebersprungen</span> übersprungen.
                     @if (fehlgeschlagen > 0)
                     {
@@ -151,8 +154,8 @@
 
                 uebernommen += ergebnis.Added;
                 fehlgeschlagen += ergebnis.Failed;
-                dubletten = ergebnis.Duplicates;
-                uebersprungen = ergebnis.Skipped;
+                dubletten += ergebnis.Duplicates;
+                uebersprungen += ergebnis.Skipped;
                 hinweis = ergebnis.Note;
 
                 foreach (var problem in ergebnis.Problems)

@@ -65,6 +65,45 @@ public sealed class BestandschirmTests
         Assert.Contains("\"Abgebrochen\"", Schirm());
     }
 
+    /// <summary>Jede angezeigte Zahl beschreibt den Lauf, nicht den letzten Durchgang.</summary>
+    /// <remarks>
+    /// <para>Ein Lauf besteht aus mehreren Durchgängen; welcher davon der letzte ist, hängt
+    /// allein daran, wo die Zeitgrenze zuschlug. Ihn stellvertretend anzuzeigen heißt, eine
+    /// zufällig geschnittene Scheibe als Ergebnis auszugeben.</para>
+    /// <para>Am 14.12.2026 stand nach einem vollständigen Lauf „0 lagen schon da“ — während
+    /// der erste Durchgang über fünfhundert Belege wiedererkannt hatte. Der letzte umfasste
+    /// nur einen kurzen Rest, und ausgerechnet der beschrieb die Anzeige.</para>
+    /// <para>Zwei der vier Zahlen waren beim Einbau des Fortsetzens stehengeblieben. Addieren
+    /// war vorher tatsächlich falsch — da fing jeder Durchgang vorn an und hätte dieselbe Datei
+    /// mehrfach gezählt. Seit die Durchgänge getrennte Abschnitte abdecken, ist es richtig.
+    /// Eine Regel, die durch einen Umbau ihr Vorzeichen wechselt, und niemand sieht es.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("uebernommen")]
+    [InlineData("dubletten")]
+    [InlineData("uebersprungen")]
+    [InlineData("fehlgeschlagen")]
+    public void Jede_Zahl_summiert_ueber_alle_Durchgaenge(string zahl)
+    {
+        var text = Schirm();
+        var schleife = text.IndexOf("while (!anhalten)", StringComparison.Ordinal);
+
+        Assert.True(schleife > 0, "Die Schleife über die Durchgänge ist nicht zu finden.");
+
+        var rumpf = text[schleife..];
+        var zuweisung = Regex.Match(rumpf, $@"\b{zahl}\s*(?<art>\+?=)\s*ergebnis\.");
+
+        Assert.True(zuweisung.Success, $"„{zahl}“ wird im Durchgang gar nicht gesetzt.");
+        Assert.Equal("+=", zuweisung.Groups["art"].Value);
+    }
+
+    /// <summary>Die Anzeige behauptet nicht mehr, den letzten Durchgang zu beschreiben.</summary>
+    [Fact]
+    public void Die_Anzeige_spricht_nicht_vom_letzten_Durchgang()
+    {
+        Assert.DoesNotContain("Im letzten Durchgang", Schirm());
+    }
+
     /// <summary>Ein Lauf endet nie, ohne etwas zu sagen.</summary>
     /// <remarks>
     /// <para>Am 13.12.2026 stand nach einem Lauf vom Telefon „Abgebrochen“ da, alle Zahlen auf
