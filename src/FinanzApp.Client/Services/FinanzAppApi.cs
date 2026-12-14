@@ -629,6 +629,18 @@ public sealed class FinanzAppApi(HttpClient http)
         }
     }
 
+    /// <summary>
+    /// Ein Schreibvorgang ist geglückt. Irgendwo im Bestand steht jetzt etwas anderes.
+    /// </summary>
+    /// <remarks>
+    /// <para>Hier und nicht in den Seiten: Jede Änderung läuft durch genau diese drei
+    /// Transportmethoden. Wer stattdessen jede schreibende Seite einzeln melden ließe, hätte
+    /// eine Liste, die beim nächsten neuen Schirm unvollständig wird — und zwar lautlos.</para>
+    /// <para>Nur bei Erfolg: Ein abgelehnter Schreibvorgang hat nichts geändert, und ein
+    /// Nachholen danach bestätigte bloß den alten Stand.</para>
+    /// </remarks>
+    public event Action? Changed;
+
     internal Task<TResult> PostAsync<TBody, TResult>(string url, TBody body, CancellationToken ct)
         => SendAsync<TBody, TResult>(HttpMethod.Post, url, body, ct);
 
@@ -649,6 +661,8 @@ public sealed class FinanzAppApi(HttpClient http)
             {
                 throw new ApiException(await DescribeAsync(response, ct));
             }
+
+            Melden(method);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
@@ -673,12 +687,34 @@ public sealed class FinanzAppApi(HttpClient http)
                 throw new ApiException(await DescribeAsync(response, ct));
             }
 
-            return await response.Content.ReadFromJsonAsync<TResult>(Json, ct)
-                   ?? throw new ApiException("Die Antwort des Servers war leer.");
+            var ergebnis = await response.Content.ReadFromJsonAsync<TResult>(Json, ct)
+                           ?? throw new ApiException("Die Antwort des Servers war leer.");
+
+            Melden(method);
+            return ergebnis;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
             throw new ApiException(Describe(ex), ex);
+        }
+    }
+
+    /// <summary>Sagt Bescheid, wenn der Aufruf etwas geändert haben kann.</summary>
+    /// <remarks>
+    /// <para>Die Abfrage auf GET trifft heute nie zu: Abrufe gehen durch
+    /// <c>GetAsync&lt;T&gt;</c> und kommen hier gar nicht an. Sie steht als Sperre für den
+    /// Tag, an dem jemand einen Abruf durch <c>SendAsync</c> schickt — dann löste jeder Abruf
+    /// ein Nachholen aus, und das Nachholen ist selbst ein Abruf: eine Schleife, die nie zur
+    /// Ruhe käme.</para>
+    /// <para>Dass sie heute nichts tut, steht hier, weil eine Eichung es gezeigt hat: Die
+    /// Prüfung „ein Abruf meldet sich nicht“ blieb grün, als die Abfrage entfernt wurde. Sie
+    /// bewacht den anderen Weg — den, auf dem ein Abruf wirklich läuft.</para>
+    /// </remarks>
+    private void Melden(HttpMethod method)
+    {
+        if (method != HttpMethod.Get)
+        {
+            Changed?.Invoke();
         }
     }
 
@@ -697,8 +733,12 @@ public sealed class FinanzAppApi(HttpClient http)
                 throw new ApiException(await DescribeAsync(response, ct));
             }
 
-            return await response.Content.ReadFromJsonAsync<TResult>(Json, ct)
-                   ?? throw new ApiException("Die Antwort des Servers war leer.");
+            var ergebnis = await response.Content.ReadFromJsonAsync<TResult>(Json, ct)
+                           ?? throw new ApiException("Die Antwort des Servers war leer.");
+
+            // Ein Formular mit Datei ist immer ein Schreibvorgang.
+            Melden(HttpMethod.Post);
+            return ergebnis;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {

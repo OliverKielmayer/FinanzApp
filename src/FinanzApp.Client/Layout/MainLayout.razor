@@ -87,6 +87,8 @@
 
     /// <summary>Kennzahlen der Seitennavigation — die Zahl rechts an jedem Eintrag.</summary>
     private NavCountsDto? counts;
+    private bool holtGerade;
+    private bool nochEinmal;
     private int? memberCount;
     private int? categoryCount;
     private int? ruleCount;
@@ -116,6 +118,7 @@
         UpdateScreen();
         Navigation.LocationChanged += OnLocationChanged;
         State.Changed += OnStateChanged;
+        Api.Changed += AufAenderung;
 
         var state = await AuthState;
         if (state.User.Identity?.IsAuthenticated != true)
@@ -123,6 +126,16 @@
             return;
         }
 
+        await ZahlenHolenAsync();
+    }
+
+    /// <summary>Holt die Zahlen der Navigation.</summary>
+    /// <remarks>
+    /// Still im Fehlerfall: siehe oben. Eine Zahl, die fehlt, ist keine Zahl -- und davor
+    /// steht kein Band.
+    /// </remarks>
+    private async Task ZahlenHolenAsync()
+    {
         try
         {
             var overview = await Api.GetAppOverviewAsync();
@@ -130,10 +143,57 @@
             memberCount = overview.HouseholdMemberCount;
             categoryCount = overview.CategoryCount;
             ruleCount = overview.RuleCount;
+            StateHasChanged();
         }
         catch (Exception)
         {
             // bewusst still: siehe oben
+        }
+    }
+
+    /// <summary>
+    /// Nach jedem geglückten Schreibvorgang stehen die Zahlen der Navigation wieder frisch da.
+    /// </summary>
+    /// <remarks>
+    /// <para>Vorher wurden sie genau einmal geholt, beim Start der Anwendung. Wer eine Rechnung
+    /// zuordnete oder Werte übernahm, sah daneben weiter den Stand von vorhin -- bis er die
+    /// Seite neu lud. Eine Zahl, die unverändert weiterzählt, obwohl eben eine weggefallen
+    /// ist, ist schlimmer als gar keine: Sie sieht aus wie eine Antwort.</para>
+    /// <para>Über <see cref="ComponentBase.InvokeAsync(Func{Task})"/>, weil die Meldung aus
+    /// einem fremden Ablauf kommt -- dem Aufruf, der gerade fertig geworden ist.</para>
+    /// </remarks>
+    private void AufAenderung() => _ = InvokeAsync(NachholenAsync);
+
+    /// <summary>Holt nach und lässt sich dabei nicht überholen.</summary>
+    /// <remarks>
+    /// Die Zahlen sind teuer -- Belegliste, Vorgänge, Vermögen, Kostentrend. Wer fünfmal
+    /// hintereinander etwas ändert, soll nicht fünf solche Abrufe auslösen, die einander
+    /// überholen und am Ende in unbekannter Reihenfolge ankommen. Läuft schon einer, wird nur
+    /// vermerkt, dass danach noch einmal zu holen ist: Der letzte Stand gewinnt, und zwar genau
+    /// einmal.
+    /// </remarks>
+    private async Task NachholenAsync()
+    {
+        if (holtGerade)
+        {
+            nochEinmal = true;
+            return;
+        }
+
+        holtGerade = true;
+
+        try
+        {
+            do
+            {
+                nochEinmal = false;
+                await ZahlenHolenAsync();
+            }
+            while (nochEinmal);
+        }
+        finally
+        {
+            holtGerade = false;
         }
     }
 
@@ -159,5 +219,6 @@
     {
         Navigation.LocationChanged -= OnLocationChanged;
         State.Changed -= OnStateChanged;
+        Api.Changed -= AufAenderung;
     }
 }

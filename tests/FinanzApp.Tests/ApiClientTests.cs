@@ -41,6 +41,77 @@ public sealed class ApiClientTests
         return (new FinanzAppApi(http), handler);
     }
 
+    private sealed class JsonHandler(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            });
+    }
+
+    // ── Der Client sagt Bescheid, wenn er etwas geändert hat ──────────────────────────────
+
+    /// <summary>Ein geglückter Schreibvorgang meldet sich — genau einmal.</summary>
+    /// <remarks>
+    /// <para>Daran hängt, ob die Zahlen in der Navigation stimmen. Sie wurden genau einmal
+    /// geholt, beim Start der Anwendung; wer danach eine Rechnung zuordnete, sah daneben
+    /// weiter den alten Stand, bis er die Seite neu lud.</para>
+    /// <para>Die Meldung sitzt im Transport und nicht in den Seiten: Jede Änderung läuft
+    /// durch dieselben drei Methoden. Eine Liste schreibender Seiten wäre beim nächsten neuen
+    /// Schirm unvollständig, und zwar lautlos.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_geglueckter_Schreibvorgang_meldet_sich()
+    {
+        var (api, _) = Build();
+        var meldungen = 0;
+        api.Changed += () => meldungen++;
+
+        await api.DeleteTransactionAsync(42);
+
+        Assert.Equal(1, meldungen);
+    }
+
+    /// <summary>Ein Abruf meldet sich nicht.</summary>
+    /// <remarks>
+    /// Sonst löste jeder Abruf ein Nachholen aus, und das Nachholen ist selbst ein Abruf:
+    /// eine Schleife, die nie zur Ruhe käme.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Abruf_meldet_sich_nicht()
+    {
+        var http = new HttpClient(new JsonHandler("3"))
+        {
+            BaseAddress = new Uri("http://localhost/"),
+        };
+        var api = new FinanzAppApi(http);
+        var meldungen = 0;
+        api.Changed += () => meldungen++;
+
+        await api.RemainingRecoveryCodesAsync();
+
+        Assert.Equal(0, meldungen);
+    }
+
+    /// <summary>Ein abgelehnter Schreibvorgang meldet sich nicht.</summary>
+    /// <remarks>
+    /// Er hat nichts geändert. Ein Nachholen danach bestätigte bloß den alten Stand — und
+    /// verbrauchte dafür die teuerste Abfrage der Anwendung.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_abgelehnter_Schreibvorgang_meldet_sich_nicht()
+    {
+        var (api, _) = Build(HttpStatusCode.BadRequest);
+        var meldungen = 0;
+        api.Changed += () => meldungen++;
+
+        await Assert.ThrowsAsync<ApiException>(() => api.DeleteTransactionAsync(42));
+
+        Assert.Equal(0, meldungen);
+    }
+
     [Fact]
     public async Task Eine_Buchung_loeschen_vertraegt_die_leere_Antwort()
     {
