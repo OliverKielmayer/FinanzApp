@@ -24,6 +24,52 @@
         </section>
 
         @*
+            Zwei Nummern auf einer Seite sind eine zu viel. Im Kopf steht, was im Vertrag
+            gespeichert ist; in den Kennzahlen steht, was zuletzt auf einem Beleg stand. Nach
+            einem Umzug oder Anbieterwechsel laufen die beiden auseinander — und beide sehen
+            aus wie die Wahrheit, weil nichts dazwischensteht.
+
+            Es hängt mehr daran als die Anzeige: Ein Beleg findet seinen Vertrag zuerst über
+            die Ziffern dieser Nummer. Stimmt sie nicht, rettet sich die Zuordnung über den
+            Anbieternamen im Text — bis es zwei Verträge desselben Anbieters gibt.
+
+            Welche Kennzahl die Nummer trägt, entscheidet der Server. Stünde der Schlüssel
+            hier, schwiege dieser Block lautlos, sobald er sich bei der Belegart ändert.
+        *@
+        @if (contract.ConflictingNumber is { Length: > 0 } gelesen)
+        {
+            <div class="blueprint">
+                <h2 class="block-title">Zwei Vertragsnummern</h2>
+
+                <div class="detail-block">
+                    <span class="detail-label">Im Vertrag</span>
+                    <span class="detail-value num">
+                        @(contract.ContractNumber is { Length: > 0 } alt ? alt : "keine")
+                    </span>
+                </div>
+
+                <div class="detail-block">
+                    <span class="detail-label">Zuletzt gelesen</span>
+                    <span class="detail-value num">@gelesen</span>
+                    <span class="meta">
+                        @(contract.ConflictingNumberSource is { Length: > 0 } quelle
+                            ? "aus „" + quelle + "“"
+                            : "aus einem Beleg")
+                    </span>
+                </div>
+
+                <AuthorizeView Roles="Owner,Member" Context="nummer">
+                    <div class="actions">
+                        <button type="button" class="btn btn-primary" disabled="@busy"
+                                @onclick="AdoptNumberAsync">Gelesene übernehmen</button>
+                        <a class="btn btn-secondary"
+                           href="@($"/bearbeiten/contract/{contract.Id}")">Selbst eintragen</a>
+                    </div>
+                </AuthorizeView>
+            </div>
+        }
+
+        @*
             Der Betrag so, wie er vom Konto abgeht, und daneben die Monatszahl — aber nur, wenn
             sie eine andere ist. „450,00 € vierteljährlich · 150,00 €/Monat“ sagt beides; bei
             einem monatlichen Vertrag stünde dieselbe Zahl zweimal.
@@ -468,6 +514,27 @@
             fresh.Text = string.Empty;
             fresh.Date = string.Empty;
             Toasts.Show("Kennzahl eingetragen.", ToastKind.Saved);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    /// <summary>Schreibt die gelesene Nummer in den Vertrag.</summary>
+    /// <remarks>
+    /// Ohne Argument: Welche Nummer gemeint ist, entscheidet der Server — dieselbe Zeile, die
+    /// den Widerspruch gemeldet hat. Schickte die Seite sie mit, könnte sie etwas anderes
+    /// übernehmen, als danebensteht.
+    /// </remarks>
+    private Task AdoptNumberAsync() => RunAsync(async () =>
+    {
+        busy = true;
+
+        try
+        {
+            data = await Api.AdoptContractNumberAsync(Id);
+            Toasts.Show("Vertragsnummer übernommen.", ToastKind.Saved);
         }
         finally
         {

@@ -417,6 +417,22 @@ public sealed record ContractDetailDto
     /// </remarks>
     public required bool PropertyRelated { get; init; }
 
+    /// <summary>
+    /// Die zuletzt aus einem Beleg gelesene Vertragsnummer — aber nur, wenn sie der
+    /// gespeicherten widerspricht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Hier und nicht auf der Seite: Welcher Schlüssel die Vertragsnummer trägt, steht
+    /// bei der Belegart. Würde die Seite ihn selbst kennen, schwiege sie lautlos, sobald er
+    /// sich dort ändert — ein Widerspruch, der niemandem mehr auffällt.</para>
+    /// <para>Verglichen werden nur die Ziffern: Der Beleg schreibt sie in Dreiergruppen, die
+    /// Bank ohne Lücken. Zwei Schreibweisen derselben Nummer sind kein Widerspruch.</para>
+    /// </remarks>
+    public string? ConflictingNumber { get; init; }
+
+    /// <summary>Woher diese Nummer stammt — der Titel des Belegs.</summary>
+    public string? ConflictingNumberSource { get; init; }
+
     public required IReadOnlyList<InvoiceListItemDto> Invoices { get; init; }
     public required IReadOnlyList<DocumentListItemDto> Documents { get; init; }
 

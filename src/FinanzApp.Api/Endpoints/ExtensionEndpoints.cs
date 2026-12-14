@@ -1053,6 +1053,11 @@ public static class ExtensionEndpoints
             => await Beanstandet(() => service.AddContractFactAsync(id, request, ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
+        contracts.MapPost("/{id:int}/nummer", async (
+                int id, PropertyService service, CancellationToken ct)
+            => await Beanstandet(() => service.AdoptContractNumberAsync(id, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
         contracts.MapDelete("/kennzahlen/{id:int}", async (
                 int id, PropertyService service, CancellationToken ct)
             => await Beanstandet(() => service.DeleteContractFactAsync(id, ct)))

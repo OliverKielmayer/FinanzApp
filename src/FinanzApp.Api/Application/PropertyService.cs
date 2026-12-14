@@ -177,6 +177,11 @@ public sealed class PropertyService(
             return null;
         }
 
+        var gelesen = GelesenNummer(contract.Facts, DateOnly.FromDateTime(clock.Now));
+
+        var widerspricht = gelesen is { Text: { Length: > 0 } t }
+                           && Ziffern(t) != Ziffern(contract.ContractNumber);
+
         return new ContractDetailDto
         {
             Id = contract.Id,
@@ -196,6 +201,8 @@ public sealed class PropertyService(
             PropertyId = contract.PropertyId,
             PropertyName = contract.Property?.Name,
             PropertyRelated = contract.PropertyRelated,
+            ConflictingNumber = widerspricht ? gelesen!.Text : null,
+            ConflictingNumberSource = widerspricht ? gelesen!.Document?.Title : null,
             Invoices =
             [
                 .. contract.Invoices
@@ -467,6 +474,78 @@ public sealed class PropertyService(
         return await GetContractAsync(contractId, ct)
                ?? throw new RuleViolationException("Diesen Vertrag gibt es nicht.");
     }
+
+    /// <summary>
+    /// Übernimmt die aus einem Beleg gelesene Vertragsnummer in den Vertrag selbst.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Belegübernahme schreibt die gelesene Nummer in die Kennzahlen und nie in den
+    /// Vertrag — dort gilt „was leer ist, wird ergänzt, und nur das“. Nach einem Wechsel steht
+    /// damit im Kopf der Seite die alte Nummer und darunter die neue, beide als Tatsache. Das
+    /// ist der eine Klick, der das auflöst.</para>
+    /// <para>Es hängt mehr daran als die Anzeige: Ein Beleg findet seinen Vertrag zuerst über
+    /// die Ziffern der Nummer. Stimmt sie nicht, rettet sich die Zuordnung über den
+    /// Anbieternamen im Text — bis es zwei Verträge desselben Anbieters gibt.</para>
+    /// <para>Der Wert kommt aus der eigenen Kennzahl und nicht aus der Anfrage: Was im Vertrag
+    /// steht, soll aus einem Beleg stammen, den jemand bestätigt hat, und nicht aus einem Feld,
+    /// das der Browser schickt.</para>
+    /// </remarks>
+    public async Task<ContractDetailDto> AdoptContractNumberAsync(
+        int contractId, CancellationToken ct = default)
+    {
+        var vertrag = await db.Contracts
+                          .Include(c => c.Facts)
+                          .FirstOrDefaultAsync(c => c.Id == contractId, ct)
+                      ?? throw new RuleViolationException("Diesen Vertrag gibt es nicht.");
+
+        // Dieselbe Zeile wie die, die den Widerspruch meldet. Zwei Wege dorthin hiesse: Der
+        // Knopf koennte etwas anderes uebernehmen, als danebensteht.
+        var gelesen = GelesenNummer(vertrag.Facts, DateOnly.FromDateTime(clock.Now))
+                      ?? throw new RuleViolationException(
+                          "Zu diesem Vertrag wurde keine Nummer aus einem Beleg gelesen.");
+
+        var nummer = (gelesen.Text ?? string.Empty).Trim();
+
+        if (nummer.Length == 0)
+        {
+            throw new RuleViolationException("Die gelesene Nummer ist leer.");
+        }
+
+        if (Ziffern(nummer) == Ziffern(vertrag.ContractNumber))
+        {
+            throw new RuleViolationException("Der Vertrag trägt diese Nummer schon.");
+        }
+
+        vertrag.ContractNumber = nummer;
+        await db.SaveChangesAsync(ct);
+
+        return await GetContractAsync(contractId, ct)
+               ?? throw new RuleViolationException("Diesen Vertrag gibt es nicht.");
+    }
+
+    /// <summary>Die Kennzahl, die heute die Vertragsnummer trägt.</summary>
+    /// <remarks>
+    /// Welcher Schlüssel das ist, steht bei der Belegart und nicht hier — wer ihn dort
+    /// ändert, soll ihn nicht an einer zweiten Stelle nachziehen müssen. Eine erst künftig
+    /// geltende Zeile zählt nicht: Sie beschreibt noch nicht, was heute gilt.
+    /// </remarks>
+    private static ContractFact? GelesenNummer(
+        IEnumerable<ContractFact> facts, DateOnly heute)
+        => facts
+            .Where(f => f.Key == DocumentKindLibrary.PowerContract.TargetNumberField
+                        && f.ValidFrom <= heute)
+            .OrderBy(f => f.ValidFrom)
+            .ThenBy(f => f.Id)
+            .LastOrDefault();
+
+    /// <summary>Nur die Ziffern — Leerzeichen und Striche trennen keine Verträge.</summary>
+    /// <remarks>
+    /// Der Beleg schreibt sie in Dreiergruppen, die Bank ohne Lücken. Ohne diesen
+    /// Griff hielte der Vergleich zwei Schreibweisen derselben Nummer für zwei Nummern — und
+    /// böte an, eine Nummer durch sich selbst zu ersetzen.
+    /// </remarks>
+    private static string Ziffern(string? text)
+        => new(( text ?? string.Empty).Where(char.IsDigit).ToArray());
 
     public async Task<InvoiceDetailDto?> GetInvoiceAsync(int id, CancellationToken ct = default)
     {

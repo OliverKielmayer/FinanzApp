@@ -674,6 +674,16 @@ public static class FinanzAppApiExtensions
         => api.PostAsync<AddContractFactRequest, ContractDetailDto>(
             $"api/contracts/{contractId}/kennzahlen", request, ct);
 
+    /// <summary>Schreibt die aus einem Beleg gelesene Nummer in den Vertrag.</summary>
+    /// <remarks>
+    /// Ohne Rumpf: Welche Nummer es ist, steht beim Vertrag selbst. Der Browser soll sie
+    /// nicht mitschicken dürfen.
+    /// </remarks>
+    public static Task<ContractDetailDto> AdoptContractNumberAsync(
+        this FinanzAppApi api, int contractId, CancellationToken ct = default)
+        => api.PostAsync<object?, ContractDetailDto>(
+            $"api/contracts/{contractId}/nummer", null, ct);
+
     public static Task<ContractDetailDto> DeleteContractFactAsync(
         this FinanzAppApi api, int id, CancellationToken ct = default)
         => api.SendAsync<object?, ContractDetailDto>(
