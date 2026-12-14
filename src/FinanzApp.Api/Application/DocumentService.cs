@@ -104,7 +104,16 @@ public sealed class DocumentService(
             return new DocumentSearchResultDto { Documents = [], Objects = [] };
         }
 
-        var documents = (await LoadAsync(ct)).Where(d => Matches(d, teile)).ToList();
+        var documents = (await LoadAsync(ct))
+            .Where(d => Matches(d, teile))
+            .OrderBy(d => Rang(d, term))
+
+            // Ausdruecklich, obwohl es heute nichts aendert: Die Quelle liefert schon nach
+            // Datum absteigend, und OrderBy ist stabil. Steht es hier, haengt die Reihenfolge
+            // der Suche nicht mehr daran, in welcher Ordnung ein anderer Weg sie geladen hat.
+            // Eine Eichung hat das gezeigt -- Wegnehmen aenderte am Ergebnis nichts.
+            .ThenByDescending(d => d.DocumentDate)
+            .ToList();
         var objects = new List<ObjectHitDto>();
 
         void Add(LinkTargetType type, int id, string label, string subtitle)
@@ -225,6 +234,48 @@ public sealed class DocumentService(
         }
 
         return new DocumentSearchResultDto { Documents = documents, Objects = objects };
+    }
+
+    /// <summary>Wie nah ein Treffer am Gesuchten ist — kleiner ist näher.</summary>
+    /// <remarks>
+    /// <para>Bisher gab es keine Rangfolge: Ein Treffer war ein Treffer, sortiert wurde nach
+    /// Belegdatum. Wer „Beitragsrechnung“ tippte, bekam den Beleg, der genau so heißt, hinter
+    /// zwei neueren, die das Wort nur im Text führen. Zum Lesen einer Liste geht das; zum
+    /// Herausgreifen eines bestimmten Belegs nicht.</para>
+    /// <para>Der Griff in den gelesenen Text bleibt — ein Scan heißt „Scannen0002“ und ist
+    /// nur über seinen Inhalt zu finden. Er steht jetzt nur nicht mehr vor dem Titel.</para>
+    /// <para>Nach dem ganzen Suchwort und nicht nach seinen Teilen: Wer zwei Wörter tippt,
+    /// meint sie meist zusammen, und „SFR Übertragung“ soll den Beleg finden, der so heißt,
+    /// und nicht jeden, in dem irgendwo „Übertragung“ steht.</para>
+    /// </remarks>
+    private static int Rang(DocumentListItemDto document, string term)
+    {
+        var ganz = term.Trim();
+
+        if (document.Title.Contains(ganz, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        if (document.FileName.Contains(ganz, StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        // Jedes Wort irgendwo in Titel oder Dateiname — „Rechnung Maler“ findet
+        // „Maler_Rechnung_26-159“, auch wenn die Reihenfolge eine andere ist.
+        var woerter = ganz.Split(
+            [' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (woerter.Length > 1
+            && woerter.All(w =>
+                document.Title.Contains(w, StringComparison.OrdinalIgnoreCase)
+                || document.FileName.Contains(w, StringComparison.OrdinalIgnoreCase)))
+        {
+            return 2;
+        }
+
+        return 3;
     }
 
     public async Task<DocumentDetailDto?> GetAsync(int id, CancellationToken ct = default)
