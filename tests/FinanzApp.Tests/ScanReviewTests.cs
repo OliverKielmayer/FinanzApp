@@ -508,6 +508,131 @@ public sealed class ScanReviewTests : IDisposable
         Assert.Single(eingang.Items, i => !i.CanTakeValues);
     }
 
+    // ── Der Weg zurueck ────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein übernommener Beleg lässt sich noch einmal lesen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Wozu.</b> Eine Leseregel wird besser — und der Beleg, der sie bräuchte, ist
+    /// längst übernommen. Was einmal gelesen wurde, steht gespeichert da und wird davon nicht
+    /// neu; ohne diesen Weg bliebe er für immer so gelesen, wie er an dem Tag gelesen wurde,
+    /// an dem er hereinkam.</para>
+    /// <para>Genau so lag es am 15.12.2026: Das Lesemuster für das Monatsbrutto wurde
+    /// nachsichtiger, und die Gehaltsabrechnungen, die davon gelebt hätten, waren alle
+    /// übernommen. Ein Weg zum Prüfschritt führte nur von einem Beleg aus, an dem noch etwas
+    /// offen war — und das war an keinem von ihnen der Fall.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_uebernommener_Beleg_laesst_sich_noch_einmal_lesen()
+    {
+        var eingeliefert = await EinliefernAsync(Statusreport());
+
+        using (var context = database.Context())
+        {
+            await Scans(Statusreport(), context).ConfirmAsync(
+                new ConfirmScanRequest { DocumentId = eingeliefert.DocumentId });
+        }
+
+        using var prüfung = database.Context();
+
+        var beleg = await new DocumentService(
+            prüfung, TestDatabase.PathService(root), new ObjectLabelService(prüfung), clock,
+            new PdfPigTextReader(), NullLogger<DocumentService>.Instance)
+            .GetAsync(eingeliefert.DocumentId);
+
+        Assert.NotNull(beleg);
+        Assert.Equal(0, beleg.UnconfirmedValues);
+
+        // Nichts mehr zu übernehmen — und trotzdem ein Weg zur selben Fläche.
+        Assert.Null(beleg.ValuesHref);
+        Assert.Equal($"/scannen/{eingeliefert.DocumentId}", beleg.RereadHref);
+    }
+
+    /// <summary>
+    /// Solange etwas offen ist, steht nur ein Weg da.
+    /// </summary>
+    /// <remarks>
+    /// Beide führen zur selben Fläche. Zwei Schalter nebeneinander, die dasselbe tun, sind
+    /// einer zu viel — und der, der „Werte übernehmen“ heißt, sagt in diesem Zustand mehr.
+    /// </remarks>
+    [Fact]
+    public async Task Solange_Werte_offen_sind_steht_nur_ein_Weg_da()
+    {
+        var eingeliefert = await EinliefernAsync(Statusreport());
+
+        using var prüfung = database.Context();
+
+        var beleg = await new DocumentService(
+            prüfung, TestDatabase.PathService(root), new ObjectLabelService(prüfung), clock,
+            new PdfPigTextReader(), NullLogger<DocumentService>.Instance)
+            .GetAsync(eingeliefert.DocumentId);
+
+        Assert.NotNull(beleg);
+        Assert.True(beleg.UnconfirmedValues > 0);
+
+        Assert.Equal($"/scannen/{eingeliefert.DocumentId}", beleg.ValuesHref);
+        Assert.Null(beleg.RereadHref);
+    }
+
+    /// <summary>
+    /// Welche Arten sich noch einmal lesen lassen, entscheidet eine Stelle.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne erkannte Art nicht: Die Nachschau könnte sie zwar aus der Datei neu
+    /// erkennen, könnte aber auch scheitern, und ein Schalter, der in eine Meldung führt, ist
+    /// kein Weg. Im gewachsenen Bestand sind das die mit Abstand meisten Belege.</para>
+    /// <para>Kontoauszug und Vermögensübersicht auch nicht: Aus ihnen werden Buchungen und
+    /// Bestände, nicht Werte, und beide haben ihren eigenen Weg. „Noch einmal einlesen“ über
+    /// einem abgerechneten Kontoauszug läse sich wie eine Einladung, denselben Monat zweimal
+    /// zu buchen.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData(StatementKind.Key, false)]
+    [InlineData(AssetSheetKind.Key, false)]
+    [InlineData("gehaltsabrechnung", true)]
+    [InlineData("statusreport-lv", true)]
+    public void Nicht_jede_Art_laesst_sich_noch_einmal_lesen(string? art, bool erwartet)
+        => Assert.Equal(erwartet, ScanReview.CanReread(art));
+
+    /// <summary>
+    /// Das Feld für den Weg zurück hat überhaupt einen Leser.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Feld, das der Server setzt und das kein Bildschirm liest, ist tot — und von
+    /// außen sieht es genauso aus wie eines, das wirkt. Davor schützt diese Prüfung.</para>
+    /// <para><b>Was sie ausdrücklich nicht zeigt.</b> Ob der Schalter am Ende auch
+    /// <em>erscheint</em>. Sie liest Text, und Text bleibt Text: Eine Bedingung, die nie
+    /// zutrifft, ein Rollenfilter, der nie greift, ein Block in einem Zweig, den niemand
+    /// betritt — all das besteht sie. Geeicht ist das: Die Mutation „Schalter fällt vom
+    /// Bildschirm“ (ein vorangestelltes <c>false &amp;&amp;</c>) lässt sie grün. Dieses Projekt
+    /// hat kein Werkzeug, das Blazor-Markup wirklich zeichnet; dass der Schalter dasteht, ist
+    /// am 15.12.2026 <em>angesehen</em> worden und nicht gemessen.</para>
+    /// <para>Lieber eine Prüfung, die weniger behauptet, als eine, die mehr verspricht, als
+    /// sie hält.</para>
+    /// </remarks>
+    [Fact]
+    public void Das_Feld_fuer_den_Weg_zurueck_hat_einen_Leser()
+    {
+        var wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme");
+
+        var leser = Directory
+            .EnumerateFiles(wurzel, "*.razor", SearchOption.AllDirectories)
+            .Where(d => File.ReadAllText(d).Contains("RereadHref", StringComparison.Ordinal))
+            .Select(d => Path.GetFileName(d) ?? string.Empty)
+            .ToList();
+
+        Assert.NotEmpty(leser);
+
+        // Und er trägt eine Beschriftung, die sagt, was er tut.
+        var inhalt = string.Join("\n", leser.Select(
+            n => File.ReadAllText(Directory.EnumerateFiles(wurzel, n, SearchOption.AllDirectories).First())));
+
+        Assert.Contains("Noch einmal einlesen", inhalt, StringComparison.Ordinal);
+    }
+
     public void Dispose()
     {
         database.Dispose();

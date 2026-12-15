@@ -376,6 +376,32 @@ public static class ScanReview
 
         _ => "Werte übernehmen",
     };
+
+    /// <summary>
+    /// Ob sich dieser Beleg sinnvoll <em>noch einmal</em> lesen lässt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine andere Frage als <see cref="Href"/>. Dort geht es um den Weg zu einem Beleg,
+    /// an dem etwas offen ist; hier um den Weg zurück zu einem, an dem nichts mehr offen ist —
+    /// weil eine Leseregel besser geworden ist, nachdem er übernommen wurde.</para>
+    /// <para><b>Ohne erkannte Art nicht.</b> Die Nachschau könnte die Art zwar aus der Datei
+    /// neu erkennen, aber sie könnte auch scheitern, und ein Schalter, der in eine Meldung
+    /// führt, ist kein Weg. Im gewachsenen Bestand wären das die mit Abstand meisten Belege —
+    /// Fotos, Schreiben ohne Leseregel, alles ohne Textebene.</para>
+    /// <para><b>Kontoauszug und Vermögensübersicht auch nicht.</b> Aus ihnen werden nicht
+    /// Werte, sondern Buchungen und Bestände, und beide haben ihren eigenen Weg mit ihrer
+    /// eigenen Übernahme. „Noch einmal einlesen“ über einem abgerechneten Kontoauszug läse
+    /// sich wie eine Einladung, denselben Monat zweimal zu buchen.</para>
+    /// <para>Die Entscheidung steht hier und nicht an der Oberfläche: Zwei Stellen, die sie
+    /// je für sich treffen, laufen auseinander, sobald eine Art dazukommt.</para>
+    /// </remarks>
+    public static bool CanReread(string? scanKind) => scanKind switch
+    {
+        null or "" => false,
+        StatementKind.Key => false,
+        AssetSheetKind.Key => false,
+        _ => true,
+    };
 }
 
 /// <summary>Die Nachschau mit berichtigten Zeilen.</summary>

@@ -110,6 +110,19 @@ public sealed record DocumentDetailDto
     public string? ValuesHref { get; init; }
 
     /// <summary>
+    /// Wohin es geht, um diesen Beleg mit den heutigen Regeln noch einmal zu lesen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gesetzt nur, wo nichts mehr offen ist und die Art feststeht — sonst steht hier
+    /// <c>null</c>. Wo etwas offen ist, führt <see cref="ValuesHref"/> längst zur selben
+    /// Fläche, und zwei Schalter für denselben Weg sind einer zu viel.</para>
+    /// <para>Wozu überhaupt: Eine Leseregel wird besser, der Beleg, der sie bräuchte, ist aber
+    /// längst übernommen. Ohne diesen Weg bliebe er für immer so gelesen, wie er an dem Tag
+    /// gelesen wurde, an dem er hereinkam.</para>
+    /// </remarks>
+    public string? RereadHref { get; init; }
+
+    /// <summary>
     /// Die Zeile, in der dieses Schreiben etwas verlangt.
     /// </summary>
     /// <remarks>

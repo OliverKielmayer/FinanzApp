@@ -46,6 +46,23 @@
                 <a class="btn btn-secondary" href="@DocumentPreview.DownloadUrl(document.Id)">
                     Herunterladen
                 </a>
+
+                @*
+                    Nur wo nichts mehr offen ist — sonst steht der Weg zur selben Fläche schon
+                    weiter unten als „Werte übernehmen“, und zwei Schalter dafür sind einer zu
+                    viel. Was hier gezeigt wird, entscheidet der Server: Er weiß, welche Arten
+                    sich noch einmal lesen lassen, und bleibt damit die einzige Stelle, die es
+                    weiß.
+                *@
+                @if (document.RereadHref is { Length: > 0 } nochmal)
+                {
+                    <AuthorizeView Roles="Owner,Member" Context="einlesen">
+                        <a class="btn btn-secondary" href="@nochmal"
+                           title="Liest die abgelegte Datei mit den Leseregeln von heute. Übernommen wird dabei nichts.">
+                            Noch einmal einlesen
+                        </a>
+                    </AuthorizeView>
+                }
             </div>
         }
         else

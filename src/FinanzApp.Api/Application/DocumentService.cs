@@ -333,6 +333,14 @@ public sealed class DocumentService(
             // führte in eine Meldung statt in eine Fläche — angeboten wird, was auch hält.
             ValuesHref = offen == 0 ? null : ScanReview.Href(document.ScanKind, document.Id),
 
+            // Und der Weg zurück, wenn nichts mehr offen ist. Genau dort landet ein besser
+            // gewordenes Lesemuster sonst nie: Was einmal gelesen wurde, steht gespeichert da
+            // und wird davon nicht neu. Welche Arten das sind, entscheidet ScanReview — nicht
+            // diese Stelle und nicht die Oberfläche.
+            RereadHref = offen == 0 && ScanReview.CanReread(document.ScanKind)
+                ? ScanReview.Href(document.ScanKind, document.Id)
+                : null,
+
             // Was das Schreiben verlangt. Es stand bisher nur im Vorgang; wer von dort zum
             // Beleg kam, sah das Papier und nicht mehr den Satz, um den es ging.
             ActionLine = document.ActionLine,
