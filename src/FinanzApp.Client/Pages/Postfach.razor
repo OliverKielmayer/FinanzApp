@@ -217,6 +217,30 @@
             }
         }
     }
+    else
+    {
+        @*
+            Ein Konto ist eingetragen, der Eingang ließ sich nicht holen. Bis zum 15.12.2026
+            stand hier nichts: keine Zeile, kein Knopf, eine leere Fläche. Die Einblendung
+            nennt den Grund zwar, ist aber nach Sekunden weg — wer die Seite später wieder
+            aufschlägt, sieht nur die Leere und hat keinen Anhalt, was zu tun wäre.
+
+            Der Weg hinaus steht gleich daneben. In der Verwaltung lässt sich der Zugang
+            berichtigen, und „Prüfen“ sagt, ob es jetzt geht. Das ist dieselbe Überlegung,
+            die den Eingang schon scheitern lässt, ohne die Seite mitzunehmen — nur zu Ende
+            geführt: Wer hier strandet, muss von hier aus weiterkommen.
+        *@
+        <div class="empty-area">
+            <span class="empty-area-title">Der Eingang ließ sich nicht holen</span>
+            <span class="empty-area-text">@(eingangFehler ?? "Woran es lag, ist nicht bekannt.")</span>
+            <div class="empty-area-actions">
+                <button type="button" class="btn btn-secondary" disabled="@busy"
+                        @onclick="ReloadAsync">Noch einmal versuchen</button>
+                <button type="button" class="btn btn-ghost" disabled="@busy"
+                        @onclick="ToggleVerwalten">Konto nachsehen</button>
+            </div>
+        </div>
+    }
 </AsyncView>
 
 @code {
@@ -240,6 +264,16 @@
 
     /// <summary>Welche Nachricht nach dem Papierkorb gefragt hat und noch wartet.</summary>
     private uint? wegwerfen;
+
+    /// <summary>
+    /// Woran das Holen des Eingangs zuletzt scheiterte — oder <c>null</c>, wenn es ging.
+    /// </summary>
+    /// <remarks>
+    /// Nicht das <c>LastError</c> des Kontos: Das steht in der Liste, die <em>vor</em>
+    /// diesem Versuch geholt wurde, und trägt damit den Grund des vorletzten Males. Hier
+    /// soll stehen, woran es gerade eben lag.
+    /// </remarks>
+    private string? eingangFehler;
 
     /// <summary>
     /// Zuerst die Konten, dann der Eingang des gewählten.
@@ -271,16 +305,22 @@
         if (aktiv is not { } id)
         {
             eingang = null;
+            eingangFehler = null;
             return;
         }
 
         try
         {
             eingang = await Api.GetMailInboxAsync(id);
+            eingangFehler = null;
         }
         catch (Exception ex)
         {
             eingang = null;
+            eingangFehler = ex.Message;
+
+            // Die Einblendung bleibt neben der Fläche: Steht die Verwaltung offen, ist der
+            // Auffangzweig gar nicht gezeichnet, und ohne sie geschähe das Scheitern still.
             Toasts.Show("Der Eingang ließ sich nicht holen: " + ex.Message);
         }
     }
