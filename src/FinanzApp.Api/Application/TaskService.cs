@@ -95,6 +95,29 @@ public sealed class TaskService(
             .ThenByDescending(i => i.RemindsNow)
             .ThenByDescending(i => i.Priority)
             .ThenBy(i => i.DueOn ?? DateOnly.MaxValue)
+
+            // Und zuletzt, damit es ein Zuletzt gibt.
+            //
+            // Hier hörte die Reihenfolge bisher auf, und fast jeder offene Vorgang kam erst
+            // hier an: Ohne Frist, ohne Einstufung, nicht überfällig, unterscheidet keiner
+            // der Schlüssel darüber sie noch. OrderBy ist stabil, also blieben sie stehen,
+            // wie die Datenbank sie liefert — nach Id, also das Älteste zuerst. Ein eben
+            // entstandener Vorgang landete dadurch als Letzter der ganzen Liste, und genau so
+            // ging einer unter: Eine Mail kam ein zweites Mal herein, der neue Vorgang stand
+            // ganz unten, und niemand sah ihn.
+            //
+            // Neueste zuerst, weil alles Dringende schon ein Schlüssel darüber heraushebt.
+            // Was hier übrig bleibt, unterscheidet sich nur noch im Alter — und der Tag steht
+            // seit dem 14.12.2026 an der Zeile, die Reihenfolge ist damit ablesbar und nicht
+            // nur behauptet.
+            //
+            // Die Id danach, weil der Tag allein nicht reicht: Ein Abgleich legt alles, was er
+            // findet, in derselben Minute an. Sie läuft mit der Entstehung — am Bestand
+            // nachgezählt, keine größere Id ist älter — und ist das Einzige in dieser Liste,
+            // was wirklich eindeutig ist. Ohne sie bliebe innerhalb eines Tages wieder die
+            // Datenbank übrig, und der Mangel wäre nur kleiner, nicht weg.
+            .ThenByDescending(i => i.CreatedOn)
+            .ThenByDescending(i => i.Id)
             .ToList();
 
         return new TaskListDto
