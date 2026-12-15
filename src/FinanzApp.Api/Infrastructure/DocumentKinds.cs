@@ -1390,7 +1390,21 @@ public static class DocumentKindLibrary
                 // Der Betrag steht hinter „Steuer/Sozialversicherung“ — der Zeile unter der
                 // Beschriftung „Gesamt-Brutto“. Das Leerzeichen um den Schrägstrich ist
                 // zugelassen, weil die Erkennung es manchmal einfügt.
-                Pattern = @"Steuer\s?/\s?Sozialversicherung\s+(\d{1,3}(?:[.\s]\d{3})*,\d{2})",
+                //
+                // Beide Wörter werden nur an ihrer Form genommen, nicht an ihrer
+                // Rechtschreibung. Dasselbe wie beim Netto eine Stelle tiefer, aus
+                // demselben Grund: Die Beschriftung kommt aus einer Texterkennung, und die
+                // verliest sich. In der ganzen Ablage steht sie fünfundzwanzigmal, davon
+                // dreimal falsch — „Sozlalversicherung“ (i als l), „Stouer“ (e als o), und
+                // einmal beides zugleich. Jeder dieser Belege stand ohne Brutto da, und das
+                // Brutto ist der Leitwert: Fehlt er, wird gar nichts übernommen.
+                //
+                // Gemessen am echten Bestand: drei Beschriftungen mehr getroffen, kein Wert
+                // verändert, kein einziger Treffer außerhalb der Abrechnungen. Was die
+                // weitere Fassung nicht löst: Zwei dieser Belege tragen die Kennzeichen des
+                // Dokumenttyps nicht und gelten deshalb gar nicht als Abrechnung. Das ist
+                // eine eigene Frage an die Kennzeichen oben, keine an dieses Muster.
+                Pattern = @"St\w\wer\s?/\s?Soz\w*\s+(\d{1,3}(?:[.\s]\d{3})*,\d{2})",
                 Lead = true,
             },
             new()

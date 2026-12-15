@@ -43,6 +43,7 @@ public sealed class PayslipKindTests
         string? sonderzahlung = null,
         string kopfzeile = "Abrechnun der Brutto/Netto-Bezü e für Juni 2026 24.06.2026 1",
         string nettobeschriftung = "Netto-Bezüge/Netto•Abzüge",
+        string bruttobeschriftung = "Steuer/Sozialversicherung",
         bool mitIban = true)
     {
         List<PdfLine> zeilen =
@@ -79,7 +80,7 @@ public sealed class PayslipKindTests
             // Die Beschriftung zerfällt, der Wert steht in der nächsten Zeile. Genau so liest
             // die Erkennung es in den echten Belegen.
             Line(1, "Ges amt-B r utt0"),
-            Line(1, $"Steuer/Sozialversicherung {monatsbrutto}"),
+            Line(1, $"{bruttobeschriftung} {monatsbrutto}"),
 
             Line(1, "Steuer-Brutto Lohnsteuer Kirchensteuer Solidaritätszuschlag"),
             Line(1, "L 3.105,80 412,75 00000 22,70"),
@@ -306,6 +307,54 @@ public sealed class PayslipKindTests
         var werte = Lies(Abrechnung(netto: "3.012,80", nettobeschriftung: beschriftung));
 
         Assert.Equal(3012.80m, werte["netto"].Number);
+    }
+
+    /// <summary>
+    /// Die Bruttozeile wird in jeder Schreibweise gelesen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dieselbe Lehre wie bei der Nettozeile darüber, eine Stelle später gezogen. Die
+    /// Beschriftung kommt aus einer Texterkennung, und die verliest sich: In der ganzen
+    /// Ablage steht sie fünfundzwanzigmal, davon dreimal falsch — <c>Sozlalversicherung</c>
+    /// (ein i als l), <c>Stouer</c> (ein e als o), und einmal beides zugleich. Beide Wörter
+    /// werden deshalb an ihrer Form genommen und nicht an ihrer Rechtschreibung.</para>
+    /// <para><b>Was dieser eine Beleg gekostet hat:</b> Das Brutto ist der Leitwert der
+    /// Abrechnung. Fehlt es, wird nichts übernommen — der Monat stand ungelesen in der
+    /// Ablage, während alles andere auf ihm längst da war. Eine fehlende Zahl sieht aus wie
+    /// eine, die es nicht gibt.</para>
+    /// <para>Die dritte Schreibweise ist keine Lesefehler-Fassung, sondern das Leerzeichen um
+    /// den Schrägstrich, das die Erkennung manchmal einfügt. Es war schon zugelassen und
+    /// stand bis hierher ohne Prüfung da.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("Steuer/Sozialversicherung")]
+    [InlineData("Steuer/Sozlalversicherung")]
+    [InlineData("Stouer/Sozialversicherung")]
+    [InlineData("Stouer/Sozlalversicherung")]
+    [InlineData("Steuer / Sozialversicherung")]
+    public void Die_Bruttozeile_wird_in_jeder_Schreibweise_gelesen(string beschriftung)
+    {
+        var werte = Lies(Abrechnung(monatsbrutto: "4.827,50", bruttobeschriftung: beschriftung));
+
+        Assert.Equal(4827.50m, werte["brutto"].Number);
+    }
+
+    /// <summary>
+    /// <b>Nachsichtig heisst auch hier nicht blind.</b> Bis „Soz“ muss die Beschriftung
+    /// stehen.
+    /// </summary>
+    /// <remarks>
+    /// Sonst nähme die Regel die erstbeste Zahl hinter irgendeinem „Steuer“ — und davon
+    /// stehen auf diesem Papier mehrere: „Steuer-Brutto“, „Steuer-ID“, „Steuerfreie Bezüge“,
+    /// „Steuerrechtliche Abzüge“. Hinter jeder davon steht eine Zahl, und keine davon ist
+    /// das Monatsbrutto.
+    /// </remarks>
+    [Fact]
+    public void Eine_Beschriftung_ohne_Soz_wird_nicht_gelesen()
+    {
+        var werte = Lies(Abrechnung(bruttobeschriftung: "Steuer/5ozialversicherung"));
+
+        Assert.False(werte.ContainsKey("brutto") && werte["brutto"].Number is not null);
     }
 
     /// <summary>
