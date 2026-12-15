@@ -370,6 +370,56 @@ public sealed class PayslipKindTests
     }
 
     /// <summary>
+    /// Der Monat wird auch abgekürzt gelesen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine Abrechnung schreibt im Kopf <c>Jan 2025</c> statt <c>Januar 2025</c>. Der
+    /// Monat ist der Stichtag dieses Belegs, und ohne Stichtag wird nichts übernommen: Brutto
+    /// und Auszahlung standen gelesen da und waren nicht zu gebrauchen. Der Vorgang „Werte
+    /// übernehmen“ dazu war nicht abzuschließen — nicht schwer, sondern unmöglich.</para>
+    /// <para>Die Kurzform mit Punkt steht daneben, weil deutsche Abkürzungen ihn oft tragen,
+    /// und „Sept“ als dritte Fassung zwischen „Sep“ und „September“.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("Jan 2025", 2025, 1)]
+    [InlineData("Jan. 2025", 2025, 1)]
+    [InlineData("Januar 2025", 2025, 1)]
+    [InlineData("Mär 2025", 2025, 3)]
+    [InlineData("Mar 2025", 2025, 3)]
+    [InlineData("Sep 2025", 2025, 9)]
+    [InlineData("Sept 2025", 2025, 9)]
+    [InlineData("September 2025", 2025, 9)]
+    [InlineData("Dez 2025", 2025, 12)]
+    public void Der_Monat_wird_auch_abgekuerzt_gelesen(string geschrieben, int jahr, int monat)
+    {
+        var werte = Lies(Abrechnung(
+            kopfzeile: $"Abrechnun der Brutto/Netto-Bezü e für {geschrieben} 24.01.2025 1"));
+
+        Assert.Equal(new DateOnly(jahr, monat, 1), werte["monat"].Date);
+    }
+
+    /// <summary>
+    /// <b>Abgekürzt heisst nicht angefangen.</b> Jede zugelassene Fassung steht einzeln da.
+    /// </summary>
+    /// <remarks>
+    /// Ein <c>[a-zä]*</c> hinter der Kurzform wäre kürzer und falsch: Es nähme auch
+    /// <c>Junior 2025</c> als Juni. Die ausgeschriebene Form schützte sich selbst — „Juni“
+    /// vor „or“ passt auf kein Muster, das danach Leerzeichen und Jahr verlangt. Diesen
+    /// Schutz muss die Kurzform mitbringen, und diese Prüfung hält ihn fest.
+    /// </remarks>
+    [Theory]
+    [InlineData("Junior 2025")]
+    [InlineData("Maike 2025")]
+    [InlineData("Januarium 2025")]
+    public void Ein_laengeres_Wort_ist_kein_Monat(string geschrieben)
+    {
+        var werte = Lies(Abrechnung(
+            kopfzeile: $"Abrechnun der Brutto/Netto-Bezü e für {geschrieben} 24.01.2025 1"));
+
+        Assert.False(werte.ContainsKey("monat") && werte["monat"].Date is not null);
+    }
+
+    /// <summary>
     /// <b>Verschluckt die Texterkennung das „für“, bleibt der Monat trotzdem lesbar.</b>
     /// </summary>
     /// <remarks>

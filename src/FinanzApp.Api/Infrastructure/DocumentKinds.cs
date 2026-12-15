@@ -1302,19 +1302,63 @@ public static class DocumentKindLibrary
     };
 
     /// <summary>
-    /// Die ausgeschriebenen Monatsnamen als Regelteil.
+    /// Jede Fassung, in der ein Monat auf dem Papier stehen kann, mit ihrer Nummer.
     /// </summary>
     /// <remarks>
-    /// <para>Der Anker für alles, was auf einer Abrechnung am Abrechnungsmonat hängt. Er
-    /// steht hier und nicht zweimal in den Regeln darunter: Zwei Aufzählungen derselben
-    /// zwölf Namen gehen eines Tages auseinander.</para>
-    /// <para><c>M[aä]rz</c> mit beiden Schreibweisen, weil die Texterkennung den Umlaut
-    /// gelegentlich fallen lässt — derselbe Grund, aus dem die Geldregeln daneben ihre
-    /// <c>[uü]</c> tragen.</para>
+    /// <para><b>Eine Liste und nicht zwei.</b> Aus ihr wird das Lesemuster gebaut
+    /// (<see cref="Monatsnamen"/>) <em>und</em> der Name wieder zur Zahl gemacht. Lägen die
+    /// beiden getrennt, liefen sie auseinander — und zwar lautlos: Ein Muster, das „Jan“
+    /// erkennt, während das Verstehen nur „Januar“ kennt, liest den Monat und wirft ihn
+    /// wieder weg. Der Wert stünde gelesen da und wäre nicht zu gebrauchen.</para>
+    /// <para><c>Marz</c> und <c>Mar</c> ohne Umlaut, weil die Texterkennung ihn gelegentlich
+    /// fallen lässt — derselbe Grund, aus dem die Geldregeln daneben ihre <c>[uü]</c>
+    /// tragen. <c>Sept</c> als dritte Fassung zwischen <c>Sep</c> und <c>September</c>.</para>
+    /// <para><b>Die Kurzformen, seit dem 15.12.2026.</b> Eine Abrechnung schreibt im Kopf
+    /// <c>Jan 2025</c> statt <c>Januar 2025</c>. Der Monat ist der Stichtag dieses Belegs,
+    /// und ohne Stichtag wird nichts übernommen — Brutto und Auszahlung standen gelesen da
+    /// und waren nicht zu gebrauchen, und der Vorgang „Werte übernehmen“ dazu war nicht
+    /// abzuschließen. Am Bestand gemessen: eine Abrechnung mehr gelesen, keine einzige
+    /// abweichende Lesung dort, wo beide Formen greifen, und kein Treffer auf einem Beleg,
+    /// der keine Abrechnung ist.</para>
+    /// <para><b>Was diese Liste wirklich schützt.</b> Jede Fassung steht einzeln da statt
+    /// als <c>Jan[a-zä]*</c>. Das <em>Muster</em> allein hielte ein offenes Ende auch aus:
+    /// Gemessen bricht nichts, wenn man es loslässt, denn was das Muster findet, muss
+    /// anschließend <em>hier</em> wiedergefunden werden — und <c>Junior</c> steht nicht
+    /// drin. Die Aufzählung ist also der Gürtel, die Rückfrage an diese Liste sind die
+    /// Hosenträger. Beides zu haben kostet nichts; das eine wegzulassen hieße, sich auf das
+    /// andere zu verlassen, ohne es je gesagt zu haben.</para>
     /// </remarks>
-    private const string Monatsnamen =
-        "(?:Januar|Februar|M[aä]rz|April|Mai|Juni|Juli|August|September|Oktober"
-        + "|November|Dezember)";
+    internal static readonly (string Fassung, int Nummer)[] Monate =
+    [
+        ("Januar", 1), ("Jan", 1),
+        ("Februar", 2), ("Feb", 2),
+        ("März", 3), ("Marz", 3), ("Mär", 3), ("Mar", 3),
+        ("April", 4), ("Apr", 4),
+        ("Mai", 5),
+        ("Juni", 6), ("Jun", 6),
+        ("Juli", 7), ("Jul", 7),
+        ("August", 8), ("Aug", 8),
+        ("September", 9), ("Sept", 9), ("Sep", 9),
+        ("Oktober", 10), ("Okt", 10),
+        ("November", 11), ("Nov", 11),
+        ("Dezember", 12), ("Dez", 12),
+    ];
+
+    /// <summary>
+    /// Die Monatsfassungen als Regelteil, längste zuerst.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Sortierung ist <em>nicht</em> nötig, damit es stimmt: Eine Alternative
+    /// springt zurück. Stünde <c>Sep</c> vor <c>September</c>, scheiterte „Sep“ vor dem
+    /// Leerzeichen, und der Ausdruck versuchte die nächste Fassung — „September 2025“ wird
+    /// so oder so getroffen.</para>
+    /// <para>Sie steht da, damit das gebaute Muster nicht davon abhängt, in welcher
+    /// Reihenfolge jemand die Liste darüber pflegt. Ein Muster, das sich beim Umsortieren
+    /// einer Liste ändert, ändert sich eines Tages, ohne dass jemand es wollte.</para>
+    /// </remarks>
+    internal static readonly string Monatsnamen =
+        "(?:" + string.Join("|", Monate.Select(m => m.Fassung).OrderByDescending(f => f.Length))
+        + ")\\.?";
 
     /// <summary>
     /// Gehaltsabrechnung (DATEV-Formular).
@@ -2508,12 +2552,16 @@ public sealed class DocumentFieldExtractor
     /// Leerzeichen nach dem Punkt manchmal nicht.
     /// </remarks>
     private static readonly string[] Datumsformate =
-        ["d.M.yyyy", "dd.MM.yyyy", "d. MMMM yyyy", "d.MMMM yyyy",
+        ["d.M.yyyy", "dd.MM.yyyy", "d. MMMM yyyy", "d.MMMM yyyy"];
 
-            // Nur Monat und Jahr: „Juni 2026“ wird der erste des Monats. Eine
-            // Gehaltsabrechnung gilt für einen Monat, nicht für einen Tag — und genau so
-            // führt die Lohnabrechnungstabelle ihn auch.
-            "MMMM yyyy"];
+    /// <summary>Nur Monat und Jahr — <c>Juni 2026</c>, <c>Jan 2025</c>, <c>Sept 2025</c>.</summary>
+    /// <remarks>
+    /// Steht hier und nicht in <see cref="Datumsformate"/>: Die Kultur kennt von den Fassungen
+    /// in <see cref="Monate"/> nur die ausgeschriebenen. Gelesen wird aber, was auf dem Papier
+    /// steht.
+    /// </remarks>
+    private static readonly Regex MonatUndJahr = new(
+        $@"^({DocumentKindLibrary.Monatsnamen})\s+(\d{{4}})$", RegexOptions.Compiled);
 
     /// <summary>
     /// Macht aus dem Rohtext einen Wert der erwarteten Art — oder nichts.
@@ -2545,6 +2593,26 @@ public sealed class DocumentFieldExtractor
             // Stelle, an der es steht, lässt keine zweite Lesart zu. Der Rohtext bleibt, wie er
             // auf dem Papier steht — geprüft wird das berichtigte Datum.
             var datum = text.Replace(',', '.');
+
+            // „Juni 2026“ wird der erste des Monats. Eine Gehaltsabrechnung gilt für einen
+            // Monat, nicht für einen Tag — und genau so führt die Lohnabrechnungstabelle ihn
+            // auch. Die Fassung kommt aus derselben Liste, aus der das Lesemuster gebaut ist.
+            if (MonatUndJahr.Match(datum) is { Success: true } monatJahr)
+            {
+                var fassung = monatJahr.Groups[1].Value.TrimEnd('.');
+
+                var monat = DocumentKindLibrary.Monate.FirstOrDefault(
+                    m => string.Equals(m.Fassung, fassung, StringComparison.OrdinalIgnoreCase));
+
+                return monat.Nummer == 0
+                    ? null
+                    : new ReadValue
+                    {
+                        Rule = regel,
+                        Raw = text,
+                        Date = new DateOnly(int.Parse(monatJahr.Groups[2].Value, German), monat.Nummer, 1),
+                    };
+            }
 
             return DateOnly.TryParseExact(datum, Datumsformate, German, DateTimeStyles.None, out var tag)
                 ? new ReadValue { Rule = regel, Raw = text, Date = tag }
