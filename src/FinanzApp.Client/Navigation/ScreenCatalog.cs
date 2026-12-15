@@ -96,13 +96,17 @@ public static class ScreenCatalog
         new("/", "Heute", "Übersicht", "Heute", Group: NavGroup.Everyday),
         new("/vorgaenge", "Offen", "Vorgänge", "Vorgänge", Group: NavGroup.Everyday),
 
-        // Bis zur eigenen Posteingangs-Seite fuehrt die Zelle auf den Scaneingang — das ist
-        // heute der Eingang. Die Beschriftung heisst „Eingang" und nicht „Posteingang": bei
-        // sechs Zellen auf einem schmalen Telefon passt das laengere Wort nicht, gemessen.
-        // Der Pfad heißt weiter „scaneingang": Ihn umzubenennen bräche jedes Lesezeichen
-        // und jeden Verweis, und zu sehen bekommt ihn ohnehin niemand.
-        new("/scaneingang", "Eingang", "Posteingang", "Eingang",
-            Group: NavGroup.Inbox, DetailTitle: "Beleg prüfen"),
+        // Seit dem 15.12.2026 fuehrt die Zelle auf das Mailpostfach. Vorher stand hier der
+        // Scaneingang, mit dem Vermerk „bis zur eigenen Posteingangs-Seite" — die gibt es
+        // jetzt, und der Nutzer hat entschieden, dass die Zelle dorthin gehoert.
+        //
+        // Der Scaneingang steht weiter in dieser Gruppe und ist ueber die Seitennavigation,
+        // das Bereiche-Blatt und einen Knopf auf dem Postfach erreichbar. Eine Ebene tiefer,
+        // nicht weg: Dort liegt die taegliche Belegarbeit.
+        //
+        // „Postfach" hat acht Zeichen und liegt damit genau auf der Grenze, die
+        // BereicheTests zieht. Nachgemessen am Telefonschirm, nicht abgeschaetzt.
+        new("/postfach", "Mail", "Postfach", "Postfach", Group: NavGroup.Inbox),
 
         // „Finanzen" ist der Bereich, „Konten & Buchungen" sein meistbenutzter Bildschirm.
         new("/konten", "Finanzen", "Konten & Buchungen", "Finanzen", Group: NavGroup.Finance, IsHoldingClass: true),
@@ -121,11 +125,11 @@ public static class ScreenCatalog
         new("/scannen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true,
             Group: NavGroup.Inbox),
 
-        // Das Mailpostfach, seit dem 15.12.2026. Es steht neben der Zelle und nicht in ihr:
-        // Die Zelle „Eingang" fuehrt weiter auf den Scaneingang, und dort liegt die taegliche
-        // Arbeit. Sie umzuhaengen waere eine Entscheidung ueber den Arbeitstag und keine
-        // ueber die Navigation — wer sie treffen will, aendert diese eine Zeile.
-        new("/postfach", "Mail", "Postfach", IsDetail: true, Group: NavGroup.Inbox),
+        // Der Scaneingang. Bis zum 15.12.2026 war er die Tab-Zelle; jetzt steht dort das
+        // Postfach. Der Pfad heisst weiter „scaneingang": Ihn umzubenennen braeche jedes
+        // Lesezeichen und jeden Verweis, und zu sehen bekommt ihn ohnehin niemand.
+        new("/scaneingang", "Eingang", "Posteingang", IsDetail: true,
+            Group: NavGroup.Inbox, DetailTitle: "Beleg prüfen"),
         // ── Dokumente ─────────────────────────────────────────────────────────────────
         // Die Suche in der Kopfzeile fuehrt ebenfalls hierher.
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true,

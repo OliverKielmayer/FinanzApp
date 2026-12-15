@@ -20,6 +20,15 @@
 
     <button type="button" class="chip @(verwalten ? "active" : null)"
             @onclick="ToggleVerwalten">@(verwalten ? "Fertig" : "Konten")</button>
+
+    @*
+        Der Weg zum Scaneingang haengt hier und nicht in der Navigation — dieselbe Ueberlegung
+        wie beim Kalender an den Vorgaengen: Es sind beides Eingaenge, wer den einen offen hat,
+        meint oft den anderen. Seit die Tab-Zelle auf das Postfach zeigt, ist das auf dem
+        Telefon ausserdem der kuerzeste Weg dorthin.
+    *@
+    <button type="button" class="chip"
+            @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">Belege</button>
 </div>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
