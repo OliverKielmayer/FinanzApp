@@ -4278,6 +4278,23 @@ body {
 }
 
 /*
+  Derselbe Zusatz, aber als Satz.
+
+  work-match-why schneidet in einer Zeile ab - richtig fuer einen Nebenwert in einer Zeile,
+  falsch fuer einen Hinweis, den jemand lesen soll. Am 15.12.2026 stand unter dem Kennwortfeld
+  des Postfachs der Rat, ein eigenes Anwendungskennwort zu nehmen, und war nach der Haelfte zu
+  Ende - gesehen, nicht vermutet.
+
+  Ein Zusatz statt einer eigenen Klasse: Farbe und Groesse sollen dieselben bleiben, und zwei
+  Klassen, die beide "kleiner grauer Hinweis" bedeuten, laufen auseinander.
+*/
+.work-match-why.multiline {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/*
   Der Text einer Mail.
 
   <pre>, weil Mailtext seine Zeilen selbst setzt: Eine Rechnung richtet Betrag und Bezeichnung

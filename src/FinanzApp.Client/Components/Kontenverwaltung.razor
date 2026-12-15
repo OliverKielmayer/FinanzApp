@@ -30,7 +30,7 @@
     {
         <div class="work-match">
             <span class="work-match-text">
-                <span class="work-match-why">Zuletzt: @problem</span>
+                <span class="work-match-why multiline">Zuletzt: @problem</span>
             </span>
         </div>
     }
@@ -86,7 +86,7 @@
             <input id="pf-kennwort" class="input" type="password" autocomplete="new-password"
                    value="@entwurf.Secret"
                    @oninput="e => entwurf.Secret = e.Value?.ToString() ?? string.Empty" />
-            <span class="work-match-why">
+            <span class="work-match-why multiline">
                 Nimm ein eigenes Kennwort für Anwendungen, kein Hauptkennwort. Die meisten
                 Anbieter geben eines dafür aus; es lässt sich einzeln widerrufen.
             </span>
@@ -97,14 +97,14 @@
             <input id="pf-ordner" class="input" value="@entwurf.Folder" maxlength="200"
                    placeholder="INBOX"
                    @oninput="e => entwurf.Folder = e.Value?.ToString() ?? string.Empty" />
-            <span class="work-match-why">
+            <span class="work-match-why multiline">
                 Leer heißt Posteingang.
             </span>
         </div>
 
         @if (problem is { Length: > 0 } fehler)
         {
-            <span class="work-match-why">@fehler</span>
+            <span class="work-match-why multiline">@fehler</span>
         }
 
         <div class="actions">
