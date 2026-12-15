@@ -2670,6 +2670,55 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("TaskItems");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.TaskMail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FromHtml")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StoredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TaskItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TaskItemId")
+                        .IsUnique();
+
+                    b.HasIndex("HouseholdId", "MessageId");
+
+                    b.ToTable("TaskMails");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.TaxYear", b =>
                 {
                     b.Property<int>("Id")
@@ -3720,6 +3769,17 @@ namespace FinanzApp.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.TaskMail", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.TaskItem", "TaskItem")
+                        .WithOne()
+                        .HasForeignKey("FinanzApp.Api.Data.Entities.TaskMail", "TaskItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("TaskItem");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Transaction", b =>

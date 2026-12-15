@@ -254,6 +254,13 @@ public static class ExtensionEndpoints
         api.MapGet("/summary", async (TaskService service, CancellationToken ct)
             => Results.Ok(await service.GetSummaryAsync(ct)));
 
+        // Die Mail zum Vorgang. Eigener Aufruf, weil der Text groß ist und selten gebraucht
+        // wird — an der Zeile hinge er bei jedem Seitenaufruf mit auf der Leitung.
+        api.MapGet("/{id:int}/mail", async (int id, TaskService service, CancellationToken ct)
+            => await service.GetMailAsync(id, ct) is { } mail
+                ? Results.Ok(mail)
+                : Results.NotFound());
+
         api.MapPost("/", async (CreateTaskRequest request, TaskService service, CancellationToken ct) =>
         {
             try

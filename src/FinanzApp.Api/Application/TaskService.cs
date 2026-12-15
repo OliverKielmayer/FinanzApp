@@ -63,6 +63,10 @@ public sealed class TaskService(
 
         var amounts = await LoadAmountsAsync(rows, ct);
 
+        // Nur die Nummern, nie die Texte. Ein Include zöge achtunddreißig Mailtexte mit, von
+        // denen höchstens einer gelesen wird.
+        var mitMail = (await db.TaskMails.Select(m => m.TaskItemId).ToListAsync(ct)).ToHashSet();
+
         // Was nach dem Abgleich offen blieb: Treffer, die sich nicht von allein entscheiden
         // liessen. Sie gehören an die Zeile, zu der sie gehören, und nicht in eine eigene Liste
         // — der Vorgang ist die Frage, der Vorschlag ist die mögliche Antwort.
@@ -75,7 +79,7 @@ public sealed class TaskService(
         // der Liste dadurch verloren, und keine der Prüfungen sah es: Sie fragten nach der
         // Frist, und die stand in beiden Aufzählungen.
         var items = rows
-            .Select(row => ToDto(row, today) with
+            .Select(row => ToDto(row, today, mitMail.Contains(row.Id)) with
             {
                 Amount = amounts.GetValueOrDefault(row.Id),
                 PaymentSuggestions = vorschlaege.TryGetValue(row.Id, out var treffer)
@@ -127,6 +131,28 @@ public sealed class TaskService(
             WaitingCount = items.Count(i => i.State == TaskState.Waiting),
             DoneCount = items.Count(i => i.State == TaskState.Done),
         };
+    }
+
+    /// <summary>Die Mail zu einem Vorgang — oder <c>null</c>, wenn keine aufgehoben ist.</summary>
+    /// <remarks>
+    /// <b>Eigener Aufruf, weil der Text groß ist und selten gebraucht wird.</b> Er geht erst
+    /// über die Leitung, wenn jemand ihn aufschlägt.
+    /// </remarks>
+    public async Task<TaskMailDto?> GetMailAsync(int taskId, CancellationToken ct = default)
+    {
+        var mail = await db.TaskMails.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.TaskItemId == taskId, ct);
+
+        return mail is null
+            ? null
+            : new TaskMailDto
+            {
+                Subject = mail.Subject,
+                From = mail.From,
+                SentAt = mail.SentAt,
+                Body = mail.Body,
+                FromHtml = mail.FromHtml,
+            };
     }
 
     /// <summary>Kurzfassung für das Banner auf dem Dashboard.</summary>
@@ -222,7 +248,36 @@ public sealed class TaskService(
 
             if (vorhanden is not null)
             {
-                return ToDto(vorhanden, clock.Today);
+                return ToDto(
+                    vorhanden,
+                    clock.Today,
+                    await db.TaskMails.AnyAsync(m => m.TaskItemId == vorhanden.Id, ct));
+            }
+        }
+
+        // Der zweite Riegel, und der, der am 14.12.2026 gefehlt hat.
+        //
+        // Der Riegel darüber hängt am Ziel. Kommt dieselbe Mail ein zweites Mal und ist ihr
+        // Anhang schon abgelegt, entsteht gar kein neuer Beleg — der Aufrufer nennt dann kein
+        // Ziel, der Riegel greift nicht, und es entsteht ein zweiter Vorgang neben dem ersten.
+        // Genau so standen an jenem Abend zwei Zeilen zur selben Mail da, mit demselben Datum,
+        // und welche die neue war, stand nirgends.
+        //
+        // Ohne Message-Id-Kopf gibt es keine Wiedererkennung. Das ist die ehrliche Antwort:
+        // Ein zweiter Vorgang ist besser als ein verschluckter, und eine erfundene Kennung
+        // verschlucke den zweiten irgendwann zu Unrecht.
+        if (request.Mail?.MessageId is { Length: > 0 } kennung)
+        {
+            var schon = await db.TaskMails
+                .Include(m => m.TaskItem)
+                .FirstOrDefaultAsync(
+                    m => m.MessageId == kennung && m.TaskItem!.State != TaskState.Done, ct);
+
+            // Gefunden wurde er über seine Mail, also hat er eine. Das ist keine Annahme,
+            // sondern die Bedingung, unter der wir hier stehen.
+            if (schon?.TaskItem is { } bekannt)
+            {
+                return ToDto(bekannt, clock.Today, hatMail: true);
             }
         }
 
@@ -248,19 +303,63 @@ public sealed class TaskService(
         };
 
         db.TaskItems.Add(item);
+
+        // In einem Zug mit dem Vorgang. Zwei Speicherungen hiessen: Der Vorgang steht, die Mail
+        // fehlt — und übrig bliebe wieder eine Zeile, von der niemand weiss, worum es geht.
+        if (request.Mail is { } post)
+        {
+            db.TaskMails.Add(new TaskMail
+            {
+                TaskItem = item,
+                MessageId = post.MessageId,
+                Subject = Gekuerzt(post.Subject, 300),
+                From = Gekuerzt(post.From, 300),
+
+                // Örtliche Zeit, wie überall sonst im Bestand. Die Zeitzone der Mail gehört dem
+                // Absender; aufgehoben wird, wann es hier war.
+                SentAt = post.SentAt.LocalDateTime,
+                Body = post.Body,
+                FromHtml = post.FromHtml,
+                StoredAt = clock.Now,
+            });
+        }
+
         await db.SaveChangesAsync(ct);
 
-        return ToDto(item, clock.Today);
+        return ToDto(item, clock.Today, request.Mail is not null);
+    }
+
+    /// <summary>
+    /// Auf die Länge bringen, die die Spalte hergibt.
+    /// </summary>
+    /// <remarks>
+    /// Betreff und Absender kommen von fremden Servern und halten sich an keine Länge. Ohne
+    /// das Kürzen scheitert das Speichern an der Spaltenbreite — und die Mail bliebe liegen,
+    /// mit einer Meldung, aus der niemand ableitet, dass es an einem langen Betreff lag.
+    /// </remarks>
+    private static string Gekuerzt(string wert, int laenge)
+    {
+        var sauber = wert.Trim();
+
+        return sauber.Length <= laenge ? sauber : sauber[..laenge];
     }
 
     /// <summary>Eine Aufgabe als Zeile — an einer Stelle, damit zwei Wege dasselbe liefern.</summary>
-    private static TaskItemDto ToDto(TaskItem item, DateOnly today) => new()
+    /// <remarks>
+    /// <paramref name="hatMail"/> steht als Parameter da und wird nicht im Vorgang
+    /// nachgeschlagen: Die Liste lädt alle Vorgänge auf einmal, und eine Navigation darauf
+    /// zöge jeden Mailtext mit. Als Parameter muss jeder Weg die Frage beantworten — dieselbe
+    /// Entscheidung wie bei <c>required</c> am Vertrag, und aus demselben Grund: Zwei Wege zur
+    /// selben Zeile vergessen sonst still ein Feld.
+    /// </remarks>
+    private static TaskItemDto ToDto(TaskItem item, DateOnly today, bool hatMail) => new()
     {
         Id = item.Id,
         Title = item.Title,
         TitleEdited = item.TitleEdited,
         Detail = item.Detail,
         CreatedOn = DateOnly.FromDateTime(item.CreatedAt),
+        HasMail = hatMail,
         DueOn = item.DueOn,
         State = item.State,
         Source = item.Source,
@@ -424,7 +523,9 @@ public sealed class TaskService(
         var zeile = await db.TaskItems.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == id, ct);
 
-        return zeile is null ? null : ToDto(zeile, clock.Today);
+        return zeile is null
+            ? null
+            : ToDto(zeile, clock.Today, await db.TaskMails.AnyAsync(m => m.TaskItemId == zeile.Id, ct));
     }
 
     public async Task<bool> SetStateAsync(int id, TaskState state, CancellationToken ct = default)

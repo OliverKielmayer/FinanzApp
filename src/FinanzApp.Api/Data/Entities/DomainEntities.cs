@@ -779,6 +779,71 @@ public class TaskItem : IHouseholdOwned
 
 
 /// <summary>
+/// Die Mail, aus der ein Vorgang entstanden ist — mit ihrem Text.
+/// </summary>
+/// <remarks>
+/// <para><b>Warum der Text aufgehoben wird.</b> Bis zum 15.12.2026 stand am Vorgang nur, von
+/// wem und wann die Mail kam und wie viele Anhänge sie trug. Worum es geht, wusste nur, wer
+/// daneben sein Mailprogramm aufmachte. Genau deshalb gibt es den Umbenennen-Knopf: Der
+/// abgeleitete Titel ist eine Betreffzeile, und beurteilen kann sie nur, wer den Text gelesen
+/// hat.</para>
+/// <para><b>Eine eigene Tabelle und kein Feld am Vorgang.</b> Die allermeisten Vorgänge
+/// stammen aus Fristen und Belegen und hätten nie eine Mail. Ein Textfeld am Vorgang stünde
+/// dort leer und läge trotzdem bei jedem Lesen der Liste mit auf der Leitung — und die Liste
+/// wird bei jedem Seitenaufruf ganz geladen.</para>
+/// <para><b><see cref="MessageId"/> ist der Kopf der Nachricht, nicht die IMAP-UID.</b> Eine
+/// UID gilt nur innerhalb eines Ordners und wird beim Verschieben neu vergeben. Darauf eine
+/// Wiedererkennung zu bauen hieße, dieselbe Mail nach jedem Umlegen für neu zu halten — was
+/// am 14.12.2026 genau so eintrat: Eine erneut eingeworfene Mail erzeugte einen zweiten
+/// Vorgang neben dem ersten.</para>
+/// </remarks>
+public class TaskMail : IHouseholdOwned
+{
+    public int Id { get; set; }
+    public int HouseholdId { get; set; }
+
+    /// <summary>Der Vorgang, an dem die Mail hängt.</summary>
+    public int TaskItemId { get; set; }
+    public TaskItem? TaskItem { get; set; }
+
+    /// <summary>
+    /// Der <c>Message-Id</c>-Kopf der Nachricht, so wie der absendende Server ihn vergeben hat.
+    /// </summary>
+    /// <remarks>
+    /// Leer, wenn die Nachricht keinen trägt — das kommt vor, und dann gibt es eben keine
+    /// Wiedererkennung. Eine erfundene Kennung wäre schlimmer als keine: Sie sähe aus wie eine
+    /// Zusage und hielte sie nicht.
+    /// </remarks>
+    public string? MessageId { get; set; }
+
+    public required string Subject { get; set; }
+    public required string From { get; set; }
+
+    /// <summary>Wann die Mail abgeschickt wurde — nicht, wann sie hier ankam.</summary>
+    public DateTime SentAt { get; set; }
+
+    /// <summary>Der Text der Nachricht, als Klartext.</summary>
+    /// <remarks>
+    /// <b>Kein HTML in der Datenbank.</b> Was hier liegt, wird später auf einem Bildschirm
+    /// angezeigt; HTML aus einer fremden Quelle gehört dort nur gesäubert hin, und die
+    /// Säuberung gehört an eine Stelle und nicht an jede Anzeige. Enthielt die Mail nur HTML,
+    /// steht hier der daraus gewonnene Text und <see cref="FromHtml"/> sagt es.
+    /// </remarks>
+    public required string Body { get; set; }
+
+    /// <summary>Ob der Text aus einer HTML-Fassung gewonnen wurde.</summary>
+    /// <remarks>
+    /// Gehört an die Anzeige: Aus HTML gewonnener Text verliert Tabellen und Aufzählungen, und
+    /// wer eine zerrupfte Rechnung sieht, soll wissen, dass nicht die Mail kaputt ist.
+    /// </remarks>
+    public bool FromHtml { get; set; }
+
+    /// <summary>Wann die Mail hier abgelegt wurde.</summary>
+    public DateTime StoredAt { get; set; }
+}
+
+
+/// <summary>
 /// Ein aus einem Dokument gelesener Wert — mit seiner Herkunft und seinem Bestätigungsstand.
 /// </summary>
 /// <remarks>

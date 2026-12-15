@@ -159,6 +159,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<BankTransfer> BankTransfers => Set<BankTransfer>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
+    public DbSet<TaskMail> TaskMails => Set<TaskMail>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
     /// <summary>
@@ -421,6 +422,14 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // und nicht hier: Der abgeleitete Vorgang erbt die Sichtbarkeit seiner Quelle, und das
         // steht im TaskService. Hier steht die zweite, gröbere Tür.
         s.Ressource<TaskItem>(_ =>
+            !ModulePermissions.Any(m => m.UserId == CurrentUserId
+                                        && m.Module == AppModule.Aufgaben
+                                        && m.Level == AccessLevel.None));
+
+        // Die Mail teilt die Tür ihres Vorgangs. Eine eigene Regel wäre eine zweite Stelle,
+        // an der dasselbe steht — und zwei Stellen laufen auseinander, still und je für sich
+        // richtig aussehend.
+        s.Ressource<TaskMail>(_ =>
             !ModulePermissions.Any(m => m.UserId == CurrentUserId
                                         && m.Module == AppModule.Aufgaben
                                         && m.Level == AccessLevel.None));
@@ -1606,6 +1615,29 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // hängt nur noch vor den offenen.
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
+        });
+
+        b.Entity<TaskMail>(e =>
+        {
+            e.Property(x => x.Subject).HasMaxLength(300).IsRequired();
+            e.Property(x => x.From).HasMaxLength(300).IsRequired();
+            e.Property(x => x.MessageId).HasMaxLength(400);
+            e.Property(x => x.Body).IsRequired();
+
+            // Eine Mail je Vorgang. Mehr wäre nicht falsch, sondern bedeutungslos: Der Vorgang
+            // ist aus genau einer entstanden.
+            e.HasIndex(x => x.TaskItemId).IsUnique();
+
+            // Die Wiedererkennung. Nicht eindeutig, denn dieselbe Mail darf in zwei Haushalten
+            // liegen — und ohne Message-Id-Kopf liegen beliebig viele mit NULL nebeneinander.
+            e.HasIndex(x => new { x.HouseholdId, x.MessageId });
+
+            // Fällt der Vorgang, fällt die Mail mit. Sie erklärt ihn und sonst nichts; stehen
+            // zu bleiben hiesse, als Zeile ohne Zugang weiterzuleben.
+            e.HasOne(x => x.TaskItem)
+                .WithOne()
+                .HasForeignKey<TaskMail>(x => x.TaskItemId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Appointment>(e =>

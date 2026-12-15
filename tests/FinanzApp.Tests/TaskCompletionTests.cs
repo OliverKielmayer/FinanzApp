@@ -133,6 +133,7 @@ public sealed class TaskCompletionTests : IDisposable
             Id = 1,
             Title = "Vorgang",
             CreatedOn = new DateOnly(2026, 12, 14),
+            HasMail = false,
             State = zustand,
             Source = quelle,
             DaysOverdue = 0,

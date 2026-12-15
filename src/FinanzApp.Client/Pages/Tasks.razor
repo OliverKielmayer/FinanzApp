@@ -186,6 +186,21 @@
                     </AuthorizeView>
                 }
 
+                @*
+                    Die Mail aufschlagen. Nur wo eine aufgehoben ist — ein Knopf, hinter dem
+                    nichts liegt, ist eine Zusage, die beim Drücken bricht.
+
+                    Kein AuthorizeView: Lesen darf, wer die Zeile sieht. Die Tür dazu steht
+                    im DbContext an der Mail, und eine zweite hier wäre dieselbe Regel ein
+                    zweites Mal.
+                *@
+                @if (item.HasMail)
+                {
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            title="@(reading == item.Id ? "Mail zuklappen" : "Die Mail lesen, aus der der Vorgang entstand")"
+                            @onclick="() => ToggleMailAsync(item)">Mail</button>
+                }
+
                 @if (item.CanComplete)
                 {
                     <AuthorizeView Roles="Owner,Member" Context="abhaken">
@@ -195,6 +210,56 @@
                     </AuthorizeView>
                 }
             </div>
+
+            @*
+                Unter der Zeile und nicht darin — dieselbe Entscheidung wie beim
+                Zahlungsvorschlag: Die Mail gehört zu diesem Vorgang, ist aber ein eigener
+                Text, und wer ihn gerade nicht liest, soll die Liste weiterlesen können.
+            *@
+            @if (reading == item.Id)
+            {
+                <div class="work-match">
+                    @if (mail is null)
+                    {
+                        <span class="work-match-why">Wird geholt …</span>
+                    }
+                    else
+                    {
+                        <span class="work-match-text">
+                            <span class="work-match-why">
+                                @mail.From · @GermanFormat.DateTime(mail.SentAt)
+                            </span>
+
+                            @* Der Betreff steht hier auch dann, wenn der Vorgang umbenannt
+                               wurde: Dann ist er die einzige Stelle, an der noch steht, wie
+                               die Mail wirklich hiess. *@
+                            <span class="work-title">@mail.Subject</span>
+
+                            @if (mail.FromHtml)
+                            {
+                                <span class="work-match-why">
+                                    Aus der HTML-Fassung gewonnen — Tabellen und Einrückungen
+                                    sind dabei verlorengegangen.
+                                </span>
+                            }
+
+                            <pre class="mail-body">@Gekuerzt(mail.Body)</pre>
+
+                            @if (mail.Body.Length > MailLimit)
+                            {
+                                <span class="work-match-why">
+                                    Gekürzt. Der ganze Text steht im Postfach.
+                                </span>
+                            }
+                        </span>
+                    }
+
+                    <div class="actions">
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="StopReading">Zuklappen</button>
+                    </div>
+                </div>
+            }
 
             @if (attaching == item.Id)
             {
@@ -355,6 +420,71 @@
             problem = null;
         }
     }
+
+    // ── Die Mail lesen ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Wie viele Zeichen der Mailtext in der Liste zeigt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine Werbemail hat leicht zwanzigtausend Zeichen. Ungekürzt schöbe eine einzige
+    /// aufgeschlagene Mail die ganze übrige Liste aus dem Bild — und was man sucht, steht in
+    /// einer Mail fast immer oben.</para>
+    /// <para>Gekürzt wird in der Anzeige und nicht beim Ablegen: Aufgehoben ist der ganze Text,
+    /// und wer mehr braucht, soll ihn später ganz bekommen können, ohne dass ihn vorher jemand
+    /// beschnitten hat.</para>
+    /// </remarks>
+    private const int MailLimit = 4000;
+
+    /// <summary>Welcher Vorgang gerade seine Mail zeigt.</summary>
+    private int? reading;
+
+    /// <summary>Die geholte Mail. <c>null</c>, solange sie unterwegs ist.</summary>
+    private TaskMailDto? mail;
+
+    /// <summary>
+    /// Mail auf- oder zuklappen.
+    /// </summary>
+    /// <remarks>
+    /// Bei jedem Aufschlagen frisch geholt und nicht gemerkt. Gemerkt wären es bei vielen
+    /// Vorgängen viele Texte im Speicher des Browsers, und gewonnen wäre ein zweiter Aufruf,
+    /// den ohnehin fast niemand macht.
+    /// </remarks>
+    private async Task ToggleMailAsync(TaskItemDto item)
+    {
+        if (reading == item.Id)
+        {
+            StopReading();
+            return;
+        }
+
+        reading = item.Id;
+        mail = null;
+        renaming = null;
+        attaching = null;
+
+        try
+        {
+            mail = await Api.GetTaskMailAsync(item.Id);
+        }
+        catch
+        {
+            // Zugeklappt statt eine halbe Anzeige: Ein Kasten, in dem „Wird geholt …“ stehen
+            // bleibt, sagt dasselbe wie nichts — nur dass er aussieht, als käme noch etwas.
+            StopReading();
+            throw;
+        }
+    }
+
+    private void StopReading()
+    {
+        reading = null;
+        mail = null;
+    }
+
+    /// <summary>Der Text, so lang wie die Liste ihn trägt.</summary>
+    private static string Gekuerzt(string text)
+        => text.Length <= MailLimit ? text : text[..MailLimit] + " …";
 
     /// <summary>Welcher Vorgang gerade einen Beleg sucht.</summary>
     private int? attaching;

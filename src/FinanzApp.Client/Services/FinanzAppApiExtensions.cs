@@ -186,6 +186,11 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, CancellationToken ct = default)
         => api.GetAsync<OpenWorkSummaryDto>("api/tasks/summary", ct);
 
+    /// <summary>Die Mail zu einem Vorgang — erst auf Verlangen.</summary>
+    public static Task<TaskMailDto> GetTaskMailAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.GetAsync<TaskMailDto>($"api/tasks/{id}/mail", ct);
+
     public static Task<TaskItemDto> CreateTaskAsync(
         this FinanzAppApi api, CreateTaskRequest request, CancellationToken ct = default)
         => api.SendAsync<CreateTaskRequest, TaskItemDto>(HttpMethod.Post, "api/tasks", request, ct);

@@ -97,8 +97,14 @@ public sealed class MailboxWorkerTests
     };
 
     private static MailItem Mail(string betreff, params MailAttachment[] anhaenge)
-        => new("1", betreff, "absender@example.net", new DateTimeOffset(2026, 11, 16, 9, 0, 0,
-            TimeSpan.FromHours(1)), anhaenge);
+        => Mail(betreff, "<kennung-1@example.net>", "Was drinsteht.", anhaenge);
+
+    /// <summary>Dieselbe Mail, wenn Kennung oder Text zur Sache gehören.</summary>
+    private static MailItem Mail(
+        string betreff, string? kennung, string text, params MailAttachment[] anhaenge)
+        => new("1", kennung, betreff, "absender@example.net",
+            new DateTimeOffset(2026, 11, 16, 9, 0, 0, TimeSpan.FromHours(1)),
+            text, false, anhaenge);
 
     private static MailAttachment Anhang(string name, int bytes = 64)
         => new(name, new byte[bytes]);

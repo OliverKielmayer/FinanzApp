@@ -179,6 +179,18 @@ public sealed class MailboxWorker(
                 // Nur zusammen. Eine Art ohne Nummer zeigt so wenig irgendwohin wie nichts.
                 SourceType = ziel is null ? null : LinkTargetType.Document,
                 SourceId = ziel,
+
+                // Der Text reist mit. Ohne ihn stand am Vorgang nur, von wem und wann die Mail
+                // kam — und worum es geht, wusste nur, wer daneben sein Mailprogramm aufmachte.
+                Mail = new MailOriginRequest
+                {
+                    MessageId = mail.MessageId,
+                    Subject = mail.Subject,
+                    From = mail.From,
+                    SentAt = mail.Date,
+                    Body = mail.Body,
+                    FromHtml = mail.BodyFromHtml,
+                },
             },
             ct);
 

@@ -164,6 +164,7 @@ public sealed class VorgangsalterTests : IDisposable
         Title = "Vorgang",
         Detail = detail,
         CreatedOn = entstanden,
+        HasMail = false,
         State = TaskState.Open,
         Source = TaskSource.Manual,
         DaysOverdue = 0,

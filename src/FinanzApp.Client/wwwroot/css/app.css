@@ -4277,6 +4277,40 @@ body {
   white-space: nowrap;
 }
 
+/*
+  Der Text einer Mail.
+
+  <pre>, weil Mailtext seine Zeilen selbst setzt: Eine Rechnung richtet Betrag und Bezeichnung
+  mit Leerzeichen aus, und in einem gewöhnlichen Absatz fiele diese Ausrichtung in sich
+  zusammen. Dafür muss der Umbruch ausdrücklich erlaubt werden — pre allein liefe waagerecht
+  aus dem Bild, und auf einem Telefon wäre die halbe Mail nicht erreichbar.
+
+  Die Höhe ist gedeckelt und der Kasten scrollt: Auch gekürzt sind viertausend Zeichen mehr,
+  als zwischen zwei Zeilen einer Liste stehen sollten.
+*/
+.mail-body {
+  max-height: 320px;
+  margin: 6px 0 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--color-neutral-100);
+  font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+
+  /* Lange Wörter brechen mit: Eine Mail enthält Verweise, die länger sind als jeder Schirm. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Der Betreff im Mailkasten steht über dem Text und braucht die ganze Breite. Die Zeile
+   darüber (Absender, Datum) ist eine „why“-Zeile und kürzt sich selbst ab — der Betreff
+   darf das nicht, er ist der Satz, um den es geht. */
+.work-match-text > .work-title {
+  white-space: normal;
+}
+
 .work-match > .btn {
   flex: 0 0 auto;
   min-height: 34px;

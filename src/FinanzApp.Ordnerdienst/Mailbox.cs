@@ -15,11 +15,24 @@ namespace FinanzApp.Ordnerdienst;
 public sealed record MailAttachment(string FileName, byte[] Content);
 
 /// <summary>Eine Mail, reduziert auf das, was der Eingang braucht.</summary>
+/// <param name="Id">
+/// Die IMAP-UID. <b>Nur innerhalb des angesehenen Ordners gültig</b> und beim Verschieben neu
+/// vergeben — als Wiedererkennung taugt sie nicht, dafür steht <paramref name="MessageId"/> da.
+/// </param>
+/// <param name="MessageId">
+/// Der <c>Message-Id</c>-Kopf, den der absendende Server vergeben hat. Er überlebt das
+/// Verschieben und das zweite Einwerfen. <c>null</c>, wenn die Nachricht keinen trägt.
+/// </param>
+/// <param name="Body">Der lesbare Text, siehe <see cref="MailText"/>.</param>
+/// <param name="BodyFromHtml">Ob dieser Text aus einer HTML-Fassung gewonnen wurde.</param>
 public sealed record MailItem(
     string Id,
+    string? MessageId,
     string Subject,
     string From,
     DateTimeOffset Date,
+    string Body,
+    bool BodyFromHtml,
     IReadOnlyList<MailAttachment> Attachments)
 {
     /// <summary>Woher ein Beleg kam, in einem Satz — steht danach am Dokument.</summary>
@@ -145,12 +158,19 @@ public sealed class Mailbox(MailboxOptions options, ILogger<Mailbox> log) : IMai
         }
 
         var absender = message.From.Mailboxes.FirstOrDefault();
+        var (text, ausHtml) = MailText.Read(message);
 
         return new MailItem(
             uid.ToString(),
+
+            // Getrimmt, aber sonst unangetastet: Der Kopf ist eine Kennung und keine Anzeige.
+            // Wer ihn normalisiert, erfindet eine zweite Schreibweise derselben Mail.
+            string.IsNullOrWhiteSpace(message.MessageId) ? null : message.MessageId.Trim(),
             string.IsNullOrWhiteSpace(message.Subject) ? "(ohne Betreff)" : message.Subject.Trim(),
             absender?.Address ?? "(unbekannt)",
             message.Date,
+            text,
+            ausHtml,
             anhaenge);
     }
 

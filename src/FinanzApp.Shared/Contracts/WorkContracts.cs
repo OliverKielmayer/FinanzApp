@@ -12,6 +12,15 @@ public sealed record TaskItemDto
     public string? Detail { get; init; }
 
     /// <summary>
+    /// Ob zu diesem Vorgang eine Mail aufgehoben ist.
+    /// </summary>
+    /// <remarks>
+    /// Nur das Ja oder Nein, nicht der Text: Der Knopf muss wissen, ob er dasteht, und sonst
+    /// nichts. Gelesen wird die Mail über einen eigenen Aufruf, siehe <see cref="TaskMailDto"/>.
+    /// </remarks>
+    public required bool HasMail { get; init; }
+
+    /// <summary>
     /// Der Tag, an dem der Vorgang entstand.
     /// </summary>
     /// <remarks>
@@ -134,6 +143,63 @@ public sealed record TaskListDto
     public required int DoneCount { get; init; }
 }
 
+/// <summary>
+/// Die Mail eines Vorgangs, zum Lesen.
+/// </summary>
+/// <remarks>
+/// <b>Eigener Aufruf und nicht an der Zeile.</b> Die Liste wird bei jedem Seitenaufruf ganz
+/// geladen; hingen die Texte an den Zeilen, lägen bei achtunddreißig Vorgängen achtunddreißig
+/// Mailtexte mit auf der Leitung, von denen höchstens einer gelesen wird.
+/// </remarks>
+public sealed record TaskMailDto
+{
+    public required string Subject { get; init; }
+    public required string From { get; init; }
+    public required DateTime SentAt { get; init; }
+    public required string Body { get; init; }
+
+    /// <summary>
+    /// Ob der Text aus einer HTML-Fassung gewonnen wurde.
+    /// </summary>
+    /// <remarks>
+    /// Gehört an die Anzeige. Aus HTML gewonnener Text verliert Tabellen und Einrückungen, und
+    /// wer eine zerrupfte Rechnung sieht, soll wissen, dass nicht die Mail kaputt ist.
+    /// </remarks>
+    public required bool FromHtml { get; init; }
+}
+
+/// <summary>
+/// Die Mail, aus der ein Vorgang entsteht — mit ihrem Text.
+/// </summary>
+/// <remarks>
+/// <para>Sie reist mit dem Anlegen und nicht in einem zweiten Aufruf. Zwei Aufrufe hiessen:
+/// Der Vorgang kann stehen und die Mail trotzdem fehlen, wenn der zweite scheitert — und dann
+/// stünde wieder eine Zeile da, von der niemand weiss, worum es geht.</para>
+/// <para><see cref="MessageId"/> dient zugleich der Wiedererkennung. Dieselbe Mail ein zweites
+/// Mal eingeworfen bekommt keinen zweiten Vorgang.</para>
+/// </remarks>
+public sealed record MailOriginRequest
+{
+    /// <summary>
+    /// Der <c>Message-Id</c>-Kopf der Nachricht. <c>null</c>, wenn sie keinen trägt.
+    /// </summary>
+    /// <remarks>
+    /// <b>Nicht die IMAP-UID.</b> Die gilt nur im Ordner, in dem sie vergeben wurde, und wird
+    /// beim Verschieben neu gesetzt — eine Wiedererkennung darauf erkennt nichts wieder.
+    /// </remarks>
+    public string? MessageId { get; init; }
+
+    public required string Subject { get; init; }
+    public required string From { get; init; }
+    public required DateTimeOffset SentAt { get; init; }
+
+    /// <summary>Der Text der Mail, als Klartext. Nie HTML.</summary>
+    public required string Body { get; init; }
+
+    /// <summary>Ob dieser Text aus einer HTML-Fassung gewonnen wurde.</summary>
+    public bool FromHtml { get; init; }
+}
+
 public sealed record CreateTaskRequest
 {
     public required string Title { get; init; }
@@ -153,6 +219,11 @@ public sealed record CreateTaskRequest
     public LinkTargetType? SourceType { get; init; }
 
     public int? SourceId { get; init; }
+
+    /// <summary>
+    /// Die Mail, aus der der Vorgang entsteht. <c>null</c> bei allem, was nicht aus Post kommt.
+    /// </summary>
+    public MailOriginRequest? Mail { get; init; }
 
     /// <summary>
     /// In welchem Takt der Vorgang wiederkehren soll. <c>null</c> heißt: einmal und nie wieder.

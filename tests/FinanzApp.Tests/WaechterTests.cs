@@ -410,7 +410,7 @@ public sealed class WaechterTests : IDisposable
 
         Assert.NotEmpty(ausDerEinordnung);
 
-        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — vier, jede mit Grund:
+        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — fünf, jede mit Grund:
         //
         //   AuditEntry             schreibt der Kontext selbst, nach der Prüfung. Ein Dienst,
         //                          der Einträge anlegen könnte, wäre das Gegenteil eines
@@ -433,6 +433,16 @@ public sealed class WaechterTests : IDisposable
         //                          einzelne Termine sind bewusst nicht gebaut; käme eine Liste
         //                          dazu, gehörte der Termin in die Regierung und nicht mehr
         //                          hierher.
+        //   TaskMail               seit dem 15.12.2026. Sie hat keinen eigenen Schreibweg: Sie
+        //                          entsteht mit ihrem Vorgang in einem Zug und fällt mit ihm
+        //                          (Kaskade). Es gibt keine Maske, keinen Endpunkt und keinen
+        //                          Dienst, der eine Mail ändert — eine Mail ist eine Tatsache
+        //                          und keine Einstellung. Ein Wächter davor regierte über
+        //                          etwas, das niemand tun kann. Käme je ein Weg dazu, sie zu
+        //                          ändern oder einzeln zu löschen, gehört sie in die Regierung
+        //                          und nicht mehr hierher.
+        //                          Ihr Lesen folgt dem Vorgang: dieselbe Modulbedingung, eine
+        //                          Zeile daneben in der Einordnung.
         // Die Wartung zählt mit: Sie steht nicht in der Regierung, weil ihr Träger erst in der
         // Zeile steht — eine feste Spalte gibt es für sie nicht. Geprüft wird sie trotzdem, nur
         // über die zweite Liste. Sie hier zu vergessen hieße, eine dritte Ausnahme zu erfinden,
@@ -444,7 +454,7 @@ public sealed class WaechterTests : IDisposable
         Assert.Equal(
             [
                 typeof(Appointment), typeof(AuditEntry), typeof(DepotStatementPosition),
-                typeof(ReportView),
+                typeof(ReportView), typeof(TaskMail),
             ],
             ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
