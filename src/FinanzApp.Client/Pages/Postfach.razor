@@ -119,7 +119,36 @@
                     else
                     {
                         <span class="work-match-text">
-                            <span class="work-match-why">Wohin?</span>
+                            @*
+                                Der Vorschlag steht oben und ist beschriftet. Ihn vorne in die
+                                Liste zu mischen hiesse, ihn zu verstecken — und ein Vorschlag,
+                                den man nicht als solchen erkennt, wird nicht geprüft.
+
+                                Er steht unten trotzdem noch einmal, und das sieht doppelt aus.
+                                Ihn aus der Liste zu nehmen risse ein Loch in den Baum: Ein
+                                Unterordner stuende dann unter einem Elternteil, das fehlt.
+                                Ausserdem zeigt erst die Einrueckung, wo der Vorschlag haengt —
+                                der Knopf oben traegt nur den Namen.
+                            *@
+                            @if (Ordnervorschlag.Waehlen(mail.From, mail.Subject, ordner)
+                                 is { } vorschlag)
+                            {
+                                <span class="work-match-why multiline">
+                                    Vorschlag — nach Absender und Betreff:
+                                </span>
+
+                                <button type="button" class="btn btn-primary mail-folder"
+                                        disabled="@busy"
+                                        @onclick="() => VerschiebenAsync(mail, vorschlag)">
+                                    @vorschlag.Name
+                                </button>
+
+                                <span class="work-match-why multiline">Oder woanders hin:</span>
+                            }
+                            else
+                            {
+                                <span class="work-match-why">Wohin?</span>
+                            }
 
                             @foreach (var ziel in ordner)
                             {
