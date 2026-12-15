@@ -4176,6 +4176,39 @@ body {
   min-width: 0;
 }
 
+/*
+  Am Telefon stellen sich die Knöpfe unter den Text.
+
+  Gemessen am 15.12.2026 bei 375 Pixeln Schirmbreite: Von 343 Pixeln Inhalt nahmen drei
+  Knöpfe 208, dem Text blieben 97 — und der längste Vorgang wurde 288 Pixel hoch, ein Drittel
+  des Schirms für eine Zeile. Die Knöpfe beschrifteten damit mehr Fläche als das, worauf sie
+  sich beziehen.
+
+  Rechtsbündig und nicht links: Dort standen sie vorher auch, und dort liegt der Daumen. Die
+  erste Zeile füllt der Text ganz aus, darum wirkt flex-end allein auf die zweite.
+
+  Erst ab dem zweiten Knopf, und darum heißt es „.btn ~ .btn": ein Knopf, der einen Knopf
+  neben sich hat. Mit einem einzigen bleiben dem Text 221 Pixel, und das Umbrechen kostete
+  dann mehr Höhe, als es Breite bringt. Der Kalender trägt genau einen und bleibt, wie er ist
+  — gemessen wurde die Enge bei zwei und bei drei, also gilt die Regel auch nur dort.
+
+  Beide Namen, weil zwei Seiten diese Zeile bauen: Die Vorgangsliste legt den Text in einen
+  Knopf (work-open), der Kalender in einen Bereich (work-main). Der Kalender fällt heute nicht
+  unter die Regel; stünde dort je ein zweiter Knopf, soll sie greifen, ohne dass jemand erst
+  diese Stelle wiederfinden muss.
+*/
+@media (max-width: 767px) {
+  .work-row:has(> .btn ~ .btn) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .work-row:has(> .btn ~ .btn) > .work-open,
+  .work-row:has(> .btn ~ .btn) > .work-main {
+    flex-basis: 100%;
+  }
+}
+
 .work-title {
   font-size: 14px;
   font-weight: 600;
