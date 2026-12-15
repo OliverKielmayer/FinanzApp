@@ -4256,6 +4256,21 @@ body {
   background: var(--color-neutral-100);
 }
 
+/*
+  „work-match" ist eine Zeile: Text links, eine Aktion rechts, mittig ausgerichtet. Das
+  stimmt fuer einen Treffer mit einem Knopf daneben — und wird falsch, sobald links eine
+  Liste oder ein Mailtext steht. Dann schwebt der Knopf auf halber Hoehe am Rand, weit weg
+  von dem, worauf er sich bezieht. Diese Form stapelt stattdessen.
+*/
+.work-match.stacked {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.work-match.stacked .actions {
+  justify-content: flex-start;
+}
+
 .work-match-text {
   display: flex;
   flex-direction: column;
