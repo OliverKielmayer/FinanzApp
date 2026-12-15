@@ -59,6 +59,12 @@
     <Content Include="..\..\src\FinanzApp.Client\Services\*.cs" Link="Quellen\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs" Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
+    <!-- Dockerfiles und Projektdateien. BehaeltersatzTests legt beide nebeneinander: Die
+         Dockerfiles zaehlen ihre Projektdateien von Hand auf und stellen damit wieder her;
+         was dort fehlt, bricht erst beim Bereitstellen ab - nie beim oertlichen Bau. -->
+    <Content Include="..\..\src\*\Dockerfile" Link="Behaelter\%(RecursiveDir)Dockerfile" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\*\*.csproj" Link="Behaelter\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
     <!-- Die ausgelieferte Startseite. Beim Veroeffentlichen wandert sie unveraendert mit, und
          HtmlPlatzhalterTests prueft, dass nichts darin steht, was erst ein Bauschritt
          aufloesen muesste. -->

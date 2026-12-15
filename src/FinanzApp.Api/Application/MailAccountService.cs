@@ -207,6 +207,109 @@ public sealed class MailAccountService(
         }
     }
 
+    // ── Verschieben und wegwerfen ──────────────────────────────────────────────────────────
+
+    /// <summary>Die Ordner, in die sich etwas legen lässt — ohne den, in dem es liegt.</summary>
+    /// <remarks>
+    /// Der eigene Ordner fällt hier heraus und nicht erst in der Maske: Ihn anzubieten hieße,
+    /// „verschieben nach da, wo es schon ist“ zur Wahl zu stellen. Eine Auswahl, die eine
+    /// wirkungslose Möglichkeit enthält, lässt den Benutzer raten, ob sie etwas anderes tut.
+    /// </remarks>
+    public async Task<IReadOnlyList<MailFolderDto>?> GetFoldersAsync(
+        int id, CancellationToken ct = default)
+    {
+        var konto = await db.MailAccounts.FirstOrDefaultAsync(k => k.Id == id, ct);
+        if (konto is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var ordner = await MailboxWriter.FoldersAsync(Zugang(konto), ct);
+            await MerkenAsync(konto, null, ct);
+
+            return
+            [
+                .. ordner
+                    .Where(o => !o.Path.Equals(konto.Folder, StringComparison.OrdinalIgnoreCase))
+                    .Select(o => new MailFolderDto
+                    {
+                        Path = o.Path,
+                        Name = o.Name,
+                        Depth = o.Depth,
+                    }),
+            ];
+        }
+        catch (Exception ex)
+        {
+            await MerkenAsync(konto, Kurz(ex), ct);
+            throw;
+        }
+    }
+
+    /// <summary>Eine Nachricht in einen anderen Ordner legen.</summary>
+    /// <returns>
+    /// <c>true</c>, wenn sie dort liegt; <c>false</c>, wenn es sie nicht mehr gab;
+    /// <c>null</c>, wenn es das Konto nicht gibt.
+    /// </returns>
+    public async Task<bool?> MoveAsync(
+        int id, uint uid, string zielpfad, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(zielpfad))
+        {
+            throw new ArgumentException("Ohne Ziel lässt sich nichts verschieben.");
+        }
+
+        var konto = await db.MailAccounts.FirstOrDefaultAsync(k => k.Id == id, ct);
+        if (konto is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var ergebnis = await MailboxWriter.MoveAsync(Zugang(konto), uid, zielpfad.Trim(), ct);
+            await MerkenAsync(konto, null, ct);
+
+            return ergebnis;
+        }
+        catch (Exception ex)
+        {
+            await MerkenAsync(konto, Kurz(ex), ct);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Eine Nachricht in den Papierkorb legen.
+    /// </summary>
+    /// <remarks>
+    /// Nicht endgültig löschen. Was jedes Mailprogramm unter „Löschen“ anbietet, ist genau
+    /// das hier; das Endgültige kennt IMAP auch, und danach gibt es keinen Weg zurück.
+    /// </remarks>
+    public async Task<bool?> TrashAsync(int id, uint uid, CancellationToken ct = default)
+    {
+        var konto = await db.MailAccounts.FirstOrDefaultAsync(k => k.Id == id, ct);
+        if (konto is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var ergebnis = await MailboxWriter.TrashAsync(Zugang(konto), uid, ct);
+            await MerkenAsync(konto, null, ct);
+
+            return ergebnis;
+        }
+        catch (Exception ex)
+        {
+            await MerkenAsync(konto, Kurz(ex), ct);
+            throw;
+        }
+    }
+
     /// <summary>Nachsehen, ob Verbindung und Anmeldung stehen.</summary>
     /// <returns>Die Zahl der Nachrichten im Ordner, oder der Fehlertext.</returns>
     public async Task<MailProbeDto?> ProbeAsync(int id, CancellationToken ct = default)

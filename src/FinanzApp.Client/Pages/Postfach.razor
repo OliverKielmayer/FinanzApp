@@ -66,8 +66,73 @@
                     <button type="button" class="btn btn-ghost" disabled="@busy"
                             title="Aus dieser Mail einen Vorgang machen. Die Nachricht bleibt liegen."
                             @onclick="() => UebernehmenAsync(mail)">Übernehmen</button>
+
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            title="In einen anderen Ordner des Postfachs legen"
+                            @onclick="() => OrdnerAsync(mail)">Verschieben</button>
+
+                    @*
+                        Zweistufig, und zwar hier und nicht beim Übernehmen: Übernehmen legt
+                        etwas an, Wegwerfen nimmt etwas weg — und zwar im Postfach des
+                        Menschen, nicht in dieser Anwendung. Ein Fehlgriff kostet dort einen
+                        Gang in den Papierkorb, und den will niemand wegen eines Fehlgriffs.
+                    *@
+                    @if (wegwerfen == mail.Uid)
+                    {
+                        <button type="button" class="btn btn-ghost" disabled="@busy"
+                                @onclick="() => wegwerfen = null">Doch nicht</button>
+                        <button type="button" class="btn btn-ghost" disabled="@busy"
+                                title="In den Papierkorb des Postfachs"
+                                @onclick="() => PapierkorbAsync(mail)">Wirklich</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-ghost" disabled="@busy"
+                                title="In den Papierkorb des Postfachs legen"
+                                @onclick="() => Wegwerfen(mail)">Papierkorb</button>
+                    }
                 </AuthorizeView>
             </div>
+
+            @if (ordnerFuer == mail.Uid)
+            {
+                <div class="work-match">
+                    @if (ordner is null)
+                    {
+                        <span class="work-match-why">Ordner werden geholt …</span>
+                    }
+                    else if (ordner.Count == 0)
+                    {
+                        <span class="work-match-why">
+                            Dieses Postfach hat keinen zweiten Ordner.
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="work-match-text">
+                            <span class="work-match-why">Wohin?</span>
+
+                            @foreach (var ziel in ordner)
+                            {
+                                @* Die Einrückung zeigt, was unter was hängt — zwei Ordner
+                                   „Rechnungen“ unter verschiedenen Eltern sind sonst nicht
+                                   auseinanderzuhalten. *@
+                                <button type="button" class="btn btn-secondary mail-folder"
+                                        disabled="@busy"
+                                        style="margin-left: @(ziel.Depth * 16)px"
+                                        @onclick="() => VerschiebenAsync(mail, ziel)">
+                                    @ziel.Name
+                                </button>
+                            }
+                        </span>
+                    }
+
+                    <div class="actions">
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="() => ordnerFuer = null">Abbrechen</button>
+                    </div>
+                </div>
+            }
 
             @if (offen == mail.Uid)
             {
@@ -129,6 +194,15 @@
     private uint? offen;
     private MailMessageDto? inhalt;
 
+    /// <summary>Für welche Nachricht gerade die Ordnerauswahl offen steht.</summary>
+    private uint? ordnerFuer;
+
+    /// <summary>Die Ordner des Kontos. <c>null</c>, solange sie unterwegs sind.</summary>
+    private IReadOnlyList<MailFolderDto>? ordner;
+
+    /// <summary>Welche Nachricht nach dem Papierkorb gefragt hat und noch wartet.</summary>
+    private uint? wegwerfen;
+
     /// <summary>
     /// Zuerst die Konten, dann der Eingang des gewählten.
     /// </summary>
@@ -184,6 +258,9 @@
 
         aktiv = id;
         eingang = null;
+        ordner = null;
+        ordnerFuer = null;
+        wegwerfen = null;
         Zuklappen();
         await EingangAsync();
     }
@@ -256,6 +333,105 @@
         catch (Exception ex)
         {
             Toasts.Show("Übernehmen ging nicht: " + ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Die Ordnerauswahl aufklappen.
+    /// </summary>
+    /// <remarks>
+    /// Die Ordner werden je Konto einmal geholt und dann behalten: Sie ändern sich im Lauf
+    /// einer Sitzung praktisch nie, und jeder Abruf kostet eine eigene Verbindung zum
+    /// Anbieter. Beim Kontowechsel fallen sie weg — dort sind es andere.
+    /// </remarks>
+    private async Task OrdnerAsync(MailHeadlineDto mail)
+    {
+        if (ordnerFuer == mail.Uid)
+        {
+            ordnerFuer = null;
+            return;
+        }
+
+        if (aktiv is not { } id)
+        {
+            return;
+        }
+
+        ordnerFuer = mail.Uid;
+        wegwerfen = null;
+
+        if (ordner is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            ordner = await Api.GetMailFoldersAsync(id);
+        }
+        catch (Exception ex)
+        {
+            ordnerFuer = null;
+            Toasts.Show("Die Ordner ließen sich nicht holen: " + ex.Message);
+        }
+    }
+
+    private async Task VerschiebenAsync(MailHeadlineDto mail, MailFolderDto ziel)
+    {
+        if (aktiv is not { } id || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Api.MoveMailAsync(id, mail.Uid, ziel.Path);
+            ordnerFuer = null;
+            Toasts.Show($"„{mail.Subject}“ liegt jetzt in {ziel.Name}.");
+
+            // Neu laden: Die Nachricht ist aus diesem Ordner verschwunden. Sie stehen zu
+            // lassen hieße, eine Zeile anzubieten, hinter der nichts mehr liegt.
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show("Verschieben ging nicht: " + ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Wegwerfen(MailHeadlineDto mail)
+    {
+        wegwerfen = mail.Uid;
+        ordnerFuer = null;
+    }
+
+    private async Task PapierkorbAsync(MailHeadlineDto mail)
+    {
+        if (aktiv is not { } id || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await Api.TrashMailAsync(id, mail.Uid);
+            wegwerfen = null;
+            Toasts.Show($"„{mail.Subject}“ liegt im Papierkorb des Postfachs.");
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show("In den Papierkorb ging nicht: " + ex.Message);
         }
         finally
         {

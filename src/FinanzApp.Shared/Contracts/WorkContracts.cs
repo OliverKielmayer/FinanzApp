@@ -200,6 +200,30 @@ public sealed record MailProbeDto
     public string? Problem { get; init; }
 }
 
+/// <summary>Ein Ordner des Postfachs, als Ziel zum Verschieben.</summary>
+public sealed record MailFolderDto
+{
+    /// <summary>
+    /// Der volle Pfad, mit dem der Server ihn kennt.
+    /// </summary>
+    /// <remarks>
+    /// Das ist der Wert, der zurückkommen muss. Der Name allein ist bei verschachtelten
+    /// Ordnern mehrdeutig — „Rechnungen“ kann unter zwei Eltern hängen.
+    /// </remarks>
+    public required string Path { get; init; }
+
+    public required string Name { get; init; }
+
+    /// <summary>Wie tief er hängt — für die Einrückung in der Auswahl.</summary>
+    public required int Depth { get; init; }
+}
+
+/// <summary>Wohin eine Nachricht soll.</summary>
+public sealed record MoveMailRequest
+{
+    public required string Folder { get; init; }
+}
+
 /// <summary>Eine Zeile im Eingang.</summary>
 public sealed record MailHeadlineDto
 {

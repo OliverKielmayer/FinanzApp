@@ -222,6 +222,22 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)
         => api.GetAsync<MailMessageDto>($"api/postfaecher/{id}/eingang/{uid}", ct);
 
+    public static Task<List<MailFolderDto>> GetMailFoldersAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.GetAsync<List<MailFolderDto>>($"api/postfaecher/{id}/ordner", ct);
+
+    public static Task MoveMailAsync(
+        this FinanzAppApi api, int id, uint uid, string folder, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Post, $"api/postfaecher/{id}/eingang/{uid}/verschieben",
+            new MoveMailRequest { Folder = folder }, ct);
+
+    /// <summary>In den Papierkorb. Nicht endgültig löschen.</summary>
+    public static Task TrashMailAsync(
+        this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Post, $"api/postfaecher/{id}/eingang/{uid}/papierkorb", null, ct);
+
     /// <summary>Aus der Mail einen Vorgang machen. Die Nachricht bleibt liegen.</summary>
     public static Task<TaskItemDto> TakeOverMailAsync(
         this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)

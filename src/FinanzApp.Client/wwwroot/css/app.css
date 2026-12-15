@@ -4304,6 +4304,14 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Ein Ordner in der Verschiebe-Auswahl. Eigene Zeile, damit die Einrueckung ueberhaupt
+   etwas zeigt -- nebeneinander stehende Knoepfe liessen die Verschachtelung verschwinden. */
+.mail-folder {
+  display: block;
+  margin-top: 4px;
+  text-align: left;
+}
+
 /*
   Eine Mail, die im Postfach noch ungelesen ist.
 

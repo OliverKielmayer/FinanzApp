@@ -10,6 +10,7 @@ WORKDIR /src
 
 COPY Directory.Build.props ./
 COPY src/FinanzApp.Shared/FinanzApp.Shared.csproj src/FinanzApp.Shared/
+COPY src/FinanzApp.Mail/FinanzApp.Mail.csproj src/FinanzApp.Mail/
 COPY src/FinanzApp.Ordnerdienst/FinanzApp.Ordnerdienst.csproj src/FinanzApp.Ordnerdienst/
 RUN dotnet restore src/FinanzApp.Ordnerdienst/FinanzApp.Ordnerdienst.csproj
 

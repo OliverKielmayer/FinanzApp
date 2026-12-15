@@ -17,6 +17,7 @@ WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/FinanzApp.Shared/FinanzApp.Shared.csproj src/FinanzApp.Shared/
 COPY src/FinanzApp.Client/FinanzApp.Client.csproj src/FinanzApp.Client/
+COPY src/FinanzApp.Mail/FinanzApp.Mail.csproj src/FinanzApp.Mail/
 COPY src/FinanzApp.Api/FinanzApp.Api.csproj src/FinanzApp.Api/
 COPY src/FinanzApp.Texterkennung.Tesseract/FinanzApp.Texterkennung.Tesseract.csproj src/FinanzApp.Texterkennung.Tesseract/
 RUN dotnet restore src/FinanzApp.Api/FinanzApp.Api.csproj \

@@ -68,6 +68,60 @@ public static class MailboxEndpoints
                         ? Results.Ok(mail)
                         : Results.NotFound()));
 
+        api.MapGet("/{id:int}/ordner", async (
+                int id, MailAccountService service, CancellationToken ct)
+            => await Erreichbar(async () => await service.GetFoldersAsync(id, ct) is { } ordner
+                ? Results.Ok(ordner)
+                : Results.NotFound()));
+
+        // Verschieben. Schreibend am Postfach, und darum auch hier schreibend berechtigt:
+        // Wer in dieser Anwendung nichts ändern darf, räumt auch kein fremdes Postfach um.
+        api.MapPost("/{id:int}/eingang/{uid:long}/verschieben", async (
+                int id, long uid, MoveMailRequest request, MailAccountService service,
+                CancellationToken ct) =>
+            Nummer(uid) is not { } nummer
+                ? Results.NotFound()
+                : await Beanstandet(async () => await Erreichbar(async () =>
+                    await service.MoveAsync(id, nummer, request.Folder, ct) switch
+                    {
+                        null => Results.NotFound(),
+                        false => Results.Problem(
+                            "Diese Nachricht liegt nicht mehr im Ordner.",
+                            statusCode: StatusCodes.Status404NotFound),
+                        true => Results.NoContent(),
+                    })))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // „Löschen“ heißt: in den Papierkorb. Der Weg heißt deshalb auch so — ein Pfad namens
+        // „loeschen“ verspräche etwas anderes, als er tut, und das wäre die falsche Richtung
+        // für eine Handlung, bei der es auf den Unterschied ankommt.
+        api.MapPost("/{id:int}/eingang/{uid:long}/papierkorb", async (
+                int id, long uid, MailAccountService service, CancellationToken ct) =>
+            Nummer(uid) is not { } nummer
+                ? Results.NotFound()
+                : await Erreichbar(async () =>
+                {
+                    try
+                    {
+                        return await service.TrashAsync(id, nummer, ct) switch
+                        {
+                            null => Results.NotFound(),
+                            false => Results.Problem(
+                                "Diese Nachricht liegt nicht mehr im Ordner.",
+                                statusCode: StatusCodes.Status404NotFound),
+                            true => Results.NoContent(),
+                        };
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        // Kein Papierkorb. Das ist kein Serverfehler, sondern eine Lage, die
+                        // der Mensch kennen muss — die Nachricht liegt noch da.
+                        return Results.Problem(
+                            ex.Message, statusCode: StatusCodes.Status409Conflict);
+                    }
+                }))
+            .RequireAuthorization(AuthPolicies.Write);
+
         MapTakeover(api);
     }
 

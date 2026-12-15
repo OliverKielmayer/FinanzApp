@@ -224,6 +224,41 @@ public sealed class MailkontenTests : IDisposable
         Assert.Null(danach!.LastError);
     }
 
+    /// <summary>
+    /// Ohne Ziel wird nicht verschoben — und zwar bevor jemand das Postfach anruft.
+    /// </summary>
+    /// <remarks>
+    /// Die Reihenfolge ist der Punkt. Ein leeres Ziel erst dem Server vorzulegen hieße, auf
+    /// seine Fehlermeldung zu warten — die je nach Anbieter „Ordner nicht gefunden“ heißt
+    /// oder den Posteingang trifft.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Ziel_wird_nicht_verschoben()
+    {
+        var konto = await Dienst().CreateAsync(Wunsch());
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Dienst().MoveAsync(konto.Id, 1, "   "));
+    }
+
+    /// <summary>
+    /// Was es nicht gibt, lässt sich auch nicht verschieben oder wegwerfen.
+    /// </summary>
+    /// <remarks>
+    /// <c>null</c> und keine Ausnahme: Der Endpunkt macht daraus „gibt es nicht“. Käme hier
+    /// eine Ausnahme, stünde am Bildschirm „Das Postfach war nicht erreichbar“ — und jemand
+    /// suchte beim Anbieter nach einem Fehler, den diese Anwendung gemacht hat.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_fremdes_Konto_laesst_sich_nicht_umraeumen()
+    {
+        var konto = await Dienst(benutzer: 1).CreateAsync(Wunsch());
+
+        Assert.Null(await Dienst(benutzer: 2).MoveAsync(konto.Id, 1, "Rechnungen"));
+        Assert.Null(await Dienst(benutzer: 2).TrashAsync(konto.Id, 1));
+        Assert.Null(await Dienst(benutzer: 2).GetFoldersAsync(konto.Id));
+    }
+
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
 
     private MailAccountService Dienst(int benutzer = 1)
