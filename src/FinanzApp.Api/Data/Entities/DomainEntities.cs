@@ -797,6 +797,77 @@ public class TaskItem : IHouseholdOwned
 /// am 14.12.2026 genau so eintrat: Eine erneut eingeworfene Mail erzeugte einen zweiten
 /// Vorgang neben dem ersten.</para>
 /// </remarks>
+/// <summary>
+/// Ein Mailkonto, das ein Benutzer hinterlegt hat.
+/// </summary>
+/// <remarks>
+/// <para><b>Es gehört dem Benutzer und nicht dem Haushalt.</b> Ein Postfach ist persönlich:
+/// Darin steht die Rechnung des Elektrikers neben dem Brief des Arztes. Wer es im Haushalt
+/// teilte, teilte beides. Übernommen wird daraus einzeln — und <em>was</em> übernommen wird,
+/// landet im Haushalt und ist dann für alle da. Das ist die Grenze: Der Eingang ist privat,
+/// der Vorgang ist gemeinsam.</para>
+/// <para><b>Das Kennwort steht hier verschlüsselt.</b> Es geht durch denselben Schutz, mit dem
+/// die Anmeldung ihre Einmal-Scheine sichert. Es verlässt den Server nie wieder: Die Maske
+/// bekommt nur zu wissen, <em>ob</em> eins hinterlegt ist. Der Schlüssel dazu liegt neben der
+/// Datenbank; wer das eine sichert, sichert das andere mit. Geht er verloren, sind die
+/// Kennwörter neu einzutragen — die Konten selbst bleiben stehen.</para>
+/// <para>Rat an den Eintragenden gehört in die Maske, nicht hierher: ein eigenes Kennwort für
+/// Anwendungen, kein Hauptkennwort.</para>
+/// </remarks>
+public class MailAccount : IHouseholdOwned
+{
+    public int Id { get; set; }
+
+    public int HouseholdId { get; set; }
+
+    /// <summary>Wem das Konto gehört. Nur er sieht es.</summary>
+    public int OwnerUserId { get; set; }
+
+    /// <summary>Der Name, unter dem es in der Umschaltung steht — „Privat“, „Verein“.</summary>
+    /// <remarks>
+    /// Eigenes Feld und nicht die Adresse: Zwei Konten beim selben Anbieter sind sonst nur am
+    /// Benutzernamen zu unterscheiden, und der ist bei manchen eine Nummer.
+    /// </remarks>
+    public required string Label { get; set; }
+
+    public required string Host { get; set; }
+
+    public int Port { get; set; }
+
+    /// <summary>Ob die Verbindung von der ersten Zeile an verschlüsselt ist.</summary>
+    /// <remarks>
+    /// Getrennt vom Port, obwohl beides meist zusammengeht: Es gibt Häuser mit eigenem Server
+    /// auf einem anderen Port, und eine abgeleitete Annahme wäre dort still falsch.
+    /// </remarks>
+    public bool UseSsl { get; set; } = true;
+
+    public required string Username { get; set; }
+
+    /// <summary>Das verschlüsselte Kennwort. Niemals herausgeben.</summary>
+    public required string SecretCipher { get; set; }
+
+    /// <summary>Welcher Ordner gelesen wird.</summary>
+    /// <remarks>
+    /// Vorgabe ist der Posteingang — anders als beim Ordnerdienst, der mit Absicht einen
+    /// eigenen Ordner liest. Der Unterschied ist kein Versehen: Der Dienst legt selbsttätig
+    /// Vorgänge an, und was er liest, muss vorher jemand dorthin geschoben haben. Hier sieht
+    /// ein Mensch zu und entscheidet jede Mail einzeln.
+    /// </remarks>
+    public required string Folder { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    /// <summary>Wann zuletzt eine Verbindung zustande kam.</summary>
+    public DateTime? LastSeenAt { get; set; }
+
+    /// <summary>Was beim letzten Versuch schiefging — oder <c>null</c>, wenn er glückte.</summary>
+    /// <remarks>
+    /// Steht in der Liste der Konten. Ohne das wäre ein Konto, dessen Kennwort der Anbieter
+    /// abgelehnt hat, von einem stillen nicht zu unterscheiden.
+    /// </remarks>
+    public string? LastError { get; set; }
+}
+
 public class TaskMail : IHouseholdOwned
 {
     public int Id { get; set; }

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FinanzApp.Mail</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Das Postfach fuer beide Seiten.
+
+    Entstanden am 15.12.2026, als die API dasselbe brauchte wie der Ordnerdienst: eine Mail
+    lesen und ihren Text gewinnen. Kopieren waere der kurze Weg gewesen und der falsche - zwei
+    Fassungen desselben Lesers laufen auseinander, und der Unterschied zeigt sich erst an einer
+    Mail, die auf der einen Seite lesbar ankommt und auf der anderen nicht.
+
+    Nicht nach FinanzApp.Shared: Das Browserteil verweist darauf, und MimeKit gehoert nicht in
+    ein Programm, das im Browser laeuft.
+  -->
+  <ItemGroup>
+    <PackageReference Include="MailKit" Version="4.17.0" />
+
+    <!-- Hebt dieselbe Fassung wie API und Ordnerdienst. Begruendung steht im Ordnerdienst. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+  </ItemGroup>
+
+</Project>

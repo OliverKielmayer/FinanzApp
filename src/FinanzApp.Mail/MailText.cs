@@ -2,7 +2,7 @@ using System.Text;
 using MimeKit;
 using MimeKit.Text;
 
-namespace FinanzApp.Ordnerdienst;
+namespace FinanzApp.Mail;
 
 /// <summary>
 /// Der lesbare Text einer Mail — ohne HTML.

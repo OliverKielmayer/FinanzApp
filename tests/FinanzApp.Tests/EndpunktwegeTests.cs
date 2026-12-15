@@ -87,6 +87,7 @@ public sealed class EndpunktwegeTests
         sammler.MapAuth();
         sammler.MapApi();
         sammler.MapExtensions();
+        sammler.MapMailbox();
 
         return sammler.DataSources
             .SelectMany(quelle => quelle.Endpoints)
@@ -109,8 +110,15 @@ public sealed class EndpunktwegeTests
     /// </remarks>
     private static IReadOnlyList<Aufruf> Clientaufrufe()
     {
-        var quelle = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "Quellen", "FinanzAppApi.cs"));
+        // Alle Dienstquellen zusammen. Eine einzelne Datei zu nennen hiess bis zum
+        // 15.12.2026, dass die Erweiterungen daneben niemand ansah - und dort standen mehr
+        // Aufrufe als in der genannten Datei.
+        var quelle = string.Join(
+            "\n",
+            Directory.EnumerateFiles(
+                    Path.Combine(AppContext.BaseDirectory, "Quellen"), "*.cs")
+                .OrderBy(p => p, StringComparer.Ordinal)
+                .Select(File.ReadAllText));
 
         return Regex.Matches(
                 quelle,
@@ -157,7 +165,20 @@ public sealed class EndpunktwegeTests
     {
         var ohneFrage = weg.Split('?')[0];
         var ohnePlatzhalter = Regex.Replace(ohneFrage, @"\{[^}]*\}", "{}");
-        return "/" + ohnePlatzhalter.Trim('/');
+
+        // Mehrere Platzhalter ohne Trennzeichen dazwischen gelten als einer.
+        //
+        // Der Anlass: Der Client schreibt $"api/create/{type}{Anhang(...)}", und Anhang()
+        // liefert den Fragenteil — „?documentId=5“ oder nichts. Zum Zeitpunkt dieses
+        // Vergleichs ist das Fragezeichen noch kein Zeichen im Text, sondern steckt in der
+        // Einsetzung; der Schnitt am '?' läuft darum ins Leere.
+        //
+        // Das verdeckt keinen echten Fehler. Wer „/{a}{b}“ schreibt und zwei Abschnitte
+        // meint, hat einen Schrägstrich vergessen — und der Server meldet dafür „/{}/{}“ an,
+        // was auch nach dem Zusammenziehen nicht auf „/{}“ passt.
+        var zusammengezogen = Regex.Replace(ohnePlatzhalter, @"(?:\{\})+", "{}");
+
+        return "/" + zusammengezogen.Trim('/');
     }
 
     private static bool Trifft(IReadOnlySet<Aufruf> server, Aufruf aufruf)
@@ -175,8 +196,12 @@ public sealed class EndpunktwegeTests
         // umbenannter Helfer, ein anderer Aufbau der Pfade —, bliebe die Prüfung grün und
         // sagte nichts mehr aus. Eine schweigende Prüfung ist schlimmer als keine: Sie sieht
         // aus wie Deckung.
+        // Die Untergrenze zaehlt mit, was wirklich dasteht. Sie stand auf fuenfzig, als nur
+        // eine Datei gelesen wurde; seit alle gelesen werden, sind es weit ueber hundert.
+        // Eine Grenze, die der Wirklichkeit um das Dreifache hinterherhinkt, faengt den Tag
+        // nicht, an dem die Auslese die Haelfte verliert.
         Assert.True(
-            client.Count > 50,
+            client.Count > 150,
             $"Nur {client.Count} Aufrufe im Quelltext des Clients gefunden — die Auslese "
             + "greift nicht mehr.");
         Assert.True(

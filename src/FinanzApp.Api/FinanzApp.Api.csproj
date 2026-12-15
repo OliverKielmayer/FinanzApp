@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\FinanzApp.Shared\FinanzApp.Shared.csproj" />
     <ProjectReference Include="..\FinanzApp.Client\FinanzApp.Client.csproj" />
+    <ProjectReference Include="..\FinanzApp.Mail\FinanzApp.Mail.csproj" />
   </ItemGroup>
 
   <ItemGroup>

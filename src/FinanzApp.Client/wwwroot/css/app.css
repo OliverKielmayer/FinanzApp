@@ -4304,6 +4304,17 @@ body {
   overflow-wrap: anywhere;
 }
 
+/*
+  Eine Mail, die im Postfach noch ungelesen ist.
+
+  Fett und nicht farbig: Farbe ist in dieser Anwendung an Bedeutungen vergeben (Frist,
+  ueberfaellig, Konto), und eine siebte Bedeutung waere eine zu viel. Das Zeichen kommt vom
+  Anbieter; diese Anwendung setzt es nicht und nimmt es nicht weg.
+*/
+.mail-unread .work-title {
+  font-weight: 700;
+}
+
 /* Der Betreff im Mailkasten steht über dem Text und braucht die ganze Breite. Die Zeile
    darüber (Absender, Datum) ist eine „why“-Zeile und kürzt sich selbst ab — der Betreff
    darf das nicht, er ist der Satz, um den es geht. */

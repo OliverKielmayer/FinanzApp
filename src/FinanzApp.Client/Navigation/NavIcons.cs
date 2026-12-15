@@ -56,6 +56,13 @@ public static class NavIcons
                 <path d="M3.5 13.5H8l1.2 2.2h5.6l1.2-2.2h4.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z"/>
                 """,
 
+            // Umschlag. Das einzige Sinnbild der Leiste, das eine Sache abbildet statt
+            // einer Handlung -- hier geht es auch um eine: das Postfach selbst.
+            ["/postfach"] = """
+                <path d="M4 5.5h16A1.5 1.5 0 0 1 21.5 7v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5z"/>
+                <path d="m3 7 9 6 9-6"/>
+                """,
+
             // Vier Ecken und eine Linie: der Rahmen, in den man den Beleg legt.
             ["/scannen"] = """
                 <path d="M4 9V6a2 2 0 0 1 2-2h3"/>

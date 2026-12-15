@@ -160,6 +160,8 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<TaskMail> TaskMails => Set<TaskMail>();
+
+    public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
     /// <summary>
@@ -636,6 +638,11 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // woran der Schutz hängt — an drei handgeschriebenen Bedingungen oder am Modell. Eine
         // vierte Abfrage, die die Bedingung vergisst, kann jetzt nichts mehr verraten.
         s.Ressource<ReportView>(v => v.OwnerUserId == CurrentUserId);
+
+        // Dasselbe für das Postfach, und aus demselben Grund: Es gehört einem Menschen. Ein
+        // Mitbewohner sieht weder das Konto noch eine einzige Mail darin. Was daraus ein
+        // Vorgang wird, ist danach gemeinsam — das ist die Grenze, und sie verläuft hier.
+        s.Ressource<MailAccount>(k => k.OwnerUserId == CurrentUserId);
 
         // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
         s.Haushaltsweit<Budget>();
@@ -1615,6 +1622,21 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // hängt nur noch vor den offenen.
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
+        });
+
+        b.Entity<MailAccount>(e =>
+        {
+            e.Property(x => x.Label).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Host).HasMaxLength(200).IsRequired();
+            e.Property(x => x.Username).HasMaxLength(200).IsRequired();
+            e.Property(x => x.SecretCipher).IsRequired();
+            e.Property(x => x.Folder).HasMaxLength(200).IsRequired();
+            e.Property(x => x.LastError).HasMaxLength(500);
+
+            // Zweimal dasselbe Konto unter zwei Namen wäre zweimal derselbe Eingang. Der
+            // Benutzer steht mit im Schlüssel: Zwei Menschen desselben Haushalts dürfen
+            // sehr wohl dasselbe Postfach eintragen.
+            e.HasIndex(x => new { x.OwnerUserId, x.Host, x.Username, x.Folder }).IsUnique();
         });
 
         b.Entity<TaskMail>(e =>

@@ -120,6 +120,12 @@ public static class ScreenCatalog
         // ── Posteingang ───────────────────────────────────────────────────────────────
         new("/scannen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true,
             Group: NavGroup.Inbox),
+
+        // Das Mailpostfach, seit dem 15.12.2026. Es steht neben der Zelle und nicht in ihr:
+        // Die Zelle „Eingang" fuehrt weiter auf den Scaneingang, und dort liegt die taegliche
+        // Arbeit. Sie umzuhaengen waere eine Entscheidung ueber den Arbeitstag und keine
+        // ueber die Navigation — wer sie treffen will, aendert diese eine Zeile.
+        new("/postfach", "Mail", "Postfach", IsDetail: true, Group: NavGroup.Inbox),
         // ── Dokumente ─────────────────────────────────────────────────────────────────
         // Die Suche in der Kopfzeile fuehrt ebenfalls hierher.
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true,

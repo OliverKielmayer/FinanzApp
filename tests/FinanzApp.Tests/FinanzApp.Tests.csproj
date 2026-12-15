@@ -21,17 +21,14 @@
   <ItemGroup>
     <!-- Derselbe Beispielauszug, den die Oberflaeche zum Ausprobieren anbietet. Eine zweite,
          nur fuer den Test gebaute Fassung wuerde irgendwann abweichen. -->
-    <Content Include="..\..\docs\beispiele\*.xml" Link="Beispiele\%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\beispiele\*.xml" Link="Beispiele\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Die Bildschirme im Quelltext. BildschirmwegeTests liest sie, weil an ihnen steht,
          welcher Knopf wohin fuehrt - und damit, welche Seite am Telefon zu erreichen ist.
          Dort ist die Seitennavigation ausgeblendet. -->
-    <Content Include="..\..\src\FinanzApp.Client\**\*.razor"
-             Link="Bildschirme\%(RecursiveDir)%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\**\*.razor" Link="Bildschirme\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,50 +36,43 @@
          keine Obergrenze traegt - eine Grenze laesst sich am Verhalten erst nachweisen,
          wenn der Test so viele Buchungen stellt, wie sie zulaesst. Eine grosszuegige
          Grenze bestuende jede ertraegliche Pruefung und riesse trotzdem irgendwann. -->
-    <Content Include="..\..\src\FinanzApp.Api\Application\PolicyService.cs"
-             Link="Dienste\PolicyService.cs" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\FinanzApp.Api\Application\PurchaseService.cs"
-             Link="Dienste\PurchaseService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\PolicyService.cs" Link="Dienste\PolicyService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\PurchaseService.cs" Link="Dienste\PurchaseService.cs" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:
          Sie laesst sich nur gegen den echten Bestand beurteilen, nicht aus dem Code
          herleiten - und sie reisst lautlos, wenn sie zu eng ist. -->
-    <Content Include="..\..\src\FinanzApp.Api\Application\DocumentReadingService.cs"
-             Link="Dienste\DocumentReadingService.cs" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\docker-compose.yml"
-             Link="Aufstellung\docker-compose.yml" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\.env.example"
-             Link="Aufstellung\env.example" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\FinanzApp.Api\appsettings.json"
-             Link="Einstellungen\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\DocumentReadingService.cs" Link="Dienste\DocumentReadingService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docker-compose.yml" Link="Aufstellung\docker-compose.yml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\.env.example" Link="Aufstellung\env.example" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\appsettings.json" Link="Einstellungen\appsettings.json" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Der Quelltext des API-Clients als Datei daneben. Die Pruefung liest aus ihm jeden
          Pfad heraus, den der Client ruft, und haelt ihn gegen die Wege, die der Server
          wirklich anmeldet. Ueber Typen allein ginge das nicht: Ein Pfad ist eine
          Zeichenkette, und eine falsche uebersetzt genauso fehlerfrei wie eine richtige. -->
-    <Content Include="..\..\src\FinanzApp.Client\Services\FinanzAppApi.cs"
-             Link="Quellen\FinanzAppApi.cs" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs"
-             Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Alle Dienste des Clients, nicht nur FinanzAppApi.cs. Bis zum 15.12.2026 stand hier
+         diese eine Datei, und die Erweiterungen daneben - mehr Aufrufe als in ihr selbst -
+         waren ungeprueft. Gemerkt hat es niemand: Die Pruefung war gruen, weil sie nichts
+         ansah. Ein Stern statt eines Dateinamens, damit eine neue Datei nicht wieder still
+         danebenfaellt. -->
+    <Content Include="..\..\src\FinanzApp.Client\Services\*.cs" Link="Quellen\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Endpoints\*.cs" Link="Endpunkte\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die ausgelieferte Startseite. Beim Veroeffentlichen wandert sie unveraendert mit, und
          HtmlPlatzhalterTests prueft, dass nichts darin steht, was erst ein Bauschritt
          aufloesen muesste. -->
-    <Content Include="..\..\src\FinanzApp.Client\wwwroot\index.html"
-             Link="Startseite\index.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\index.html" Link="Startseite\index.html" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die beiden Stilblaetter. DunkelmodusTests prueft an ihnen, dass jeder Farb-Token
          einen dunklen Gegenwert hat und dass der Druckbogen alle wieder auf hell setzt. -->
-    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\industry.css"
-             Link="Stilblaetter\industry.css" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\app.css"
-             Link="Stilblaetter\app.css" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\industry.css" Link="Stilblaetter\industry.css" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\css\app.css" Link="Stilblaetter\app.css" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die mitgelieferten Schriften. SchriftenTests prueft an ihnen, dass jede Zusage im
          Stilblatt eine Datei hat und die Lizenz mitgeht - beides laesst sich ohne die Dateien
          selbst nicht feststellen, nur behaupten. -->
-    <Content Include="..\..\src\FinanzApp.Client\wwwroot\schriften\*"
-             Link="Schriften\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Client\wwwroot\schriften\*" Link="Schriften\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -96,6 +86,7 @@
     <!-- Nur für die Texterkennung des Containers: geprüft wird, wie die Tabelle gelesen wird,
          die Tesseract ausgibt. Das geht ohne Tesseract auf diesem Rechner. -->
     <ProjectReference Include="..\..\src\FinanzApp.Texterkennung.Tesseract\FinanzApp.Texterkennung.Tesseract.csproj" />
+    <ProjectReference Include="..\..\src\FinanzApp.Mail\FinanzApp.Mail.csproj" />
   </ItemGroup>
 
 </Project>

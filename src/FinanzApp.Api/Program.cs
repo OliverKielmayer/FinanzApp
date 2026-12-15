@@ -249,6 +249,7 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<DocumentReadingService>();
 builder.Services.AddScoped<TaskService>();
+builder.Services.AddScoped<MailAccountService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<AnlagenService>();
 builder.Services.AddScoped<MedicalBillService>();
@@ -463,6 +464,7 @@ app.UseAuthorization();
 app.MapAuth();
 app.MapApi();
 app.MapExtensions();
+app.MapMailbox();
 app.MapFallbackToFile("index.html");
 
 app.Run();

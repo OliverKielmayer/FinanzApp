@@ -143,6 +143,102 @@ public sealed record TaskListDto
     public required int DoneCount { get; init; }
 }
 
+// ── Das Postfach ───────────────────────────────────────────────────────────────────────────
+
+/// <summary>
+/// Ein hinterlegtes Mailkonto — ohne Kennwort.
+/// </summary>
+/// <remarks>
+/// <b>Hier gibt es mit Absicht kein Kennwortfeld.</b> Was nicht im Vertrag steht, kann der
+/// Server nicht versehentlich herausgeben und der Browser nicht zwischenspeichern. Zum
+/// Ändern wird es neu getippt; wer das Feld leer lässt, behält das alte.
+/// </remarks>
+public sealed record MailAccountDto
+{
+    public required int Id { get; init; }
+    public required string Label { get; init; }
+    public required string Host { get; init; }
+    public required int Port { get; init; }
+    public required bool UseSsl { get; init; }
+    public required string Username { get; init; }
+    public required string Folder { get; init; }
+
+    /// <summary>Wann zuletzt eine Verbindung zustande kam.</summary>
+    public DateTime? LastSeenAt { get; init; }
+
+    /// <summary>Was beim letzten Versuch schiefging — oder <c>null</c>.</summary>
+    public string? LastError { get; init; }
+}
+
+/// <summary>Ein Konto eintragen oder ändern.</summary>
+/// <remarks>
+/// <paramref name="Secret"/> ist der einzige Weg, auf dem ein Kennwort hereinkommt, und es
+/// geht nie wieder hinaus. Beim Ändern darf es leer bleiben — dann bleibt das hinterlegte
+/// stehen.
+/// </remarks>
+public sealed record SaveMailAccountRequest
+{
+    public required string Label { get; init; }
+    public required string Host { get; init; }
+    public required int Port { get; init; }
+    public required bool UseSsl { get; init; }
+    public required string Username { get; init; }
+    public string? Secret { get; init; }
+
+    /// <summary>Leer heißt Posteingang.</summary>
+    public string? Folder { get; init; }
+}
+
+/// <summary>Was beim Nachsehen herauskam.</summary>
+public sealed record MailProbeDto
+{
+    public required bool Ok { get; init; }
+
+    /// <summary>Wie viele Nachrichten im Ordner liegen.</summary>
+    public required int Count { get; init; }
+
+    public string? Problem { get; init; }
+}
+
+/// <summary>Eine Zeile im Eingang.</summary>
+public sealed record MailHeadlineDto
+{
+    /// <summary>
+    /// Die Nummer der Nachricht im Ordner.
+    /// </summary>
+    /// <remarks>
+    /// Gilt nur in diesem Ordner und nur so lange, wie die Nachricht darin liegt. Wer sie
+    /// aufhebt und später wiederverwendet, greift ins Leere oder auf eine andere Mail.
+    /// </remarks>
+    public required uint Uid { get; init; }
+
+    public required string Subject { get; init; }
+    public required string From { get; init; }
+    public required DateTimeOffset SentAt { get; init; }
+    public required bool Seen { get; init; }
+    public required int Attachments { get; init; }
+}
+
+/// <summary>Der Eingang eines Kontos.</summary>
+public sealed record MailInboxDto
+{
+    public required int AccountId { get; init; }
+    public required string Label { get; init; }
+    public required IReadOnlyList<MailHeadlineDto> Items { get; init; }
+}
+
+/// <summary>Eine geöffnete Nachricht.</summary>
+public sealed record MailMessageDto
+{
+    public required uint Uid { get; init; }
+    public required string Subject { get; init; }
+    public required string From { get; init; }
+    public required DateTimeOffset SentAt { get; init; }
+    public required int Attachments { get; init; }
+    public required string Body { get; init; }
+    public required bool FromHtml { get; init; }
+}
+
 /// <summary>
 /// Die Mail eines Vorgangs, zum Lesen.
 /// </summary>

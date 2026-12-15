@@ -4,6 +4,7 @@ using MailKit.Search;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
 using MimeKit;
+using FinanzApp.Mail;
 
 namespace FinanzApp.Ordnerdienst;
 

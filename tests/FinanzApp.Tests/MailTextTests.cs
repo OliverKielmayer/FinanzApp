@@ -1,4 +1,4 @@
-using FinanzApp.Ordnerdienst;
+using FinanzApp.Mail;
 using MimeKit;
 
 namespace FinanzApp.Tests;

@@ -410,7 +410,7 @@ public sealed class WaechterTests : IDisposable
 
         Assert.NotEmpty(ausDerEinordnung);
 
-        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — fünf, jede mit Grund:
+        // Eingeschränkt sichtbar, aber ungeprüft beim Schreiben — sechs, jede mit Grund:
         //
         //   AuditEntry             schreibt der Kontext selbst, nach der Prüfung. Ein Dienst,
         //                          der Einträge anlegen könnte, wäre das Gegenteil eines
@@ -418,6 +418,15 @@ public sealed class WaechterTests : IDisposable
         //   DepotStatementPosition liegt zwei Schritte vom Depot entfernt (über den Auszug). Der
         //                          Lesefilter folgt der Kette, der Wächter schlägt nur einen
         //                          Schritt nach. Lesen ist damit eingeschränkt, Schreiben nicht.
+        //   MailAccount            seit dem 15.12.2026, und aus demselben Grund wie ReportView:
+        //                          Ein Postfach gehört einem Menschen. Ein fremdes ist damit
+        //                          unsichtbar, und was der Lesefilter nicht herausgibt, kann
+        //                          kein Dienst laden und keiner ändern. Zu regieren gäbe es
+        //                          auch nichts: Ein Zugang zum eigenen Postfach ist kein
+        //                          Recht am Haushalt, sondern eine Angabe über sich selbst.
+        //                          Was daraus ein Vorgang wird, ist danach gemeinsam — und
+        //                          dafür gilt die Regierung über die Vorgänge, nicht die
+        //                          über das Postfach.
         //   ReportView             gehört seit dem 08.12.2026 einer Person statt dem Haushalt.
         //                          Eine fremde Ansicht ist damit unsichtbar — und was der
         //                          Lesefilter nicht herausgibt, kann kein Dienst laden und
@@ -454,7 +463,7 @@ public sealed class WaechterTests : IDisposable
         Assert.Equal(
             [
                 typeof(Appointment), typeof(AuditEntry), typeof(DepotStatementPosition),
-                typeof(ReportView), typeof(TaskMail),
+                typeof(MailAccount), typeof(ReportView), typeof(TaskMail),
             ],
             ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());

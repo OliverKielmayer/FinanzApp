@@ -1,0 +1,284 @@
+@page "/postfach"
+@attribute [Authorize]
+@inherits AppPage
+
+<PageTitle>Postfach — Privates Büro</PageTitle>
+
+@*
+    Die Umschaltung zwischen den Konten steht oben als Reihe und nicht in einem Auswahlfeld:
+    Wer zwei Postfächer hat, sieht beide, und der Wechsel kostet einen Tipp statt dreier.
+    Dazu der Weg in die Verwaltung — am selben Ort, weil er dieselbe Sache betrifft.
+*@
+<div class="filter-chips">
+    @foreach (var konto in konten)
+    {
+        <button type="button" class="chip @(aktiv == konto.Id && !verwalten ? "active" : null)"
+                @onclick="() => WechselnAsync(konto.Id)">
+            @konto.Label@(konto.LastError is { Length: > 0 } ? " ⚠" : null)
+        </button>
+    }
+
+    <button type="button" class="chip @(verwalten ? "active" : null)"
+            @onclick="ToggleVerwalten">@(verwalten ? "Fertig" : "Konten")</button>
+</div>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (verwalten)
+    {
+        <Kontenverwaltung Konten="konten" OnChanged="NachAenderungAsync" />
+    }
+    else if (konten.Count == 0)
+    {
+        <div class="empty-area">
+            <span class="empty-area-text">
+                Noch kein Postfach hinterlegt. Trage eines ein, dann steht der Eingang hier.
+            </span>
+            <button type="button" class="btn btn-secondary"
+                    @onclick="ToggleVerwalten">Konto eintragen</button>
+        </div>
+    }
+    else if (eingang is { } post)
+    {
+        @if (post.Items.Count == 0)
+        {
+            <div class="empty-area">
+                <span class="empty-area-text">In diesem Ordner liegt nichts.</span>
+            </div>
+        }
+
+        @foreach (var mail in post.Items)
+        {
+            @*
+                Ungelesenes fett. Das Zeichen kommt aus dem Postfach und wird von hier nicht
+                gesetzt: Wer in dieser Anwendung in eine Mail sieht, hat sie in seinem
+                Mailprogramm noch nicht gelesen.
+            *@
+            <div class="work-row @(mail.Seen ? null : "mail-unread")">
+                <button type="button" class="tap work-open"
+                        @onclick="() => OeffnenAsync(mail)">
+                    <span class="stack">
+                        <span class="work-title">@mail.Subject</span>
+                        <span class="work-due">@Zeile(mail)</span>
+                    </span>
+                </button>
+
+                <AuthorizeView Roles="Owner,Member" Context="uebernehmen">
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            title="Aus dieser Mail einen Vorgang machen. Die Nachricht bleibt liegen."
+                            @onclick="() => UebernehmenAsync(mail)">Übernehmen</button>
+                </AuthorizeView>
+            </div>
+
+            @if (offen == mail.Uid)
+            {
+                <div class="work-match">
+                    @if (inhalt is null)
+                    {
+                        <span class="work-match-why">Wird geholt …</span>
+                    }
+                    else
+                    {
+                        <span class="work-match-text">
+                            <span class="work-match-why">
+                                @inhalt.From · @GermanFormat.DateTime(inhalt.SentAt.LocalDateTime)
+                                @(inhalt.Attachments == 0
+                                    ? null
+                                    : $" · {inhalt.Attachments} "
+                                      + (inhalt.Attachments == 1 ? "Anhang" : "Anhänge"))
+                            </span>
+
+                            @if (inhalt.FromHtml)
+                            {
+                                <span class="work-match-why">
+                                    Aus der HTML-Fassung gewonnen — Tabellen und Einrückungen
+                                    sind dabei verlorengegangen.
+                                </span>
+                            }
+
+                            <pre class="mail-body">@Gekuerzt(inhalt.Body)</pre>
+
+                            @if (inhalt.Body.Length > MailLimit)
+                            {
+                                <span class="work-match-why">
+                                    Gekürzt. Der ganze Text steht im Postfach.
+                                </span>
+                            }
+                        </span>
+                    }
+
+                    <div class="actions">
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="Zuklappen">Zuklappen</button>
+                    </div>
+                </div>
+            }
+        }
+    }
+</AsyncView>
+
+@code {
+    /// <summary>Wie viele Zeichen der Mailtext hier zeigt. Siehe <c>Tasks.razor</c>.</summary>
+    private const int MailLimit = 4000;
+
+    private IReadOnlyList<MailAccountDto> konten = [];
+    private int? aktiv;
+    private MailInboxDto? eingang;
+    private bool verwalten;
+    private bool busy;
+
+    private uint? offen;
+    private MailMessageDto? inhalt;
+
+    /// <summary>
+    /// Zuerst die Konten, dann der Eingang des gewählten.
+    /// </summary>
+    /// <remarks>
+    /// <para>Zwei Abrufe nacheinander und nicht nebeneinander: Welcher Eingang zu holen ist,
+    /// steht erst fest, wenn die Konten da sind.</para>
+    /// <para><b>Der Eingang darf scheitern, ohne die Seite mitzunehmen.</b> Ein Anbieter, der
+    /// gerade nicht antwortet, ist der häufigste Fall überhaupt — und wenn er die ganze Seite
+    /// in den Fehlerzustand zöge, käme niemand mehr an die Verwaltung, um das Kennwort zu
+    /// berichtigen. Genau dann braucht man sie.</para>
+    /// </remarks>
+    protected override async Task LoadAsync()
+    {
+        konten = await Api.GetMailAccountsAsync();
+
+        // Ein Konto, das es nicht mehr gibt, bleibt sonst als Auswahl stehen.
+        if (aktiv is not { } gewaehlt || konten.All(k => k.Id != gewaehlt))
+        {
+            aktiv = konten.FirstOrDefault()?.Id;
+        }
+
+        Zuklappen();
+        await EingangAsync();
+    }
+
+    private async Task EingangAsync()
+    {
+        if (aktiv is not { } id)
+        {
+            eingang = null;
+            return;
+        }
+
+        try
+        {
+            eingang = await Api.GetMailInboxAsync(id);
+        }
+        catch (Exception ex)
+        {
+            eingang = null;
+            Toasts.Show("Der Eingang ließ sich nicht holen: " + ex.Message);
+        }
+    }
+
+    private async Task WechselnAsync(int id)
+    {
+        verwalten = false;
+
+        if (aktiv == id && eingang is not null)
+        {
+            return;
+        }
+
+        aktiv = id;
+        eingang = null;
+        Zuklappen();
+        await EingangAsync();
+    }
+
+    private void ToggleVerwalten()
+    {
+        verwalten = !verwalten;
+        Zuklappen();
+    }
+
+    /// <summary>Nach einer Änderung an den Konten: Liste und Eingang neu holen.</summary>
+    private async Task NachAenderungAsync() => await ReloadAsync();
+
+    private async Task OeffnenAsync(MailHeadlineDto mail)
+    {
+        if (offen == mail.Uid)
+        {
+            Zuklappen();
+            return;
+        }
+
+        if (aktiv is not { } id)
+        {
+            return;
+        }
+
+        offen = mail.Uid;
+        inhalt = null;
+
+        try
+        {
+            inhalt = await Api.GetMailMessageAsync(id, mail.Uid);
+        }
+        catch (Exception ex)
+        {
+            // Zugeklappt statt halb offen: Ein Kasten, in dem „Wird geholt …“ stehen bleibt,
+            // sagt dasselbe wie nichts — nur dass er aussieht, als käme noch etwas.
+            Zuklappen();
+            Toasts.Show("Die Mail ließ sich nicht öffnen: " + ex.Message);
+        }
+    }
+
+    private void Zuklappen()
+    {
+        offen = null;
+        inhalt = null;
+    }
+
+    /// <summary>
+    /// Aus der Mail einen Vorgang machen.
+    /// </summary>
+    /// <remarks>
+    /// Danach wird nicht neu geladen: Der Eingang ist unverändert — die Nachricht liegt
+    /// weiter da, wo sie lag. Ein Abruf, der nichts ändern kann, kostet nur eine Sekunde
+    /// Wartezeit und eine Verbindung zum Anbieter.
+    /// </remarks>
+    private async Task UebernehmenAsync(MailHeadlineDto mail)
+    {
+        if (aktiv is not { } id || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var vorgang = await Api.TakeOverMailAsync(id, mail.Uid);
+            Toasts.Show($"„{vorgang.Title}“ steht als Vorgang. Die Mail bleibt liegen.");
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show("Übernehmen ging nicht: " + ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Zeile(MailHeadlineDto mail)
+    {
+        var teile = new List<string>
+        {
+            mail.From,
+            GermanFormat.Date(DateOnly.FromDateTime(mail.SentAt.LocalDateTime)),
+        };
+
+        if (mail.Attachments > 0)
+        {
+            teile.Add($"{mail.Attachments} {(mail.Attachments == 1 ? "Anhang" : "Anhänge")}");
+        }
+
+        return string.Join(" · ", teile);
+    }
+
+    private static string Gekuerzt(string text)
+        => text.Length <= MailLimit ? text : text[..MailLimit] + " …";
+}

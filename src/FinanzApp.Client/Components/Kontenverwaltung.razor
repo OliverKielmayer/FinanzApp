@@ -1,0 +1,321 @@
+@using FinanzApp.Client.Services
+@inject FinanzAppApi Api
+@inject ToastService Toasts
+
+@*
+    Die Postfächer eines Menschen: eintragen, nachsehen, wegnehmen.
+
+    Kein Kennwort kommt je hier an. Der Vertrag für ein Konto trägt kein Feld dafür, und der
+    Server gibt es nirgends heraus — was nicht ankommt, kann auch nicht versehentlich in einem
+    Browser-Zwischenspeicher, einem Protokoll oder einem Fehlerbericht landen. Zum Ändern wird
+    es neu getippt; bleibt das Feld leer, bleibt das hinterlegte stehen.
+*@
+
+@foreach (var konto in Konten)
+{
+    <div class="work-row">
+        <button type="button" class="tap work-open" @onclick="() => Bearbeiten(konto)">
+            <span class="stack">
+                <span class="work-title">@konto.Label</span>
+                <span class="work-due">@Beschreiben(konto)</span>
+            </span>
+        </button>
+
+        <button type="button" class="btn btn-ghost" disabled="@busy"
+                title="Nachsehen, ob Verbindung und Anmeldung stehen"
+                @onclick="() => ProbeAsync(konto)">Prüfen</button>
+    </div>
+
+    @if (konto.LastError is { Length: > 0 } problem)
+    {
+        <div class="work-match">
+            <span class="work-match-text">
+                <span class="work-match-why">Zuletzt: @problem</span>
+            </span>
+        </div>
+    }
+}
+
+@if (bearbeitet is { } entwurf)
+{
+    <div class="blueprint">
+        <div class="field">
+            <label for="pf-name">Name</label>
+            <input id="pf-name" class="input" value="@entwurf.Label" maxlength="60"
+                   placeholder="Privat"
+                   @oninput="e => entwurf.Label = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="pf-server">Server</label>
+            <input id="pf-server" class="input" value="@entwurf.Host" maxlength="200"
+                   placeholder="imap.anbieter.de"
+                   @oninput="e => entwurf.Host = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="pf-port">Port</label>
+            <input id="pf-port" class="input" type="number" value="@entwurf.Port"
+                   @oninput="e => entwurf.PortText = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        <div class="field">
+            <label for="pf-ssl">
+                <input id="pf-ssl" type="checkbox" checked="@entwurf.UseSsl"
+                       @onchange="e => entwurf.UseSsl = e.Value is true" />
+                Von Anfang an verschlüsselt (Port 993)
+            </label>
+        </div>
+
+        <div class="field">
+            <label for="pf-benutzer">Benutzername</label>
+            <input id="pf-benutzer" class="input" value="@entwurf.Username" maxlength="200"
+                   placeholder="name@anbieter.de"
+                   @oninput="e => entwurf.Username = e.Value?.ToString() ?? string.Empty" />
+        </div>
+
+        @*
+            autocomplete="new-password": Sonst bietet der Browser das Kennwort einer anderen
+            Seite an und merkt sich dieses hier. Es soll genau einen Weg nehmen — hinein zum
+            Server und sonst nirgendwohin.
+        *@
+        <div class="field">
+            <label for="pf-kennwort">
+                Kennwort@(entwurf.Id is null ? null : " (leer lassen heißt: unverändert)")
+            </label>
+            <input id="pf-kennwort" class="input" type="password" autocomplete="new-password"
+                   value="@entwurf.Secret"
+                   @oninput="e => entwurf.Secret = e.Value?.ToString() ?? string.Empty" />
+            <span class="work-match-why">
+                Nimm ein eigenes Kennwort für Anwendungen, kein Hauptkennwort. Die meisten
+                Anbieter geben eines dafür aus; es lässt sich einzeln widerrufen.
+            </span>
+        </div>
+
+        <div class="field">
+            <label for="pf-ordner">Ordner</label>
+            <input id="pf-ordner" class="input" value="@entwurf.Folder" maxlength="200"
+                   placeholder="INBOX"
+                   @oninput="e => entwurf.Folder = e.Value?.ToString() ?? string.Empty" />
+            <span class="work-match-why">
+                Leer heißt Posteingang.
+            </span>
+        </div>
+
+        @if (problem is { Length: > 0 } fehler)
+        {
+            <span class="work-match-why">@fehler</span>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="SpeichernAsync">Speichern</button>
+            <button type="button" class="btn btn-secondary" disabled="@busy"
+                    @onclick="Abbrechen">Abbrechen</button>
+
+            @if (entwurf.Id is { } id)
+            {
+                @*
+                    Zweistufig. Ein Konto wegzunehmen ist nicht rückgängig zu machen, und der
+                    Knopf steht neben „Speichern“ — ein Fehlgriff wäre sonst endgültig.
+                *@
+                <button type="button" class="btn btn-ghost" disabled="@busy"
+                        @onclick="() => loeschen = loeschen == id ? null : id">
+                    @(loeschen == id ? "Doch nicht" : "Wegnehmen")
+                </button>
+
+                @if (loeschen == id)
+                {
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            @onclick="() => LoeschenAsync(id)">Wirklich wegnehmen</button>
+                }
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="actions">
+        <button type="button" class="btn btn-secondary" disabled="@busy"
+                @onclick="Neu">Konto eintragen</button>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<MailAccountDto> Konten { get; set; } = [];
+
+    /// <summary>Wird gerufen, wenn sich an den Konten etwas geändert hat.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private Entwurf? bearbeitet;
+    private string? problem;
+    private bool busy;
+    private int? loeschen;
+
+    /// <summary>
+    /// Ein Konto im Formular.
+    /// </summary>
+    /// <remarks>
+    /// Eigene Klasse und nicht der Vertrag: Der Port wird als Text getippt und ist zwischen
+    /// zwei Tastenanschlägen keine Zahl. Ein <c>int</c> am Eingabefeld verschluckt genau die
+    /// Zwischenstände, in denen das Feld leer ist — derselbe Fehler, an dem schon einmal
+    /// eine getippte Erstattung spurlos verschwand.
+    /// </remarks>
+    private sealed class Entwurf
+    {
+        public int? Id { get; init; }
+        public string Label { get; set; } = string.Empty;
+        public string Host { get; set; } = string.Empty;
+        public string PortText { get; set; } = "993";
+        public bool UseSsl { get; set; } = true;
+        public string Username { get; set; } = string.Empty;
+        public string Secret { get; set; } = string.Empty;
+        public string Folder { get; set; } = string.Empty;
+
+        public int Port => int.TryParse(PortText, out var wert) ? wert : 0;
+    }
+
+    private void Neu()
+    {
+        bearbeitet = new Entwurf();
+        problem = null;
+        loeschen = null;
+    }
+
+    private void Bearbeiten(MailAccountDto konto)
+    {
+        // Dasselbe Konto ein zweites Mal antippen klappt es wieder zu.
+        if (bearbeitet?.Id == konto.Id)
+        {
+            Abbrechen();
+            return;
+        }
+
+        bearbeitet = new Entwurf
+        {
+            Id = konto.Id,
+            Label = konto.Label,
+            Host = konto.Host,
+            PortText = konto.Port.ToString(),
+            UseSsl = konto.UseSsl,
+            Username = konto.Username,
+            Folder = konto.Folder,
+        };
+
+        problem = null;
+        loeschen = null;
+    }
+
+    private void Abbrechen()
+    {
+        bearbeitet = null;
+        problem = null;
+        loeschen = null;
+    }
+
+    private async Task SpeichernAsync()
+    {
+        if (bearbeitet is not { } entwurf || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        problem = null;
+
+        try
+        {
+            var wunsch = new SaveMailAccountRequest
+            {
+                Label = entwurf.Label,
+                Host = entwurf.Host,
+                Port = entwurf.Port,
+                UseSsl = entwurf.UseSsl,
+                Username = entwurf.Username,
+                Secret = entwurf.Secret.Length == 0 ? null : entwurf.Secret,
+                Folder = entwurf.Folder,
+            };
+
+            if (entwurf.Id is { } id)
+            {
+                await Api.UpdateMailAccountAsync(id, wunsch);
+            }
+            else
+            {
+                await Api.CreateMailAccountAsync(wunsch);
+            }
+
+            bearbeitet = null;
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            problem = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoeschenAsync(int id)
+    {
+        busy = true;
+        try
+        {
+            await Api.DeleteMailAccountAsync(id);
+            bearbeitet = null;
+            loeschen = null;
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            problem = ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task ProbeAsync(MailAccountDto konto)
+    {
+        busy = true;
+        try
+        {
+            var ergebnis = await Api.ProbeMailAccountAsync(konto.Id);
+
+            Toasts.Show(ergebnis.Ok
+                ? $"„{konto.Label}“ antwortet. {ergebnis.Count} "
+                  + (ergebnis.Count == 1 ? "Nachricht" : "Nachrichten") + " im Ordner."
+                : $"„{konto.Label}“: {ergebnis.Problem}");
+
+            // Der Befund steht danach auch am Konto — die Liste muss ihn sehen.
+            await OnChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Toasts.Show("Die Probe ging nicht: " + ex.Message);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Beschreiben(MailAccountDto konto)
+    {
+        var teile = new List<string> { konto.Username, konto.Host };
+
+        if (!konto.Folder.Equals("INBOX", StringComparison.OrdinalIgnoreCase))
+        {
+            teile.Add("Ordner " + konto.Folder);
+        }
+
+        teile.Add(konto.LastSeenAt is { } wann
+            ? "zuletzt erreicht " + GermanFormat.Date(DateOnly.FromDateTime(wann))
+            : "noch nie erreicht");
+
+        return string.Join(" · ", teile);
+    }
+}

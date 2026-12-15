@@ -186,6 +186,48 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, CancellationToken ct = default)
         => api.GetAsync<OpenWorkSummaryDto>("api/tasks/summary", ct);
 
+    // ── Das Postfach ───────────────────────────────────────────────────────────────────────
+
+    public static Task<List<MailAccountDto>> GetMailAccountsAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<List<MailAccountDto>>("api/postfaecher", ct);
+
+    public static Task<MailAccountDto> CreateMailAccountAsync(
+        this FinanzAppApi api, SaveMailAccountRequest request, CancellationToken ct = default)
+        => api.SendAsync<SaveMailAccountRequest, MailAccountDto>(
+            HttpMethod.Post, "api/postfaecher", request, ct);
+
+    public static Task<MailAccountDto> UpdateMailAccountAsync(
+        this FinanzAppApi api, int id, SaveMailAccountRequest request,
+        CancellationToken ct = default)
+        => api.SendAsync<SaveMailAccountRequest, MailAccountDto>(
+            HttpMethod.Put, $"api/postfaecher/{id}", request, ct);
+
+    public static Task DeleteMailAccountAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Delete, $"api/postfaecher/{id}", null, ct);
+
+    /// <summary>Nachsehen, ob Verbindung und Anmeldung stehen.</summary>
+    public static Task<MailProbeDto> ProbeMailAccountAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendAsync<object?, MailProbeDto>(
+            HttpMethod.Post, $"api/postfaecher/{id}/probe", null, ct);
+
+    public static Task<MailInboxDto> GetMailInboxAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.GetAsync<MailInboxDto>($"api/postfaecher/{id}/eingang", ct);
+
+    public static Task<MailMessageDto> GetMailMessageAsync(
+        this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)
+        => api.GetAsync<MailMessageDto>($"api/postfaecher/{id}/eingang/{uid}", ct);
+
+    /// <summary>Aus der Mail einen Vorgang machen. Die Nachricht bleibt liegen.</summary>
+    public static Task<TaskItemDto> TakeOverMailAsync(
+        this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)
+        => api.SendAsync<object?, TaskItemDto>(
+            HttpMethod.Post, $"api/postfaecher/{id}/eingang/{uid}/vorgang", null, ct);
+
     /// <summary>Die Mail zu einem Vorgang — erst auf Verlangen.</summary>
     public static Task<TaskMailDto> GetTaskMailAsync(
         this FinanzAppApi api, int id, CancellationToken ct = default)
