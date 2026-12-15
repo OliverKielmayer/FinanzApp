@@ -4244,6 +4244,15 @@ body {
   Unter der Zeile und nicht darin: Er gehört zu diesem Vorgang, stellt aber eine eigene Frage
   — „ist das die Zahlung?“ —, und wer sie gerade nicht beantworten will, soll die Liste
   weiterlesen können. Leiser gesetzt als die Zeile selbst, aus demselben Grund.
+
+  Wofür sie NICHT da ist — zweimal am 15.12.2026 gefunden, seither von ZeilenformTests
+  festgehalten:
+
+  — Als Knopfleiste. „space-between" reißt zwei Knöpfe an die gegenüberliegenden Ränder;
+    „Anlegen" stand links, „Abbrechen" rechts, die ganze Breite dazwischen. Dafür gibt es
+    „actions": dort stehen sie beieinander.
+  — Für hohen Inhalt ohne „stacked". Eine Liste, ein Wähler, ein Mailtext links lässt die
+    Aktion rechts auf halber Höhe schweben, weit weg von dem, worauf sie sich bezieht.
 */
 .work-match {
   display: flex;

@@ -108,7 +108,7 @@
         *@
         <span class="create-help">@Preview</span>
 
-        <div class="work-match">
+        <div class="actions">
             <AuthorizeView Roles="Owner,Member" Context="anlegen">
                 <button type="button" class="btn btn-primary" disabled="@busy"
                         @onclick="CreateAsync">Anlegen</button>
@@ -263,7 +263,13 @@
 
             @if (attaching == item.Id)
             {
-                <div class="work-match">
+                @*
+                    Gestapelt, nicht nebeneinander: Links steht ein ganzer Waehler mit Suchfeld
+                    und Trefferliste. In der Zeilenform schwebte „Abbrechen" auf halber Hoehe
+                    am rechten Rand, auf Hoehe des sechsten Treffers, mit einer breiten leeren
+                    Flaeche dazwischen. Derselbe Befund wie am Ordnerwaehler im Postfach.
+                *@
+                <div class="work-match stacked">
                     <DocumentAttach TargetLabel="@item.Title"
                                     OnPick="treffer => AttachAsync(item, treffer)" />
 

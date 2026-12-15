@@ -100,7 +100,7 @@
                    @oninput="e => neu.WarrantyUntil = e.Value?.ToString() ?? string.Empty" />
         </div>
 
-        <div class="work-match">
+        <div class="actions">
             <AuthorizeView Roles="Owner,Member" Context="anlegen">
                 <button type="button" class="btn btn-primary" disabled="@busy"
                         @onclick="SpeichernAsync">@(bearbeitet is null ? "Anlegen" : "Speichern")</button>
