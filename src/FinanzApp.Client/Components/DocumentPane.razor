@@ -13,97 +13,6 @@
             <span class="meta">@document.FileName</span>
         </section>
 
-        @if (document.FileExists)
-        {
-            @*
-                Die Datei selbst, nicht ein Satz über sie. Ein PDF steht im Rahmen, ein Bild als
-                Bild; was der Browser nicht darstellt, sagt das statt eine leere Fläche zu zeigen.
-            *@
-            @switch (DocumentPreview.For(document.Extension, document.FileName))
-            {
-                case DocumentPreviewKind.Frame:
-                    <iframe class="doc-frame" src="@DocumentPreview.FileUrl(document.Id)"
-                            title="@($"Vorschau von {document.FileName}")"></iframe>
-                    break;
-
-                case DocumentPreviewKind.Image:
-                    <img class="doc-image" src="@DocumentPreview.FileUrl(document.Id)"
-                         alt="@($"Vorschau von {document.FileName}")" />
-                    break;
-
-                default:
-                    <div class="doc-preview">
-                        Diese Dateiart lässt sich hier nicht anzeigen@(document.Extension is { Length: > 0 } endung
-                            ? " (" + endung + ")"
-                            : null). Öffnen und Herunterladen gehen trotzdem.
-                    </div>
-                    break;
-            }
-
-            <div class="doc-actions">
-                <a class="btn btn-primary" href="@DocumentPreview.FileUrl(document.Id)"
-                   target="_blank" rel="noopener">In neuem Fenster öffnen</a>
-                <a class="btn btn-secondary" href="@DocumentPreview.DownloadUrl(document.Id)">
-                    Herunterladen
-                </a>
-
-                @*
-                    Nur wo nichts mehr offen ist — sonst steht der Weg zur selben Fläche schon
-                    weiter unten als „Werte übernehmen“, und zwei Schalter dafür sind einer zu
-                    viel. Was hier gezeigt wird, entscheidet der Server: Er weiß, welche Arten
-                    sich noch einmal lesen lassen, und bleibt damit die einzige Stelle, die es
-                    weiß.
-                *@
-                @if (document.RereadHref is { Length: > 0 } nochmal)
-                {
-                    <AuthorizeView Roles="Owner,Member" Context="einlesen">
-                        <a class="btn btn-secondary" href="@nochmal"
-                           title="Liest die abgelegte Datei mit den Leseregeln von heute. Übernommen wird dabei nichts.">
-                            Noch einmal einlesen
-                        </a>
-                    </AuthorizeView>
-                }
-            </div>
-        }
-        else
-        {
-            @*
-                Datei fehlt: der Eintrag bleibt vollständig sichtbar und verknüpft. Ausblenden
-                wäre der schlechteste Ausweg — dann wüsste niemand mehr, dass es ihn gab.
-            *@
-            <div class="notice">
-                <span class="notice-title">Datei nicht gefunden</span>
-                <span class="notice-text num">@document.RelativePath</span>
-            </div>
-
-            <AuthorizeView Roles="Owner,Member">
-                <div class="doc-actions">
-                    @if (fixing)
-                    {
-                        <div class="field">
-                            <label for="doc-path">Neuer Pfad im Dokumentordner</label>
-                            <input id="doc-path" class="input" placeholder="Bereich/Ordner/Datei.pdf"
-                                   value="@newPath" @oninput="e => newPath = e.Value?.ToString() ?? string.Empty" />
-                        </div>
-                        <button type="button" class="btn btn-primary" disabled="@busy"
-                                @onclick="SavePathAsync">Pfad speichern</button>
-                        <button type="button" class="btn btn-secondary"
-                                @onclick="@(() => fixing = false)">Abbrechen</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="btn btn-primary" @onclick="StartFix">Pfad korrigieren</button>
-                        <button type="button" class="btn btn-secondary"
-                                @onclick="@(() => Toasts.Show("Ordnersuche folgt"))">Im Ordner suchen</button>
-                        <button type="button" class="btn btn-secondary"
-                                @onclick="@(() => Toasts.Show("Eintrag bleibt bestehen"))">
-                            Eintrag behalten, Datei später
-                        </button>
-                    }
-                </div>
-            </AuthorizeView>
-        }
-
         @*
             Was dieses Schreiben verlangt.
 
@@ -169,6 +78,11 @@
 
             Der Weg zurück fehlte ebenfalls: der Prüfschritt ist erreichbar, aber keine Fläche
             führte dorthin. Beides steht jetzt hier.
+
+            Und zwar über der Datei, nicht darunter: Beide Kästen standen hinter einer
+            Vorschau, die 420 Pixel hoch ist und an keiner Fensterbreite zu lesen war. Wer
+            einen Beleg aufruft, will meistens etwas mit ihm tun — nicht ihn ansehen; dafür
+            gibt es „In neuem Fenster öffnen“. Diese Reihenfolge ist Absicht.
         *@
         @if (document.UnconfirmedValues > 0)
         {
@@ -191,6 +105,127 @@
                     </AuthorizeView>
                 }
             </div>
+        }
+
+        @if (document.FileExists)
+        {
+            var vorschau = DocumentPreview.For(document.Extension, document.FileName);
+            var darstellbar = vorschau is DocumentPreviewKind.Frame or DocumentPreviewKind.Image;
+
+            @*
+                Die Schalter stehen über der Vorschau und nicht dahinter.
+
+                Gemessen an dieser Seite: Der Rahmen ist im Stilblatt auf 420 Pixel festgelegt.
+                In der Vorschauspalte bleiben davon 337 Pixel Breite — ein A4-Blatt bei 42
+                Prozent; auf einem schmalen Fenster staucht der Betrachter die Seite stattdessen
+                auf etwa ein Drittel ihrer Höhe. Zu lesen ist der Beleg an keiner Breite, und
+                dahinter lag alles, was man mit ihm vorhat.
+            *@
+            <div class="doc-actions">
+                <a class="btn btn-primary" href="@DocumentPreview.FileUrl(document.Id)"
+                   target="_blank" rel="noopener">In neuem Fenster öffnen</a>
+                <a class="btn btn-secondary" href="@DocumentPreview.DownloadUrl(document.Id)">
+                    Herunterladen
+                </a>
+
+                @* Nur wo es etwas aufzuklappen gibt: Über einer Dateiart, die der Browser
+                   nicht darstellt, wäre der Schalter ein Versprechen ohne Deckung. *@
+                @if (darstellbar)
+                {
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="@(() => previewOpen = !previewOpen)">
+                        @(previewOpen ? "Vorschau ausblenden" : "Vorschau anzeigen")
+                    </button>
+                }
+
+                @*
+                    Nur wo nichts mehr offen ist — sonst steht der Weg zur selben Fläche schon
+                    weiter oben als „Werte übernehmen“, und zwei Schalter dafür sind einer zu
+                    viel. Was hier gezeigt wird, entscheidet der Server: Er weiß, welche Arten
+                    sich noch einmal lesen lassen, und bleibt damit die einzige Stelle, die es
+                    weiß.
+                *@
+                @if (document.RereadHref is { Length: > 0 } nochmal)
+                {
+                    <AuthorizeView Roles="Owner,Member" Context="einlesen">
+                        <a class="btn btn-secondary" href="@nochmal"
+                           title="Liest die abgelegte Datei mit den Leseregeln von heute. Übernommen wird dabei nichts.">
+                            Noch einmal einlesen
+                        </a>
+                    </AuthorizeView>
+                }
+            </div>
+
+            @*
+                Zugeklappt, nicht gelöscht: Wiedererkennen ist etwas wert — nur keine 420
+                Pixel. Ein Klick holt den Rahmen zurück, „In neuem Fenster öffnen“ zeigt den
+                Beleg in voller Größe.
+
+                Dass eine Dateiart sich überhaupt nicht darstellen lässt, ist dagegen eine
+                Auskunft und kostet eine Zeile. Die steht ungefragt da — sonst suchte jemand
+                den Schalter, den es für sie nicht gibt.
+            *@
+            @if (previewOpen || !darstellbar)
+            {
+                @switch (vorschau)
+                {
+                    case DocumentPreviewKind.Frame:
+                        <iframe class="doc-frame" src="@DocumentPreview.FileUrl(document.Id)"
+                                title="@($"Vorschau von {document.FileName}")"></iframe>
+                        break;
+
+                    case DocumentPreviewKind.Image:
+                        <img class="doc-image" src="@DocumentPreview.FileUrl(document.Id)"
+                             alt="@($"Vorschau von {document.FileName}")" />
+                        break;
+
+                    default:
+                        <div class="doc-preview">
+                            Diese Dateiart lässt sich hier nicht anzeigen@(document.Extension is { Length: > 0 } endung
+                                ? " (" + endung + ")"
+                                : null). Öffnen und Herunterladen gehen trotzdem.
+                        </div>
+                        break;
+                }
+            }
+        }
+        else
+        {
+            @*
+                Datei fehlt: der Eintrag bleibt vollständig sichtbar und verknüpft. Ausblenden
+                wäre der schlechteste Ausweg — dann wüsste niemand mehr, dass es ihn gab.
+            *@
+            <div class="notice">
+                <span class="notice-title">Datei nicht gefunden</span>
+                <span class="notice-text num">@document.RelativePath</span>
+            </div>
+
+            <AuthorizeView Roles="Owner,Member">
+                <div class="doc-actions">
+                    @if (fixing)
+                    {
+                        <div class="field">
+                            <label for="doc-path">Neuer Pfad im Dokumentordner</label>
+                            <input id="doc-path" class="input" placeholder="Bereich/Ordner/Datei.pdf"
+                                   value="@newPath" @oninput="e => newPath = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                        <button type="button" class="btn btn-primary" disabled="@busy"
+                                @onclick="SavePathAsync">Pfad speichern</button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="@(() => fixing = false)">Abbrechen</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-primary" @onclick="StartFix">Pfad korrigieren</button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="@(() => Toasts.Show("Ordnersuche folgt"))">Im Ordner suchen</button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="@(() => Toasts.Show("Eintrag bleibt bestehen"))">
+                            Eintrag behalten, Datei später
+                        </button>
+                    }
+                </div>
+            </AuthorizeView>
         }
 
         <div class="detail-block">
@@ -409,6 +444,16 @@
     [Parameter] public EventCallback<int> OnDeleted { get; set; }
 
     private DocumentDetailDto? data;
+
+    /// <summary>Ob die eingebettete Vorschau aufgeklappt ist.</summary>
+    /// <remarks>
+    /// Zu, bis jemand sie öffnet — auch auf einem breiten Schirm. Der Rahmen zeigte ein
+    /// A4-Blatt in der Vorschauspalte bei 42 Prozent und war dort so wenig zu lesen wie auf
+    /// einem schmalen Fenster. Wer den Beleg wirklich ansehen will, nimmt „In neuem Fenster
+    /// öffnen“; wer nur wissen will, welcher es ist, liest Titel und Dateiname darüber.
+    /// </remarks>
+    private bool previewOpen;
+
     private bool fixing;
     private bool confirmingDelete;
     private bool busy;
@@ -438,6 +483,11 @@
     protected override async Task LoadAsync()
     {
         loadedId = Id;
+
+        // Ab Tablet bleibt die Komponente stehen und bekommt beim Blättern nur eine andere Id.
+        // Ohne das Zurücksetzen trüge ein aufgeklappter Rahmen in den nächsten Beleg hinüber —
+        // und der nächste ist meistens einer, den man gar nicht ansehen wollte.
+        previewOpen = false;
         fixing = false;
         confirmingDelete = false;
         editing = false;
