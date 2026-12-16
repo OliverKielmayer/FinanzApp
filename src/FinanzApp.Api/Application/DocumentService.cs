@@ -278,6 +278,49 @@ public sealed class DocumentService(
         return 3;
     }
 
+    /// <summary>
+    /// Der Weg, die abgelegte Datei mit den Leseregeln von heute zu lesen — oder keiner.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nichts offen</b> ist die Vorbedingung: Steht noch etwas offen, führt derselbe
+    /// Weg schon weiter oben als „Werte übernehmen“ dorthin, und zwei Schalter für dieselbe
+    /// Fläche sind einer zu viel.</para>
+    /// <para><b>Ein Beleg mit Art</b> wurde gelesen und übernommen. Wer ihn noch einmal
+    /// aufschlägt, will die Datei wirklich neu gelesen haben — sonst stünde am Ende wieder,
+    /// was ohnehin schon dasteht. Welche Arten das zulassen, entscheidet ScanReview.</para>
+    /// <para><b>Ein Beleg ohne Art hatte bisher gar keinen Weg</b>, und das war eine
+    /// Sackgasse mit zwei Wänden: <c>ValuesHref</c> verlangt offene Werte, die es ohne Art nie
+    /// gibt, und <c>CanReread</c> weist die leere Art ab. Dabei kann die Nachschau genau das
+    /// — sie bestimmt die Art aus der Datei und erst danach aus dem Abdruck. Im gewachsenen
+    /// Bestand lagen so Hunderte Belege, die vor ihrer Leseregel hereingekommen waren.</para>
+    /// <para><b>Angeboten wird er nur, wo er auch hält</b>: wenn der abgelegte Text die
+    /// Kennzeichen einer Leseregel trägt. Ein Schalter an jedem Zettel führte sonst meist in
+    /// die Meldung, dass sich keine Art erkennen lässt — gemessen am Bestand trifft die Frage
+    /// eine Handvoll Belege und nicht Hunderte. Gelesen wird dabei eine Spalte und keine
+    /// Datei.</para>
+    /// <para><b>Und ohne <c>neu</c></b>: Hier ist nichts zu erneuern. Der Text ist, was er
+    /// ist; neu sind die <em>Regeln</em>, und die laufen über den aufgehobenen Text genauso.
+    /// Ein erzwungenes Lesen kostete bei einem vielseitigen Scan Minuten und ergäbe dasselbe.</para>
+    /// </remarks>
+    private static string? Nachlesen(Document document, int offen)
+    {
+        if (offen > 0)
+        {
+            return null;
+        }
+
+        if (ScanReview.CanReread(document.ScanKind))
+        {
+            return ScanReview.Href(document.ScanKind, document.Id, neu: true);
+        }
+
+        return string.IsNullOrEmpty(document.ScanKind)
+               && document.ContentText is { Length: > 0 } text
+               && DocumentKindLibrary.Detect(text) is not null
+            ? ScanReview.Href(document.ScanKind, document.Id)
+            : null;
+    }
+
     public async Task<DocumentDetailDto?> GetAsync(int id, CancellationToken ct = default)
     {
         var document = await db.Documents.AsNoTracking()
@@ -335,11 +378,8 @@ public sealed class DocumentService(
 
             // Und der Weg zurück, wenn nichts mehr offen ist. Genau dort landet ein besser
             // gewordenes Lesemuster sonst nie: Was einmal gelesen wurde, steht gespeichert da
-            // und wird davon nicht neu. Welche Arten das sind, entscheidet ScanReview — nicht
-            // diese Stelle und nicht die Oberfläche.
-            RereadHref = offen == 0 && ScanReview.CanReread(document.ScanKind)
-                ? ScanReview.Href(document.ScanKind, document.Id, neu: true)
-                : null,
+            // und wird davon nicht neu.
+            RereadHref = Nachlesen(document, offen),
 
             // Was das Schreiben verlangt. Es stand bisher nur im Vorgang; wer von dort zum
             // Beleg kam, sah das Papier und nicht mehr den Satz, um den es ging.

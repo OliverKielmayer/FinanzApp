@@ -1407,10 +1407,21 @@ public static class DocumentKindLibrary
         FolderTemplate = "Gehalt/{jahr}",
         FileTemplate = "Gehaltsabrechnung_{stichtag}",
 
-        // Beide zusammen treffen alle zehn echten Abrechnungen und kein anderes Dokument des
-        // Bestands. „Lohnsteuer“ allein stünde auch auf einem Steuerbescheid; „Netto-Verdienst“
-        // ist die Überschrift, die nur eine Abrechnung führt.
-        Markers = [new("Netto-Verdienst"), new("Lohnsteuer")],
+        // Am 16.12.2026 gegen den ganzen Bestand gemessen: Beide zusammen treffen jede
+        // Abrechnung darin und keinen einzigen der übrigen Belege mit Text. „Lohnsteuer“ allein
+        // träfe auch die Lohnsteuerbescheinigung und die Einkommensteuer-Voransicht;
+        // „Brutto/Netto“ ist die Überschrift des Formulars — „Abrechnung der
+        // Brutto/Netto-Bezüge für <Monat>“.
+        //
+        // Hier stand „Netto-Verdienst“, und es verfehlte sieben Blätter: Die Erkennung schrieb
+        // „Notto-Verdienst“, „Netto-Vordienst“, „Netto-Vordionst“, einmal „Netto.Verdienst“ mit
+        // einem Punkt statt des Trennstrichs. Die Verschreibungen aufzuzählen hülfe bis zur
+        // nächsten; „Brutto/Netto“ hat die Erkennung auf keinem Blatt zerschlagen.
+        //
+        // Geratene Schreibweisen stehen bewusst nicht daneben: „Brutto / Netto“ mit
+        // Leerzeichen und „Brutto-Netto“ mit Strich wurden mitgemessen und trafen nichts. Ein
+        // Kennzeichen, für das es keinen Beleg gibt, weitet nur das Netz.
+        Markers = [new("Brutto/Netto"), new("Lohnsteuer")],
 
         // Der Stichtag ist der abgerechnete MONAT, nicht der Tag der Abrechnung: Die
         // Lohnabrechnungstabelle fuehrt eine Zeile je Monat, und zwei Belege desselben Monats
@@ -2295,11 +2306,24 @@ public static class DocumentKindLibrary
     /// Datei wird trotzdem abgelegt, die Werte trägt ein Mensch ein.
     /// </remarks>
     public static DocumentKind? Detect(PdfContent content)
-    {
-        var text = string.Join("\n", content.Lines.Select(z => z.Text));
+        => Detect(string.Join("\n", content.Lines.Select(z => z.Text)));
 
-        return All.FirstOrDefault(art => art.Markers.All(m => m.Matches(text)));
-    }
+    /// <summary>
+    /// Dieselbe Entscheidung über gelesenen Text statt über die Datei.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für die Frage, ob ein <em>abgelegter</em> Beleg heute eine Art bekäme — ohne ihn
+    /// dafür zu öffnen. Ein Beleg, der hereinkam, bevor es eine Leseregel für ihn gab, trägt
+    /// keine Art; und ohne Art führte bisher kein Weg zum Prüfschritt, der ihm eine geben
+    /// könnte. Diese Frage bricht den Kreis auf, und sie kostet nur einen Blick in eine
+    /// Spalte.</para>
+    /// <para><b>Ein Rumpf für beide Wege</b>, und das ist kein Sparen: Die Kennzeichen prüfen
+    /// ohnehin den zusammengefügten Zeilentext. Stünde die Entscheidung zweimal da, träfe ein
+    /// neues Kennzeichen eines Tages nur an einer der beiden Stellen zu — und der Beleg hieße
+    /// im Eingang anders als auf seiner eigenen Seite.</para>
+    /// </remarks>
+    public static DocumentKind? Detect(string text)
+        => All.FirstOrDefault(art => art.Markers.All(m => m.Matches(text)));
 }
 
 /// <summary>

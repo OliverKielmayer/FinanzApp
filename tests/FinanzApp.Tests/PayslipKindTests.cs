@@ -43,6 +43,7 @@ public sealed class PayslipKindTests
         string? sonderzahlung = null,
         string kopfzeile = "Abrechnun der Brutto/Netto-Bezü e für Juni 2026 24.06.2026 1",
         string nettobeschriftung = "Netto-Bezüge/Netto•Abzüge",
+        string nettoverdienst = "Netto-Verdienst",
         string bruttobeschriftung = "Steuer/Sozialversicherung",
         bool mitIban = true)
     {
@@ -86,7 +87,7 @@ public sealed class PayslipKindTests
             Line(1, "L 3.105,80 412,75 00000 22,70"),
             Line(1, "sv# W -Brutto RV-Brutto AV Brutto PW Brutto KV-Beitrag RV•BOit"),
 
-            Line(1, "Netto-Verdienst"),
+            Line(1, nettoverdienst),
             Line(1, $"Verdienstbescheinigung {nettobeschriftung} {netto}"),
 
             // Dieselbe Beschriftung, der Jahreswert. Hier beginnt die Verdienstbescheinigung.
@@ -149,10 +150,13 @@ public sealed class PayslipKindTests
     }
 
     /// <summary>
-    /// <b>Beide Kennzeichen sind nötig.</b> „Lohnsteuer“ allein steht auch auf einem
-    /// Steuerbescheid; „Netto-Verdienst“ ist die Überschrift, die nur eine Abrechnung führt.
-    /// Eines davon genügen zu lassen hieße, fremde Belege einzusammeln.
+    /// <b>Beide Kennzeichen sind nötig.</b>
     /// </summary>
+    /// <remarks>
+    /// „Lohnsteuer“ allein steht auch auf der Lohnsteuerbescheinigung und auf der Voransicht
+    /// zur Einkommensteuer — am echten Bestand gemessen, nicht vermutet. „Brutto/Netto“ ist
+    /// die Überschrift des Formulars und steht auf keinem von beiden.
+    /// </remarks>
     [Fact]
     public void Ein_Beleg_mit_nur_einem_Kennzeichen_wird_nicht_erkannt()
     {
@@ -164,6 +168,91 @@ public sealed class PayslipKindTests
         ]);
 
         Assert.Null(DocumentKindLibrary.Detect(nurSteuer));
+    }
+
+    /// <summary>
+    /// Und andersherum: Die Überschrift allein macht noch keine Abrechnung dieses Hauses.
+    /// </summary>
+    /// <remarks>
+    /// Kein erfundener Fall. In der echten Ablage liegt die Abrechnung einer zweiten Person
+    /// aus einem Praktikum: Sie trägt dieselbe Formularüberschrift und <em>keine</em>
+    /// Lohnsteuer, weil keine anfiel. Ohne das zweite Kennzeichen liefe sie in dieselbe
+    /// Leseregel und suchte sich ein Arbeitsverhältnis, das ihr nicht gehört.
+    /// </remarks>
+    [Fact]
+    public void Die_Ueberschrift_allein_genuegt_nicht()
+    {
+        PdfContent ohneLohnsteuer = Content(
+        [
+            Line(1, "Abrechnung der Brutto/Netto-Bezüge für März 2026"),
+            Line(1, "Praxis für Physiotherapie"),
+            Line(1, "Auszahlungsbetrag 538,00"),
+        ]);
+
+        Assert.Null(DocumentKindLibrary.Detect(ohneLohnsteuer));
+    }
+
+    /// <summary>
+    /// Eine verlesene „Netto-Verdienst“-Zeile hält die Erkennung nicht mehr auf.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die fünf Fassungen sind abgetippt</b>, aus dem erkannten Text echter
+    /// Abrechnungen desselben Arbeitgebers: Mal wird das e zum o, mal gleich zweimal, einmal
+    /// der Trennstrich zum Punkt. Die letzte Zeile steht für den Beleg, auf dem die Zeile
+    /// ganz verloren ging.</para>
+    /// <para><b>Deshalb hängt das Kennzeichen nicht mehr an diesem Wort.</b> „Netto-Verdienst“
+    /// stand hier und verfehlte sieben von sechsundzwanzig echten Abrechnungen — die lagen
+    /// dadurch ganz ohne Belegart in der Ablage. Die Verschreibungen aufzuzählen hülfe bis zur
+    /// nächsten; sechzehn Schreibweisen ergeben sich allein aus vier vertauschbaren Zeichen.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("Notto-Verdienst")]
+    [InlineData("Netto-Vordienst")]
+    [InlineData("Notto-Vordienst")]
+    [InlineData("Netto-Vordionst")]
+    [InlineData("Netto.Verdienst")]
+    [InlineData("")]
+    public void Eine_verlesene_Netto_Verdienst_Zeile_haelt_die_Erkennung_nicht_auf(string fassung)
+    {
+        var art = DocumentKindLibrary.Detect(Abrechnung(nettoverdienst: fassung));
+
+        Assert.NotNull(art);
+        Assert.Equal("gehaltsabrechnung", art.Key);
+    }
+
+    /// <summary>
+    /// Ohne die Formularüberschrift wird nichts erkannt.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zur Prüfung darüber, an der knappen Stelle: Es fehlt genau das eine
+    /// Kennzeichen, alles andere steht da. Ohne sie bewiese die Reihe oben nur, dass
+    /// irgendetwas trifft — und nicht, dass die Überschrift es tut.
+    /// </remarks>
+    [Fact]
+    public void Ohne_die_Formularueberschrift_wird_nichts_erkannt()
+    {
+        var ohne = Abrechnung(kopfzeile: "Abrechnun der Bezü e für Juni 2026 24.06.2026 1");
+
+        Assert.Null(DocumentKindLibrary.Detect(ohne));
+    }
+
+    /// <summary>
+    /// Die Entscheidung fällt über beide Wege gleich — über die Datei und über den Text.
+    /// </summary>
+    /// <remarks>
+    /// Die Frage „bekäme dieser abgelegte Beleg heute eine Art?“ wird am gespeicherten Text
+    /// gestellt, die beim Einliefern an der gelesenen Datei. Liefen sie auseinander, böte ein
+    /// Beleg einen Weg an, der ihn danach abweist — oder, schlimmer, böte keinen an, obwohl
+    /// die Nachschau ihn einordnen könnte. Genau dieser Fall lag jahrelang vor.
+    /// </remarks>
+    [Fact]
+    public void Datei_und_Text_fuehren_zur_selben_Art()
+    {
+        var inhalt = Abrechnung();
+        var text = string.Join("\n", inhalt.Lines.Select(z => z.Text));
+
+        Assert.Equal(DocumentKindLibrary.Detect(inhalt)?.Key, DocumentKindLibrary.Detect(text)?.Key);
+        Assert.Equal("gehaltsabrechnung", DocumentKindLibrary.Detect(text)?.Key);
     }
 
     /// <summary>Eine Abrechnung berichtet — sie verlangt nichts.</summary>

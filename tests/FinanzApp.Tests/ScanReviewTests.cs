@@ -580,13 +580,150 @@ public sealed class ScanReviewTests : IDisposable
         Assert.Null(beleg.RereadHref);
     }
 
+    /// <summary>Ein abgelegter Beleg ohne Belegart — wie der grösste Teil des Bestands.</summary>
+    private async Task<int> OhneBelegartAsync(string? text)
+    {
+        await using var context = database.Context();
+
+        var ablage = await Belege(context).UploadAsync(
+            new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 " + Guid.NewGuid())),
+            "zettel.pdf", DocumentArea.Other,
+            title: null, documentTypeId: null, documentDate: null,
+            contentText: text,
+            textSource: text is null ? null : TextSource.Recognition);
+
+        return ablage.DocumentId;
+    }
+
+    private DocumentService Belege(FinanzAppDbContext context)
+        => new(context, TestDatabase.PathService(root), new ObjectLabelService(context), clock,
+            new PdfPigTextReader(), NullLogger<DocumentService>.Instance);
+
+    /// <summary>Was auf einer Gehaltsabrechnung steht, soweit es die Erkennung angeht.</summary>
+    private const string Abrechnungstext =
+        "Abrechnung der Brutto/Netto-Bezüge für Juni 2026\nLohnsteuer 412,75\nAuszahlungsbetrag";
+
+    /// <summary>
+    /// Ein Beleg ohne Belegart findet in den Prüfschritt zurück.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Sackgasse hatte zwei Wände.</b> „Werte übernehmen“ erscheint nur, wo etwas
+    /// offen ist — ohne Belegart ist nie etwas offen, denn dann wurde nie etwas gelesen. Und
+    /// „Noch einmal einlesen“ fragte nach der Art, die es nicht gibt. Dabei kann die Nachschau
+    /// genau das: Sie bestimmt die Art aus der Datei und erst danach aus dem Abdruck.</para>
+    /// <para><b>Am echten Bestand gemessen</b>, am 16.12.2026: Von den aktiven Belegen trug
+    /// die Mehrheit keine Belegart, und fast alle davon hatten gelesenen Text — jeder einzelne
+    /// ohne Weg zurück. Darunter Gehaltsabrechnungen, deren Leseregel es inzwischen gibt.</para>
+    /// <para><b>Ohne <c>neu</c>, und das ist kein Versehen.</b> Zu erneuern ist hier nichts:
+    /// Der Text ist, was er ist; neu sind die <em>Regeln</em>, und die laufen über den
+    /// aufgehobenen Text genauso. Ein erzwungenes Lesen kostete bei einem vielseitigen Scan
+    /// Minuten und ergäbe Zeichen für Zeichen dasselbe.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_ohne_Belegart_findet_in_den_Pruefschritt_zurueck()
+    {
+        var belegId = await OhneBelegartAsync(Abrechnungstext);
+
+        await using var prüfung = database.Context();
+        var beleg = await Belege(prüfung).GetAsync(belegId);
+
+        Assert.NotNull(beleg);
+        Assert.Equal(0, beleg.UnconfirmedValues);
+        Assert.Null(beleg.ValuesHref);
+
+        Assert.Equal($"/scannen/{belegId}", beleg.RereadHref);
+    }
+
+    /// <summary>
+    /// Wo keine Leseregel greift, steht auch kein Weg.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe, und sie trägt die ganze Entscheidung: Ein Schalter an <em>jedem</em>
+    /// Zettel führte meist in die Meldung, dass sich keine Art erkennen lässt — und das ist
+    /// kein Weg, sondern eine Enttäuschung mit einem Klick davor. Am echten Bestand gemessen
+    /// trifft die Frage eine Handvoll Belege und nicht Hunderte.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_erkennbare_Art_bleibt_der_Beleg_ohne_Weg()
+    {
+        var belegId = await OhneBelegartAsync("Einladung zur Mitgliederversammlung am 3. Mai");
+
+        await using var prüfung = database.Context();
+        var beleg = await Belege(prüfung).GetAsync(belegId);
+
+        Assert.NotNull(beleg);
+        Assert.Null(beleg.ValuesHref);
+        Assert.Null(beleg.RereadHref);
+    }
+
+    /// <summary>
+    /// Ohne gelesenen Text erst recht nicht.
+    /// </summary>
+    /// <remarks>
+    /// Ein Foto, das nie durch eine Erkennung lief, trägt keine Kennzeichen — und die Frage
+    /// danach wäre an einer leeren Spalte beantwortet, nicht am Papier. Die Datei dafür zu
+    /// öffnen käme nicht in Frage: Diese Auskunft entsteht bei jedem Blick auf einen Beleg.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_gelesenen_Text_bleibt_der_Beleg_ohne_Weg()
+    {
+        var belegId = await OhneBelegartAsync(null);
+
+        await using var prüfung = database.Context();
+        var beleg = await Belege(prüfung).GetAsync(belegId);
+
+        Assert.NotNull(beleg);
+        Assert.Null(beleg.RereadHref);
+    }
+
+    /// <summary>
+    /// Der Weg über den Text gilt nur, wo gar keine Art steht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Kontoauszug und Vermögensübersicht <em>haben</em> eine Art, und ihre Art sagt
+    /// nein — aus ihnen werden Buchungen und Bestände, nicht Werte, und beide haben ihren
+    /// eigenen Weg. Fiele die Bedingung „gar keine Art“ weg, entschiede am Ende der Text über
+    /// einen Beleg, dessen Art längst entschieden hat.</para>
+    /// <para>Was dann dastünde, ist genau das, wovor der Kommentar an
+    /// <see cref="ScanReview.CanReread"/> warnt: „Noch einmal einlesen“ über einem
+    /// abgerechneten Kontoauszug — zu lesen wie eine Einladung, denselben Monat zweimal zu
+    /// buchen.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData(StatementKind.Key)]
+    [InlineData(AssetSheetKind.Key)]
+    public async Task Eine_abweisende_Art_schlaegt_den_Text(string art)
+    {
+        var belegId = await OhneBelegartAsync(Abrechnungstext);
+
+        await using (var setzen = database.Context())
+        {
+            var beleg = setzen.Documents.Single(b => b.Id == belegId);
+            beleg.ScanKind = art;
+            await setzen.SaveChangesAsync();
+        }
+
+        await using var prüfung = database.Context();
+        var geprueft = await Belege(prüfung).GetAsync(belegId);
+
+        Assert.NotNull(geprueft);
+        Assert.Null(geprueft.RereadHref);
+    }
+
     /// <summary>
     /// Welche Arten sich noch einmal lesen lassen, entscheidet eine Stelle.
     /// </summary>
     /// <remarks>
-    /// <para>Ohne erkannte Art nicht: Die Nachschau könnte sie zwar aus der Datei neu
-    /// erkennen, könnte aber auch scheitern, und ein Schalter, der in eine Meldung führt, ist
-    /// kein Weg. Im gewachsenen Bestand sind das die mit Abstand meisten Belege.</para>
+    /// <para>Ohne erkannte Art nicht — <b>an dieser Stelle</b>: Die Nachschau könnte sie zwar
+    /// aus der Datei neu erkennen, könnte aber auch scheitern, und ein Schalter, der in eine
+    /// Meldung führt, ist kein Weg. Im gewachsenen Bestand sind das die mit Abstand meisten
+    /// Belege.</para>
+    /// <para><b>Ein Weg für sie gibt es trotzdem</b>, nur entscheidet ihn nicht diese Frage:
+    /// Trägt der abgelegte Text schon die Kennzeichen einer Leseregel, dann <em>kann</em> die
+    /// Nachschau nicht scheitern, und der Beleg bekommt seinen Weg (siehe
+    /// <see cref="Ein_Beleg_ohne_Belegart_findet_in_den_Pruefschritt_zurueck"/>). Die
+    /// Unterscheidung liegt dort, wo der Text steht, und nicht hier — diese Frage kennt nur
+    /// die Art.</para>
     /// <para>Kontoauszug und Vermögensübersicht auch nicht: Aus ihnen werden Buchungen und
     /// Bestände, nicht Werte, und beide haben ihren eigenen Weg. „Noch einmal einlesen“ über
     /// einem abgerechneten Kontoauszug läse sich wie eine Einladung, denselben Monat zweimal
