@@ -300,6 +300,14 @@ public sealed class ReportService(
 
         foreach (var vertrag in await db.Contracts.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct))
         {
+            // Ein beendeter Vertrag ist keine Fixkosten mehr. Er stünde sonst in jedem
+            // künftigen Bericht mit seinem alten Monatsbetrag, und die Summe des Berichts
+            // liefe der Wirklichkeit davon, ohne dass jemand eine Zahl eingetragen hätte.
+            if (!vertrag.IsRunning(clock.Today))
+            {
+                continue;
+            }
+
             zeilen.Add(new FixedCostRowDto
             {
                 Name = vertrag.Name,

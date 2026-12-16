@@ -809,6 +809,8 @@ public sealed class CreateFormService(
                     ["bereich"] = x.Area.ToString(),
                     ["costGroup"] = x.CostGroup,
                     ["notice"] = x.NoticePeriodWeeks == 0 ? null : x.NoticePeriodWeeks.ToString(),
+                    ["startsOn"] = Iso(x.StartsOn),
+                    ["endsOn"] = Iso(x.EndsOn),
                 };
             }
 
@@ -1122,6 +1124,11 @@ public sealed class CreateFormService(
             return widerspruch;
         }
 
+        if (Laufzeit(values, out var beginn, out var ende) is { } verdreht)
+        {
+            return verdreht;
+        }
+
         contract.Name = Value(values, "name")!.Trim();
         contract.Provider = Value(values, "provider")!.Trim();
         contract.ContractNumber = Value(values, "number")?.Trim();
@@ -1133,9 +1140,30 @@ public sealed class CreateFormService(
         contract.PropertyRelated = objektbezogen;
         contract.CostGroup = Value(values, "costGroup")?.Trim();
         contract.NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0;
+        contract.StartsOn = beginn;
+        contract.EndsOn = ende;
 
         await db.SaveChangesAsync(ct);
         return Ok(id, $"/vertraege/{id}");
+    }
+
+    /// <summary>
+    /// Beginn und Ende eines Vertrags, gelesen und auf ihre Reihenfolge geprüft.
+    /// </summary>
+    /// <remarks>
+    /// Verdreht ergäbe die Spanne null Monate. Der Steuerbericht rechnet Verträge anteilig
+    /// nach den Monaten, die sie im Jahr liefen — eine Position fiele dort ohne erkennbaren
+    /// Grund weg. Dieselbe Prüfung führt das Formular der Absicherung.
+    /// </remarks>
+    private static CreateResultDto? Laufzeit(
+        IReadOnlyDictionary<string, string?> values, out DateOnly? beginn, out DateOnly? ende)
+    {
+        beginn = ParseDate(Value(values, "startsOn"));
+        ende = ParseDate(Value(values, "endsOn"));
+
+        return beginn is { } ab && ende is { } bis && bis < ab
+            ? Fail("endsOn", "Das Vertragsende liegt vor dem Vertragsbeginn.")
+            : null;
     }
 
     private async Task<CreateResultDto> UpdateBudgetAsync(
@@ -2039,6 +2067,17 @@ public sealed class CreateFormService(
                 Text("costGroup", "Kostenart", required: false,
                     placeholder: "z. B. Wohnen, Streaming, Mobilfunk"),
                 Number("notice", "Kündigungsfrist in Wochen", required: false),
+
+                // Beide Daten standen bisher in keiner Maske. Der Beginn kam nur beim
+                // Übernehmen eines Vertragsschreibens herein, das Ende von nirgends — es war
+                // ein Feld mit Lesern und ohne Schreiber. Für einen Vertrag, der vorbei ist,
+                // gab es damit keine Möglichkeit, das zu sagen.
+                Date("startsOn", "Vertragsbeginn", required: false,
+                    help: "Ab wann der Vertrag gilt. Ein übernommenes Vertragsschreiben "
+                          + "setzt ihn auch von selbst."),
+                Date("endsOn", "Vertragsende", required: false,
+                    help: "Der letzte Tag, an dem er gilt. Danach zählt er in keiner "
+                          + "Kostensumme mehr mit — er verschwindet aber nicht."),
             ],
         };
     }
@@ -2065,6 +2104,11 @@ public sealed class CreateFormService(
             return widerspruch;
         }
 
+        if (Laufzeit(values, out var beginn, out var ende) is { } verdreht)
+        {
+            return verdreht;
+        }
+
         var contract = new Contract
         {
             Name = name,
@@ -2078,6 +2122,8 @@ public sealed class CreateFormService(
             PropertyRelated = objektbezogen,
             CostGroup = Value(values, "costGroup")?.Trim(),
             NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0,
+            StartsOn = beginn,
+            EndsOn = ende,
         };
 
         db.Contracts.Add(contract);

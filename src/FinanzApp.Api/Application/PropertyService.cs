@@ -846,7 +846,12 @@ public sealed class PropertyService(
             parts.Add("Darlehen");
         }
 
-        var contractTotal = property.Contracts.Sum(c => c.YearAmount);
+        // Nur laufende Verträge. Ein beendeter steht weiter am Objekt und in seiner Liste —
+        // seine Jahreskosten sind aber vorbei, und wer sie weiterzählt, führt eine Last, die es
+        // nicht mehr gibt. Siehe <see cref="Contract.IsRunning"/>.
+        var contractTotal = property.Contracts
+            .Where(c => c.IsRunning(clock.Today))
+            .Sum(c => c.YearAmount);
         if (contractTotal > 0)
         {
             total += contractTotal;
@@ -876,6 +881,8 @@ public sealed class PropertyService(
             Name = contract.Name,
             Provider = contract.Provider,
             MonthlyAmount = contract.MonthlyAmount,
+            EndsOn = contract.EndsOn,
+            IsRunning = contract.IsRunning(clock.Today),
             NoticeDeadline = contract.NoticeDeadline,
             NoticeIsDue = NoticeIsDue(contract),
             OpenInvoiceCount = await db.Invoices

@@ -379,6 +379,20 @@ public sealed record ContractListItemDto
     public required string Name { get; init; }
     public required string Provider { get; init; }
     public required decimal MonthlyAmount { get; init; }
+
+    /// <summary>Der letzte Tag, an dem der Vertrag gilt. Leer heißt: läuft weiter.</summary>
+    public DateOnly? EndsOn { get; init; }
+
+    /// <summary>
+    /// Ob er am heutigen Tag noch läuft — gerechnet im Dienst, nicht in der Seite.
+    /// </summary>
+    /// <remarks>
+    /// Die Seite kennt das Datum von heute nicht verlässlich: Sie läuft im Browser des
+    /// Benutzers, und dessen Uhr ist nicht die der Anwendung. Entschieden wird dort, wo auch
+    /// die Kostensumme entscheidet.
+    /// </remarks>
+    public required bool IsRunning { get; init; }
+
     public DateOnly? NoticeDeadline { get; init; }
     public required bool NoticeIsDue { get; init; }
     public required int OpenInvoiceCount { get; init; }

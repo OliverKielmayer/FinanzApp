@@ -180,10 +180,16 @@ public sealed class HoldingsService(
 
         foreach (var vertrag in await db.Contracts.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct))
         {
+            var laeuft = vertrag.IsRunning(clock.Today);
+
             zeilen.Add(Row(
                 HoldingClass.Housing, vertrag.Name, HoldingMeta.ForContract(vertrag),
-                yearlyCost: vertrag.YearAmount,
-                note: null,
+
+                // Wie beim Arbeitsverhältnis darüber: Nur Laufendes trägt eine Jahreszahl.
+                // Beendetes bleibt in der Liste — unsichtbar wäre es nicht wiederzufinden —,
+                // zählt aber in keiner Summe mehr mit.
+                yearlyCost: laeuft ? vertrag.YearAmount : null,
+                note: laeuft ? null : "beendet",
                 route: $"/vertraege/{vertrag.Id}"));
         }
 

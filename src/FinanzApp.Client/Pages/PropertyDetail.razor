@@ -374,7 +374,13 @@
                 : $"{contract.OpenInvoiceCount} offene Rechnungen");
         }
 
-        if (contract.NoticeIsDue && contract.NoticeDeadline is { } deadline)
+        // Vor dem Kündigungstermin, und an seiner Stelle: Ein beendeter Vertrag hat keinen
+        // mehr, und die Zeile soll sagen, warum sein Betrag nirgends mehr auftaucht.
+        if (!contract.IsRunning && contract.EndsOn is { } ende)
+        {
+            parts.Add("beendet am " + GermanFormat.Date(ende));
+        }
+        else if (contract.NoticeIsDue && contract.NoticeDeadline is { } deadline)
         {
             parts.Add("Kündigung bis " + GermanFormat.Date(deadline));
         }

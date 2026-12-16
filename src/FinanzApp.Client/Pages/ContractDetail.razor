@@ -18,7 +18,7 @@
             <span class="hero-value medium">@contract.Provider</span>
             <span class="loan-sub num">
                 @(contract.ContractNumber is { Length: > 0 } number ? "Nr. " + number + " · " : string.Empty)
-                @(contract.StartsOn is { } from ? "seit " + GermanFormat.Date(from) : "Beginn offen")
+                @Laufzeit(contract)
             </span>
             <EditLink Type="contract" Id="contract.Id" />
         </section>
@@ -363,6 +363,21 @@
         public string Date { get; set; } = string.Empty;
         public string ValidFrom { get; set; } = string.Empty;
     }
+
+    /// <summary>Beginn und Ende in einer Zeile.</summary>
+    /// <remarks>
+    /// „seit …“ allein verschwieg, dass ein Vertrag vorbei ist: Ein beendeter sah im Kopf aus
+    /// wie ein laufender, obwohl er in keiner Kostensumme mehr zählt. Ohne Beginn, aber mit
+    /// Ende — der häufige Fall bei einem nachgetragenen alten Vertrag — steht das Ende allein.
+    /// </remarks>
+    private static string Laufzeit(ContractDetailDto contract)
+        => (contract.StartsOn, contract.EndsOn) switch
+        {
+            ({ } von, { } bis) => $"{GermanFormat.Date(von)} bis {GermanFormat.Date(bis)}",
+            ({ } von, null) => "seit " + GermanFormat.Date(von),
+            (null, { } bis) => "beendet am " + GermanFormat.Date(bis),
+            _ => "Beginn offen",
+        };
 
     protected override async Task LoadAsync() => data = await Api.GetContractAsync(Id);
 

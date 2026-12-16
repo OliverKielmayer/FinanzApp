@@ -465,7 +465,15 @@ public class Contract : IHouseholdOwned
     public int? AccountId { get; set; }
     public Account? Account { get; set; }
 
+    /// <summary>Ab wann der Vertrag gilt. Leer heißt unbekannt, nicht „seit jeher“.</summary>
     public DateOnly? StartsOn { get; set; }
+
+    /// <summary>Der letzte Tag, an dem der Vertrag gilt. Leer heißt: läuft weiter.</summary>
+    /// <remarks>
+    /// Nicht dasselbe wie <see cref="NoticeToDate"/>. Der Stichtag sagt, <em>wann</em> gekündigt
+    /// werden könnte; das Ende sagt, dass es vorbei ist. Ein Vertrag kann enden, ohne je
+    /// gekündigt worden zu sein — beim Umzug etwa endet er mit der Wohnung.
+    /// </remarks>
     public DateOnly? EndsOn { get; set; }
 
     /// <summary>Kündigungsfrist in Wochen, wie sie in Versorgungsverträgen üblich ist.</summary>
@@ -502,6 +510,18 @@ public class Contract : IHouseholdOwned
     /// <summary>Letzter Tag für eine Kündigung zum Stichtag.</summary>
     public DateOnly? NoticeDeadline
         => NoticeToDate is { } to ? to.AddDays(-7 * NoticePeriodWeeks) : null;
+
+    /// <summary>Ob der Vertrag an diesem Tag läuft.</summary>
+    /// <remarks>
+    /// <para><b>Das Ende muss beim Lesen wirken, nicht beim Schreiben.</b> Niemand fasst einen
+    /// beendeten Vertrag am Tag danach noch einmal an. Wer die Vertragsliste einfach summiert,
+    /// führt seine Jahreskosten für immer weiter — eine Last, die es nicht mehr gibt.</para>
+    /// <para>Dieselbe Überlegung wie bei <see cref="Employment.IsRunning"/>, und absichtlich
+    /// eine Methode: In einer Datenbankabfrage scheitert sie laut, statt stillschweigend
+    /// jeden Vertrag durchzulassen.</para>
+    /// </remarks>
+    public bool IsRunning(DateOnly today)
+        => EndsOn is not { } ende || ende >= today;
 }
 
 /// <summary>
