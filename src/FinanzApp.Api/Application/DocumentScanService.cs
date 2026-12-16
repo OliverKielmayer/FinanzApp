@@ -446,7 +446,8 @@ public sealed class DocumentScanService(
             DocumentTargetKind.Policy => await ApplyPolicyAsync(art, dokument, werte, ct),
             DocumentTargetKind.Depot => await ApplyDepotAsync(art, dokument, werte, gruppen, ct),
             DocumentTargetKind.Employment => await ApplyEmploymentAsync(art, dokument, werte, ct),
-            DocumentTargetKind.Contract => await ApplyContractAsync(art, dokument, werte, ct),
+            DocumentTargetKind.Contract =>
+                await ApplyContractAsync(art, dokument, werte, gruppen, ct),
             _ => throw new RuleViolationException("Für diesen Typ gibt es kein Ziel."),
         };
 
@@ -576,7 +577,7 @@ public sealed class DocumentScanService(
     /// </remarks>
     private async Task<ScanResultDto> ApplyContractAsync(
         DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte,
-        CancellationToken ct)
+        IReadOnlyList<ReadRow> gruppen, CancellationToken ct)
     {
         var nummer = werte.GetValueOrDefault(art.TargetNumberField)?.Text;
 
@@ -690,6 +691,14 @@ public sealed class DocumentScanService(
             await Kennzahl("tarif", "Tarif", ContractFactKind.Text, text: tarif);
         }
 
+        // Was eine Rechnung mitbringt und ein Vertragsschreiben nicht: die Menge, die in
+        // diesem Zeitraum durch den Zähler ging.
+        if (Consumption(werte, gruppen) is { } verbrauch)
+        {
+            await Kennzahl("verbrauch", "Verbrauch", ContractFactKind.Quantity,
+                zahl: verbrauch, einheit: "kWh");
+        }
+
         if (werte.GetValueOrDefault("zaehlernummer")?.Text is { Length: > 0 } zaehler)
         {
             await Kennzahl("zaehlernummer", "Zählernummer", ContractFactKind.Text, text: zaehler);
@@ -701,7 +710,12 @@ public sealed class DocumentScanService(
         }
 
         // Was am Vertrag leer ist, wird ergänzt — und nur das.
-        if (werte.GetValueOrDefault(art.AsOfField)?.Date is { } beginn)
+        //
+        // Am Lieferbeginn und nicht am Stichtag der Art: Eine Rechnung trägt als Stichtag den
+        // Anfang ihres Abrechnungszeitraums, und der ist nicht der Tag, an dem der Vertrag
+        // begann — eine Jahresabrechnung für 2025 setzte den Beginn sonst auf den 1. Januar
+        // 2025, Jahr für Jahr aufs Neue, und keine dieser Behauptungen stünde auf dem Papier.
+        if (werte.GetValueOrDefault("lieferbeginn")?.Date is { } beginn)
         {
             vertrag.StartsOn ??= beginn;
         }
@@ -727,6 +741,45 @@ public sealed class DocumentScanService(
             TargetLink = art.TargetLink,
             TargetHref = $"/vertraege/{vertrag.Id}",
         };
+    }
+
+    /// <summary>
+    /// Der abgerechnete Verbrauch — die Summe der Mengen, aber nur wenn die Rechnung aufgeht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine Stromrechnung nennt ihn nirgends als eine Zahl. Sie führt ein bis vier
+    /// Preiszeilen — Hoch- und Niedertarif getrennt, bei einer Preisänderung mitten im Jahr
+    /// jeder Abschnitt noch einmal —, und erst deren Mengen zusammen sind der Verbrauch des
+    /// Zeitraums.</para>
+    /// <para><b>Die Probe ist die Bedingung und nicht die Verzierung.</b> Gegen eine fehlende
+    /// Zeile hilft die Mengensumme nicht: Sie ist dann einfach zu klein, und nichts an ihr
+    /// zeigt es. Die Beträge derselben Zeilen müssen aber den ausgewiesenen Abrechnungsbetrag
+    /// netto ergeben — dafür hat das Papier seine eigene Zahl. Geht sie auf, sind alle Zeilen
+    /// da; geht sie nicht auf, wird nichts geschrieben.</para>
+    /// <para>Die Prüfung auf ungelesene Beträge davor ist kein Beiwerk: Ohne sie liefe die
+    /// Summe über einen Wert, den niemand gelesen hat. Was sie <em>nicht</em> ist, zeigt die
+    /// Eichung — rechnete man eine solche Zeile als null, fiele die Summe ohnehin daneben und
+    /// die Probe griffe. Sie steht hier, damit die Summe gar nicht erst entsteht.</para>
+    /// </remarks>
+    private static decimal? Consumption(
+        Dictionary<string, ScanValue> werte, IReadOnlyList<ReadRow> zeilen)
+    {
+        if (zeilen.Count == 0 || werte.GetValueOrDefault("betrag_netto")?.Number is not { } netto)
+        {
+            return null;
+        }
+
+        var betraege = zeilen.Select(z => z["betrag"]?.Number).ToList();
+
+        if (betraege.Any(b => b is null)
+            || Math.Abs(decimal.Round(betraege.Sum(b => b!.Value), 2) - netto) > 0.01m)
+        {
+            return null;
+        }
+
+        var mengen = zeilen.Select(z => z["menge"]?.Number).Where(m => m is not null).ToList();
+
+        return mengen.Count == 0 ? null : mengen.Sum(m => m!.Value);
     }
 
     /// <summary>

@@ -1739,6 +1739,265 @@ public static class DocumentKindLibrary
         ],
     };
 
+    /// <summary>Eine Abrechnungszeile: Verbrauchspreis, sein Nachlass oder der Grundpreis.</summary>
+    /// <remarks>
+    /// Die drei Wörter, mit denen eine Zeile unter „Abrechnung aus Messwerten“ beginnt. Sie
+    /// stehen hier einmal und werden dreimal gebraucht — als Anker der Wiederholgruppe und in
+    /// den beiden Feldern, die sich an den Zeilenanfang hängen müssen, damit kein Feld die
+    /// Nachbarzeile liest.
+    /// </remarks>
+    private const string Abrechnungszeile = @"(?:Verbrauchspreis|Preisnachlass|Grundpreis)";
+
+    /// <summary>
+    /// Eine Stromrechnung — die Abrechnung eines Lieferzeitraums.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Sie steht vor dem Stromvertrag, und hier entscheidet die Reihenfolge wirklich
+    /// etwas.</b> Eine Rechnung trägt alle drei Kennzeichen des Vertragsschreibens: Lieferstelle,
+    /// Grundpreis und Strom stehen auf beiden. Umgekehrt gilt es nicht — am 16.12.2026 gegen 535
+    /// Belege mit Text gemessen, steht „Rechnungsnummer“ in keinem der abgelegten
+    /// Vertragsschreiben und in jeder Rechnung. Stünde sie hinten, läse der Vertrag die Rechnung
+    /// zuerst; so nimmt die Rechnung dem Vertrag nichts weg.</para>
+    /// <para><b>Die drei Kennzeichen zusammen treffen genau die vier abgelegten Rechnungen</b>
+    /// und sonst keinen der 535. Jedes hat seine Aufgabe: „Lieferstelle“ macht es zu einer Sache
+    /// des Versorgers, „Rechnungsnummer“ zu einer Rechnung statt zu einem Vertrag, „Strom“ zu
+    /// einer über Strom.</para>
+    /// <para><b>Der Verbrauch steht auf keiner Zeile als eine Zahl.</b> Eine Rechnung führt ein
+    /// bis vier Preiszeilen — Hoch- und Niedertarif getrennt, und bei einer Preisänderung mitten
+    /// im Jahr jeder Abschnitt noch einmal. Die Mengen daraus ergeben ihn erst zusammen. Die
+    /// Wiederholgruppe liest sie und die Übernahme summiert, aber nur wenn die Rechnung selbst
+    /// aufgeht: Die Summe der Zeilenbeträge muss den ausgewiesenen Abrechnungsbetrag netto
+    /// treffen. Das ist die Probe gegen die <em>fehlende</em> Zeile, und genau die wäre an einer
+    /// Mengensumme nicht zu sehen.</para>
+    /// <para><b>Grund- und Arbeitspreis schreibt sie nicht.</b> Sie stehen aus demselben Grund
+    /// mehrfach da, und welcher der vier „der“ Arbeitspreis wäre, entscheidet kein Papier — das
+    /// bliebe eine Erfindung. Der Vertrag bekommt seine Preise vom Vertragsschreiben.</para>
+    /// <para><b>Ein anderer Versorger schreibt anders.</b> Eine EnBW-Schlussrechnung liegt in
+    /// derselben Ablage und sagt „Lieferadresse“ statt „Lieferstelle“ und „Rechnungs-Nr.“ statt
+    /// „Rechnungsnummer“; ihre Verbrauchstabelle ist anders gebaut. Diese Regel erfasst sie
+    /// nicht, und das ist Absicht: eine Regel aus je einem Muster zweier Versorger wäre an
+    /// beiden entstanden und an keinem geprüft.</para>
+    /// </remarks>
+    public static readonly DocumentKind PowerInvoice = new()
+    {
+        Key = "stromrechnung",
+        Label = "Stromrechnung",
+        TypeName = "Stromrechnung",
+        Area = DocumentArea.Housing,
+        Target = DocumentTargetKind.Contract,
+        TargetNoun = "Vertrag",
+        TargetLink = "Zum Vertrag",
+        // Derselbe Ordner wie beim Vertragsschreiben, damit nicht zwei Ablagen „Strom“
+        // nebeneinander entstehen.
+        FolderTemplate = "Wohnen/Strom",
+        FileTemplate = "Stromrechnung_{stichtag}",
+
+        Markers =
+        [
+            new("Lieferstelle"),
+            new("Rechnungsnummer"),
+            new("Strom"),
+        ],
+
+        // Der Beginn des abgerechneten Zeitraums und nicht sein Ende: Die Kennzahlen, die aus
+        // diesem Blatt entstehen, gelten <em>ab</em> dem Tag, an dem der Zeitraum anfängt. Ein
+        // Verbrauch „ab dem 31.12.“ wäre schlicht falsch herum.
+        AsOfField = "zeitraum_von",
+        DocumentDateField = "rechnungsdatum",
+        TargetNumberField = "vertragskonto",
+
+        Fields =
+        [
+            new()
+            {
+                Key = "vertragskonto", Label = "Vertragskonto",
+                Kind = DocumentValueKind.Text,
+                Locator = DocumentLocator.Pattern,
+
+                // Am Zeilenende verankert, und das ist der Punkt: Auf Seite eins folgt der
+                // Nummer noch ein Druckcode («203» · «Y32»), und ein offenes Ziffernmuster
+                // schleppte dessen erste Gruppe mit. Der Seitenkopf ab Seite zwei endet mit der
+                // Nummer — dort steht sie allein.
+                Pattern = @"Ihr Vertragskonto\s+(\d[\d ]*\d)\s*$",
+            },
+            new()
+            {
+                Key = "rechnungsnummer", Label = "Rechnungsnummer",
+                Kind = DocumentValueKind.Text,
+                Locator = DocumentLocator.Pattern,
+
+                // «Rechnungsnummer 4711000815, Abrechnungszeitraum 01.01.2020 bis
+                // 31.12.2020» steht als <b>eine</b> Zelle da — Nummer und Zeitraum zusammen.
+                // Deshalb ein Muster über die Zeile und keine Beschriftung: Die läse den
+                // ganzen Rest der Zelle als Nummer.
+                Pattern = @"Rechnungsnummer\s+(\d+),",
+            },
+            new()
+            {
+                Key = "zeitraum_von", Label = "Abgerechnet ab",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"Abrechnungszeitraum\s+(\d{1,2}\.\d{1,2}\.\d{4})\s+bis\b",
+            },
+            new()
+            {
+                Key = "zeitraum_bis", Label = "Abgerechnet bis",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"Abrechnungszeitraum\s+\d{1,2}\.\d{1,2}\.\d{4}\s+bis\s+(\d{1,2}\.\d{1,2}\.\d{4})",
+            },
+            new()
+            {
+                Key = "zaehlernummer", Label = "Zählernummer",
+                Kind = DocumentValueKind.Text,
+
+                // «Zähler: 99887766» — die Rechnung schreibt es kürzer als das
+                // Vertragsschreiben, das „Zählernummer“ sagt. Wieder eine Zelle für beides.
+                Labels = ["Zähler:"],
+                Lead = true, Optional = true,
+            },
+            new()
+            {
+                Key = "tarif", Label = "Abrechnungsgrundlage",
+                Kind = DocumentValueKind.Text,
+
+                // Beschriftung und Wert stehen in <b>einer</b> Zelle:
+                // «Abrechnungsgrundlage: Musterstrom Fix Natur». ByLabel gibt dann den Rest der
+                // Zelle zurück. Der Doppelpunkt gehört zur Beschriftung wie beim Stromvertrag
+                // auch — er grenzt sie gegen den Hinweistext ab, der weiter unten von den
+                // „Abrechnungsgrundlagen“ im Plural spricht.
+                Labels = ["Abrechnungsgrundlage:"],
+                Lead = true, Optional = true,
+            },
+            new()
+            {
+                Key = "betrag_netto", Label = "Abrechnungsbetrag netto",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"^Abrechnungsbetrag netto\s+(-?[\d.]+,\d{2})\s*€",
+            },
+            new()
+            {
+                Key = "umsatzsteuer", Label = "Umsatzsteuer",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"^[\d,]+\s*% Umsatzsteuer\s+(-?[\d.]+,\d{2})\s*€",
+            },
+            new()
+            {
+                Key = "betrag_brutto", Label = "Abrechnungsbetrag brutto",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"^Abrechnungsbetrag brutto\s+(-?[\d.]+,\d{2})\s*€",
+            },
+            new()
+            {
+                Key = "forderung", Label = "Forderung",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+
+                // Forderung und Guthaben schließen einander aus — die Rechnung trägt eines von
+                // beiden. Beide Felder stehen deshalb da, und keines ist Pflicht.
+                Pattern = @"^Forderung\s+(-?[\d.]+,\d{2})\s*€",
+            },
+            new()
+            {
+                Key = "guthaben", Label = "Guthaben",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"^Guthaben\s+(-?[\d.]+,\d{2})\s*€",
+            },
+            new()
+            {
+                Key = "rechnungsdatum", Label = "Datum der Rechnung",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+
+                // Der Anker ist „Rechnung vom“ und nicht das erstbeste Datum: Seite eins nennt
+                // obenauf das Briefdatum, dann den Abrechnungszeitraum, dann ein Fälligkeits-
+                // datum. Der Berechnungsnachweis ab Seite zwei schreibt es noch einmal aus.
+                Pattern = @"Rechnung vom (\d{1,2}\.\d{1,2}\.\d{4})",
+            },
+        ],
+
+        Checks =
+        [
+            new()
+            {
+                Result = "betrag_brutto", Parts = ["betrag_netto", "umsatzsteuer"],
+                Kind = DocumentCheckKind.Sum,
+                Note = "netto + Umsatzsteuer",
+                Why = "Die drei Beträge stehen untereinander ohne Währung dazwischen. Geht die "
+                      + "Rechnung auf, sitzt jeder in seiner Zeile.",
+            },
+        ],
+
+        Repeat = new DocumentRepeatRule
+        {
+            Title = "Abgerechnete Posten — ihre Mengen ergeben den Verbrauch",
+
+            // Jede Zeile der Abrechnung eröffnet einen Block. Die Felder darin hängen sich
+            // selbst noch einmal an den Zeilenanfang: Ein Block läuft bis zur nächsten
+            // Ankerzeile, und der letzte bis zum Ende des Dokuments.
+            Anchor = "^" + Abrechnungszeile + @"\b",
+
+            ValueField = "betrag",
+            NameField = "posten",
+            TotalField = "betrag_netto",
+
+            Fields =
+            [
+                new()
+                {
+                    Key = "posten", Label = "Posten", Kind = DocumentValueKind.Text,
+                    Locator = DocumentLocator.Pattern,
+
+                    // Der Name samt seinem Zeitraum in der Klammer — „Verbrauchspreis HT
+                    // (01.07.20 bis 31.12.20)“. Ohne ihn hießen vier Zeilen gleich.
+                    Pattern = "^(" + Abrechnungszeile + @"[^()]*\([^)]*\))",
+                },
+                new()
+                {
+                    Key = "menge", Label = "Menge", Kind = DocumentValueKind.Quantity,
+                    Locator = DocumentLocator.Pattern,
+
+                    // <b>Nur die Verbrauchspreiszeile.</b> Der Preisnachlass nennt dieselbe
+                    // Menge noch einmal — mitgezählt stünde der Verbrauch doppelt da. Der
+                    // Grundpreis rechnet in Tagen und bringt gar keine Kilowattstunden mit.
+                    Pattern = @"^Verbrauchspreis\b.*?\bx\s+([\d.]+(?:,\d+)?)\s+kWh",
+                    Lead = true,
+                },
+                new()
+                {
+                    Key = "betrag", Label = "Betrag", Kind = DocumentValueKind.Money,
+                    Locator = DocumentLocator.Pattern,
+
+                    // <b>Das Währungszeichen trennt, nicht die Stellung in der Zeile.</b> Die
+                    // Grundpreiszeile führt vor ihrem Betrag den Jahrespreis mit — „120,00
+                    // EUR/Jahr : 365 Tage x 30 Tage“ · „9,86 €“ —, und der erstbeste Treffer
+                    // wäre der Jahrespreis. Er steht aber mit „EUR“ da und der abgerechnete
+                    // Betrag mit „€“; das genügt.
+                    //
+                    // Am Zeilenende verankert war es zuerst, und das war nachweislich nutzlos:
+                    // Eine Mutation ohne den Anker machte keine Prüfung rot. Schlimmer noch,
+                    // der Anker wäre die falsche Wahl — klebte eine Nachbarspalte einen
+                    // zweiten Betrag hinten an, gewänne bei „letzter in der Zeile“ der fremde.
+                    Pattern = "^" + Abrechnungszeile + @"\b.*?(-?[\d.]+,\d{2})\s*€",
+                    Lead = true,
+                },
+            ],
+        },
+
+        Steps =
+        [
+            "Text gelesen ({seiten} Seiten)",
+            "Absender: {absender}",
+            "Typ: Stromrechnung",
+            "{ziel}",
+            "{werte} Werte gelesen",
+        ],
+    };
+
     /// <summary>Alle Arten in der Rangfolge, in der die Zuordnung sie probiert.</summary>
     /// <remarks>
     /// Die klassische Art steht vor der fondsgebundenen: beide führen „Statusreport“, und der
@@ -1762,8 +2021,12 @@ public static class DocumentKindLibrary
         Payslip,
 
         // Dasselbe gilt hier: „Lieferstelle“ steht in keinem Bericht und in keiner
-        // Abrechnung. Die Reihenfolge entscheidet also nichts — sie steht nur zuletzt, weil
-        // sie zuletzt dazugekommen ist.
+        // Gehaltsabrechnung. Gegen die Berichte entscheidet die Reihenfolge also nichts.
+        //
+        // Gegen die Stromrechnung entscheidet sie alles: Die trägt alle drei Kennzeichen des
+        // Vertragsschreibens und muss deshalb davor stehen. Umgekehrt nimmt sie ihm nichts
+        // weg — „Rechnungsnummer“ steht auf keinem Vertragsschreiben der Ablage.
+        PowerInvoice,
         PowerContract,
     ];
 
