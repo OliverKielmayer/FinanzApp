@@ -444,11 +444,21 @@ else if (step == Step.Done && result is { } fertig)
 
     /// <summary>Die Datei noch einmal durch die Texterkennung schicken.</summary>
     /// <remarks>
-    /// Steht in der Adresse und nicht im Schirm, weil der Weg dorthin aus einem Verweis kommt:
-    /// „Noch einmal einlesen“ auf der Belegseite und hier. Ein Schalter im Schirm müsste den
-    /// Ladezustand von Hand noch einmal anwerfen — und sähe für den Benutzer genauso aus.
+    /// <para>Steht in der Adresse und nicht im Schirm, weil der Weg dorthin aus einem Verweis
+    /// kommt: „Noch einmal einlesen“ auf der Belegseite und hier. Ein Schalter im Schirm müsste
+    /// den Ladezustand von Hand noch einmal anwerfen — und sähe für den Benutzer genauso aus.</para>
+    /// <para><b>Bewusst eine Zeichenkette und nicht <c>bool</c>.</b> Blazor wirft beim
+    /// Umwandeln, und zwar nicht als Feldfehler, sondern als unbehandelte Ausnahme beim
+    /// Rendern: Die ganze Seite stünde dann auf „Es ist ein Fehler aufgetreten“. Ein
+    /// Abfrageparameter kommt aus einer Adresszeile — aus einem Lesezeichen, einer Verknüpfung,
+    /// einem Tippfehler — und darf die Seite unter keinen Umständen umbringen. Dieselbe
+    /// Überlegung steht am Schalter „offen“ der Kontenseite; hier wäre sie nur teurer, weil
+    /// jemand, dem eine Seite stirbt, gerade einen Beleg vor sich hat.</para>
     /// </remarks>
-    [SupplyParameterFromQuery(Name = "neu")] public bool Neu { get; set; }
+    [SupplyParameterFromQuery(Name = "neu")] public string? NeuAusAdresse { get; set; }
+
+    /// <summary>Was nicht „an“ heißt, heißt aus.</summary>
+    private bool Neu => NeuAusAdresse is "true" or "1" or "";
 
     private Step step = Step.Capture;
     private string fileName = string.Empty;

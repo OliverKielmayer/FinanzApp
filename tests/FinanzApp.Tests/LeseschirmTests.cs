@@ -167,4 +167,22 @@ public sealed class LeseschirmTests
     {
         Assert.DoesNotContain("neu=", ScanReview.Href("stromrechnung", 7), StringComparison.Ordinal);
     }
+    /// <summary>
+    /// Der Schalter aus der Adresse kommt beim Aufruf an.
+    /// </summary>
+    /// <remarks>
+    /// Die Kette hat drei Glieder — Adresse, Seite, Aufruf —, und jedes für sich sähe heil
+    /// aus, wenn eines fehlte. Was diese Prüfung <em>nicht</em> kann: zeigen, dass Blazor den
+    /// Wert wirklich einsetzt. Dafür bräuchte es einen Darsteller, den das Testprojekt nicht
+    /// hat. Sie zeigt, dass niemand den Schalter unterwegs gegen eine feste Antwort getauscht
+    /// hat — der Fehler, der beim Lesen nicht auffällt, weil beide Wege dieselbe Seite zeigen.
+    /// </remarks>
+    [Fact]
+    public void Der_Schalter_aus_der_Adresse_erreicht_den_Aufruf()
+    {
+        var quelle = Scanschirm();
+
+        Assert.Contains("NeuAusAdresse is \"true\"", quelle, StringComparison.Ordinal);
+        Assert.Contains("GetScanReviewAsync(beleg, neu: Neu)", quelle, StringComparison.Ordinal);
+    }
 }

@@ -372,4 +372,57 @@ public sealed class BildschirmwegeTests : IDisposable
             Directory.Delete(root, recursive: true);
         }
     }
+    /// <summary>
+    /// Kein Bildschirm nimmt ein Ja/Nein unmittelbar aus der Adresse.
+    /// </summary>
+    /// <remarks>
+    /// <para>Blazor wandelt einen Abfrageparameter beim Rendern um. Passt der Wert nicht zum
+    /// Feldtyp, wirft es — und zwar nicht als Feldfehler, sondern als unbehandelte Ausnahme:
+    /// Die ganze Seite steht dann auf „Es ist ein Fehler aufgetreten“. Bei <c>bool</c> ist
+    /// alles außer „true“ und „false“ ein solcher Wert, <c>?neu=ja</c> eingeschlossen.</para>
+    /// <para>Eine Adresse kommt aus einem Lesezeichen, einer Verknüpfung, einem Tippfehler.
+    /// Sie darf eine Seite nicht umbringen. Die Kontenseite hat das 2026 aufgeschrieben und
+    /// ihren Schalter als Zeichenkette geführt; beim Prüfschritt wäre es beinahe wieder ein
+    /// <c>bool</c> geworden — und dort hätte es jemanden getroffen, der gerade einen Beleg
+    /// vor sich hat.</para>
+    /// <para><b>Zahlen stehen hier bewusst nicht.</b> <c>int?</c> wirft genauso, aber eine
+    /// Kennung in einer Adresse schreibt eine Maschine und kein Mensch. Die Regel hier ist die,
+    /// für die es einen Anlass gab — und nicht die größte, die sich begründen ließe.</para>
+    /// </remarks>
+    [Fact]
+    public void Kein_Bildschirm_nimmt_ein_Ja_Nein_aus_der_Adresse()
+    {
+        var dateien = Directory.GetFiles(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme"), "*.razor",
+            SearchOption.AllDirectories);
+
+        Assert.True(dateien.Length > 40, $"Nur {dateien.Length} Bildschirme gefunden — die Auslese greift nicht mehr.");
+
+        var gefunden = 0;
+        var daneben = new List<string>();
+
+        foreach (var datei in dateien)
+        {
+            foreach (Match treffer in Regex.Matches(
+                File.ReadAllText(datei),
+                @"\[SupplyParameterFromQuery[^\]]*\]\s*public\s+(?<typ>[A-Za-z0-9_?<>]+)\s+(?<name>\w+)",
+                RegexOptions.Singleline))
+            {
+                gefunden++;
+
+                if (treffer.Groups["typ"].Value is "bool" or "bool?")
+                {
+                    daneben.Add($"{Path.GetFileName(datei)}: {treffer.Groups["name"].Value}");
+                }
+            }
+        }
+
+        Assert.True(gefunden > 5, $"Nur {gefunden} Abfrageparameter gefunden — die Auslese greift nicht mehr.");
+
+        Assert.True(
+            daneben.Count == 0,
+            "Diese Bildschirme sterben an einem falsch getippten Abfragewert:\n  "
+            + string.Join("\n  ", daneben)
+            + "\nAls Zeichenkette lesen und selbst entscheiden, was „an“ heißt.");
+    }
 }
