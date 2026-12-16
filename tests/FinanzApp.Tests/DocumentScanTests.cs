@@ -790,9 +790,17 @@ public sealed class DocumentScanTests : IDisposable
     /// Liest die Nachschau eine andere Zahl, gilt die alte Bestätigung nicht mehr.
     /// </summary>
     /// <remarks>
-    /// Sie galt einer anderen Zahl. Eine verbesserte Leseregel kann aus demselben Papier etwas
-    /// anderes holen — und was dann im Vertrag steht, hat niemand zu <em>diesem</em> Wert
-    /// gesagt. Der Beleg meldet ihn deshalb wieder als offen.
+    /// <para>Sie galt einer anderen Zahl. Eine verbesserte Leseregel kann aus demselben Papier
+    /// etwas anderes holen, und eine ausgetauschte Datei erst recht — was dann im Vertrag
+    /// steht, hat niemand zu <em>diesem</em> Wert gesagt. Der Beleg meldet ihn deshalb wieder
+    /// als offen.</para>
+    /// <para><b>Gestellt wird es über die ausgetauschte Datei.</b> Der gestellte Leser allein
+    /// genügte dafür einmal — er gab beim zweiten Aufruf schlicht etwas anderes zurück. Das
+    /// war schon immer eine Erfindung: Derselben Datei zweimal verschiedenen Text zu
+    /// entnehmen kann kein Leser. Seit der Text einer unveränderten Datei aufgehoben wird,
+    /// kommt die Nachschau dort gar nicht mehr an, und die Erfindung fiel auf. Die verbesserte
+    /// Leseregel führt in dieselbe Stelle: Aufgehoben wird der Text, nicht das Gelesene — die
+    /// Regeln laufen bei jeder Nachschau vollständig darüber.</para>
     /// </remarks>
     [Fact]
     public async Task Eine_andere_Lesung_gilt_wieder_als_offen()
@@ -801,7 +809,10 @@ public sealed class DocumentScanTests : IDisposable
 
         await Service(Statusreport()).ConfirmAsync(new() { DocumentId = vorschlag.DocumentId });
 
-        // Dieselbe Datei, andere Lesung — wie nach einer verbesserten Regel.
+        // An derselben Stelle liegt jetzt ein anderes Blatt.
+        var abgelegt = Directory.GetFiles(root, "*.pdf", SearchOption.AllDirectories).Single();
+        await File.WriteAllTextAsync(abgelegt, "%PDF-1.4 ein anderes Blatt");
+
         await Service(Statusreport(gesamt: "14.000,00 EUR")).ReviewAsync(vorschlag.DocumentId);
 
         using var context = database.Context();

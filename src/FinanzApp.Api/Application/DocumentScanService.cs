@@ -92,6 +92,12 @@ public sealed class DocumentScanService(
             textSource: inhalt.Source,
             ct: ct);
 
+        // Der Text ist eine Zeile weiter oben gelesen und die Datei liegt an ihrem Platz — also
+        // wird er gleich hier aufgehoben. Ohne das zahlte erst der Prüfschritt die Erkennung ein
+        // zweites Mal, und das ist der eine Weg, auf dem ein Mensch vor dem Schirm darauf wartet.
+        // Die Einlieferung wartet nie: Was sie kostet, fällt niemandem auf.
+        await AufhebenAsync(ablage.DocumentId, ablage.RelativePath, inhalt, ct);
+
         var dokument = await db.Documents.FirstAsync(d => d.Id == ablage.DocumentId, ct);
         dokument.ScanKind = art.Key;
         dokument.Source = via;
@@ -372,6 +378,12 @@ public sealed class DocumentScanService(
             buffer, fileName, Schublade(via, vorschlag, bereich),
             title: null, documentTypeId: null, documentDate: null,
             contentText: inhalt.PlainText, textSource: inhalt.Source, ct: ct);
+
+        // Gerade für den nicht erkannten Zettel: Der Prüfschritt bestimmt die Art aus der Datei
+        // und nicht aus dem Abdruck, also ist genau dieser hier der Beleg, den eine spätere
+        // Leseregel noch einmal aufschlägt. Ihn dann lesen zu lassen hieße, für eine Datei zu
+        // zahlen, die seit der Einlieferung unverändert daliegt.
+        await AufhebenAsync(ablage.DocumentId, ablage.RelativePath, inhalt, ct);
 
         // Auch der nicht erkannte Zettel trägt seinen Weg. Gerade er: Wer im Posteingang vor
         // etwas steht, das die Erkennung nicht einordnen konnte, will als Erstes wissen,
@@ -1040,6 +1052,11 @@ public sealed class DocumentScanService(
     /// bei jeder Übernahme mit Aufstellung. Wer in dieser Zeit neu lädt, wirft den fertigen
     /// Lauf weg und fängt von vorn an; auf dem Schirm standen vier Minuten lang graue
     /// Platzhalter und kein Wort dazu.</para>
+    /// <para><b>Gelesen wird hier im Regelfall gar nicht mehr.</b> Die Einlieferung liest die
+    /// Datei ohnehin, um die Art zu bestimmen, und hebt den Text im selben Zug auf — auch der
+    /// <em>erste</em> Prüfschritt findet ihn also vor. Was bleibt, ist dieser Weg für alles, was
+    /// vor dem Zwischenspeicher abgelegt wurde, für die ausgetauschte Datei und für den
+    /// ausdrücklichen Wunsch, noch einmal einzulesen.</para>
     /// <para><b>Aufgehoben wird der Text, nicht das Gelesene.</b> Die Leseregeln laufen auch
     /// beim zweiten Mal vollständig darüber — eine verbesserte Regel wirkt also sofort, ohne
     /// dass jemand etwas leeren muss. Das ist der Grund, warum hier nicht das Ergebnis steht:
@@ -1079,30 +1096,54 @@ public sealed class DocumentScanService(
         puffer.Position = 0;
         var inhalt = reader.Read(puffer);
 
+        await AufhebenAsync(dokument.Id, dokument.RelativePath, inhalt, ct);
+        await db.SaveChangesAsync(ct);
+
+        return inhalt;
+    }
+
+    /// <summary>Hebt den gelesenen Text eines Belegs auf. <b>Speichert selbst nicht.</b></summary>
+    /// <remarks>
+    /// <para><b>Die einzige Stelle, die den Zwischenspeicher schreibt.</b> Drei Wege führen
+    /// hierher: die Einlieferung mit erkannter Art, die ohne — und der Prüfschritt, wenn er
+    /// nichts Brauchbares vorfand. Stünde das Schreiben an jedem dieser Wege einzeln, hielten
+    /// sie beim ersten Zusatzfeld nicht mehr Schritt, und auffallen würde es nur dort, wo
+    /// gerade keine Prüfung hinsieht.</para>
+    /// <para><b>Ohne eigenes Speichern</b>, damit der Aufrufer entscheidet, was in einem Zug
+    /// geschrieben wird. Bei der Einlieferung fällt der aufgehobene Text so in denselben
+    /// Schreibvorgang wie Belegart und Herkunft: Entweder steht danach beides da oder keines.
+    /// Ein eigener Speicherlauf an dieser Stelle hieße, einen abgebrochenen Einlieferungsweg
+    /// mit einem Zwischenspeicher für einen Beleg zu hinterlassen, den es nicht gibt.</para>
+    /// <para><b>Fehlt die Datei, wird nichts aufgehoben</b> — weder Größe noch Änderungszeit
+    /// wären zu haben, und ein Eintrag ohne sie gälte für immer als gültig.</para>
+    /// </remarks>
+    private async Task AufhebenAsync(
+        int belegId, string relativerWeg, PdfContent inhalt, CancellationToken ct)
+    {
+        if (paths.Resolve(relativerWeg) is not { } absolut || !File.Exists(absolut))
+        {
+            return;
+        }
+
+        var datei = new FileInfo(absolut);
+        var text = ScanTextStore.Write(inhalt);
+
+        var aufgehoben = await db.DocumentTextCaches
+            .FirstOrDefaultAsync(t => t.DocumentId == belegId, ct);
+
         if (aufgehoben is null)
         {
-            aufgehoben = new DocumentTextCache
-            {
-                DocumentId = dokument.Id,
-                Content = ScanTextStore.Write(inhalt),
-                FileSize = datei.Length,
-                FileWrittenAt = datei.LastWriteTimeUtc,
-                CreatedAt = clock.Now,
-            };
-
+            aufgehoben = new DocumentTextCache { DocumentId = belegId, Content = text };
             db.DocumentTextCaches.Add(aufgehoben);
         }
         else
         {
-            aufgehoben.Content = ScanTextStore.Write(inhalt);
-            aufgehoben.FileSize = datei.Length;
-            aufgehoben.FileWrittenAt = datei.LastWriteTimeUtc;
-            aufgehoben.CreatedAt = clock.Now;
+            aufgehoben.Content = text;
         }
 
-        await db.SaveChangesAsync(ct);
-
-        return inhalt;
+        aufgehoben.FileSize = datei.Length;
+        aufgehoben.FileWrittenAt = datei.LastWriteTimeUtc;
+        aufgehoben.CreatedAt = clock.Now;
     }
 
     /// <summary>Liest die Zeilen der Wiederholgruppe erneut aus der abgelegten Datei.</summary>
