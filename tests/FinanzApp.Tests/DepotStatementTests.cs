@@ -52,11 +52,12 @@ public sealed class DepotStatementTests : IDisposable
 
     private Task<DepotStatementDto> StatementAsync(
         string stichtag, decimal stueck, decimal kurs, decimal wert,
-        string? erstellt = null, string isin = "IE00B4L5Y983")
+        string? erstellt = null, string isin = "IE00B4L5Y983", bool ersetzen = false)
         => Service().CreateAsync(depotId, new CreateDepotStatementRequest
         {
             AsOf = DateOnly.Parse(stichtag),
             IssuedOn = erstellt is null ? null : DateOnly.Parse(erstellt),
+            Replace = ersetzen,
             DepotNumber = "1234567",
             Custodian = "Baader Bank AG · Clearstream Frankfurt",
             Positions =
@@ -274,6 +275,99 @@ public sealed class DepotStatementTests : IDisposable
 
         Assert.Equal(new DateOnly(2024, 6, 30), alle.Reconciliation!.AsOf);
         Assert.Equal(new DateOnly(2024, 6, 30), alle.Statements[0].AsOf);
+    }
+
+    // ── Ersetzen ───────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Mit dem ausdrücklichen Wunsch weicht die vorhandene Aufstellung.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Wozu.</b> Im echten Bestand stand eine Aufstellung aus einer älteren und
+    /// schlechteren Lesung: eine Zahl als Verwahrername, keine Referenz, Stückzahl null —
+    /// während derselbe Beleg heute alles richtig liest. Ohne diesen Weg bliebe sie für
+    /// immer so stehen, denn der Stichtag war belegt und die Übernahme lehnte ab.</para>
+    /// <para>Danach steht dort <b>genau eine</b>, und es ist die neue. Zwei Bestandsnachweise
+    /// zum selben Tag wären zwei Wahrheiten über denselben Bestand.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Mit_dem_Ersetzen_Wunsch_weicht_die_vorhandene()
+    {
+        await StatementAsync("2024-03-31", 410m, 88.20m, 36_162.00m);
+        await StatementAsync("2024-03-31", 888m, 147.37m, 130_864.56m, ersetzen: true);
+
+        using var context = database.Context();
+        var aufstellung = context.DepotStatements.Single();
+
+        Assert.Equal(new DateOnly(2024, 3, 31), aufstellung.AsOf);
+        Assert.Equal(130_864.56m, context.DepotStatementPositions.Single().Value);
+        Assert.Equal(888m, context.DepotStatementPositions.Single().Quantity);
+    }
+
+    /// <summary>
+    /// Die ersetzte Aufstellung lässt keine Position zurück.
+    /// </summary>
+    /// <remarks>
+    /// Eine Position ohne ihre Aufstellung hinge an nichts und zählte doch mit, sobald jemand
+    /// über alle Positionen summiert. Dass die Fremdschlüsselregel sie mitnimmt, ist eine
+    /// Annahme über die Datenbank — hier wird sie nachgezählt.
+    /// </remarks>
+    [Fact]
+    public async Task Die_ersetzte_Aufstellung_laesst_keine_Position_zurueck()
+    {
+        await StatementAsync("2024-03-31", 410m, 88.20m, 36_162.00m);
+        await StatementAsync("2024-03-31", 888m, 147.37m, 130_864.56m, ersetzen: true);
+
+        using var context = database.Context();
+
+        Assert.Single(context.DepotStatementPositions);
+    }
+
+    /// <summary>
+    /// Ersetzt wird der eine Stichtag und kein anderer.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe, und sie trägt alles: Ein Ersetzen, das die Nachbarn mitnimmt, löschte
+    /// mit einem Klick die Geschichte eines Depots. Ohne diese Prüfung bestünde ein
+    /// „alle alten weg" die Reihe darüber genauso.
+    /// </remarks>
+    [Fact]
+    public async Task Ersetzt_wird_nur_der_eine_Stichtag()
+    {
+        await StatementAsync("2024-03-31", 410m, 88.20m, 36_162.00m);
+        await StatementAsync("2024-06-30", 455m, 90.40m, 41_132.00m);
+
+        await StatementAsync("2024-03-31", 888m, 147.37m, 130_864.56m, ersetzen: true);
+
+        using var context = database.Context();
+
+        Assert.Equal(2, context.DepotStatements.Count());
+        Assert.Equal(
+            41_132.00m,
+            context.DepotStatementPositions
+                .Single(x => x.Statement!.AsOf == new DateOnly(2024, 6, 30)).Value);
+    }
+
+    /// <summary>
+    /// Ohne den Wunsch bleibt die Ablehnung.
+    /// </summary>
+    /// <remarks>
+    /// <b>Die sichere Richtung</b>, und sie ist der eigentliche Grund für das Feld. Wer eine
+    /// Aufstellung von Hand erfasst, soll erfahren, dass zum Stichtag schon eine steht. Und
+    /// eine alte, zwischengespeicherte Oberfläche, die das Feld nicht kennt, schickt es nicht
+    /// — sie bekommt die Ablehnung und nicht eine stille Ersetzung.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_den_Wunsch_bleibt_die_Ablehnung()
+    {
+        await StatementAsync("2024-03-31", 410m, 88.20m, 36_162.00m);
+
+        await Assert.ThrowsAsync<RuleViolationException>(
+            () => StatementAsync("2024-03-31", 888m, 147.37m, 130_864.56m));
+
+        using var context = database.Context();
+
+        Assert.Equal(410m, context.DepotStatementPositions.Single().Quantity);
     }
 
     public void Dispose() => database.Dispose();

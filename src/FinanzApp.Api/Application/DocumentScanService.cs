@@ -298,6 +298,8 @@ public sealed class DocumentScanService(
                 art, ziel, stichtag, werte, await HouseholdNameAsync(ct),
                 ziel is null ? await NearMissAsync(art, Text(werte, art.TargetNumberField), ct) : null),
 
+            ReplacesNote = await ReplacesNoteAsync(art, ziel, stichtag, ct),
+
             SameFilingDocumentId = gleichnamig?.Id,
             SameFilingNote = gleichnamig is null
                 ? null
@@ -455,7 +457,8 @@ public sealed class DocumentScanService(
         var ergebnis = art.Target switch
         {
             DocumentTargetKind.Policy => await ApplyPolicyAsync(art, dokument, werte, ct),
-            DocumentTargetKind.Depot => await ApplyDepotAsync(art, dokument, werte, gruppen, ct),
+            DocumentTargetKind.Depot =>
+                await ApplyDepotAsync(art, dokument, werte, gruppen, request.Replace, ct),
             DocumentTargetKind.Employment => await ApplyEmploymentAsync(art, dokument, werte, ct),
             DocumentTargetKind.Contract =>
                 await ApplyContractAsync(art, dokument, werte, gruppen, ct),
@@ -1238,11 +1241,17 @@ public sealed class DocumentScanService(
     /// importierten Ausführungen. Was hier entsteht, ist die Gegenseite des Bestandsabgleichs
     /// aus Abschnitt 11.3.
     /// </remarks>
+    /// <param name="ersetzen">
+    /// Der Wunsch vom Schirm, eine vorhandene Aufstellung zum selben Stichtag weichen zu
+    /// lassen. Er kommt von dort und nicht von hier, weil nur dort jemand gesehen hat, was
+    /// weicht — <see cref="ReplacesNoteAsync"/> schreibt es neben den Knopf.
+    /// </param>
     private async Task<ScanResultDto> ApplyDepotAsync(
         DocumentKind art,
         Document dokument,
         Dictionary<string, ScanValue> werte,
         IReadOnlyList<ReadRow> gruppen,
+        bool ersetzen,
         CancellationToken ct)
     {
         var nummer = werte.GetValueOrDefault(art.TargetNumberField)?.Text;
@@ -1265,9 +1274,15 @@ public sealed class DocumentScanService(
                 "Nominale, Kurs und ISIN müssen stehen — sonst ist es kein Bestandsnachweis.");
         }
 
+        // Vorher gefragt, nicht hinterher geraten: Nach dem Schreiben steht dort in jedem Fall
+        // eine, und die Meldung soll sagen, was wirklich geschehen ist.
+        var ersetzt = ersetzen && await db.DepotStatements
+            .AnyAsync(s => s.DepotId == depot.Id && s.AsOf == stichtag, ct);
+
         var aufstellung = await statements.CreateAsync(depot.Id, new CreateDepotStatementRequest
         {
             AsOf = stichtag,
+            Replace = ersetzen,
             IssuedOn = werte.GetValueOrDefault(art.DocumentDateField)?.Date,
             DepotNumber = nummer,
             Reference = werte.GetValueOrDefault("referenz")?.Text,
@@ -1289,7 +1304,7 @@ public sealed class DocumentScanService(
         return new ScanResultDto
         {
             Saved = true,
-            Title = art.Label + " abgelegt",
+            Title = art.Label + (ersetzt ? " ersetzt" : " abgelegt"),
             Subtitle = $"bei {depot.Name} · {GermanFormat.Date(stichtag)}",
             LeadLabel = "Depotwert zum Stichtag",
             LeadNumber = wert,
@@ -1660,6 +1675,55 @@ public sealed class DocumentScanService(
     /// meist derselbe Vertrag — aber das R steht bei diesem Absender für die geförderte Tranche,
     /// und es kann beide geben. Nennen hilft, raten hängte einen Beleg an einen fremden Vertrag.
     /// </param>
+    /// <summary>
+    /// Was eine Übernahme ersetzen würde — <c>null</c>, wenn nichts dasteht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nur die Aufstellung kennt diesen Fall.</b> Zu einem Depot und einem Stichtag
+    /// gibt es genau eine; der eindeutige Index sagt das, und er sagt es aus gutem Grund —
+    /// zwei Bestandsnachweise zum selben Tag wären zwei Wahrheiten über denselben Bestand.
+    /// Ein Vertragswert dagegen darf sich wiederholen, der ist Historie.</para>
+    /// <para><b>Es ist kein Blocker.</b> Der Normalfall dahinter ist eine Aufstellung aus
+    /// einer älteren und schlechteren Lesung — im echten Bestand stand eine mit einer Zahl als
+    /// Verwahrernamen, ohne Referenz und mit Stückzahl null, während der Beleg selbst heute
+    /// alles richtig liest. Sie zu ersetzen ist genau das Richtige. Verschwiegen werden darf
+    /// es trotzdem nicht: Was weicht, gehört vor den Knopf und nicht dahinter.</para>
+    /// <para>Gelesen wird gegen das Ziel, das die Analyse schon gefunden hat. Steht keins
+    /// fest, hält ohnehin der Blocker auf, und eine Auskunft über ein Depot, das niemand
+    /// kennt, wäre keine.</para>
+    /// </remarks>
+    private async Task<string?> ReplacesNoteAsync(
+        DocumentKind art, Target? ziel, DateOnly? stichtag, CancellationToken ct)
+    {
+        if (art.Target != DocumentTargetKind.Depot || ziel is null || stichtag is not { } tag)
+        {
+            return null;
+        }
+
+        var vorhanden = await db.DepotStatements.AsNoTracking()
+            .Include(s => s.Positions)
+            .FirstOrDefaultAsync(s => s.DepotId == ziel.Id && s.AsOf == tag, ct);
+
+        if (vorhanden is null)
+        {
+            return null;
+        }
+
+        // Im Arbeitsspeicher summiert und nicht in der Abfrage: Geld steht als Ganzzahl in
+        // Cent in der Spalte, und was eine Summe daraus in der Datenbank ergäbe, hinge daran,
+        // ob der Umrechner vorher oder nachher greift.
+        var wert = vorhanden.Positions.Sum(x => x.Value);
+
+        var verwahrer = vorhanden.Custodian is { Length: > 0 } v ? v + ", " : string.Empty;
+        var posten = vorhanden.Positions.Count == 1
+            ? "eine Position"
+            : $"{vorhanden.Positions.Count} Positionen";
+
+        return $"Zum {GermanFormat.Date(tag)} steht bei {ziel.Name} schon eine Aufstellung: "
+               + $"{verwahrer}{posten}, {GermanFormat.Euro(wert)}. "
+               + "Das Übernehmen ersetzt sie samt ihren Positionen.";
+    }
+
     private static string? Blocker(
         DocumentKind art, Target? ziel, DateOnly? stichtag, IReadOnlyList<ReadValue> werte,
         string? haushalt, string? beinahe)

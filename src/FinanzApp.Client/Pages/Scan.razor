@@ -196,6 +196,19 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
         </div>
     }
 
+    @*
+        Steht neben dem Vorschlag und nicht im Blocker: Er hält nichts auf. Eine Aufstellung
+        aus einer älteren, schlechteren Lesung gehört ersetzt — das ist der Normalfall. Was
+        dabei weicht, gehört aber vor den Knopf, und der Knopf sagt es dann auch.
+    *@
+    @if (vorschlag.ReplacesNote is { Length: > 0 } weicht)
+    {
+        <div class="notice">
+            <span class="notice-title">Zum Stichtag steht schon eine Aufstellung</span>
+            <span class="notice-text">@weicht</span>
+        </div>
+    }
+
     @if (vorschlag.Blocker is { Length: > 0 } grund)
     {
         <div class="notice">
@@ -206,7 +219,9 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
 
     <div class="actions">
         <button type="button" class="btn btn-primary" disabled="@(busy || vorschlag.Blocker is not null)"
-                @onclick="ConfirmAsync">Übernehmen</button>
+                @onclick="ConfirmAsync">
+            @(vorschlag.ReplacesNote is null ? "Übernehmen" : "Übernehmen und ersetzen")
+        </button>
         <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Values)">
             Werte prüfen (@vorschlag.Fields.Count)
         </button>
@@ -341,6 +356,19 @@ else if (step == Step.Values && analysis is { } geprueft)
         Schalter und keine Auskunft, warum. „Vorher gesagt statt hinterher“ gilt auf jedem
         Schirm, der den Knopf abschaltet.
     *@
+    @*
+        Steht neben dem Vorschlag und nicht im Blocker: Er hält nichts auf. Eine Aufstellung
+        aus einer älteren, schlechteren Lesung gehört ersetzt — das ist der Normalfall. Was
+        dabei weicht, gehört aber vor den Knopf, und der Knopf sagt es dann auch.
+    *@
+    @if (geprueft.ReplacesNote is { Length: > 0 } weicht)
+    {
+        <div class="notice">
+            <span class="notice-title">Zum Stichtag steht schon eine Aufstellung</span>
+            <span class="notice-text">@weicht</span>
+        </div>
+    }
+
     @if (geprueft.Blocker is { Length: > 0 } grund)
     {
         <div class="notice">
@@ -351,7 +379,9 @@ else if (step == Step.Values && analysis is { } geprueft)
 
     <div class="actions">
         <button type="button" class="btn btn-primary" disabled="@(busy || geprueft.Blocker is not null)"
-                @onclick="ConfirmAsync">Werte übernehmen</button>
+                @onclick="ConfirmAsync">
+            @(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
+        </button>
         <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Proposal)">
             Zurück
         </button>
@@ -652,6 +682,11 @@ else if (step == Step.Done && result is { } fertig)
                 DocumentId = gelesen.DocumentId,
                 Values = corrections.Count == 0 ? null : corrections,
                 RowValues = rowCorrections.Count == 0 ? null : rowCorrections,
+
+                // Nur weil dieser Schirm den Hinweis gezeigt hat. Der Server ersetzt von sich
+                // aus nichts — sonst verlöre ein Browser mit alter, zwischengespeicherter
+                // Fassung die vorhandene Aufstellung, ohne dass jemand sie gesehen hätte.
+                Replace = gelesen.ReplacesNote is not null,
             });
 
             step = Step.Done;

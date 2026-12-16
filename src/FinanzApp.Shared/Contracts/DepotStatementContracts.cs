@@ -108,6 +108,22 @@ public sealed record CreateDepotStatementRequest
     public string? Custodian { get; init; }
     public int? DocumentId { get; init; }
 
+    /// <summary>
+    /// Eine vorhandene Aufstellung zum selben Stichtag darf weichen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ohne dieses Zeichen wird abgelehnt</b>, und das ist die sichere Richtung: Wer
+    /// eine Aufstellung von Hand erfasst, soll erfahren, dass zum Stichtag schon eine steht,
+    /// statt sie stillschweigend zu verlieren.</para>
+    /// <para><b>Der Wunsch kommt vom Schirm und nicht vom Server</b>, und das ist Absicht.
+    /// Gesetzt wird er nur dort, wo ein Mensch vorher gesehen hat, <em>was</em> weicht — der
+    /// Prüfschritt zeigt es neben dem Knopf. Eine alte, zwischengespeicherte Oberfläche kennt
+    /// das Feld nicht, schickt es nicht und bekommt deshalb weiter die Ablehnung. Andersherum
+    /// — der Server ersetzt von sich aus — verlöre genau dieser Browser die Aufstellung, ohne
+    /// dass jemand sie je gesehen hätte.</para>
+    /// </remarks>
+    public bool Replace { get; init; }
+
     public required IReadOnlyList<CreateDepotStatementPosition> Positions { get; init; }
 }
 

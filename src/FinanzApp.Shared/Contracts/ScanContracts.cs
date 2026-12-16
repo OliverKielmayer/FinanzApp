@@ -119,6 +119,21 @@ public sealed record ScanAnalysisDto
 
     /// <summary>Derselbe Verdacht im Klartext — für den Schirm und den Eingang.</summary>
     public string? SameFilingNote { get; init; }
+
+    /// <summary>
+    /// Was die Übernahme <em>ersetzen</em> würde — <c>null</c>, wenn nichts dasteht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Wie der <see cref="SameFilingNote"/> und aus demselben Grund neben dem Vorschlag
+    /// statt im <see cref="Blocker"/>: Er hält nichts auf. Eine Aufstellung, die aus einer
+    /// älteren und schlechteren Lesung stammt, gehört ersetzt — das ist der Normalfall und
+    /// kein Fehler.</para>
+    /// <para><b>Vorher gesagt statt hinterher.</b> Bisher merkte das erst die Übernahme
+    /// selbst, und zwar mit einer Ablehnung: „Zum … gibt es schon eine Aufstellung." Ein
+    /// Mensch stand damit vor einem Knopf, der bereitstand und nicht durchging, ohne zu
+    /// erfahren, was dort steht oder wie er weiterkommt.</para>
+    /// </remarks>
+    public string? ReplacesNote { get; init; }
 }
 
 /// <summary>Eine wiederholte Zeile — eine Position einer Aufstellung.</summary>
@@ -335,6 +350,16 @@ public sealed record ConfirmScanRequest
     /// beim Speichern.
     /// </remarks>
     public IReadOnlyDictionary<int, string>? RowValues { get; init; }
+
+    /// <summary>
+    /// Was zum selben Stichtag schon dasteht, darf weichen.
+    /// </summary>
+    /// <remarks>
+    /// Gesetzt wird es nur von einem Schirm, der den Hinweis gezeigt hat
+    /// (<see cref="ScanAnalysisDto.ReplacesNote"/>). Ungesetzt bleibt die Ablehnung, und das
+    /// ist die sichere Richtung — siehe dort.
+    /// </remarks>
+    public bool Replace { get; init; }
 }
 
 /// <summary>

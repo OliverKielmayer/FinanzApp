@@ -1015,6 +1015,122 @@ public sealed class DocumentScanTests : IDisposable
         Assert.Equal("1419", position.Depository);
     }
 
+    // ── Eine Aufstellung ersetzen ──────────────────────────────────────────────────────────
+
+    /// <summary>Zwei Aufstellungen zum selben Stichtag, die zweite mit anderen Zahlen.</summary>
+    /// <remarks>
+    /// Verschiedene Stückzahlen und damit verschiedene Bytes: Dieselbe Datei zweimal
+    /// einzuliefern fängt der Abdruck ab, und der Fall wäre ein anderer.
+    /// </remarks>
+    private async Task<ScanAnalysisDto> ZweiteAufstellungAsync()
+    {
+        var erste = await AnalyseAsync(Quarterly(), "quartal.pdf");
+        await Service(Quarterly()).ConfirmAsync(new() { DocumentId = erste.DocumentId });
+
+        return await AnalyseAsync(
+            Quarterly("30.06.2026", "640"), "quartal2.pdf", bytes: "%PDF-1.4 zweite");
+    }
+
+    /// <summary>
+    /// Zum belegten Stichtag steht der Hinweis im Vorschlag — und hält nichts auf.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Vorher gesagt statt hinterher.</b> Bisher merkte das erst die Übernahme selbst,
+    /// mit einer Ablehnung: „Zum … gibt es schon eine Aufstellung." Ein Mensch stand damit vor
+    /// einem Knopf, der bereitstand und nicht durchging, ohne zu erfahren, was dort steht.</para>
+    /// <para><b>Kein Blocker</b>, und das ist der Punkt: Eine Aufstellung aus einer älteren und
+    /// schlechteren Lesung gehört ersetzt. Der Hinweis sagt nur, was dabei weicht.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Zum_belegten_Stichtag_steht_der_Hinweis_im_Vorschlag()
+    {
+        var zweite = await ZweiteAufstellungAsync();
+
+        Assert.NotNull(zweite.ReplacesNote);
+        Assert.Contains("30.06.2026", zweite.ReplacesNote);
+        Assert.Contains("50.250,00", zweite.ReplacesNote);
+        Assert.Null(zweite.Blocker);
+    }
+
+    /// <summary>
+    /// Ohne vorhandene Aufstellung steht kein Hinweis.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe. Ein Hinweis, der immer dasteht, wird nicht mehr gelesen — und dieser
+    /// kündigt eine Löschung an.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_vorhandene_Aufstellung_steht_kein_Hinweis()
+        => Assert.Null((await AnalyseAsync(Quarterly(), "quartal.pdf")).ReplacesNote);
+
+    /// <summary>
+    /// Ohne den Ersetzen-Wunsch bleibt es bei der Ablehnung.
+    /// </summary>
+    /// <remarks>
+    /// <b>Die sichere Richtung.</b> Der Wunsch kommt vom Schirm, der den Hinweis gezeigt hat,
+    /// und nicht vom Server. Eine alte, zwischengespeicherte Oberfläche kennt das Feld nicht
+    /// und schickt es nicht — sie bekommt die Ablehnung statt einer stillen Ersetzung, die
+    /// niemand angekündigt hat.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_den_Ersetzen_Wunsch_bleibt_die_Ablehnung()
+    {
+        var zweite = await ZweiteAufstellungAsync();
+
+        await Assert.ThrowsAsync<RuleViolationException>(
+            () => Service(Quarterly("30.06.2026", "640"))
+                .ConfirmAsync(new() { DocumentId = zweite.DocumentId }));
+
+        using var context = database.Context();
+
+        Assert.Equal(500m, context.DepotStatementPositions.Single().Quantity);
+    }
+
+    /// <summary>
+    /// Mit dem Wunsch weicht die alte Aufstellung, und die Meldung sagt es.
+    /// </summary>
+    /// <remarks>
+    /// „Abgelegt" über einer Ersetzung verschwiege den halben Vorgang. Wer eine Aufstellung
+    /// überschreibt, soll hinterher lesen, dass er es getan hat.
+    /// </remarks>
+    [Fact]
+    public async Task Mit_dem_Wunsch_weicht_die_alte_Aufstellung()
+    {
+        var zweite = await ZweiteAufstellungAsync();
+
+        var ergebnis = await Service(Quarterly("30.06.2026", "640")).ConfirmAsync(
+            new() { DocumentId = zweite.DocumentId, Replace = true });
+
+        Assert.True(ergebnis.Saved);
+        Assert.Contains("ersetzt", ergebnis.Title);
+
+        using var context = database.Context();
+
+        var aufstellung = context.DepotStatements.Single();
+        Assert.Equal(new DateOnly(2026, 6, 30), aufstellung.AsOf);
+        Assert.Equal(zweite.DocumentId, aufstellung.DocumentId);
+        Assert.Equal(640m, context.DepotStatementPositions.Single().Quantity);
+    }
+
+    /// <summary>
+    /// Ohne vorhandene Aufstellung meldet derselbe Weg „abgelegt".
+    /// </summary>
+    /// <remarks>
+    /// Sonst stünde „ersetzt" über jeder Übernahme, sobald der Schirm den Wunsch mitschickt —
+    /// und das Wort sagte nichts mehr.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Vorhandene_meldet_der_Wunsch_kein_Ersetzen()
+    {
+        var erste = await AnalyseAsync(Quarterly(), "quartal.pdf");
+
+        var ergebnis = await Service(Quarterly()).ConfirmAsync(
+            new() { DocumentId = erste.DocumentId, Replace = true });
+
+        Assert.DoesNotContain("ersetzt", ergebnis.Title);
+        Assert.Contains("abgelegt", ergebnis.Title);
+    }
+
     /// <summary>
     /// Die Wirkung der Aufstellung nennt Stück, Kurs und Kurswert zum Stichtag.
     /// </summary>

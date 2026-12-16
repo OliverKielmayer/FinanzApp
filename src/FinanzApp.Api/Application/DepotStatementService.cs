@@ -146,8 +146,10 @@ public sealed class DepotStatementService(FinanzAppDbContext db)
                 "Eine Aufstellung ohne Position sagt nichts — mindestens ein Wertpapier.");
         }
 
-        if (await db.DepotStatements.AnyAsync(
-                s => s.DepotId == depot.Id && s.AsOf == request.AsOf, ct))
+        var vorhanden = await db.DepotStatements
+            .FirstOrDefaultAsync(s => s.DepotId == depot.Id && s.AsOf == request.AsOf, ct);
+
+        if (vorhanden is not null && !request.Replace)
         {
             throw new RuleViolationException(
                 $"Zum {GermanFormat.Date(request.AsOf)} gibt es schon eine Aufstellung.");
@@ -185,6 +187,24 @@ public sealed class DepotStatementService(FinanzAppDbContext db)
                 Depository = p.Depository?.Trim(),
             })],
         };
+
+        // Ersetzen heisst wirklich ersetzen: Die alte geht samt ihren Positionen, und was an
+        // ihr hing, wird nicht fortgeschrieben. Eine Aufstellung ist der Bestand zu einem Tag
+        // und keine Sammlung von Berichtigungen.
+        //
+        // Loeschen und Einfuegen in einem Zug, obwohl auf (Depot, Stichtag) ein eindeutiger
+        // Index liegt und ein Einfuegen vor dem Loeschen daran scheiterte: Die Reihenfolge der
+        // Befehle bestimmt die Datenbankschicht, und sie kennt den Index dabei. Ein Zug ist
+        // ausserdem unteilbar -- es gibt keinen Augenblick, in dem zum Stichtag gar keine
+        // Aufstellung steht.
+        //
+        // Hier stand dasselbe in zwei Zuegen unter einer eigenen Klammer. Der Eichlauf zeigte,
+        // dass keine Pruefung daran haengt: Die Mutation "ein Zug statt zwei" blieb gruen. Was
+        // niemand messen kann, traegt auch nichts -- und drei Zeilen weniger sagen dasselbe.
+        if (vorhanden is not null)
+        {
+            db.DepotStatements.Remove(vorhanden);
+        }
 
         db.DepotStatements.Add(aufstellung);
         await db.SaveChangesAsync(ct);
