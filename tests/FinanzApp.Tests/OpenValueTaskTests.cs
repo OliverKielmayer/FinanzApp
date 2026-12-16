@@ -176,10 +176,117 @@ public sealed class OpenValueTaskTests : IDisposable
         Assert.Single(zweites);
     }
 
+    /// <summary>
+    /// <b>Zwei Belege derselben Art sind in der Liste auseinanderzuhalten.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Das ist der eigentliche Zweck. Am 16.12.2026 standen neun Abrechnungen in den
+    /// Vorgängen und hießen alle „Werte übernehmen: Gehaltsabrechnung“ — der Titel des Belegs
+    /// sagt, was für ein Papier es ist, nicht welches. Wer sie abarbeiten wollte, musste jeden
+    /// öffnen, um zu sehen, welcher es ist, und Öffnen schreibt: Die Nachschau ersetzt dabei
+    /// den gespeicherten Leseabdruck.</para>
+    /// <para>Die Prüfung fragt nicht nach einer Schreibweise, sondern nach dem, was gefehlt
+    /// hat: dass die zwei Zeilen verschieden heißen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Zwei_Belege_derselben_Art_heissen_verschieden()
+    {
+        Beleg("Gehaltsabrechnung", offen: 2, uebernommen: 0,
+            art: "gehaltsabrechnung", feld: "monat", wert: "Dezember 2024");
+        Beleg("Gehaltsabrechnung", offen: 2, uebernommen: 0,
+            art: "gehaltsabrechnung", feld: "monat", wert: "Januar 2025");
+
+        var vorgaenge = await VorgaengeAsync();
+
+        Assert.Equal(2, vorgaenge.Count);
+        Assert.Equal(2, vorgaenge.Select(v => v.Title).Distinct().Count());
+    }
+
+    /// <summary>Der Stichtag steht im Titel, roh wie er gelesen wurde.</summary>
+    /// <remarks>
+    /// Nicht umformatiert: „Dezember 2024“ sagt an einer Abrechnung mehr als „01.12.2024“, und
+    /// eine zweite Schreibweise daneben wäre eine zweite Lesart, die niemand prüfen kann.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Stichtag_steht_im_Titel()
+    {
+        Beleg("Gehaltsabrechnung", offen: 2, uebernommen: 0,
+            art: "gehaltsabrechnung", feld: "monat", wert: "Dezember 2024");
+
+        var vorgang = await EinzigerVorgangAsync();
+
+        Assert.Equal("Werte übernehmen: Gehaltsabrechnung Dezember 2024", vorgang.Title);
+    }
+
+    /// <summary>
+    /// <b>Jede Art hat ihr eigenes Stichtagsfeld.</b> Ein fremdes zählt nicht.
+    /// </summary>
+    /// <remarks>
+    /// Eine Abrechnung führt ihren Stichtag unter <c>monat</c>, eine Aufstellung unter
+    /// <c>stichtag</c>. Ein fest verdrahtetes Feld ginge an der Hälfte der Arten vorbei und
+    /// träge an der anderen Hälfte eine Zahl in den Titel, die etwas anderes meint.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_fremdes_Feld_gilt_nicht_als_Stichtag()
+    {
+        Beleg("Gehaltsabrechnung", offen: 2, uebernommen: 0,
+            art: "gehaltsabrechnung", feld: "stichtag", wert: "31.12.2024");
+
+        var vorgang = await EinzigerVorgangAsync();
+
+        Assert.Equal("Werte übernehmen: Gehaltsabrechnung", vorgang.Title);
+        Assert.StartsWith("Stichtag fehlt", vorgang.Detail);
+    }
+
+    /// <summary>Fehlt der Stichtag, sagt die Zeile warum — und unterscheidet sich damit auch.</summary>
+    /// <remarks>
+    /// Die Übernahme bricht genau daran ab („ein Stand ohne Datum ist keiner“). Das vorher zu
+    /// wissen erspart den Weg dorthin — und der Weg dorthin schreibt.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Stichtag_sagt_die_Zeile_warum()
+    {
+        Beleg("Stromvertrag", offen: 1, uebernommen: 0, art: "stromvertrag");
+
+        var vorgang = await EinzigerVorgangAsync();
+
+        Assert.Equal("Werte übernehmen: Stromvertrag", vorgang.Title);
+        Assert.Equal(
+            "Stichtag fehlt — ohne ihn wird nichts übernommen · "
+            + "1 gelesene Angabe steht noch nicht im Objekt",
+            vorgang.Detail);
+    }
+
+    /// <summary>
+    /// <b>Ohne erkannte Art steht kein Hinweis auf den Stichtag.</b>
+    /// </summary>
+    /// <remarks>
+    /// Dann ist nicht der Stichtag das Problem, sondern dass gar keine Regel greift. Der
+    /// Hinweis zeigte auf die falsche Stelle, und wer ihm folgte, suchte ein Datum auf einem
+    /// Papier, von dem die Anwendung noch nicht einmal weiß, was es ist.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_erkannte_Art_steht_kein_Hinweis_auf_den_Stichtag()
+    {
+        Beleg("Scannen0002", offen: 1, uebernommen: 0);
+
+        var vorgang = await EinzigerVorgangAsync();
+
+        Assert.Equal("1 gelesene Angabe steht noch nicht im Objekt", vorgang.Detail);
+    }
+
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Ein abgelegter Beleg mit so vielen offenen und übernommenen Werten.</summary>
-    private int Beleg(string titel, int offen, int uebernommen)
+    /// <remarks>
+    /// <paramref name="feld"/> benennt den ersten offenen Wert um, statt einen weiteren
+    /// anzulegen: Die Menge bleibt damit die, die der Aufruf nennt, und die Prüfungen über die
+    /// Anzahl bleiben lesbar. Dafür braucht ein Beleg mit <paramref name="feld"/> mindestens
+    /// einen offenen Wert.
+    /// </remarks>
+    private int Beleg(
+        string titel, int offen, int uebernommen,
+        string? art = null, string? feld = null, string? wert = null)
     {
         using var context = database.Context();
 
@@ -190,6 +297,7 @@ public sealed class OpenValueTaskTests : IDisposable
             FileName = $"{titel}.pdf",
             Extension = ".pdf",
             Area = DocumentArea.Insurance,
+            ScanKind = art,
             CreatedAt = clock.Now,
             UpdatedAt = clock.Now,
         };
@@ -199,12 +307,14 @@ public sealed class OpenValueTaskTests : IDisposable
 
         for (var i = 0; i < offen + uebernommen; i++)
         {
+            var benannt = i == 0 && feld is { Length: > 0 };
+
             context.DocumentExtractions.Add(new DocumentExtraction
             {
                 DocumentId = dokument.Id,
-                FieldKey = $"feld{i}",
-                Label = $"Feld {i}",
-                Value = $"{i}00,00",
+                FieldKey = benannt ? feld! : $"feld{i}",
+                Label = benannt ? feld! : $"Feld {i}",
+                Value = benannt ? wert ?? string.Empty : $"{i}00,00",
                 Confirmed = i >= offen,
                 CreatedAt = clock.Now,
             });

@@ -956,23 +956,71 @@ public sealed class TaskService(
 
         var belege = await db.Documents.AsNoTracking()
             .Where(d => offenJeBeleg.Keys.Contains(d.Id))
-            .ToDictionaryAsync(d => d.Id, d => d.Title, ct);
+            .Select(d => new { d.Id, d.Title, d.ScanKind })
+            .ToDictionaryAsync(d => d.Id, d => d, ct);
+
+        // Der Stichtag unterscheidet die Zeilen.
+        //
+        // Am 16.12.2026 standen neun Abrechnungen in der Liste und hießen alle gleich: „Werte
+        // übernehmen: Gehaltsabrechnung“. Der Titel des Belegs sagt, was für ein Papier es ist,
+        // nicht welches. Darunter stand nur die Menge der offenen Angaben und das Alter des
+        // Vorgangs — wer sie abarbeiten wollte, musste jeden Beleg öffnen, um zu sehen, welcher
+        // es ist. Und Öffnen schreibt: Die Nachschau liest den Beleg neu ein und ersetzt dabei
+        // den gespeicherten Leseabdruck.
+        //
+        // Dieselbe Überlegung wie bei den Forderungen weiter unten: Der Vorgang trägt mit,
+        // woran er hängt. Hier ist das der Stichtag — der Monat einer Abrechnung, das Datum
+        // einer Aufstellung. Er steht auf dem Papier, und er ist die eine Angabe, die diese
+        // Belege voneinander trennt.
+        //
+        // Roh, wie er gelesen wurde, und nicht umformatiert: „Dezember 2024“ sagt an einer
+        // Abrechnung mehr als „01.12.2024“, und eine zweite Schreibweise daneben wäre eine
+        // zweite Lesart, die niemand prüfen kann.
+        var stichtagsfeld = DocumentKindLibrary.All.ToDictionary(a => a.Key, a => a.AsOfField);
+        var felder = stichtagsfeld.Values.Distinct().ToList();
+
+        var stichtage = await db.DocumentExtractions.AsNoTracking()
+            .Where(x => offenJeBeleg.Keys.Contains(x.DocumentId) && felder.Contains(x.FieldKey))
+            .Select(x => new { x.DocumentId, x.FieldKey, x.Value })
+            .ToListAsync(ct);
 
         foreach (var (belegId, offen) in offenJeBeleg)
         {
             // Ein Leseabdruck ohne Beleg ist nicht vorgesehen — der Fremdschlüssel räumt mit.
             // Kommt er doch vor, entsteht kein Vorgang, der ins Leere führt.
-            if (!belege.TryGetValue(belegId, out var titel))
+            if (!belege.TryGetValue(belegId, out var beleg))
             {
                 continue;
             }
 
+            var feld = beleg.ScanKind is { Length: > 0 } schluessel
+                       && stichtagsfeld.TryGetValue(schluessel, out var benannt)
+                ? benannt
+                : null;
+
+            var stichtag = feld is null
+                ? null
+                : stichtage.FirstOrDefault(x => x.DocumentId == belegId && x.FieldKey == feld)
+                    ?.Value?.Trim();
+
+            var menge = offen == 1
+                ? "1 gelesene Angabe steht noch nicht im Objekt"
+                : $"{offen} gelesene Angaben stehen noch nicht im Objekt";
+
+            // Fehlt der Stichtag, sagt die Zeile das — und unterscheidet sich damit auch. Die
+            // Übernahme bricht genau daran ab („ein Stand ohne Datum ist keiner“), und das
+            // vorher zu wissen erspart den Weg dorthin.
+            //
+            // Nur bei bekannter Art: Ohne Art ist nicht der Stichtag das Problem, sondern dass
+            // keine Regel greift. Der Hinweis zeigte dann auf die falsche Stelle.
+            var fehlt = feld is not null && stichtag is not { Length: > 0 };
+
             Upsert(
                 TaskSource.DocumentValuesOpen, LinkTargetType.Document, belegId,
-                $"Werte übernehmen: {titel}",
-                offen == 1
-                    ? "1 gelesene Angabe steht noch nicht im Objekt"
-                    : $"{offen} gelesene Angaben stehen noch nicht im Objekt",
+                stichtag is { Length: > 0 }
+                    ? $"Werte übernehmen: {beleg.Title} {stichtag}"
+                    : $"Werte übernehmen: {beleg.Title}",
+                fehlt ? $"Stichtag fehlt — ohne ihn wird nichts übernommen · {menge}" : menge,
                 due: null);
         }
 
