@@ -974,6 +974,49 @@ public class DocumentExtraction : IHouseholdOwned
 }
 
 /// <summary>
+/// Der gelesene Text eines Belegs, aufgehoben für den nächsten Blick.
+/// </summary>
+/// <remarks>
+/// <para>Die Texterkennung startet je Seite ein eigenes Programm. Ein Scan mit achtzehn Seiten
+/// kostet damit Minuten — und zwar bei <em>jedem</em> Öffnen des Prüfschritts, obwohl auf dem
+/// Papier seither nichts anders steht. Gemessen an einer Vertragszusammenfassung aus der
+/// echten Ablage: vier Minuten, in denen die Seite aussieht, als hinge sie. Wer in dieser Zeit
+/// neu lädt, wirft den fertigen Lauf weg und fängt von vorn an.</para>
+/// <para><b>Aufgehoben wird der Text und nicht das Gelesene.</b> Wer die Werte aufhöbe, hätte
+/// zwei Wahrheiten über denselben Beleg: eine aus der Leseregel von heute und eine von damals.
+/// Der Text ist dagegen nur, was auf dem Papier steht; die Leseregeln laufen auch beim zweiten
+/// Mal vollständig darüber. Wird eine Regel besser, wirkt sie sofort — ohne dass jemand einen
+/// Zwischenspeicher leeren muss.</para>
+/// <para><b>Woran er veraltet.</b> An der Datei: Größe und Änderungszeit stehen daneben.
+/// Stimmen sie nicht mehr, wird neu gelesen. Beides ist ohne Öffnen der Datei zu haben — eine
+/// Prüfung, die selbst die Datei läse, wäre so teuer wie das, was sie ersparen soll.</para>
+/// </remarks>
+public class DocumentTextCache : IHouseholdOwned
+{
+    public int Id { get; set; }
+    public int HouseholdId { get; set; }
+
+    public int DocumentId { get; set; }
+    public Document? Document { get; set; }
+
+    /// <summary>Der gelesene Text samt Spalten und Seitenzahlen, als JSON.</summary>
+    /// <remarks>
+    /// Spalten, nicht nur Zeilen. Eine Leseregel, die an einer Beschriftung oder einem
+    /// Abschnitt hängt, braucht sie; der Fließtext allein — wie ihn <c>ContentText</c> am
+    /// Beleg führt — trägt nur die Regeln, die nach einem Muster suchen.
+    /// </remarks>
+    public required string Content { get; set; }
+
+    /// <summary>Größe der Datei, als sie gelesen wurde.</summary>
+    public long FileSize { get; set; }
+
+    /// <summary>Änderungszeit der Datei, als sie gelesen wurde.</summary>
+    public DateTime FileWrittenAt { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
 /// Ein gemeldeter Vertragsstand — v5-Handoff, Abschnitt 19.6.
 /// </summary>
 /// <remarks>

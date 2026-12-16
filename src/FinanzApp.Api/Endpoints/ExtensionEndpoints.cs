@@ -812,12 +812,15 @@ public static class ExtensionEndpoints
         //
         // Schreibend, obwohl es sich wie Lesen anfühlt: die Nachschau liest die abgelegte Datei
         // mit den Regeln von heute und ersetzt damit den gespeicherten Leseabdruck.
+        //
+        // Gelesen wird die Datei nur beim ersten Mal: Der Text wird aufgehoben, die Leseregeln
+        // laufen trotzdem jedes Mal vollständig darüber. <c>neu=true</c> erzwingt das Lesen.
         api.MapGet("/{documentId:int}/review", async (
-            int documentId, DocumentScanService service, CancellationToken ct) =>
+            int documentId, DocumentScanService service, bool? neu, CancellationToken ct) =>
         {
             try
             {
-                return Results.Ok(await service.ReviewAsync(documentId, ct: ct));
+                return Results.Ok(await service.ReviewAsync(documentId, neuLesen: neu == true, ct: ct));
             }
             catch (RuleViolationException ex)
             {
@@ -837,7 +840,8 @@ public static class ExtensionEndpoints
             try
             {
                 return Results.Ok(
-                    await service.ReviewAsync(documentId, request.RowValues, request.Values, ct));
+                    await service.ReviewAsync(
+                        documentId, request.RowValues, request.Values, ct: ct));
             }
             catch (RuleViolationException ex)
             {

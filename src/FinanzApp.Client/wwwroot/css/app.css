@@ -2808,6 +2808,14 @@ body {
   color: var(--color-text);
 }
 
+/* Die zweite Zeile eines Ladezustands: was gerade passiert und wie lange es noch dauert.
+   Kleiner als der Titel, aber nicht blasser — wer vier Minuten wartet, soll sie lesen koennen. */
+.state-text {
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 56ch;
+}
+
 /* ══════════════════════════════════════════════════════════════════════════
    Lade-, Leer-, Offline- und Fehlerzustaende (v5-Handoff, Abschnitt 7)
    ══════════════════════════════════════════════════════════════════════════ */

@@ -378,9 +378,19 @@ public static class FinanzAppApiExtensions
     /// Der Weg für alles, was der Ordnerdienst eingeliefert hat: er legt ab und ordnet zu, die
     /// Werte übernimmt erst ein Mensch. Ohne diesen Aufruf gäbe es dafür keine Fläche.
     /// </remarks>
+    /// <param name="neu">
+    /// Die Datei noch einmal durch die Texterkennung schicken. Ohne das nimmt der Server den
+    /// aufgehobenen Text — bei einem Scan mit vielen Seiten der Unterschied zwischen einer
+    /// Sekunde und mehreren Minuten.
+    /// </param>
     public static Task<ScanAnalysisDto> GetScanReviewAsync(
-        this FinanzAppApi api, int documentId, CancellationToken ct = default)
-        => api.GetAsync<ScanAnalysisDto>($"api/scan/{documentId}/review", ct);
+        this FinanzAppApi api, int documentId, bool neu = false, CancellationToken ct = default)
+        => api.GetAsync<ScanAnalysisDto>(
+            // Der Fragenteil steht neben dem Weg und nicht in ihm: Eine Zeichenkette innerhalb
+            // der Einsetzung zerschneidet die Auslese, mit der EndpunktwegeTests Client und
+            // Server gegeneinanderhält — und eine Prüfung, die den Weg nicht mehr lesen kann,
+            // meldet ihn als Aufruf ohne Endpunkt.
+            $"api/scan/{documentId}/review" + (neu ? "?neu=true" : string.Empty), ct);
 
     /// <summary>
     /// Denselben Prüfschritt noch einmal, mit von Hand eingetragenen Zeilen.

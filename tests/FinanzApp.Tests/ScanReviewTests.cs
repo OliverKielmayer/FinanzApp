@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
@@ -545,8 +545,13 @@ public sealed class ScanReviewTests : IDisposable
         Assert.Equal(0, beleg.UnconfirmedValues);
 
         // Nichts mehr zu übernehmen — und trotzdem ein Weg zur selben Fläche.
+        //
+        // Mit <c>neu</c>, seit der Prüfschritt den gelesenen Text aufhebt: Ohne diesen Zusatz
+        // führte „Noch einmal einlesen“ auf denselben Weg wie jeder andere und nähme den
+        // aufgehobenen Text — die Beschriftung verspräche etwas, was nicht passiert, und zwar
+        // genau dann, wenn jemand einer gelesenen Zahl nicht traut.
         Assert.Null(beleg.ValuesHref);
-        Assert.Equal($"/scannen/{eingeliefert.DocumentId}", beleg.RereadHref);
+        Assert.Equal($"/scannen/{eingeliefert.DocumentId}?neu=true", beleg.RereadHref);
     }
 
     /// <summary>

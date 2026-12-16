@@ -122,10 +122,17 @@ public sealed class DocumentScanService(
     /// und die Rechenproben rechnen mit ihnen — der Schirm zeigt danach, was die Übernahme
     /// wirklich nimmt.
     /// </param>
+    /// <param name="neuLesen">
+    /// Die Datei noch einmal durch die Texterkennung schicken, statt den aufgehobenen Text zu
+    /// nehmen. Der Weg für den Fall, dass jemand die abgelegte Datei ausgetauscht hat, ohne
+    /// dass Größe und Änderungszeit es verraten — und für den Zweifel, den man nicht ausräumen
+    /// kann, indem man einer Prüfung glaubt.
+    /// </param>
     public async Task<ScanAnalysisDto> ReviewAsync(
         int documentId,
         IReadOnlyDictionary<int, string>? rowValues = null,
         IReadOnlyDictionary<string, string>? values = null,
+        bool neuLesen = false,
         CancellationToken ct = default)
     {
         var dokument = await db.Documents.FirstOrDefaultAsync(d => d.Id == documentId, ct)
@@ -137,15 +144,7 @@ public sealed class DocumentScanService(
                 $"Die abgelegte Datei fehlt: {dokument.RelativePath}. Ohne sie lässt sich nichts prüfen.");
         }
 
-        using var buffer = new MemoryStream();
-
-        await using (var datei = File.OpenRead(absolut))
-        {
-            await datei.CopyToAsync(buffer, ct);
-        }
-
-        buffer.Position = 0;
-        var inhalt = reader.Read(buffer);
+        var inhalt = await ContentAsync(dokument, absolut, neuLesen, ct);
 
         // Die Art kommt aus der Datei und erst danach aus dem gespeicherten Abdruck. Der Abdruck
         // ist eine Momentaufnahme der Regeln von damals: ein Beleg, der vor einer neuen Leseregel
@@ -1031,6 +1030,81 @@ public sealed class DocumentScanService(
         return string.Join(" · ", teile);
     }
 
+    /// <summary>
+    /// Der Text der abgelegten Datei — gelesen, wenn es sein muss, sonst aufgehoben.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Texterkennung startet je Seite ein eigenes Programm. Gemessen an einer
+    /// Vertragszusammenfassung aus der echten Ablage: achtzehn Seiten, rund vier Minuten — und
+    /// das bei <em>jedem</em> Öffnen des Prüfschritts, bei jeder Berichtigung einer Zeile und
+    /// bei jeder Übernahme mit Aufstellung. Wer in dieser Zeit neu lädt, wirft den fertigen
+    /// Lauf weg und fängt von vorn an; auf dem Schirm standen vier Minuten lang graue
+    /// Platzhalter und kein Wort dazu.</para>
+    /// <para><b>Aufgehoben wird der Text, nicht das Gelesene.</b> Die Leseregeln laufen auch
+    /// beim zweiten Mal vollständig darüber — eine verbesserte Regel wirkt also sofort, ohne
+    /// dass jemand etwas leeren muss. Das ist der Grund, warum hier nicht das Ergebnis steht:
+    /// zwei Wahrheiten über denselben Beleg wären genau das, was der Prüfschritt seit jeher
+    /// vermeidet.</para>
+    /// <para><b>Veraltet an der Datei</b>, nicht an der Zeit: Größe und Änderungszeit stehen
+    /// daneben und sind ohne Öffnen zu haben. Eine Prüfung, die selbst die Datei läse, wäre so
+    /// teuer wie das, was sie erspart.</para>
+    /// <para><b>Ein Fehlschlag kostet nichts als Zeit.</b> Ist der aufgehobene Text in einer
+    /// Form, die diese Fassung nicht mehr kennt, wird gelesen wie beim ersten Mal. Der Benutzer
+    /// merkt davon nur, dass es wieder dauert — und nicht, dass etwas fehlschlug.</para>
+    /// </remarks>
+    private async Task<PdfContent> ContentAsync(
+        Document dokument, string absolut, bool neuLesen, CancellationToken ct)
+    {
+        var datei = new FileInfo(absolut);
+
+        var aufgehoben = await db.DocumentTextCaches
+            .FirstOrDefaultAsync(t => t.DocumentId == dokument.Id, ct);
+
+        if (!neuLesen
+            && aufgehoben is not null
+            && aufgehoben.FileSize == datei.Length
+            && aufgehoben.FileWrittenAt == datei.LastWriteTimeUtc
+            && ScanTextStore.Read(aufgehoben.Content) is { } schon)
+        {
+            return schon;
+        }
+
+        using var puffer = new MemoryStream();
+
+        await using (var strom = File.OpenRead(absolut))
+        {
+            await strom.CopyToAsync(puffer, ct);
+        }
+
+        puffer.Position = 0;
+        var inhalt = reader.Read(puffer);
+
+        if (aufgehoben is null)
+        {
+            aufgehoben = new DocumentTextCache
+            {
+                DocumentId = dokument.Id,
+                Content = ScanTextStore.Write(inhalt),
+                FileSize = datei.Length,
+                FileWrittenAt = datei.LastWriteTimeUtc,
+                CreatedAt = clock.Now,
+            };
+
+            db.DocumentTextCaches.Add(aufgehoben);
+        }
+        else
+        {
+            aufgehoben.Content = ScanTextStore.Write(inhalt);
+            aufgehoben.FileSize = datei.Length;
+            aufgehoben.FileWrittenAt = datei.LastWriteTimeUtc;
+            aufgehoben.CreatedAt = clock.Now;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        return inhalt;
+    }
+
     /// <summary>Liest die Zeilen der Wiederholgruppe erneut aus der abgelegten Datei.</summary>
     /// <remarks>
     /// Kein zweiter Vorschlag: nur die Zeilen. Sie unverändert wiederzufinden ist der Sinn der
@@ -1047,8 +1121,8 @@ public sealed class DocumentScanService(
             return [];
         }
 
-        await using var datei = File.OpenRead(absolut);
-        return extractor.Read(art, reader.Read(datei), rowValues).Rows;
+        var inhalt = await ContentAsync(dokument, absolut, neuLesen: false, ct);
+        return extractor.Read(art, inhalt, rowValues).Rows;
     }
 
     /// <summary>

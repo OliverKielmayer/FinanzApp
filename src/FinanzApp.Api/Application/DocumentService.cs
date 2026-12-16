@@ -338,7 +338,7 @@ public sealed class DocumentService(
             // und wird davon nicht neu. Welche Arten das sind, entscheidet ScanReview — nicht
             // diese Stelle und nicht die Oberfläche.
             RereadHref = offen == 0 && ScanReview.CanReread(document.ScanKind)
-                ? ScanReview.Href(document.ScanKind, document.Id)
+                ? ScanReview.Href(document.ScanKind, document.Id, neu: true)
                 : null,
 
             // Was das Schreiben verlangt. Es stand bisher nur im Vorgang; wer von dort zum

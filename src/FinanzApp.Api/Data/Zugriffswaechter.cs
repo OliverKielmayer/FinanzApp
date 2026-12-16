@@ -73,6 +73,7 @@ internal sealed class Zugriffswaechter(FinanzAppDbContext db)
         [typeof(BalanceCheckpoint)] = (typeof(Account), nameof(BalanceCheckpoint.AccountId)),
         [typeof(BankTransfer)] = (typeof(Account), nameof(BankTransfer.AccountId)),
         [typeof(DocumentExtraction)] = (typeof(Document), nameof(DocumentExtraction.DocumentId)),
+        [typeof(DocumentTextCache)] = (typeof(Document), nameof(DocumentTextCache.DocumentId)),
         [typeof(DocumentLink)] = (typeof(Document), nameof(DocumentLink.DocumentId)),
         [typeof(PolicyReport)] = (typeof(Policy), nameof(PolicyReport.PolicyId)),
         [typeof(WorkAgreement)] = (typeof(Employment), nameof(WorkAgreement.EmploymentId)),

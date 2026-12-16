@@ -1249,6 +1249,39 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("DocumentShares");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentTextCache", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("FileWrittenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId")
+                        .IsUnique();
+
+                    b.ToTable("DocumentTextCaches");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentType", b =>
                 {
                     b.Property<int>("Id")
@@ -3505,6 +3538,17 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Document");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentTextCache", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Document", "Document")
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Employment", b =>

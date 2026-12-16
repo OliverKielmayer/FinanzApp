@@ -348,14 +348,19 @@ public sealed record ConfirmScanRequest
 /// </remarks>
 public static class ScanReview
 {
-    public static string Href(string? scanKind, int documentId) => scanKind switch
+    /// <param name="neu">
+    /// Die Datei noch einmal durch die Texterkennung schicken statt den aufgehobenen Text zu
+    /// nehmen. Für Kontoauszug und Vermögensübersicht ohne Wirkung: die haben ihre eigene
+    /// Seite, und <see cref="CanReread"/> schließt beide ohnehin aus.
+    /// </param>
+    public static string Href(string? scanKind, int documentId, bool neu = false) => scanKind switch
     {
         AssetSheetKind.Key => AssetSheetKind.Href(documentId),
         StatementKind.Key => StatementKind.Href(documentId),
 
         // Auch ohne Leseabdruck: die Nachschau liest die Datei mit den Regeln von heute und
         // erkennt die Art dabei neu.
-        _ => $"/scannen/{documentId}",
+        _ => neu ? $"/scannen/{documentId}?neu=true" : $"/scannen/{documentId}",
     };
 
     /// <summary>

@@ -68,8 +68,25 @@ else if (step == Step.Analysis)
 {
     @if (analysis is null)
     {
-        <div class="state" aria-busy="true">
-            <span class="state-title">@fileName wird gelesen …</span>
+        @*
+            Vier Minuten ohne ein Wort sehen aus wie ein Absturz.
+
+            Gemessen an einer Vertragszusammenfassung aus der echten Ablage: achtzehn Seiten,
+            rund vier Minuten — und auf dem Schirm stand der Erfassungsschritt, weil dieser
+            Block nur den Weg über den Hochladeknopf kannte. Die Seite sah aus, als sei nichts
+            passiert. Wer dann neu lädt, wirft den fast fertigen Lauf weg und fängt von vorn an.
+
+            Darum die laufende Zeit. Ein Satz allein steht genauso still da wie eine hängende
+            Seite; die Zahl, die jede Sekunde weiterzählt, ist der Beweis, dass gearbeitet wird.
+        *@
+        <div class="state" aria-busy="true" role="status" aria-live="polite">
+            <span class="state-title">
+                @(fileName is { Length: > 0 } name ? name + " wird gelesen …" : "Der Beleg wird gelesen …")
+            </span>
+            <span class="state-text">
+                Läuft seit @Dauer. Die Texterkennung geht Seite für Seite vor — bei einem Scan
+                mit vielen Seiten dauert das Minuten. Bitte nicht neu laden: Das beginnt von vorn.
+            </span>
         </div>
     }
     else
@@ -338,6 +355,21 @@ else if (step == Step.Values && analysis is { } geprueft)
         <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Proposal)">
             Zurück
         </button>
+
+        @*
+            Nur mit abgelegtem Beleg, und nur, wo der Text aufgehoben ist: Beim ersten Lesen
+            stünde hier ein Schalter, der dasselbe noch einmal täte.
+
+            Er steht neben den Werten und nicht über ihnen. Wer hier ankommt, will übernehmen;
+            noch einmal lesen will nur, wer eine Zahl vor sich hat, die nicht stimmt.
+        *@
+        @if (DocumentId is { } nochmal)
+        {
+            <a class="btn btn-secondary" href="@ScanReview.Href(geprueft.KindKey, nochmal, neu: true)"
+               title="Schickt die abgelegte Datei noch einmal durch die Texterkennung. Bei einem Scan mit vielen Seiten dauert das Minuten.">
+                Noch einmal einlesen
+            </a>
+        }
     </div>
 }
 else if (step == Step.Done && result is { } fertig)
@@ -410,6 +442,14 @@ else if (step == Step.Done && result is { } fertig)
     /// </remarks>
     [Parameter] public int? DocumentId { get; set; }
 
+    /// <summary>Die Datei noch einmal durch die Texterkennung schicken.</summary>
+    /// <remarks>
+    /// Steht in der Adresse und nicht im Schirm, weil der Weg dorthin aus einem Verweis kommt:
+    /// „Noch einmal einlesen“ auf der Belegseite und hier. Ein Schalter im Schirm müsste den
+    /// Ladezustand von Hand noch einmal anwerfen — und sähe für den Benutzer genauso aus.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "neu")] public bool Neu { get; set; }
+
     private Step step = Step.Capture;
     private string fileName = string.Empty;
     private ScanAnalysisDto? analysis;
@@ -442,9 +482,18 @@ else if (step == Step.Done && result is { } fertig)
         rowCorrections.Clear();
         result = null;
 
+        // Der Ladezustand gehört auf den Schirm und nicht dahinter. Ohne diese drei Zeilen
+        // stünde beim ersten Aufruf der Erfassungsschritt da — als wäre nichts passiert — und
+        // beim Blättern zum nächsten Beleg minutenlang der vorige mit seinen Werten.
+        analysis = null;
+        fileName = string.Empty;
+        step = Step.Analysis;
+
+        TaktStarten();
+
         try
         {
-            analysis = await Api.GetScanReviewAsync(beleg);
+            analysis = await Api.GetScanReviewAsync(beleg, neu: Neu);
             step = Step.Values;
         }
         catch (ApiException ex)
@@ -454,6 +503,73 @@ else if (step == Step.Done && result is { } fertig)
             Toasts.Show(ex.Message, ToastKind.Problem);
             step = Step.Capture;
         }
+        finally
+        {
+            TaktBeenden();
+        }
+    }
+
+    /// <summary>Die verstrichene Lesezeit, wie sie auf dem Schirm steht.</summary>
+    private string Dauer => lesedauer.TotalMinutes >= 1
+        ? $"{(int)lesedauer.TotalMinutes}:{lesedauer.Seconds:00} Minuten"
+        : $"{lesedauer.Seconds} Sekunden";
+
+    private CancellationTokenSource? takt;
+    private DateTimeOffset lesenSeit;
+    private TimeSpan lesedauer;
+
+    /// <summary>Zählt die Sekunden mit, solange gelesen wird.</summary>
+    /// <remarks>
+    /// Eine Fortschrittsanzeige wäre genauer und ist es nicht wert: Der Server liest in einem
+    /// Zug und meldet nichts zwischendurch, dafür bräuchte es einen zweiten Weg vom Server zum
+    /// Browser. Die verstrichene Zeit beantwortet dieselbe Frage — läuft es noch? — und
+    /// behauptet dabei nichts, was niemand gemessen hat.
+    /// </remarks>
+    private void TaktStarten()
+    {
+        TaktBeenden();
+
+        lesenSeit = DateTimeOffset.Now;
+        lesedauer = TimeSpan.Zero;
+        takt = new CancellationTokenSource();
+
+        _ = TaktenAsync(takt.Token);
+    }
+
+    private void TaktBeenden()
+    {
+        takt?.Cancel();
+        takt?.Dispose();
+        takt = null;
+    }
+
+    private async Task TaktenAsync(CancellationToken marke)
+    {
+        try
+        {
+            while (!marke.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1), marke);
+
+                lesedauer = DateTimeOffset.Now - lesenSeit;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Beendet, nicht gescheitert.
+        }
+        catch (ObjectDisposedException)
+        {
+            // Die Seite ist weg, während der Takt noch lief.
+        }
+    }
+
+    /// <summary>Verlässt jemand die Seite mitten im Lesen, hört auch der Takt auf.</summary>
+    public override void Dispose()
+    {
+        TaktBeenden();
+        base.Dispose();
     }
 
     private async Task OnFileSelected(InputFileChangeEventArgs e)

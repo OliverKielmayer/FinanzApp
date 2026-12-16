@@ -151,6 +151,9 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     /// <summary>Gelesene Werte samt Herkunft — leer, solange keine Analyse angebunden ist.</summary>
     public DbSet<DocumentExtraction> DocumentExtractions => Set<DocumentExtraction>();
 
+    /// <summary>Der gelesene Text eines Belegs, damit ihn niemand zweimal lesen muss.</summary>
+    public DbSet<DocumentTextCache> DocumentTextCaches => Set<DocumentTextCache>();
+
     /// <summary>Vorsorge und Absicherung in einer Tabelle, getrennt durch das Flag.</summary>
     public DbSet<Policy> Policies => Set<Policy>();
     public DbSet<Property> Properties => Set<Property>();
@@ -576,6 +579,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<AccountShare>();
         s.Abhaengig<BankTransfer, Account>(u => u.Account!);
         s.Abhaengig<DocumentExtraction, Document>(a => a.Document!);
+        s.Abhaengig<DocumentTextCache, Document>(t => t.Document!);
         s.Abhaengig<DocumentLink, Document>(v => v.Document!);
 
         // Eine fünfte fiel am 08.12.2026 beim Einordnen der neuen Ressourcen auf —
@@ -1439,6 +1443,17 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasOne(x => x.Document).WithMany()
                 .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.DocumentId);
+        });
+
+        b.Entity<DocumentTextCache>(e =>
+        {
+            e.Property(x => x.Content).IsRequired();
+            e.HasOne(x => x.Document).WithMany()
+                .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
+
+            // Ein Eintrag je Beleg. Zwei waere nicht nur Platzverschwendung: beim Lesen
+            // entschiede die Reihenfolge, welcher Text gilt — und die steht nirgends fest.
+            e.HasIndex(x => x.DocumentId).IsUnique();
         });
 
         b.Entity<Policy>(e =>
