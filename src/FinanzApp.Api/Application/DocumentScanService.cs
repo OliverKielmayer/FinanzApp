@@ -674,10 +674,23 @@ public sealed class DocumentScanService(
         var arbeitspreis = werte.GetValueOrDefault("arbeitspreis_euro")?.Number
                            ?? werte.GetValueOrDefault("arbeitspreis_cent")?.Number / 100m;
 
+        // Ein Wärmestromvertrag rechnet Tag und Nacht verschieden ab. Beide Preise gehören an
+        // den Vertrag, und zwar unter <b>demselben</b> Schlüssel wie beim Eintarifvertrag —
+        // sonst verglichen sich zwei Verträge nicht mehr. Was sich ändert, ist die
+        // Beschriftung: „Arbeitspreis“ allein wäre neben einem Niedertarif eine Halbwahrheit.
+        var niedertarif = werte.GetValueOrDefault("arbeitspreis_nt_cent")?.Number / 100m;
+
         if (arbeitspreis is { } preis)
         {
-            await Kennzahl("arbeitspreis", "Arbeitspreis", ContractFactKind.UnitPrice,
-                zahl: preis, einheit: "€/kWh");
+            await Kennzahl("arbeitspreis",
+                niedertarif is null ? "Arbeitspreis" : "Arbeitspreis Hochtarif",
+                ContractFactKind.UnitPrice, zahl: preis, einheit: "€/kWh");
+        }
+
+        if (niedertarif is { } nacht)
+        {
+            await Kennzahl("arbeitspreis_nt", "Arbeitspreis Niedertarif",
+                ContractFactKind.UnitPrice, zahl: nacht, einheit: "€/kWh");
         }
 
         if (werte.GetValueOrDefault("abschlag")?.Number is { } abschlag)
@@ -689,6 +702,15 @@ public sealed class DocumentScanService(
         if (werte.GetValueOrDefault("tarif")?.Text is { Length: > 0 } tarif)
         {
             await Kennzahl("tarif", "Tarif", ContractFactKind.Text, text: tarif);
+        }
+
+        // Bis wann der Preis zugesagt ist. Für die Frage, ob sich ein Wechsel lohnt, ist das
+        // der zweite Termin neben dem Kündigungstermin — und der einzige, der sagt, ab wann
+        // der Preis überhaupt steigen darf.
+        if (werte.GetValueOrDefault("preisgarantie_bis")?.Date is { } garantie)
+        {
+            await Kennzahl("preisgarantie_bis", "Preisgarantie bis", ContractFactKind.Date,
+                datum: garantie);
         }
 
         // Was eine Rechnung mitbringt und ein Vertragsschreiben nicht: die Menge, die in

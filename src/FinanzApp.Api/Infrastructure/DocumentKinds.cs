@@ -1570,6 +1570,257 @@ public static class DocumentKindLibrary
     private static string Arbeitspreis(string einheit)
         => @"(?:Verbrauchspreis|Arbeitspreis)\s+(?:" + einheit + @")\s?/\s?kWh\s+" + Preiszahl;
 
+    /// <summary>Ein Betrag, deutsch geschrieben, ohne Fanggruppe.</summary>
+    /// <remarks>
+    /// <see cref="Preiszahl"/> bringt seine Klammer mit. Wo zwei Beträge nebeneinander stehen
+    /// und nur der zweite gemeint ist, braucht es die Form ohne — <c>ByPattern</c> liest die
+    /// <em>erste</em> Gruppe, und eine Klammer zu viel läse die falsche Spalte.
+    /// </remarks>
+    private const string Betrag = @"\d{1,3}(?:[.\s]\d{3})*,\d{2}";
+
+    /// <summary>Ein Preis je Kilowattstunde in Cent.</summary>
+    private const string Centpreis = @"\d{1,3},\d{2}";
+
+    /// <summary>
+    /// Die Vertragszusammenfassung eines Versorgers, der sein Papier anders setzt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Dieselben Kennzahlen, ein anderes Blatt.</b> Jeder Schlüssel hier kommt auch in
+    /// <see cref="PowerContract"/> vor — <c>grundpreis</c>, <c>arbeitspreis</c>,
+    /// <c>abschlag</c>, <c>tarif</c>. Das ist die Bedingung und nicht der Zufall: Der Sinn der
+    /// Kennzahlen ist der Vergleich zweier Verträge, und der zerbricht, sobald zwei Absender
+    /// dieselbe Größe unter verschiedenen Namen ablegen.</para>
+    /// <para><b>Eine eigene Art und keine erweiterte Regel</b>, weil nicht die Wörter anders
+    /// sind, sondern der Aufbau: Dort steht der Grundpreis <em>neben</em> seiner Einheit, hier
+    /// <em>unter</em> ihr. Ein Muster, das beides trifft, träfe irgendwann auch das Falsche.
+    /// Die alte Regel bleibt deshalb unangetastet — gemessen am 16.12.2026: Der eine Beleg, der
+    /// seine neun Werte bereits übernommen hat, liest nach dieser Änderung dieselben neun.</para>
+    /// <para><b>Die Kennzeichen sind gemessen</b>, gegen 609 Belege mit Text:
+    /// „Vertragszusammenfassung“ steht in genau zwei — und das sind die beiden, um die es geht.
+    /// „Stromlieferung“ steht daneben, damit die Gaszusammenfassung desselben Absenders nicht
+    /// später still hier hereinläuft; dieselbe Betreffzeile nennt dort ihre eigene Lieferung.</para>
+    /// <para><b>Brutto, und das steht auf dem Papier.</b> Die Preistafel führt zwei Spalten,
+    /// überschrieben mit „Nettopreis“ und „Endpreis inkl. 19 % USt.“; gelesen wird die zweite.
+    /// So hält es auch das Schreiben des anderen Versorgers („Preise inklusive Steuern“), und
+    /// nur so sind die beiden Verträge vergleichbar. Dass die Rechnung desselben Absenders
+    /// <em>netto</em> abrechnet, ändert daran nichts — sie weist ihre Umsatzsteuer eigens aus.</para>
+    /// <para><b>Zwei Tarife, zwei Kennzahlen.</b> Das Wärmestromblatt nennt Hoch- und
+    /// Niedertarif getrennt. Einen davon als „den“ Arbeitspreis abzulegen wäre still falsch;
+    /// deshalb steht der Niedertarif in einem eigenen Feld, und die Beschriftung des Hochtarifs
+    /// sagt es, sobald es zwei gibt.</para>
+    /// <para><b>Ohne Rechenprobe</b>, und das ist gemessen statt versäumt: Jede der drei
+    /// Preiszeilen trägt ihr Netto und ihr Brutto nebeneinander — aber der einzige Satz, der
+    /// sich daraus prüfen ließe, ist die Multiplikation mit dem Steuersatz, und
+    /// <see cref="DocumentCheck"/> kennt nur Summe und Produkt <em>zweier gelesener Felder</em>.
+    /// Die Abschlagstabelle trüge eine echte Summe (netto + Steuer = brutto), zerfällt aber je
+    /// nach Erkennung anders in Zeilen: In derselben Datei standen die drei Beträge einmal
+    /// beieinander und einmal über zwei Zeilen verteilt. Eine Probe, die am Zeilenschnitt der
+    /// Texterkennung scheitert, prüft nicht die Werte, sondern das Wetter.
+    /// </para>
+    /// </remarks>
+    public static readonly DocumentKind PowerContractSummary = new()
+    {
+        Key = "stromvertrag-zusammenfassung",
+        Label = "Stromvertrag",
+        TypeName = "Vertrag",
+        Area = DocumentArea.Housing,
+        Target = DocumentTargetKind.Contract,
+        TargetNoun = "Vertrag",
+        TargetLink = "Zum Vertrag",
+        FolderTemplate = "Wohnen/Strom",
+        FileTemplate = "Stromvertrag_{stichtag}",
+
+        Markers =
+        [
+            // Beide stehen in der Betreffzeile — „Ihre Vertragszusammenfassung für Ihre
+            // Stromlieferung“ —, und darauf kommt es an: Ein Kennzeichen aus dem
+            // Kleingedruckten hängt an einem Satz, den der Absender jederzeit umschreibt.
+            // „Lieferstelle“ stand zuerst hier und kommt in einem der beiden Schreiben genau
+            // einmal vor, in einem Nebensatz über § 14a EnWG.
+            new("Vertragszusammenfassung"),
+            new("Stromlieferung"),
+        ],
+
+        AsOfField = "lieferbeginn",
+        DocumentDateField = "briefdatum",
+        TargetNumberField = "vertragskonto",
+
+        // Die Preistafel nennt den Grundpreis je Monat oder je Jahr, und <b>welches</b> davon
+        // steht eine Zeile über dem Betrag. Ein Muster reicht über keine Zeilengrenze; der
+        // Abschnitt tut es. Führt ein Blatt den einen Titel nicht, bleibt das Feld leer — genau
+        // das ist hier gewollt, denn jedes Blatt nennt nur eine der beiden Einheiten.
+        Sections = ["Grundpreis pro Monat", "Grundpreis pro Jahr"],
+
+        Fields =
+        [
+            new()
+            {
+                Key = "vertragskonto", Label = "Vertragskonto",
+                Kind = DocumentValueKind.Text,
+                Locator = DocumentLocator.Pattern,
+
+                // <b>Vier Dreiergruppen und keine kürzere Zahl.</b> Im Briefkopf zerreißt die
+                // Texterkennung die Nummer: Aus «Ihr Vertragskonto: 111 222 333 444» wird
+                // „Vertragskonto:111“ und eine Zeile weiter „Ihr 222 333 444“. Eine
+                // Beschriftung las davon „111“ und trug es als Vertragskonto ein — eine Nummer,
+                // die es nicht gibt, in einem Feld, über das der Vertrag gefunden wird.
+                // Die Mindestlänge wirft diesen Rest weg und findet dafür die heile Nummer im
+                // Datenteil des Schreibens.
+                Pattern = @"Vertragskonto(?:nummer)?:?\s*(\d{3}(?:\s\d{3}){2,4})",
+            },
+
+            new()
+            {
+                Key = "tarif", Label = "Tarif",
+                Kind = DocumentValueKind.Text,
+                Locator = DocumentLocator.Pattern,
+
+                // „Ihr Produkt: LEW Strom Fix Natur“ — der andere Absender schreibt „Tarif:“.
+                Pattern = @"Ihr Produkt:\s*(.+?)\s*$",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "lieferbeginn", Label = "Lieferbeginn",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+
+                // Das Leerzeichen hinter dem Doppelpunkt ist keines, auf das man sich verlassen
+                // kann: Dieselbe Datei kam aus zwei Erkennungen einmal als
+                // „Lieferbeginn:01.03.“ und einmal als „Lieferbeginn: 01.03.“ heraus.
+                Pattern = @"Lieferbeginn:\s*(\d{1,2}\.\d{1,2}\.\d{4})",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "zaehlernummer", Label = "Zählernummer",
+                Kind = DocumentValueKind.Text,
+                Locator = DocumentLocator.Pattern,
+
+                // Ziffern dahinter, und sonst nichts. Dasselbe Wort steht im Kleingedruckten
+                // noch mehrmals — in Sätzen über Datenschutz und Umzug —, aber ohne Nummer; und
+                // die Tabellenzeile steht Hunderte Zeilen davor, der erste Treffer gewinnt also
+                // ohnehin. Gemessen über die ganze Ablage: fünfundzwanzig Vorkommen, davon neun
+                // mitten in einer Zeile und **keines** davon mit einer lesbaren Nummer dahinter.
+                //
+                // Deshalb ohne Anker auf den Zeilenanfang. Der hätte nichts gewonnen und hätte
+                // verlieren können: Wenn die Erkennung der Beschriftung einmal etwas voranstellt —
+                // wie sie es beim Vertragskonto im Briefkopf tut —, bliebe das Feld leer.
+                Pattern = @"Zählernummer\s+(\d[\d ]*\d)",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "kuendbar_zum", Label = "Nächstmöglich kündbar",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"erstmals zum (\d{1,2}\.\d{1,2}\.\d{4}) gek",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "preisgarantie_bis", Label = "Preisgarantie bis",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+
+                // Der Satz vorn im Schreiben, mit dem der Absender die Zusage gibt. Das
+                // Kleingedruckte wiederholt sie weiter unten als „läuft bis zum …“ — derselbe
+                // Tag, und der erste Treffer gewinnt ohnehin. Die Form ohne „zum“ ist deshalb
+                // keine Schranke, sondern nur der Satz, der gemeint ist.
+                Pattern = @"Preisgarantie bis (\d{1,2}\.\d{1,2}\.\d{4})",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "abschlag", Label = "Abschlag je Monat",
+                Kind = DocumentValueKind.Money,
+                Locator = DocumentLocator.Pattern,
+
+                // Die Abschlagstabelle führt je Monat drei Beträge: netto, Steuer, brutto. Der
+                // Steuersatz davor ist der Anker — nach ihm stehen noch genau zwei Beträge, und
+                // der zweite ist der, den der Nutzer überweist.
+                //
+                // <b>Nicht jede Zeile gibt ihn her.</b> Die Texterkennung bricht die Tabelle
+                // uneinheitlich um; in einer Fassung endete jede Zeile hinter der Steuer. Dann
+                // bleibt das Feld leer, und das ist richtig so: Der Nettoabschlag wäre neunzehn
+                // Prozent zu wenig, und niemand sähe es der Zahl an.
+                Pattern = @"19\s*%\s*" + Betrag + @"\s*€\s+(" + Betrag + @")\s*€",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "grundpreis_monat", Label = "Grundpreis",
+                Kind = DocumentValueKind.Money,
+                Sections = ["Grundpreis pro Monat"],
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"Messeinrichtung\s+" + Betrag + @"\s*€\s+(" + Betrag + @")\s*€",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "grundpreis_jahr", Label = "Grundpreis je Jahr",
+                Kind = DocumentValueKind.Money,
+                Sections = ["Grundpreis pro Jahr"],
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"Messeinrichtung\s+" + Betrag + @"\s*€\s+(" + Betrag + @")\s*€",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "arbeitspreis_cent", Label = "Arbeitspreis in Cent",
+                Kind = DocumentValueKind.Price,
+                Locator = DocumentLocator.Pattern,
+
+                // Ein Tarif oder zwei: Das Stromblatt setzt den Preis neben seine Überschrift,
+                // das Wärmestromblatt listet darunter Nieder- und Hochtarif. Der Hochtarif ist
+                // hier der Hauptwert — das Blatt sagt selbst, dass ein Eintarifzähler immer zu
+                // ihm abgerechnet wird.
+                Pattern = @"(?:Verbrauchspreis pro kWh|Hochtarifzeit[^\d]*)\s*"
+                          + Centpreis + @"\.?\s*Ct\s+(" + Centpreis + @")\s*Ct",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "arbeitspreis_nt_cent", Label = "Arbeitspreis Niedertarif in Cent",
+                Kind = DocumentValueKind.Price,
+                Locator = DocumentLocator.Pattern,
+
+                // Der Punkt hinter den Nachkommastellen ist keiner: Die Erkennung setzte in
+                // einer Centangabe wie „20,00 Ct“ einen dahinter. Mitten zwischen Zahl und
+                // Einheit kann er nichts anderes sein als ein Fund der Erkennung.
+                Pattern = @"Niedertarifzeit[^\d]*"
+                          + Centpreis + @"\.?\s*Ct\s+(" + Centpreis + @")\s*Ct",
+                Lead = true, Optional = true,
+            },
+
+            new()
+            {
+                Key = "briefdatum", Label = "Datum des Schreibens",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+                Pattern = @"^\s*(\d{1,2}\.\d{1,2}\.\d{4})\s*$",
+            },
+        ],
+
+        Steps =
+        [
+            "Text gelesen ({seiten} Seiten)",
+            "Absender: {absender}",
+            "Typ: Stromvertrag",
+            "{ziel}",
+            "{werte} Werte gelesen",
+        ],
+    };
+
     /// <summary>
     /// Ein Stromliefervertrag — das Schreiben, mit dem ein Versorger die Lieferung bestätigt.
     /// </summary>
@@ -1815,7 +2066,7 @@ public static class DocumentKindLibrary
                 Locator = DocumentLocator.Pattern,
 
                 // Am Zeilenende verankert, und das ist der Punkt: Auf Seite eins folgt der
-                // Nummer noch ein Druckcode («203» · «Y32»), und ein offenes Ziffernmuster
+                // Nummer noch ein Druckcode («111» · «Y32»), und ein offenes Ziffernmuster
                 // schleppte dessen erste Gruppe mit. Der Seitenkopf ab Seite zwei endet mit der
                 // Nummer — dort steht sie allein.
                 Pattern = @"Ihr Vertragskonto\s+(\d[\d ]*\d)\s*$",
@@ -2027,6 +2278,11 @@ public static class DocumentKindLibrary
         // Vertragsschreibens und muss deshalb davor stehen. Umgekehrt nimmt sie ihm nichts
         // weg — „Rechnungsnummer“ steht auf keinem Vertragsschreiben der Ablage.
         PowerInvoice,
+
+        // Und davor die Zusammenfassung des anderen Absenders: Sie trägt alle drei Kennzeichen
+        // der alten Regel. Umgekehrt nimmt sie ihr nichts weg — „Vertragszusammenfassung“ steht
+        // auf keinem Schreiben, das die alte Regel heute liest.
+        PowerContractSummary,
         PowerContract,
     ];
 
