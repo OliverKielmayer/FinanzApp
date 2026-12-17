@@ -1441,7 +1441,7 @@ a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
           <div style="padding:18px 16px 16px;display:flex;flex-direction:column;gap:6px">
             <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Erreichter Wert · Stand 31.07.2025</span>
             <span style="font-family:'Barlow Condensed';font-weight:700;font-size:46px;line-height:1;letter-spacing:-.035em">{{ lvValue }}</span>
-            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 2.107,65 €</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 1.880,20 €</span>
           </div>
           <div style="border-top:1px solid var(--color-text);padding:14px 16px 10px">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
@@ -2252,7 +2252,7 @@ class Component extends DCLogic {
       { id: 1, date: '22.08', payee: 'REWE Markt Heidelberg', cat: 'Lebensmittel', acct: 'Sparkasse Giro', amount: -77.62 },
       { id: 2, date: '21.08', payee: 'Shell Tankstelle', cat: null, acct: 'Sparkasse Giro', amount: -94.56 },
       { id: 3, date: '20.08', payee: 'Stadtwerke Strom', cat: 'Wohnen', acct: 'Sparkasse Giro', amount: -96.00,
-        info: 'Abschlag Strom 07/2026 Vertrag SW-993 210', iban: 'DE96 6225 0030 0000 1188 02', bic: 'SOLADES1SHA',
+        info: 'Abschlag Strom 07/2026 Vertrag SW-993 210', iban: 'DE96 6225 0030 0000 1188 02', bic: 'MUSTDE81SPK',
         ref: 'camt053-2026-07-18-9600', src: 'camt053_2026-07.xml' },
       { id: 4, date: '19.08', payee: 'Umbuchung → Tagesgeld', cat: 'Umbuchung', acct: 'Sparkasse Giro', amount: -1930.00 },
       { id: 5, date: '18.08', payee: 'Musterleben Beitrag', cat: 'Versicherung', acct: 'Musterbank Giro', amount: -212.00 },
@@ -2390,13 +2390,13 @@ class Component extends DCLogic {
     const CAMT = {
       'Kaufland Sindelfingen': { iban: 'DE21 6009 0700 0002 4471 08', bic: 'GENODEF1S02', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'KAUFLAND SINDELFINGEN//SINDELFINGEN/DE' },
       'Aral Tankstelle': { iban: 'DE68 5001 0517 0648 4899 25', bic: 'INGDDEFFXXX', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'ARAL AG 3728//BUEHLERZELL/DE' },
-      'Bäckerei Rutz': { iban: 'DE47 6225 0030 0004 1183 62', bic: 'SOLADES1SHA', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'BAECKEREI RUTZ GMBH//BUEHLERZELL/DE' },
+      'Bäckerei Rutz': { iban: 'DE47 6225 0030 0004 1183 62', bic: 'MUSTDE81SPK', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'BAECKEREI RUTZ GMBH//BUEHLERZELL/DE' },
       'REWE Markt Heidelberg': { iban: 'DE33 6729 0000 0011 7788 04', bic: 'GENODE61HD1', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'REWE SAGT DANKE 4471//HEIDELBERG/DE' },
-      'Telekom Deutschland': { iban: 'DE11 3807 0059 0018 0000 00', bic: 'DEUTDEDK380', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Rechnung 08/2026 Kundennummer 3388119024' },
+      'Telekom Deutschland': { iban: 'DE11 3807 0059 0018 0000 00', bic: 'MUSTDEFF500', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Rechnung 08/2026 Kundennummer 3388119024' },
       'Amazon EU Sarl': { iban: 'LU95 0000 0000 0000 1234 56', bic: 'BILLLULL', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'AMZN Mktp DE 302-8841190-2288114' },
       'Gehalt Nordwind': { iban: 'DE44 6725 0020 0011 4400 07', bic: 'SOLADES1HDB', typ: 'PMNT-RCDT-SALA', txt: 'Gutschrift', info: 'LOHN/GEHALT 08/2026 Nordwind Messtechnik GmbH' },
       'Apotheke am Markt': { iban: 'DE72 6009 0100 0002 8841 19', bic: 'VOBADESSXXX', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'APOTHEKE AM MARKT//BUEHLERZELL/DE' },
-      'Stadtwerke Abschlag': { iban: 'DE96 6225 0030 0000 1188 02', bic: 'SOLADES1SHA', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Abschlag Strom 08/2026 Vertrag SW-993 210' },
+      'Stadtwerke Abschlag': { iban: 'DE96 6225 0030 0000 1188 02', bic: 'MUSTDE81SPK', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Abschlag Strom 08/2026 Vertrag SW-993 210' },
       'DM Drogeriemarkt': { iban: 'DE29 6009 0700 0004 8811 90', bic: 'GENODEF1S02', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'DM FIL.1147//SCHWAEB HALL/DE' },
       'Deutsche Bahn': { iban: 'DE12 5001 0517 0011 4477 03', bic: 'INGDDEFFXXX', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'DB Vertrieb GmbH Fahrschein 2288 4419 07' },
       'Netflix International': { iban: 'NL95 INGB 0000 0011 4477', bic: 'INGBNL2A', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'NETFLIX.COM Mitgliedschaft 08/2026' },
@@ -2795,7 +2795,7 @@ class Component extends DCLogic {
       goInsurance: () => this.go('insurance'),
       extracted: [
         { label: 'Rückkaufswert', src: 'Seite 2', value: '21.218,97 €' },
-        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '2.107,65 €' },
+        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '1.880,20 €' },
         { label: 'Erreichter Wert gesamt', src: 'Seite 2', value: '17.307,06 €' },
         { label: 'Leistung bei Ablauf', src: 'Seite 1', value: '28.825,65 €' },
         { label: 'Ablauf', src: 'Seite 1', value: '01.08.2031' },
@@ -3551,7 +3551,7 @@ class Component extends DCLogic {
       })),
       positions: [
         { name: 'Vanguard FTSE All-World', meta: '412 St. · ' + mask('146,39 €') + ' · IE00BK5BQT80', value: mask(eur(48780.80)), gain: '+21,4 %', color: 'var(--color-accent-700)' },
-        { name: 'iShares Core MSCI World', meta: '386 St. · ' + mask('118,94 €') + ' · IE00B4L5Y983', value: mask(eur(39429.90)), gain: '+18,1 %', color: 'var(--color-accent-700)' },
+        { name: 'Musterwelt Aktien-Index', meta: '386 St. · ' + mask('118,94 €') + ' · IE00MUSTER17', value: mask(eur(39429.90)), gain: '+18,1 %', color: 'var(--color-accent-700)' },
         { name: 'Xtrackers MSCI EM', meta: '540 St. · ' + mask('39,63 €') + ' · IE00BTJRMP35', value: mask(eur(28512.00)), gain: '+19,2 %', color: 'var(--color-accent-700)' },
         { name: 'Musterschutz SE', meta: '46 St. · ' + mask('419,95 €') + ' · DE0008404005', value: mask(eur(15757.30)), gain: '−1,8 %', color: 'var(--color-neutral-700)' },
       ],

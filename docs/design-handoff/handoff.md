@@ -117,7 +117,7 @@ Kicker „Investments", Titel „Depot".
 
 - **Hero**: „Depotwert · finanzen.net ZERO" über 38px/800-Wert `152.250,00 €`, darunter „+18.940,20 € G/V" (accent-700) und „+16,7 % · TTWROR 9,8 % p. a." (neutral-700).
 - **Depotentwicklung**: Chart wie Dashboard, `viewBox 0 0 358 84`, Kopfzeile rechts mit Kursstand „Kurse: 22.08.2026, 17:35" (wichtig: sichtbarer Zeitstempel, weil Kursdaten aus einem austauschbaren Provider stammen und veralten können).
-- **Positionen**: je Zeile Name (14px/600, Ellipsis) + Wert (14px/800 tabular); Metazeile 11px mit „412 St. · 146,39 € · IE00BK5BQT80" links und Performance rechts (600, accent-700 positiv, neutral-700 negativ). Beispiele: Vanguard FTSE All-World, iShares Core MSCI World, Xtrackers MSCI EM, Musterschutz SE.
+- **Positionen**: je Zeile Name (14px/600, Ellipsis) + Wert (14px/800 tabular); Metazeile 11px mit „412 St. · 146,39 € · IE00BK5BQT80" links und Performance rechts (600, accent-700 positiv, neutral-700 negativ). Beispiele: Vanguard FTSE All-World, Musterwelt Aktien-Index, Xtrackers MSCI EM, Musterschutz SE.
 
 ### 6. Darlehen (aus Dashboard/Mehr erreichbar)
 

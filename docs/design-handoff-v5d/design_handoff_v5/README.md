@@ -259,8 +259,8 @@ Zwei Daten sind zu unterscheiden — **Stichtag** (fachlich maßgeblich) und **E
 
 | Zeile | Beispiel |
 | --- | --- |
-| Aufstellung per 31.03.2024 | 321 Stück · 29.389 € |
-| Transaktionen bis 31.03.2024 | 321 Stück · 28.413 € Einstand |
+| Aufstellung per 31.03.2024 | 425 Stück · 29.389 € |
+| Transaktionen bis 31.03.2024 | 425 Stück · 28.413 € Einstand |
 | Differenz | keine |
 | Buchgewinn zum Stichtag | +976 € |
 
@@ -268,7 +268,7 @@ Stimmen die Stückzahlen, ist der Depotwert **belegt** — der Block bleibt neut
 
 ### 11.4 Die Regel, an der dieser Bau gescheitert ist
 
-**Importierte Echtdaten machen erfundene Nachbardaten zu Fehlern.** Die Positionsliste führte weiterhin vier Beispielwertpapiere (u. a. 386 Stück derselben ISIN, Depotwert 132.480 €), während Transaktionen und Aufstellung 773 bzw. 321 Stück auswiesen — dieselbe ISIN mit drei Wahrheiten auf einem Screen, und der falsche Depotwert floss über das Finanzvermögen bis ins Gesamtvermögen netto.
+**Importierte Echtdaten machen erfundene Nachbardaten zu Fehlern.** Die Positionsliste führte weiterhin vier Beispielwertpapiere (u. a. 386 Stück derselben ISIN, Depotwert 132.480 €), während Transaktionen und Aufstellung 773 bzw. 425 Stück auswiesen — dieselbe ISIN mit drei Wahrheiten auf einem Screen, und der falsche Depotwert floss über das Finanzvermögen bis ins Gesamtvermögen netto.
 
 Daraus, verbindlich:
 
@@ -317,7 +317,7 @@ Gefundene Ausprägungen, alle behoben:
 | „Einreichung_02-08.pdf" bei jedem Vorgang | Dokumentzeile hartkodiert, auch bei nicht eingereichter Rechnung |
 | „4 Kategorien steigen — A, B, C" | Zahl aus `length`, Aufzählung aus `slice(0,3)` |
 | Nav-Kennzahl verschwand nach Filterwechsel | globale Übersichtszahl hing am Filter eines Unterberichts |
-| Depot: 386 / 773 / 321 Stück derselben ISIN | Positionsliste gepflegt statt aus Transaktionen abgeleitet |
+| Depot: 386 / 773 / 425 Stück derselben ISIN | Positionsliste gepflegt statt aus Transaktionen abgeleitet |
 
 Daraus die verbindlichen Regeln für die Umsetzung:
 

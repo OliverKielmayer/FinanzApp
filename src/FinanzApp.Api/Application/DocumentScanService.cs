@@ -1791,7 +1791,7 @@ public sealed class DocumentScanService(
     /// </summary>
     /// <remarks>
     /// Die Veränderung gehört dazu, weil der Betrag allein nichts sagt. Ob ein Vertrag mit
-    /// 20.481,52 € gut dasteht, weiß nur, wer den Vorjahresstand daneben sieht.
+    /// 18.300,50 € gut dasteht, weiß nur, wer den Vorjahresstand daneben sieht.
     /// </remarks>
     private static List<ScanEffectPart> Effect(
         decimal wert, decimal? vorher, DateOnly? vorherStichtag,

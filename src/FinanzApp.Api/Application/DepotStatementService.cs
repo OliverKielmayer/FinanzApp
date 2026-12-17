@@ -15,7 +15,7 @@ namespace FinanzApp.Api.Application;
 /// Stückzahlen, ist der Depotwert belegt — der einzige Weg, eine Depotbewertung zu prüfen, ohne
 /// dem Broker blind zu glauben.</para>
 /// <para>Verglichen wird je Wertpapier. Stückzahlen verschiedener Papiere zu addieren ergäbe
-/// eine Zahl, die nichts bedeutet — „321 Stück“ stimmt nur, solange es ein Papier ist.</para>
+/// eine Zahl, die nichts bedeutet — „425 Stück“ stimmt nur, solange es ein Papier ist.</para>
 /// </remarks>
 public sealed class DepotStatementService(FinanzAppDbContext db)
 {

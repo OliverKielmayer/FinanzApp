@@ -33,7 +33,7 @@ public static class TextLayout
     /// </summary>
     /// <remarks>
     /// <para>Nicht in Inhaltsreihenfolge: die schreibt der Erzeuger, wie es ihm passt. Die echte
-    /// Quartalsaufstellung liefert so <c>„EUR95.558,12763 A0RPWHStück“</c> — vier Spalten einer
+    /// Quartalsaufstellung liefert so <c>„EUR72.340,55425 A1MUSTStück“</c> — vier Spalten einer
     /// Tabellenzeile, ineinandergeschoben. Wer darauf ein Feld abbildet, bildet es auf Zufall ab.</para>
     /// <para>Also: Wörter nach ihrer Höhe zu Zeilen bündeln, innerhalb der Zeile nach links/rechts
     /// ordnen und dort trennen, wo ein Zwischenraum breiter ist als ein paar Zeichen. Was dabei

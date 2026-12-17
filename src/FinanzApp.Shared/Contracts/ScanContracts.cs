@@ -141,7 +141,7 @@ public sealed record ScanRowDto
 {
     public required string Name { get; init; }
 
-    /// <summary>Die Zeile in Worten: „763 Stück × 125,24 € · IE00B4L5Y983“.</summary>
+    /// <summary>Die Zeile in Worten: „763 Stück × 125,24 € · IE00MUSTER17“.</summary>
     public required string Meta { get; init; }
 
     /// <summary>Der Wert, den diese Zeile beiträgt.</summary>
@@ -273,7 +273,7 @@ public sealed record ScanFieldDto
 /// Das Ergebnis einer Übernahme.
 /// </summary>
 /// <remarks>
-/// <see cref="Effect"/> nennt die <b>Wirkung</b>, nicht den Vorgang — „20.481,52 € übernommen ·
+/// <see cref="Effect"/> nennt die <b>Wirkung</b>, nicht den Vorgang — „18.300,50 € übernommen ·
 /// +521,38 € gegenüber dem Stand vom 31.07.2024“ statt „Werte gespeichert“. Wer eine Zahl in
 /// sein Vermögen schreibt, will wissen, was sich dadurch ändert.
 /// </remarks>

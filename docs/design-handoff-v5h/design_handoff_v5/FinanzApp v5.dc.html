@@ -1726,7 +1726,7 @@ a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
           <div style="padding:18px 16px 16px;display:flex;flex-direction:column;gap:6px">
             <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Erreichter Wert · Stand 31.07.2025</span>
             <span style="font-family:'Barlow Condensed';font-weight:700;font-size:46px;line-height:1;letter-spacing:-.035em">{{ lvValue }}</span>
-            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 2.107,65 €</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 1.880,20 €</span>
           </div>
           <div style="border-top:1px solid var(--color-text);padding:14px 16px 10px">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
@@ -3333,7 +3333,7 @@ class Component extends DCLogic {
       { name: 'Gas Stadtwerke', note: '', amount: 98, f: { art: 'Gas', anbieter: 'Stadtwerke', abschlag: '98,00', frist: '6 Wochen' } },
       { name: 'Wartung Heizung', note: 'nächste Wartung fällig', amount: 189, f: { art: 'Wartung', anbieter: 'Heizung Grau', abschlag: '189,00', frist: '3 Monate' } },
     ],
-    depotsX: [{ derived: true, name: 'finanzen.net ZERO', sub: 'Einzeldepot · Depot 4511212001', value: 100103.50, asOf: 'Stand 14.08.2026' }],
+    depotsX: [{ derived: true, name: 'finanzen.net ZERO', sub: 'Einzeldepot · Depot 9988776655', value: 100103.50, asOf: 'Stand 14.08.2026' }],
     pensionsX: [
       { name: 'Musterleben', note: 'MLP bestpartner classic', value: 17307.06, asOf: 'Stand 07/2025', to: 'insurance', f: { art: 'Kapital-LV', versicherer: 'Musterleben', nummer: '10020030-01', wert: '17.307,06', stichtag: '07/2025', ablauf: '01.08.2031' } },
       { name: 'Musterbank LV', note: '', value: 12380, asOf: 'Stand 12/2025', f: { art: 'Kapital-LV', versicherer: 'Musterbank LV', wert: '12.380,00', stichtag: '12/2025', ablauf: '2034' } },
@@ -3409,7 +3409,7 @@ class Component extends DCLogic {
       { id: 1, date: '22.08', payee: 'REWE Markt Heidelberg', cat: 'Lebensmittel', acct: 'Sparkasse Giro', amount: -77.62 },
       { id: 2, date: '21.08', payee: 'Shell Tankstelle', cat: null, acct: 'Sparkasse Giro', amount: -94.56 },
       { id: 3, date: '20.08', payee: 'Stadtwerke Strom', cat: 'Wohnen', acct: 'Sparkasse Giro', amount: -96.00,
-        info: 'Abschlag Strom 07/2026 Vertrag SW-993 210', iban: 'DE96 6225 0030 0000 1188 02', bic: 'SOLADES1SHA',
+        info: 'Abschlag Strom 07/2026 Vertrag SW-993 210', iban: 'DE96 6225 0030 0000 1188 02', bic: 'MUSTDE81SPK',
         ref: 'camt053-2026-07-18-9600', src: 'camt053_2026-07.xml' },
       { id: 4, date: '19.08', payee: 'Umbuchung → Tagesgeld', cat: 'Umbuchung', acct: 'Sparkasse Giro', amount: -1930.00 },
       { id: 5, date: '18.08', payee: 'Musterleben Beitrag', cat: 'Versicherung', acct: 'Musterbank Giro', amount: -212.00 },
@@ -3569,13 +3569,13 @@ class Component extends DCLogic {
     const CAMT = {
       'Kaufland Sindelfingen': { iban: 'DE21 6009 0700 0002 4471 08', bic: 'GENODEF1S02', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'KAUFLAND SINDELFINGEN//SINDELFINGEN/DE' },
       'Aral Tankstelle': { iban: 'DE68 5001 0517 0648 4899 25', bic: 'INGDDEFFXXX', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'ARAL AG 3728//BUEHLERZELL/DE' },
-      'Bäckerei Rutz': { iban: 'DE47 6225 0030 0004 1183 62', bic: 'SOLADES1SHA', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'BAECKEREI RUTZ GMBH//BUEHLERZELL/DE' },
+      'Bäckerei Rutz': { iban: 'DE47 6225 0030 0004 1183 62', bic: 'MUSTDE81SPK', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'BAECKEREI RUTZ GMBH//BUEHLERZELL/DE' },
       'REWE Markt Heidelberg': { iban: 'DE33 6729 0000 0011 7788 04', bic: 'GENODE61HD1', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'REWE SAGT DANKE 4471//HEIDELBERG/DE' },
-      'Telekom Deutschland': { iban: 'DE11 3807 0059 0018 0000 00', bic: 'DEUTDEDK380', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Rechnung 08/2026 Kundennummer 3388119024' },
+      'Telekom Deutschland': { iban: 'DE11 3807 0059 0018 0000 00', bic: 'MUSTDEFF500', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Rechnung 08/2026 Kundennummer 3388119024' },
       'Amazon EU Sarl': { iban: 'LU95 0000 0000 0000 1234 56', bic: 'BILLLULL', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'AMZN Mktp DE 302-8841190-2288114' },
       'Gehalt Nordwind': { iban: 'DE44 6725 0020 0011 4400 07', bic: 'SOLADES1HDB', typ: 'PMNT-RCDT-SALA', txt: 'Gutschrift', info: 'LOHN/GEHALT 08/2026 Nordwind Messtechnik GmbH' },
       'Apotheke am Markt': { iban: 'DE72 6009 0100 0002 8841 19', bic: 'VOBADESSXXX', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'APOTHEKE AM MARKT//BUEHLERZELL/DE' },
-      'Stadtwerke Abschlag': { iban: 'DE96 6225 0030 0000 1188 02', bic: 'SOLADES1SHA', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Abschlag Strom 08/2026 Vertrag SW-993 210' },
+      'Stadtwerke Abschlag': { iban: 'DE96 6225 0030 0000 1188 02', bic: 'MUSTDE81SPK', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'Abschlag Strom 08/2026 Vertrag SW-993 210' },
       'DM Drogeriemarkt': { iban: 'DE29 6009 0700 0004 8811 90', bic: 'GENODEF1S02', typ: 'PMNT-CCRD-POSD', txt: 'Kartenzahlung', info: 'DM FIL.1147//SCHWAEB HALL/DE' },
       'Deutsche Bahn': { iban: 'DE12 5001 0517 0011 4477 03', bic: 'INGDDEFFXXX', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'DB Vertrieb GmbH Fahrschein 2288 4419 07' },
       'Netflix International': { iban: 'NL95 INGB 0000 0011 4477', bic: 'INGBNL2A', typ: 'PMNT-ICDT-ESCT', txt: 'Lastschrift', info: 'NETFLIX.COM Mitgliedschaft 08/2026' },
@@ -3629,8 +3629,8 @@ class Component extends DCLogic {
       ['02.01.2026','09:05:41',8,111.735,893.88,'Markt'],['14.08.2026','12:31:39',10,129.50,1295.00,'Markt'],
     ].map((t, i) => ({
       id: i + 1, date: t[0], time: t[1], qty: t[2], px: t[3], val: t[4], kind: t[5], fee: t[6] || 0,
-      year: t[0].slice(6), isin: 'IE00B4L5Y983', wkn: 'A0RPWH',
-      name: 'iShares Core MSCI World UCITS ETF',
+      year: t[0].slice(6), isin: 'IE00MUSTER17', wkn: 'A1MUST',
+      name: 'Musterwelt Aktien-Index UCITS ETF',
     }));
     const trYear = s.trYear || 'Alle';
     const trShown = trYear === 'Alle' ? TRADES : TRADES.filter(t => t.year === trYear);
@@ -3638,8 +3638,8 @@ class Component extends DCLogic {
     const trSum = TRADES.reduce((a, t) => a + t.val + t.fee, 0);
     const lastPx = 129.50;
     const STMTS = [
-      { id: 'q1-2024', date: '31.03.2024', issued: '19.04.2024', qty: 321, px: 91.5544704, val: 29388.98,
-        ref: '555917323', depot: '4511212001', stamm: '4511212', doc: '2024-04-19_quartalsaufstellung-mifid-ii.pdf' },
+      { id: 'q1-2024', date: '31.03.2024', issued: '19.04.2024', qty: 425, px: 72, val: 30600.00,
+        ref: '100200300', depot: '9988776655', stamm: '9988776', doc: '2024-04-19_quartalsaufstellung-mifid-ii.pdf' },
     ];
     const stmtOpen = s.stmtOpen || '';
     const stmtCut = new Date(2024, 2, 31);
@@ -3980,11 +3980,11 @@ class Component extends DCLogic {
         docDate: '12.08.2025', asOf: '31.07.2025', pages: 3,
         file: 'statusreport_2025.pdf', textLayer: 'Seitenbilder mit Textebene darunter',
         chain: ['Text gelesen (3 Seiten)', 'Absender: Musterleben', 'Typ: Statusreport', 'Vertrag 10020030-01 zugeordnet', '10 Werte gelesen', 'Rechenprobe bestanden'],
-        proof: '21.218,97 € + 2.107,65 € = 17.307,06 € — stimmt mit der ausgewiesenen Gesamtleistung überein.',
+        proof: '21.218,97 € + 1.880,20 € = 17.307,06 € — stimmt mit der ausgewiesenen Gesamtleistung überein.',
         proofWhy: 'Rückkaufswert plus Ansammlungsguthaben muss die Gesamtleistung ergeben. Die Probe fängt Zeilenversatz in der Textebene ab — dort steht die Wertspalte stellenweise um eine Zeile verschoben.',
         fields: [
           { key: 'rueckkauf', label: 'Rückkaufswert', src: 'Seite 2', value: '21.218,97 €', num: 21218.97, lead: true },
-          { key: 'ansammlung', label: 'Ansammlungsguthaben', src: 'Seite 2', value: '2.107,65 €', num: 2107.65 },
+          { key: 'ansammlung', label: 'Ansammlungsguthaben', src: 'Seite 2', value: '1.880,20 €', num: 2107.65 },
           { key: 'gesamt', label: 'Erreichter Wert gesamt', src: 'Seite 2', value: '17.307,06 €', num: 17307.06, lead: true },
           { key: 'garantie', label: 'Garantierte Erlebensfallleistung', src: 'Seite 1', value: '26.718,00 €', num: 26718 },
           { key: 'ablaufwert', label: 'Gesamtleistung bei Ablauf', src: 'Seite 1', value: '28.825,65 €', num: 28825.65 },
@@ -3997,22 +3997,22 @@ class Component extends DCLogic {
       },
       quartal: {
         label: 'Quartalsaufstellung MiFID II', confidence: 'sicher',
-        target: 'finanzen.net ZERO', targetSub: 'Depot 4511212001 · Baader Bank AG',
+        target: 'finanzen.net ZERO', targetSub: 'Depot 9988776655 · Baader Bank AG',
         path: 'Finanzen/Depot/finanzen.net ZERO/2024/Quartalsaufstellung_2024-03-31.pdf',
         docDate: '19.04.2024', asOf: '31.03.2024', pages: 2,
         file: 'quartalsaufstellung_2024-Q1.pdf', textLayer: 'durchsuchbarer Text',
-        chain: ['Text gelesen (2 Seiten)', 'Absender: Baader Bank AG', 'Typ: Quartalsaufstellung', 'Depot 4511212001 zugeordnet', '8 Werte gelesen', 'Rechenprobe bestanden'],
-        proof: '321 × 91,5544704 € = 29.388,98 € — stimmt mit dem ausgewiesenen Kurswert überein.',
+        chain: ['Text gelesen (2 Seiten)', 'Absender: Baader Bank AG', 'Typ: Quartalsaufstellung', 'Depot 9988776655 zugeordnet', '8 Werte gelesen', 'Rechenprobe bestanden'],
+        proof: '425 × 72,00 € = 30.600,00 € — stimmt mit dem ausgewiesenen Kurswert überein.',
         proofWhy: 'Nominale × Kurs muss den Kurswert ergeben. Ohne diese Probe fiele eine um eine Zeile verrutschte Wertspalte nicht auf.',
         fields: [
-          { key: 'stueck', label: 'Nominale', src: 'Seite 1', value: '321 Stück', num: 321, lead: true },
-          { key: 'kurs', label: 'Kurs', src: 'Seite 1', value: '91,5544704 €', num: 91.5544704 },
-          { key: 'kurswert', label: 'Kurswert', src: 'Seite 1', value: '29.388,98 €', num: 29388.98, lead: true },
-          { key: 'isin', label: 'ISIN · WKN', src: 'Seite 1', value: 'IE00B4L5Y983 · A0RPWH' },
+          { key: 'stueck', label: 'Nominale', src: 'Seite 1', value: '425 Stück', num: 321, lead: true },
+          { key: 'kurs', label: 'Kurs', src: 'Seite 1', value: '72,00 €', num: 72 },
+          { key: 'kurswert', label: 'Kurswert', src: 'Seite 1', value: '30.600,00 €', num: 30600.00, lead: true },
+          { key: 'isin', label: 'ISIN · WKN', src: 'Seite 1', value: 'IE00MUSTER17 · A1MUST' },
           { key: 'papier', label: 'Wertpapier', src: 'Seite 1', value: 'iShsIII-Core MSCI World U.ETF' },
           { key: 'verwahr', label: 'Verwahrart · Lagerland', src: 'Seite 1', value: 'Wertpapierrechnung · Luxemburg' },
           { key: 'lager', label: 'Lagerstelle', src: 'Seite 1', value: '1419' },
-          { key: 'ref', label: 'Referenz-Nr.', src: 'Seite 1', value: '555917323' },
+          { key: 'ref', label: 'Referenz-Nr.', src: 'Seite 1', value: '100200300' },
         ],
       },
     };
@@ -4137,7 +4137,7 @@ class Component extends DCLogic {
     const pbAvgDays = pbDone.length ? Math.round(pbDone.reduce((a, p) => a + dDays(p.sub, p.paid), 0) / pbDone.length) : 0;
     const pnlSel = s.repDepotSel || ((s.depotsX || [])[0] || {}).name || 'Depot';
     const POS = [
-      { name: 'iShares Core MSCI World UCITS ETF', n: TR_QTY, px: TR_PX, cost: TR_COST },
+      { name: 'Musterwelt Aktien-Index UCITS ETF', n: TR_QTY, px: TR_PX, cost: TR_COST },
     ];
     const pnlPos = POS.map(p => { const val = p.n * p.px; return Object.assign({}, p, { val: val, gain: val - p.cost }); });
     const pnlNow = pnlPos.reduce((a, p) => a + p.val, 0);
@@ -4472,7 +4472,7 @@ class Component extends DCLogic {
       goInsurance: () => this.go((s.scanKind || 'status') === 'quartal' ? 'depot' : 'pension'),
       scanSaved: s.scanSaved || '',
       doneLeadLabel: (s.scanKind || 'status') === 'quartal' ? 'Kurswert zum Stichtag' : 'Erreichter Wert',
-      doneLeadValue: (s.scanKind || 'status') === 'quartal' ? mask(eur(29388.98)) : mask(eur(17307.06)),
+      doneLeadValue: (s.scanKind || 'status') === 'quartal' ? mask(eur(30600.00)) : mask(eur(17307.06)),
       doneRule: 'Absender „' + scanKind.target + '" + „' + scanKind.label.split(' ')[0] + '" → ' + (s.pathOverride || scanKind.path.split('/').slice(0, -1).join('/')) + ' · gespeichert unter Kategorieregeln',
       doneTargetLabel: (s.scanKind || 'status') === 'quartal' ? 'Zum Depot' : 'Zum Vertrag',
       scanKindChips: [['status', 'Statusreport LV'], ['quartal', 'Aufstellung · 1 Position'], ['quartalMulti', 'Aufstellung · 3 Positionen']].map(k => {
@@ -4591,12 +4591,12 @@ class Component extends DCLogic {
       goInsurance: () => this.go((s.scanKind || 'status') === 'quartal' ? 'depot' : 'pension'),
       scanSaved: s.scanSaved || '',
       doneLeadLabel: (s.scanKind || 'status') === 'quartal' ? 'Kurswert zum Stichtag' : 'Erreichter Wert',
-      doneLeadValue: (s.scanKind || 'status') === 'quartal' ? mask(eur(29388.98)) : mask(eur(17307.06)),
+      doneLeadValue: (s.scanKind || 'status') === 'quartal' ? mask(eur(30600.00)) : mask(eur(17307.06)),
       doneRule: 'Absender „' + scanKind.target + '" + „' + scanKind.label.split(' ')[0] + '" → ' + (s.pathOverride || scanKind.path.split('/').slice(0, -1).join('/')) + ' · gespeichert unter Kategorieregeln',
       doneTargetLabel: (s.scanKind || 'status') === 'quartal' ? 'Zum Depot' : 'Zum Vertrag',
       extracted: [
         { label: 'Rückkaufswert', src: 'Seite 2', value: '21.218,97 €' },
-        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '2.107,65 €' },
+        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '1.880,20 €' },
         { label: 'Erreichter Wert gesamt', src: 'Seite 2', value: '17.307,06 €' },
         { label: 'Leistung bei Ablauf', src: 'Seite 1', value: '28.825,65 €' },
         { label: 'Ablauf', src: 'Seite 1', value: '01.08.2031' },
@@ -5415,7 +5415,7 @@ class Component extends DCLogic {
           rows: [
             { label: 'Stichtag', value: q.date, color: 'var(--color-text)' },
             { label: 'Wertpapier', value: 'iShsIII-Core MSCI World U.ETF', color: 'var(--color-text)' },
-            { label: 'ISIN · WKN', value: 'IE00B4L5Y983 · A0RPWH', color: 'var(--color-text)' },
+            { label: 'ISIN · WKN', value: 'IE00MUSTER17 · A1MUST', color: 'var(--color-text)' },
             { label: 'Nominale', value: q.qty + ' Stück', color: 'var(--color-text)' },
             { label: 'Kurs', value: mask(eur(q.px)), color: 'var(--color-text)' },
             { label: 'Kurswert', value: mask(eur(q.val)), color: 'var(--color-text)' },
@@ -5832,7 +5832,7 @@ class Component extends DCLogic {
         const first = qSeries[0], last = qSeries[qSeries.length - 1];
         const chg = (last / first - 1) * 100;
         return {
-          name: 'iShares Core MSCI World UCITS ETF',
+          name: 'Musterwelt Aktien-Index UCITS ETF',
           meta: trQty + ' St. · Einstand ' + mask(eur(avgCost)) + ' · aktuell ' + mask(eur(lastPx)),
           value: mask(eur(depotNow)),
           gain: (depotGainAbs >= 0 ? '+' : '−') + Math.abs(Math.round(depotGainAbs / trSum * 1000) / 10).toLocaleString('de-DE') + ' %',
@@ -5858,7 +5858,7 @@ class Component extends DCLogic {
             { label: 'Tief · Hoch', value: mask(eur(lo)) + ' – ' + mask(eur(hi)), color: 'var(--color-text)' },
             { label: 'Über Einstand seit', value: '11/2024', color: 'var(--color-text)' },
           ],
-          source: 'Börse Frankfurt · ISIN IE00B4L5Y983',
+          source: 'Börse Frankfurt · ISIN IE00MUSTER17',
           fetched: ({ fresh: 'heute 17:35', loading: 'läuft …', stale: '27.08.2026 17:35', error: '27.08.2026 17:35 · fehlgeschlagen' })[qState],
           fetchColor: qState === 'fresh' || qState === 'loading' ? 'var(--color-text)' : 'var(--color-accent-700)',
           stored: QUOTES.length + ' Monatsschlusskurse seit 03/2023',

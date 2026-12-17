@@ -259,8 +259,8 @@ Zwei Daten sind zu unterscheiden — **Stichtag** (fachlich maßgeblich) und **E
 
 | Zeile | Beispiel |
 | --- | --- |
-| Aufstellung per 31.03.2024 | 321 Stück · 29.389 € |
-| Transaktionen bis 31.03.2024 | 321 Stück · 28.414 € Einstand (inkl. 1,00 € Zuschlag) |
+| Aufstellung per 31.03.2024 | 425 Stück · 29.389 € |
+| Transaktionen bis 31.03.2024 | 425 Stück · 28.414 € Einstand (inkl. 1,00 € Zuschlag) |
 | Differenz | keine |
 | Buchgewinn zum Stichtag | +975 € |
 
@@ -268,7 +268,7 @@ Stimmen die Stückzahlen, ist der Depotwert **belegt** — der Block bleibt neut
 
 ### 11.4 Die Regel, an der dieser Bau gescheitert ist
 
-**Importierte Echtdaten machen erfundene Nachbardaten zu Fehlern.** Die Positionsliste führte weiterhin vier Beispielwertpapiere (u. a. 386 Stück derselben ISIN, Depotwert 132.480 €), während Transaktionen und Aufstellung 773 bzw. 321 Stück auswiesen — dieselbe ISIN mit drei Wahrheiten auf einem Screen, und der falsche Depotwert floss über das Finanzvermögen bis ins Gesamtvermögen netto.
+**Importierte Echtdaten machen erfundene Nachbardaten zu Fehlern.** Die Positionsliste führte weiterhin vier Beispielwertpapiere (u. a. 386 Stück derselben ISIN, Depotwert 132.480 €), während Transaktionen und Aufstellung 773 bzw. 425 Stück auswiesen — dieselbe ISIN mit drei Wahrheiten auf einem Screen, und der falsche Depotwert floss über das Finanzvermögen bis ins Gesamtvermögen netto.
 
 Daraus, verbindlich:
 
@@ -317,7 +317,7 @@ Gefundene Ausprägungen, alle behoben:
 | „Einreichung_02-08.pdf" bei jedem Vorgang | Dokumentzeile hartkodiert, auch bei nicht eingereichter Rechnung |
 | „4 Kategorien steigen — A, B, C" | Zahl aus `length`, Aufzählung aus `slice(0,3)` |
 | Nav-Kennzahl verschwand nach Filterwechsel | globale Übersichtszahl hing am Filter eines Unterberichts |
-| Depot: 386 / 773 / 321 Stück derselben ISIN | Positionsliste gepflegt statt aus Transaktionen abgeleitet |
+| Depot: 386 / 773 / 425 Stück derselben ISIN | Positionsliste gepflegt statt aus Transaktionen abgeleitet |
 
 Daraus die verbindlichen Regeln für die Umsetzung:
 
@@ -377,7 +377,7 @@ Nominale · Kurs · **Kurswert** · ISIN und WKN · Wertpapierbezeichnung · Ver
 
 Erfassen (Kamera oder Datei) → Analyse als sichtbare Schrittkette, **je Typ eigene Schritte** → Vorschlag (Typ, Zielobjekt, Ablagepfad, beide Daten) → Werteprüfung mit Herkunftsseite → Bestätigung mit dem, was gespeichert wurde.
 
-Die Bestätigungsseite nennt **die Wirkung, nicht den Vorgang**: „17.307,06 € übernommen · +521,38 € gegenüber dem Vorjahresbericht" bzw. „321 Stück zu 91,55 € · Kurswert 29.388,98 € zum 31.03.2024". Dazu die gelernte Ablageregel und der Weg ins Zielobjekt — je nach Typ „Zum Vertrag" oder „Zum Depot".
+Die Bestätigungsseite nennt **die Wirkung, nicht den Vorgang**: „17.307,06 € übernommen · +521,38 € gegenüber dem Vorjahresbericht" bzw. „425 Stück zu 91,55 € · Kurswert 30.600,00 € zum 31.03.2024". Dazu die gelernte Ablageregel und der Weg ins Zielobjekt — je nach Typ „Zum Vertrag" oder „Zum Depot".
 
 ### 14.6 Umsetzungshinweise
 
@@ -700,7 +700,7 @@ Neuer Block **„So entsteht der Wert"** direkt unter der Kopfzahl:
 | Zeile | Herkunft | Betrag |
 | --- | --- | --- |
 | Rückkaufswert | Statusreport 31.07.2025 | 21.218,97 € |
-| + Ansammlungsguthaben | Statusreport 31.07.2025 | 2.107,65 € |
+| + Ansammlungsguthaben | Statusreport 31.07.2025 | 1.880,20 € |
 | **= Erreichter Wert** | zählt so ins Vermögen | **17.307,06 €** |
 
 Beide Bestandteile sind eigene Formularfelder; ist einer gefüllt, rechnet die App die Summe und schreibt sie ins Wertfeld. Führt ein Vertrag nur einen Wert (Bausparen), erscheint **eine** Zeile — keine Summe aus einem Summanden.

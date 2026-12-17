@@ -704,7 +704,7 @@ Geschnitten wird am Datum und sonst nirgends — Ladennamen enthalten selbst Sch
 („Setzer 24/7 Vell.“). Ein **angehängtes Buchungsdatum fällt weg**: bliebe es stehen, wäre jeder
 Einkauf ein eigener Empfänger, und aus einer Gruppe mit 42 Sätzen würden 42 Fragen. Nennt das
 Gläubigerfeld dagegen schon den Laden, bleibt es dabei — „REWE Martin Sitter“ liest sich besser
-als „REWE SAGT DANKE. 45655449/Heidenheim“, und beide ergeben dasselbe Regelmuster.
+als „REWE SAGT DANKE. 10020030/Heidenheim“, und beide ergeben dasselbe Regelmuster.
 
 Wirkung auf der Testdatei: 105 Sätze lagen unter vier nichtssagenden Namen, jetzt nur noch 24.
 Ist die Stelle im Zweck leer — bei PayPal in 21 von 36 Fällen — bleibt es beim Dienstleister;

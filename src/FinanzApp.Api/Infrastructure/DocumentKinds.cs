@@ -593,7 +593,7 @@ public static class DocumentKindLibrary
             },
         ],
 
-        // Das Dokument rechnet selbst vor: 18.373,87 + 2.107,65 = 20.481,52. Stimmt die Probe,
+        // Das Dokument rechnet selbst vor: 16.420,30 + 1.880,20 = 18.300,50. Stimmt die Probe,
         // sitzt jeder Betrag in seiner Zeile.
         Checks =
         [
@@ -681,9 +681,9 @@ public static class DocumentKindLibrary
             // sie unsichtbar — nicht einmal von Hand nachzutragen, weil nichts dastünde, das
             // man antippen könnte. Anteile und Preis überstehen dieselbe Beschädigung meist.
             //
-            // Zwei Zahlen mit Leerraum dazwischen, nicht bloß zwei Zahlen: „25.115,92“ trägt
+            // Zwei Zahlen mit Leerraum dazwischen, nicht bloß zwei Zahlen: „22.340,70“ trägt
             // sonst beide in sich („25.1“ und „15,92“), und der Satz „reichten Anteilsguthabens
-            // 25.115,92 EUR ggf. reduziert …“ eröffnete einen Block ohne Wert. Die Fußzeile
+            // 22.340,70 EUR ggf. reduziert …“ eröffnete einen Block ohne Wert. Die Fußzeile
             // „665463 · Fax: +49 40 21995 6999 · … · 5014“ trägt gar keine Dezimalzahl.
             Anchor = @"^[0-9A-Za-z;:.]{5,8}\s+\D.*?\d+[.,^]\d+\s+.*\d+[.,^]\d+",
             ValueField = "fondswert",
@@ -1187,7 +1187,7 @@ public static class DocumentKindLibrary
             Fields =
             [
                 // Die Bestandszeile ist eine Tabellenzeile, keine Beschriftung mit Wert:
-                // „Stück · 763 · WKN: A0RPWH · EUR 125,240 · 95.558,12 · EUR“.
+                // „Stück · 425 · WKN: A1MUST · EUR 108,120 · 72.340,55 · EUR“.
                 new()
                 {
                     Key = "nominale", Label = "Nominale", Kind = DocumentValueKind.Quantity,
@@ -2335,7 +2335,7 @@ public static class DocumentKindLibrary
 /// </remarks>
 public sealed record ProofResult
 {
-    /// <summary>Die Rechnung im Klartext: „18.373,87 EUR + 2.107,65 EUR = 20.481,52 EUR“.</summary>
+    /// <summary>Die Rechnung im Klartext: „16.420,30 EUR + 1.880,20 EUR = 18.300,50 EUR“.</summary>
     public required string Line { get; init; }
 
     /// <summary>Warum diese Probe überhaupt gemacht wird.</summary>
@@ -2855,7 +2855,7 @@ public sealed class DocumentFieldExtractor
                 // Richtung hängt daran, was gesucht wird.
                 //
                 // <b>Zahlen von rechts.</b> Die letzte Zelle ist nicht immer der Wert:
-                // „Depotwert · 95.558,12 · EUR“ trägt hinten die Währung, und wer stur die letzte
+                // „Depotwert · 72.340,55 · EUR“ trägt hinten die Währung, und wer stur die letzte
                 // nimmt, findet dort keinen Betrag. Von rechts gelesen fällt sie durch, weil
                 // sie keine Zahl ist.
                 //
@@ -3054,7 +3054,7 @@ public sealed class DocumentFieldExtractor
         var regel = felder.First(f => f.Key == probe.Result);
 
         // Beträge einheitlich geschrieben statt im Rohtext des Papiers: der ältere Jahrgang
-        // schreibt „6.099,65 Euro“ und setzt stellenweise ein Leerzeichen als Tausenderpunkt.
+        // schreibt „5.432,10 Euro“ und setzt stellenweise ein Leerzeichen als Tausenderpunkt.
         // Alles andere bleibt, wie es dort steht — bei einem Kurs trägt die Schreibweise die
         // Genauigkeit („100,500“ sind drei Stellen und keine zwei).
         var teile = probe.Parts.Select(p =>
@@ -3162,7 +3162,7 @@ public sealed class DocumentFieldExtractor
                 : null;
         }
 
-        // „Euro“ vor „EUR“: umgekehrt bliebe von „6.099,65 Euro“ ein „6.099,65 o“ übrig, und der
+        // „Euro“ vor „EUR“: umgekehrt bliebe von „5.432,10 Euro“ ein „5.432,10 o“ übrig, und der
         // ganze Jahrgang bis 2018 wäre unlesbar — er schreibt die Währung aus. Genau daran ist es
         // gescheitert.
         var zahl = text.Replace("Euro", string.Empty, StringComparison.OrdinalIgnoreCase)

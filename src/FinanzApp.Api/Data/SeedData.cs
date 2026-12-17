@@ -471,7 +471,7 @@ public static class SeedData
         (string Name, string Isin, decimal Quantity, decimal Price, decimal Cost)[] rows =
         [
             ("Vanguard FTSE All-World", "IE00BK5BQT80", 310m, 104.20m, 27980.50m),
-            ("iShares Core MSCI World", "IE00B4L5Y983", 285m, 96.40m, 24310.20m),
+            ("Musterwelt Aktien-Index", "IE00MUSTER17", 285m, 96.40m, 24310.20m),
             ("Xtrackers MSCI EM", "IE00BTJRMP35", 420m, 48.15m, 18640.60m),
             ("Musterschutz SE", "DE0008404005", 52m, 298.75m, 12905.40m),
         ];

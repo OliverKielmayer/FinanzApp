@@ -1438,7 +1438,7 @@ a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
           <div style="padding:18px 16px 16px;display:flex;flex-direction:column;gap:6px">
             <span style="font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--color-neutral-600)">Erreichter Wert · Stand 31.07.2025</span>
             <span style="font-family:'Barlow Condensed';font-weight:700;font-size:46px;line-height:1;letter-spacing:-.035em">{{ lvValue }}</span>
-            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 2.107,65 €</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">Rückkaufswert 21.218,97 € + Ansammlungsguthaben 1.880,20 €</span>
           </div>
           <div style="border-top:1px solid var(--color-text);padding:14px 16px 10px">
             <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
@@ -2551,7 +2551,7 @@ class Component extends DCLogic {
       goInsurance: () => this.go('insurance'),
       extracted: [
         { label: 'Rückkaufswert', src: 'Seite 2', value: '21.218,97 €' },
-        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '2.107,65 €' },
+        { label: 'Ansammlungsguthaben', src: 'Seite 2', value: '1.880,20 €' },
         { label: 'Erreichter Wert gesamt', src: 'Seite 2', value: '17.307,06 €' },
         { label: 'Leistung bei Ablauf', src: 'Seite 1', value: '28.825,65 €' },
         { label: 'Ablauf', src: 'Seite 1', value: '01.08.2031' },
@@ -3289,7 +3289,7 @@ class Component extends DCLogic {
       })),
       positions: [
         { name: 'Vanguard FTSE All-World', meta: '412 St. · ' + mask('146,39 €') + ' · IE00BK5BQT80', value: mask(eur(48780.80)), gain: '+21,4 %', color: 'var(--color-accent-700)' },
-        { name: 'iShares Core MSCI World', meta: '386 St. · ' + mask('118,94 €') + ' · IE00B4L5Y983', value: mask(eur(39429.90)), gain: '+18,1 %', color: 'var(--color-accent-700)' },
+        { name: 'Musterwelt Aktien-Index', meta: '386 St. · ' + mask('118,94 €') + ' · IE00MUSTER17', value: mask(eur(39429.90)), gain: '+18,1 %', color: 'var(--color-accent-700)' },
         { name: 'Xtrackers MSCI EM', meta: '540 St. · ' + mask('39,63 €') + ' · IE00BTJRMP35', value: mask(eur(28512.00)), gain: '+19,2 %', color: 'var(--color-accent-700)' },
         { name: 'Musterschutz SE', meta: '46 St. · ' + mask('419,95 €') + ' · DE0008404005', value: mask(eur(15757.30)), gain: '−1,8 %', color: 'var(--color-neutral-700)' },
       ],
