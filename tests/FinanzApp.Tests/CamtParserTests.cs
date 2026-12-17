@@ -161,7 +161,7 @@ public sealed class CamtParserTests
                 <GrpHdr><MsgId>X</MsgId></GrpHdr>
                 <Rpt>
                   <Id>camt052_ONLINEBA</Id>
-                  <Acct><Id><IBAN>DE45622500300002759445</IBAN></Id></Acct>
+                  <Acct><Id><IBAN>DE89370400440532013000</IBAN></Id></Acct>
                   <Ntry>
                     <Amt Ccy="EUR">{betrag}</Amt>
                     <CdtDbtInd>CRDT</CdtDbtInd>
@@ -178,8 +178,8 @@ public sealed class CamtParserTests
             </Document>
             """;
 
-        var juni = await ParseAsync(Auszug("2026-06-09", "2026-06-09-00.11.26.628896", "1500.00"));
-        var august = await ParseAsync(Auszug("2026-08-25", "2026-08-25-10.48.02.211473", "203000.00"));
+        var juni = await ParseAsync(Auszug("2026-06-09", "2026-06-09-00.11.26.100045", "1250.00"));
+        var august = await ParseAsync(Auszug("2026-08-25", "2026-08-25-10.48.02.100046", "185000.00"));
 
         var a = juni.Records.Single().Reference;
         var b = august.Records.Single().Reference;
@@ -205,16 +205,16 @@ public sealed class CamtParserTests
                 <GrpHdr><MsgId>X</MsgId></GrpHdr>
                 <Rpt>
                   <Id>1</Id>
-                  <Acct><Id><IBAN>DE45622500300002759445</IBAN></Id></Acct>
+                  <Acct><Id><IBAN>DE89370400440532013000</IBAN></Id></Acct>
                   <Ntry>
-                    <Amt Ccy="EUR">1500.00</Amt>
+                    <Amt Ccy="EUR">1250.00</Amt>
                     <CdtDbtInd>CRDT</CdtDbtInd>
                     <BookgDt><Dt>2026-06-09</Dt></BookgDt>
                     <AcctSvcrRef>NONREF</AcctSvcrRef>
                     <NtryDtls><TxDtls>
                       <Refs>
-                        <EndToEndId>AD08-D-2026-06-07-21.43.34.736843</EndToEndId>
-                        <Prtry><Tp>FI-UMSATZ-ID</Tp><Ref>2026-06-09-00.11.26.628896</Ref></Prtry>
+                        <EndToEndId>AD08-D-2026-06-07-21.43.34.100047</EndToEndId>
+                        <Prtry><Tp>FI-UMSATZ-ID</Tp><Ref>2026-06-09-00.11.26.100045</Ref></Prtry>
                       </Refs>
                       <RltdPties><Dbtr><Nm>Sabine Keller</Nm></Dbtr></RltdPties>
                     </TxDtls></NtryDtls>
@@ -224,7 +224,7 @@ public sealed class CamtParserTests
             </Document>
             """);
 
-        Assert.Equal("CAMT:2026-06-09-00.11.26.628896", statement.Records.Single().Reference);
+        Assert.Equal("CAMT:2026-06-09-00.11.26.100045", statement.Records.Single().Reference);
     }
 
     [Fact]
@@ -306,13 +306,13 @@ public sealed class CamtParserTests
     [Fact]
     public async Task Ein_echter_Haendlername_bleibt_stehen()
     {
-        // „REWE Martin Sitter“ ist besser lesbar als „REWE SAGT DANKE. 45655449/Heidenheim“ — und
+        // „REWE Markt Mustermann“ ist besser lesbar als „REWE SAGT DANKE. 10020030/Musterstadt“ — und
         // beide ergeben dasselbe Regelmuster. Wo der Gläubiger schon der Laden ist, bleibt er.
         var statement = await ParseAsync(Karte(
-            "REWE SAGT DANKE. 45655449/Heidenheim/DE 04.01.2026 um 10:11:00 Uhr",
-            "REWE Martin Sitter"));
+            "REWE SAGT DANKE. 10020030/Musterstadt/DE 04.01.2026 um 10:11:00 Uhr",
+            "REWE Markt Mustermann"));
 
-        Assert.Equal("REWE Martin Sitter", statement.Records.Single().Payee);
+        Assert.Equal("REWE Markt Mustermann", statement.Records.Single().Payee);
     }
 
     /// <summary>

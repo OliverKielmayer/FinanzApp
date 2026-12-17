@@ -269,9 +269,9 @@ public sealed class ImportRuleTests : IDisposable
     [Theory]
     [InlineData("R + V LEBENSVERSICHERUNG AKTIENGESELLSCHAFT", true)]
     [InlineData("Rundfunk ARD, ZDF, DRadio", false)]
-    [InlineData("REWE Martin Sitter", false)]
-    [InlineData("RAIFFBK BÜHLERTAL", false)]
-    [InlineData("RESTAURANT ALT HALL", false)]
+    [InlineData("REWE Markt Mustermann", false)]
+    [InlineData("RAIFFBK MUSTERTAL", false)]
+    [InlineData("RESTAURANT ZUM MUSTER", false)]
     public void Ein_kurzes_Muster_greift_nur_am_ganzen_Wort(string payee, bool erwartet)
         => Assert.Equal(erwartet, Categorization.Matches(payee, "R"));
 

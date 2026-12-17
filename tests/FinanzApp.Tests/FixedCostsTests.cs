@@ -320,7 +320,7 @@ public sealed class FixedCostsTests : IDisposable
     [Fact]
     public async Task Gewinn_wird_auf_den_Einstand_bezogen()
     {
-        var depot = Depot("finanzen.net ZERO");
+        var depot = Depot("Musterbroker ZERO");
         Position(depot, "Vanguard FTSE All-World", 100m, 120m, 10000m);
         Position(depot, "Musterschutz SE", 10m, 300m, 4000m);
 
@@ -342,7 +342,7 @@ public sealed class FixedCostsTests : IDisposable
     [Fact]
     public async Task Der_Kursstand_ist_der_aelteste_nicht_der_juengste()
     {
-        var depot = Depot("finanzen.net ZERO");
+        var depot = Depot("Musterbroker ZERO");
         Position(depot, "Frisch", 1m, 10m, 10m, new DateTime(2026, 8, 22, 17, 35, 0, DateTimeKind.Local));
         Position(depot, "Alt", 1m, 10m, 10m, new DateTime(2026, 6, 1, 17, 35, 0, DateTimeKind.Local));
 
@@ -367,7 +367,7 @@ public sealed class FixedCostsTests : IDisposable
     [Fact]
     public async Task Die_Depotauswahl_steht_zur_Verfuegung_und_wird_befolgt()
     {
-        var erstes = Depot("finanzen.net ZERO");
+        var erstes = Depot("Musterbroker ZERO");
         var zweites = Depot("Comdirect");
         Position(erstes, "A", 1m, 10m, 5m);
         Position(zweites, "B", 1m, 20m, 5m);
@@ -386,7 +386,7 @@ public sealed class FixedCostsTests : IDisposable
     [Fact]
     public async Task Eine_unbekannte_Depotwahl_faellt_auf_das_erste_zurueck()
     {
-        var depot = Depot("finanzen.net ZERO");
+        var depot = Depot("Musterbroker ZERO");
         Position(depot, "A", 1m, 10m, 5m);
 
         Assert.Equal(depot, (await Service().GetPortfolioGainAsync(9999))!.DepotId);

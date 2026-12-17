@@ -25,7 +25,7 @@ public sealed class DepotTradeTests : IDisposable
     {
         using var context = database.Context();
 
-        var depot = new Depot { Name = "finanzen.net ZERO", Broker = "Baader Bank" };
+        var depot = new Depot { Name = "Musterbroker ZERO", Broker = "Musterbank" };
         context.Depots.Add(depot);
         context.SaveChanges();
 
@@ -45,8 +45,8 @@ public sealed class DepotTradeTests : IDisposable
     private static string Row(
         string datum, string zeit, string kurs, string stueck, string wert,
         string zuschlag = "0,00", string richtung = "Kauf", string status = "ausgeführt",
-        string isin = "IE00B4L5Y983")
-        => $"iShares Core MSCI World UCITS ETF;{isin};A0RPWH;{stueck};;{status};Markt;;;"
+        string isin = "IE00MUSTER17")
+        => $"Musterwelt Aktien-Index UCITS ETF;{isin};A1MUST;{stueck};;{status};Markt;;;"
            + $"01.03.2024;12:00:00;30.04.2024;{richtung};{wert};;{zuschlag};"
            + $"{datum};{zeit};{kurs};{stueck};0;;";
 
@@ -54,13 +54,13 @@ public sealed class DepotTradeTests : IDisposable
         => Service().ImportAsync(
             depotId,
             new MemoryStream(Encoding.UTF8.GetBytes(string.Join("\r\n", [Header, .. rows]))),
-            "ZERO-orders.csv");
+            "broker-orders.csv");
 
-    /// <summary>Drei Käufe: 300 + 16 + 5 Stück, zusammen 26.529 + 1.427,81 + 456,64 plus 1 € Gebühr.</summary>
+    /// <summary>Drei Käufe: 400 + 20 + 5 Stück, zusammen 28.000 + 1.425,00 + 550,00 plus 1 € Gebühr.</summary>
     private Task<DepotImportResultDto> DreiKaeufeAsync() => ImportAsync(
-        Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"),
-        Row("13.03.2024", "12:41:18", "89,238", "16", "-1.427,81"),
-        Row("14.08.2026", "12:31:39", "129,50", "5", "-647,50", zuschlag: "1,00"));
+        Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"),
+        Row("06.03.2024", "11:30:45", "71,250", "20", "-1.425,00"),
+        Row("09.08.2026", "15:05:20", "110,00", "5", "-550,00", zuschlag: "1,00"));
 
     // ── Duplikate ──────────────────────────────────────────────────────────────────────────
 
@@ -94,8 +94,8 @@ public sealed class DepotTradeTests : IDisposable
     public async Task Eine_Zeile_doppelt_in_derselben_Datei_wird_einmal_gebucht()
     {
         var ergebnis = await ImportAsync(
-            Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"),
-            Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"));
+            Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"),
+            Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"));
 
         Assert.Equal(1, ergebnis.ImportedCount);
         Assert.Equal(1, ergebnis.DuplicateCount);
@@ -112,8 +112,8 @@ public sealed class DepotTradeTests : IDisposable
     public async Task Zwei_Ausfuehrungen_zur_selben_Sekunde_mit_anderem_Kurs_bleiben_zwei()
     {
         var ergebnis = await ImportAsync(
-            Row("11.03.2024", "08:05:46", "88,43", "100", "-8.843,00"),
-            Row("11.03.2024", "08:05:46", "88,45", "200", "-17.690,00"));
+            Row("04.03.2024", "09:15:00", "70,00", "100", "-7.000,00"),
+            Row("04.03.2024", "09:15:00", "70,20", "200", "-14.040,00"));
 
         Assert.Equal(2, ergebnis.ImportedCount);
         Assert.Equal(0, ergebnis.DuplicateCount);
@@ -123,11 +123,11 @@ public sealed class DepotTradeTests : IDisposable
     [Fact]
     public async Task Eine_erweiterte_Datei_bringt_nur_die_neuen_Saetze()
     {
-        await ImportAsync(Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"));
+        await ImportAsync(Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"));
 
         var ergebnis = await ImportAsync(
-            Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"),
-            Row("13.03.2024", "12:41:18", "89,238", "16", "-1.427,81"));
+            Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"),
+            Row("06.03.2024", "11:30:45", "71,250", "20", "-1.425,00"));
 
         Assert.Equal(1, ergebnis.ImportedCount);
         Assert.Equal(1, ergebnis.DuplicateCount);
@@ -137,8 +137,8 @@ public sealed class DepotTradeTests : IDisposable
     public async Task Nicht_ausgefuehrte_Zeilen_werden_gemeldet_statt_verschwiegen()
     {
         var ergebnis = await ImportAsync(
-            Row("11.03.2024", "08:05:46", "88,43", "300", "-26.529,00"),
-            Row("12.03.2024", "09:00:00", "88,00", "10", "-880,00", status: "storniert"));
+            Row("04.03.2024", "09:15:00", "70,00", "400", "-28.000,00"),
+            Row("12.03.2024", "09:00:00", "70,50", "10", "-705,00", status: "storniert"));
 
         Assert.Equal(1, ergebnis.ImportedCount);
         Assert.Single(ergebnis.Skipped);
@@ -154,8 +154,8 @@ public sealed class DepotTradeTests : IDisposable
 
         var kopf = (await Service().GetAsync(depotId)).Head;
 
-        Assert.Equal(321m, kopf.Quantity);
-        Assert.Equal(26_529.00m + 1_427.81m + 647.50m + 1.00m, kopf.CostBasis);
+        Assert.Equal(425m, kopf.Quantity);
+        Assert.Equal(28_000.00m + 1_425.00m + 550.00m + 1.00m, kopf.CostBasis);
         Assert.Equal(1.00m, kopf.Fees);
         Assert.Equal(3, kopf.ExecutionCount);
         Assert.Equal(3, kopf.BuyCount);
@@ -170,9 +170,9 @@ public sealed class DepotTradeTests : IDisposable
 
         var kopf = (await Service().GetAsync(depotId)).Head;
 
-        Assert.Equal(129.50m, kopf.LastPrice);
-        Assert.Equal(new DateTime(2026, 8, 14, 12, 31, 39), kopf.LastPriceAt);
-        Assert.Equal(321m * 129.50m, kopf.CurrentValue);
+        Assert.Equal(110.00m, kopf.LastPrice);
+        Assert.Equal(new DateTime(2026, 8, 9, 15, 5, 20), kopf.LastPriceAt);
+        Assert.Equal(425m * 110.00m, kopf.CurrentValue);
     }
 
     /// <summary>
@@ -186,7 +186,7 @@ public sealed class DepotTradeTests : IDisposable
     public async Task Ein_Verkauf_mindert_den_Einstand_anteilig()
     {
         await ImportAsync(
-            Row("11.03.2024", "08:05:46", "100,00", "100", "-10.000,00"),
+            Row("04.03.2024", "09:15:00", "100,00", "100", "-10.000,00"),
             Row("11.03.2025", "10:00:00", "150,00", "40", "6.000,00", richtung: "Verkauf"));
 
         var kopf = (await Service().GetAsync(depotId)).Head;
@@ -215,7 +215,7 @@ public sealed class DepotTradeTests : IDisposable
         {
             context.PortfolioPositions.Add(new PortfolioPosition
             {
-                DepotId = depotId, Name = "Erfundenes Papier", Isin = "IE00B4L5Y983",
+                DepotId = depotId, Name = "Erfundenes Papier", Isin = "IE00MUSTER17",
                 Quantity = 386m, Price = 102.15m, CostBasis = 30_000m,
                 PriceAsOf = new DateTime(2026, 8, 22),
             });
@@ -229,8 +229,8 @@ public sealed class DepotTradeTests : IDisposable
 
         Assert.NotNull(depot);
         Assert.Single(depot.Positions);
-        Assert.Equal(321m, depot.Positions[0].Quantity);
-        Assert.Equal(321m * 129.50m, depot.TotalValue);
+        Assert.Equal(425m, depot.Positions[0].Quantity);
+        Assert.Equal(425m * 110.00m, depot.TotalValue);
         Assert.True(depot.PricesFromTrades);
     }
 
@@ -242,7 +242,7 @@ public sealed class DepotTradeTests : IDisposable
         {
             context.PortfolioPositions.Add(new PortfolioPosition
             {
-                DepotId = depotId, Name = "Von Hand", Isin = "IE00B4L5Y983",
+                DepotId = depotId, Name = "Von Hand", Isin = "IE00MUSTER17",
                 Quantity = 10m, Price = 100m, CostBasis = 900m,
                 PriceAsOf = new DateTime(2026, 8, 22),
             });
@@ -280,7 +280,7 @@ public sealed class DepotTradeTests : IDisposable
     public async Task Ein_vollstaendig_verkauftes_Papier_verschwindet_aus_den_Positionen()
     {
         await ImportAsync(
-            Row("11.03.2024", "08:05:46", "100,00", "100", "-10.000,00"),
+            Row("04.03.2024", "09:15:00", "100,00", "100", "-10.000,00"),
             Row("11.03.2025", "10:00:00", "150,00", "100", "15.000,00", richtung: "Verkauf"));
 
         var depot = await Portfolio().GetAsync();
@@ -306,7 +306,7 @@ public sealed class DepotTradeTests : IDisposable
         // Der Kopf bleibt der des ganzen Depots — sonst hätte jeder Filter seinen eigenen
         // Einstand, und die Prozente daneben verglichen Verschiedenes.
         Assert.Equal(alles.Head.CostBasis, nur2024.Head.CostBasis);
-        Assert.Equal(321m, nur2024.Head.Quantity);
+        Assert.Equal(425m, nur2024.Head.Quantity);
     }
 
     public void Dispose() => database.Dispose();

@@ -56,17 +56,17 @@ public sealed class ImportDetailTests : IDisposable
             <Acct><Id><IBAN>DE44672500200034889102</IBAN></Id>
               <Svcr><FinInstnId><Nm>Sparkasse</Nm></FinInstnId></Svcr></Acct>
             <Ntry>
-              <Amt Ccy="EUR">47.98</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
+              <Amt Ccy="EUR">38.70</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts>
               <BookgDt><Dt>2026-01-02</Dt></BookgDt><ValDt><Dt>2026-01-03</Dt></ValDt>
-              <AcctSvcrRef>2025123112385825000</AcctSvcrRef>
+              <AcctSvcrRef>2026010100000012345</AcctSvcrRef>
               <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RDDT</Cd><SubFmlyCd>ESDD</SubFmlyCd></Fmly></Domn>
                 <Prtry><Cd>NDDT+105+00931</Cd><Issr>DK</Issr></Prtry></BkTxCd>
               <NtryDtls><TxDtls>
                 <RltdPties>
-                  <Cdtr><Pty><Nm>Vodafone GmbH</Nm></Pty></Cdtr>
-                  <CdtrAcct><Id><IBAN>DE13380700590045335700</IBAN></Id></CdtrAcct>
+                  <Cdtr><Pty><Nm>Musterfunk GmbH</Nm></Pty></Cdtr>
+                  <CdtrAcct><Id><IBAN>DE75512108001245126199</IBAN></Id></CdtrAcct>
                 </RltdPties>
-                <RltdAgts><CdtrAgt><FinInstnId><BICFI>DEUTDEDK380</BICFI></FinInstnId></CdtrAgt></RltdAgts>
+                <RltdAgts><CdtrAgt><FinInstnId><BICFI>MUSTDEFF500</BICFI></FinInstnId></CdtrAgt></RltdAgts>
                 <RmtInf><Ustrd>12/2025 K-NR. 934834184 Ihre Rechnung</Ustrd></RmtInf>
               </TxDtls></NtryDtls>
               <AddtlNtryInf>Lastschrift</AddtlNtryInf>
@@ -90,8 +90,8 @@ public sealed class ImportDetailTests : IDisposable
         Assert.NotNull(details);
         Assert.Equal(new DateOnly(2026, 1, 3), details.ValueDate);
         Assert.Equal("EUR", details.Currency);
-        Assert.Equal("DE13380700590045335700", details.CounterpartyIban);
-        Assert.Equal("DEUTDEDK380", details.CounterpartyBic);
+        Assert.Equal("DE75512108001245126199", details.CounterpartyIban);
+        Assert.Equal("MUSTDEFF500", details.CounterpartyBic);
         Assert.Equal("12/2025 K-NR. 934834184 Ihre Rechnung", details.Purpose);
         Assert.Equal("Lastschrift", details.BookingText);
         Assert.Equal("PMNT-RDDT-ESDD", details.BankTransactionCode);
@@ -138,10 +138,10 @@ public sealed class ImportDetailTests : IDisposable
         var gebucht = context.Transactions.Single();
 
         Assert.Equal(new DateOnly(2026, 1, 3), gebucht.ValueDate);
-        Assert.Equal("DE13380700590045335700", gebucht.CounterpartyIban);
-        Assert.Equal("DEUTDEDK380", gebucht.CounterpartyBic);
+        Assert.Equal("DE75512108001245126199", gebucht.CounterpartyIban);
+        Assert.Equal("MUSTDEFF500", gebucht.CounterpartyBic);
         Assert.Equal("12/2025 K-NR. 934834184 Ihre Rechnung", gebucht.Purpose);
-        Assert.Equal("CAMT:2025123112385825000", gebucht.ImportReference);
+        Assert.Equal("CAMT:2026010100000012345", gebucht.ImportReference);
     }
 
     [Fact]
@@ -166,7 +166,7 @@ public sealed class ImportDetailTests : IDisposable
 
         // Die übrigen Felder hängen nicht an den drei Schaltern.
         Assert.Equal("Lastschrift", gebucht.BookingText);
-        Assert.Equal("CAMT:2025123112385825000", gebucht.ImportReference);
+        Assert.Equal("CAMT:2026010100000012345", gebucht.ImportReference);
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class ImportDetailTests : IDisposable
         var gebucht = context.Transactions.Single();
 
         Assert.Null(gebucht.Purpose);
-        Assert.Equal("DE13380700590045335700", gebucht.CounterpartyIban);
+        Assert.Equal("DE75512108001245126199", gebucht.CounterpartyIban);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public sealed class ImportDetailTests : IDisposable
         {
             context.Transactions.Add(new Transaction
             {
-                BookingDate = new DateOnly(2026, 8, 5), Payee = "Vodafone GmbH",
+                BookingDate = new DateOnly(2026, 8, 5), Payee = "Musterfunk GmbH",
                 Kind = TransactionKind.Expense, Amount = -20m,
                 AccountId = account, CreatedAt = new DateTime(2026, 8, 5),
             });

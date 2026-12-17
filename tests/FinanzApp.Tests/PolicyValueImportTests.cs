@@ -119,7 +119,7 @@ public sealed class PolicyValueImportTests : IDisposable
         Assert.True(AssetSheetParser.LooksLikeSheet(Stream(Encoding.Latin1)));
 
         var order = new MemoryStream(Encoding.UTF8.GetBytes(
-            "ISIN;Name;Status;Ausführung Datum;Ausführung Kurs\r\nIE00B4L5Y983;Core;ausgeführt;"));
+            "ISIN;Name;Status;Ausführung Datum;Ausführung Kurs\r\nIE00MUSTER17;Core;ausgeführt;"));
 
         Assert.False(AssetSheetParser.LooksLikeSheet(order));
     }

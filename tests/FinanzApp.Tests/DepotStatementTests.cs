@@ -24,7 +24,7 @@ public sealed class DepotStatementTests : IDisposable
     {
         using var context = database.Context();
 
-        var depot = new Depot { Name = "finanzen.net ZERO", Broker = "Baader Bank" };
+        var depot = new Depot { Name = "Musterbroker ZERO", Broker = "Musterbank" };
         context.Depots.Add(depot);
         context.SaveChanges();
 
@@ -43,30 +43,30 @@ public sealed class DepotStatementTests : IDisposable
         => new DepotTradeService(database.Context(), new OrderCsvParser()).ImportAsync(
             depotId,
             new MemoryStream(Encoding.UTF8.GetBytes(string.Join("\r\n", [Header, .. rows]))),
-            "ZERO-orders.csv");
+            "broker-orders.csv");
 
     private static string Trade(
-        string datum, string kurs, string stueck, string wert, string isin = "IE00B4L5Y983")
-        => $"iShares Core MSCI World UCITS ETF;{isin};A0RPWH;{stueck};;ausgeführt;Markt;;;"
+        string datum, string kurs, string stueck, string wert, string isin = "IE00MUSTER17")
+        => $"Musterwelt Aktien-Index UCITS ETF;{isin};A1MUST;{stueck};;ausgeführt;Markt;;;"
            + $"01.01.2024;10:00:00;01.01.2024;Kauf;{wert};;0,00;{datum};10:00:00;{kurs};{stueck};0;;";
 
     private Task<DepotStatementDto> StatementAsync(
         string stichtag, decimal stueck, decimal kurs, decimal wert,
-        string? erstellt = null, string isin = "IE00B4L5Y983", bool ersetzen = false)
+        string? erstellt = null, string isin = "IE00MUSTER17", bool ersetzen = false)
         => Service().CreateAsync(depotId, new CreateDepotStatementRequest
         {
             AsOf = DateOnly.Parse(stichtag),
             IssuedOn = erstellt is null ? null : DateOnly.Parse(erstellt),
             Replace = ersetzen,
             DepotNumber = "1234567",
-            Custodian = "Baader Bank AG · Clearstream Frankfurt",
+            Custodian = "Musterbank AG · Verwahrstelle Frankfurt",
             Positions =
             [
                 new CreateDepotStatementPosition
                 {
-                    SecurityName = "iShares Core MSCI World UCITS ETF",
+                    SecurityName = "Musterwelt Aktien-Index UCITS ETF",
                     Isin = isin,
-                    Wkn = "A0RPWH",
+                    Wkn = "A1MUST",
                     Quantity = stueck,
                     Price = kurs,
                     Value = wert,
@@ -88,25 +88,25 @@ public sealed class DepotStatementTests : IDisposable
     [Fact]
     public async Task Stichtag_und_Erstellungsdatum_bleiben_getrennt()
     {
-        var s = await StatementAsync("2024-03-31", 321m, 91.55m, 29_389.00m, erstellt: "2024-05-14");
+        var s = await StatementAsync("2024-03-31", 425m, 72.00m, 30_600.00m, erstellt: "2024-05-14");
 
         Assert.Equal(new DateOnly(2024, 3, 31), s.AsOf);
         Assert.Equal(new DateOnly(2024, 5, 14), s.IssuedOn);
-        Assert.Equal(29_389.00m, s.Value);
+        Assert.Equal(30_600.00m, s.Value);
     }
 
     [Fact]
     public async Task Ein_Erstellungsdatum_vor_dem_Stichtag_wird_abgewiesen()
         => await Assert.ThrowsAsync<RuleViolationException>(
-            () => StatementAsync("2024-03-31", 321m, 91.55m, 29_389m, erstellt: "2024-03-01"));
+            () => StatementAsync("2024-03-31", 425m, 72.00m, 30_600m, erstellt: "2024-03-01"));
 
     [Fact]
     public async Task Zwei_Aufstellungen_zum_selben_Stichtag_werden_abgewiesen()
     {
-        await StatementAsync("2024-03-31", 321m, 91.55m, 29_389m);
+        await StatementAsync("2024-03-31", 425m, 72.00m, 30_600m);
 
         var fehler = await Assert.ThrowsAsync<RuleViolationException>(
-            () => StatementAsync("2024-03-31", 999m, 91.55m, 91_458m));
+            () => StatementAsync("2024-03-31", 999m, 72.00m, 71_928m));
 
         Assert.Contains("31.03.2024", fehler.Message);
     }
@@ -126,30 +126,30 @@ public sealed class DepotStatementTests : IDisposable
     /// Stimmen die Stückzahlen, ist der Depotwert belegt.
     /// </summary>
     /// <remarks>
-    /// Die Zahlen sind die des Handoffs: 321 Stück, 29.389 € ausgewiesen gegen 28.413 €
-    /// Einstand, Buchgewinn +976 €.
+    /// Die Zahlen sind erfunden: 425 Stück, 30.600 € ausgewiesen gegen 29.787 €
+    /// Einstand, Buchgewinn +813 €.
     /// </remarks>
     [Fact]
     public async Task Bei_gleicher_Stueckzahl_ist_der_Wert_belegt()
     {
         await ImportAsync(
-            Trade("11.03.2024", "88,43", "300", "-26.529,00"),
-            Trade("13.03.2024", "89,238", "16", "-1.427,81"),
-            Trade("20.03.2024", "91,12", "5", "-455,60"));
+            Trade("04.03.2024", "70,00", "400", "-28.000,00"),
+            Trade("06.03.2024", "71,250", "20", "-1.425,00"),
+            Trade("08.03.2024", "72,400", "5", "-362,00"));
 
-        await StatementAsync("2024-03-31", 321m, 91.55m, 29_389.00m);
+        await StatementAsync("2024-03-31", 425m, 72.00m, 30_600.00m);
 
         var abgleich = (await Service().GetAsync(depotId)).Reconciliation;
 
         Assert.NotNull(abgleich);
         Assert.True(abgleich.Matches);
-        Assert.Equal(321m, abgleich.Rows.Single().StatementQuantity);
-        Assert.Equal(321m, abgleich.Rows.Single().TradeQuantity);
+        Assert.Equal(425m, abgleich.Rows.Single().StatementQuantity);
+        Assert.Equal(425m, abgleich.Rows.Single().TradeQuantity);
         Assert.Equal(0m, abgleich.Rows.Single().Difference);
 
-        Assert.Equal(29_389.00m, abgleich.StatementValue);
-        Assert.Equal(26_529.00m + 1_427.81m + 455.60m, abgleich.TradeCost);
-        Assert.Equal(976.59m, abgleich.BookGain);
+        Assert.Equal(30_600.00m, abgleich.StatementValue);
+        Assert.Equal(28_000.00m + 1_425.00m + 362.00m, abgleich.TradeCost);
+        Assert.Equal(813.00m, abgleich.BookGain);
     }
 
     /// <summary>
@@ -162,14 +162,14 @@ public sealed class DepotStatementTests : IDisposable
     [Fact]
     public async Task Eine_fehlende_Ausfuehrung_faellt_auf()
     {
-        await ImportAsync(Trade("11.03.2024", "88,43", "300", "-26.529,00"));
-        await StatementAsync("2024-03-31", 321m, 91.55m, 29_389.00m);
+        await ImportAsync(Trade("04.03.2024", "70,00", "400", "-28.000,00"));
+        await StatementAsync("2024-03-31", 425m, 72.00m, 30_600.00m);
 
         var abgleich = (await Service().GetAsync(depotId)).Reconciliation;
 
         Assert.NotNull(abgleich);
         Assert.False(abgleich.Matches);
-        Assert.Equal(-21m, abgleich.Rows.Single().Difference);
+        Assert.Equal(-25m, abgleich.Rows.Single().Difference);
     }
 
     /// <summary>
@@ -183,10 +183,10 @@ public sealed class DepotStatementTests : IDisposable
     public async Task Eine_Ausfuehrung_am_Stichtag_zaehlt_noch_dazu()
     {
         await ImportAsync(
-            Trade("11.03.2024", "88,43", "300", "-26.529,00"),
-            Trade("31.03.2024", "91,12", "21", "-1.913,52"));
+            Trade("04.03.2024", "70,00", "400", "-28.000,00"),
+            Trade("31.03.2024", "72,400", "25", "-1.810,00"));
 
-        await StatementAsync("2024-03-31", 321m, 91.55m, 29_389.00m);
+        await StatementAsync("2024-03-31", 425m, 72.00m, 30_600.00m);
 
         Assert.True((await Service().GetAsync(depotId)).Reconciliation!.Matches);
     }
@@ -196,10 +196,10 @@ public sealed class DepotStatementTests : IDisposable
     public async Task Eine_spaetere_Ausfuehrung_verfaelscht_den_Abgleich_nicht()
     {
         await ImportAsync(
-            Trade("11.03.2024", "88,43", "300", "-26.529,00"),
+            Trade("04.03.2024", "70,00", "400", "-28.000,00"),
             Trade("02.04.2024", "92,00", "50", "-4.600,00"));
 
-        await StatementAsync("2024-03-31", 300m, 91.55m, 27_465.00m);
+        await StatementAsync("2024-03-31", 400m, 72.00m, 28_800.00m);
 
         var abgleich = (await Service().GetAsync(depotId)).Reconciliation;
 
@@ -218,8 +218,8 @@ public sealed class DepotStatementTests : IDisposable
     public async Task Zwei_Papiere_werden_einzeln_verglichen()
     {
         await ImportAsync(
-            Trade("11.03.2024", "100,00", "100", "-10.000,00"),
-            Trade("12.03.2024", "50,00", "100", "-5.000,00", isin: "IE00BK5BQT80"));
+            Trade("04.03.2024", "100,00", "100", "-10.000,00"),
+            Trade("12.03.2024", "50,00", "100", "-5.000,00", isin: "IE00MUSTER25"));
 
         await Service().CreateAsync(depotId, new CreateDepotStatementRequest
         {
@@ -228,12 +228,12 @@ public sealed class DepotStatementTests : IDisposable
             [
                 new CreateDepotStatementPosition
                 {
-                    SecurityName = "A", Isin = "IE00B4L5Y983",
+                    SecurityName = "A", Isin = "IE00MUSTER17",
                     Quantity = 110m, Price = 100m, Value = 11_000m,
                 },
                 new CreateDepotStatementPosition
                 {
-                    SecurityName = "B", Isin = "IE00BK5BQT80",
+                    SecurityName = "B", Isin = "IE00MUSTER25",
                     Quantity = 90m, Price = 50m, Value = 4_500m,
                 },
             ],
@@ -243,21 +243,21 @@ public sealed class DepotStatementTests : IDisposable
 
         // In der Summe wären es 200 gegen 200 — je Papier fehlen zehn und stehen zehn zu viel.
         Assert.False(abgleich!.Matches);
-        Assert.Equal(-10m, abgleich.Rows.Single(r => r.Isin == "IE00B4L5Y983").Difference);
-        Assert.Equal(10m, abgleich.Rows.Single(r => r.Isin == "IE00BK5BQT80").Difference);
+        Assert.Equal(-10m, abgleich.Rows.Single(r => r.Isin == "IE00MUSTER17").Difference);
+        Assert.Equal(10m, abgleich.Rows.Single(r => r.Isin == "IE00MUSTER25").Difference);
     }
 
     /// <summary>Ein Papier, das nur die Bank kennt, taucht mit Null auf unserer Seite auf.</summary>
     [Fact]
     public async Task Ein_nur_ausgewiesenes_Papier_steht_mit_Null_Stueck_da()
     {
-        await StatementAsync("2024-03-31", 321m, 91.55m, 29_389.00m);
+        await StatementAsync("2024-03-31", 425m, 72.00m, 30_600.00m);
 
         var abgleich = (await Service().GetAsync(depotId)).Reconciliation;
 
         Assert.False(abgleich!.Matches);
         Assert.Equal(0m, abgleich.Rows.Single().TradeQuantity);
-        Assert.Equal(-321m, abgleich.Rows.Single().Difference);
+        Assert.Equal(-425m, abgleich.Rows.Single().Difference);
     }
 
     [Fact]
@@ -268,8 +268,8 @@ public sealed class DepotStatementTests : IDisposable
     [Fact]
     public async Task Abgeglichen_wird_die_juengste_Aufstellung()
     {
-        await StatementAsync("2024-03-31", 300m, 91.55m, 27_465.00m);
-        await StatementAsync("2024-06-30", 321m, 95.00m, 30_495.00m);
+        await StatementAsync("2024-03-31", 400m, 72.00m, 28_800.00m);
+        await StatementAsync("2024-06-30", 425m, 76.00m, 32_300.00m);
 
         var alle = await Service().GetAsync(depotId);
 

@@ -14,7 +14,7 @@ namespace FinanzApp.Tests;
 /// <para>Der entscheidende Punkt ist die <b>Leserichtung</b>. In der echten
 /// Quartalsaufstellung stehen die Zeichen einer Tabellenzeile in einer anderen Reihenfolge im
 /// Datenstrom, als sie auf dem Papier erscheinen — der Kurswert vor der Stückzahl. Wer den
-/// Inhalt in seiner Speicherreihenfolge liest, bekommt <c>„EUR95.558,12763 A0RPWHStück“</c> und
+/// Inhalt in seiner Speicherreihenfolge liest, bekommt <c>„EUR72.340,55425 A1MUSTStück“</c> und
 /// baut darauf eine Feldzuordnung, die auf Zufall beruht.</para>
 /// </remarks>
 public sealed class PdfTextReaderTests
@@ -33,15 +33,15 @@ public sealed class PdfTextReaderTests
     {
         // Absichtlich verdreht geschrieben: erst rechts, dann links.
         var pdf = Pdf(
-            new(430, 700, "95.558,12"),
+            new(430, 700, "72.340,55"),
             new(60, 700, "Kurswert"),
-            new(430, 680, "125,240"),
+            new(430, 680, "108,120"),
             new(60, 680, "Kurs"));
 
         var inhalt = Read(pdf);
 
-        Assert.Equal(["Kurswert", "95.558,12"], inhalt.Lines[0].Cells);
-        Assert.Equal(["Kurs", "125,240"], inhalt.Lines[1].Cells);
+        Assert.Equal(["Kurswert", "72.340,55"], inhalt.Lines[0].Cells);
+        Assert.Equal(["Kurs", "108,120"], inhalt.Lines[1].Cells);
     }
 
     /// <summary>

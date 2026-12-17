@@ -109,7 +109,7 @@ public sealed class DocumentKindTests
             Line(1, "Musterstadt"),
             Line(1, "15.07.2026"),
             Line(1, "Depot-Nr.:", "9988776655"),
-            Line(1, "Referenz-Nr.:", "1032904213"),
+            Line(1, "Referenz-Nr.:", "9876543210"),
             Line(1, "Quartalsaufstellung nach Art. 63 Delegierte Verordnung"),
             Line(1, "MIFID II per 30.06.2026"),
             Line(1, "Nominale", "Bezeichnung", "Kurs", "Kurswert in Depot WHG"),
@@ -1337,7 +1337,7 @@ public sealed class DocumentKindTests
         Assert.Equal("Luxemburg", zeile["lagerland"]!.Raw);
         Assert.Equal("1419", zeile["lagerstelle"]!.Raw);
 
-        Assert.Equal("1032904213", kopf["referenz"].Raw);
+        Assert.Equal("9876543210", kopf["referenz"].Raw);
         Assert.Equal(50250.00m, kopf["depotwert"].Number);
     }
 
@@ -1479,11 +1479,11 @@ public sealed class DocumentKindTests
 
     [Theory]
     [InlineData("10.000,00", 10000)]
-    [InlineData("6.099,65 Euro", 6099.65)]
-    [InlineData("40.883,40 EUR", 40883.40)]
+    [InlineData("5.432,10 Euro", 5432.10)]
+    [InlineData("37.210,50 EUR", 37210.50)]
     [InlineData("24 782,58", 24782.58)]
     [InlineData("1.234", 1234)]
-    [InlineData("763", 763)]
+    [InlineData("425", 425)]
     public void Ein_deutscher_Betrag_wird_gelesen(string roh, double erwartet)
         => Assert.Equal((decimal)erwartet, DocumentFieldExtractor.Read(Geldfeld, roh)?.Number);
 

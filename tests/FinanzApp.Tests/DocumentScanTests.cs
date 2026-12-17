@@ -133,7 +133,7 @@ public sealed class DocumentScanTests : IDisposable
             Line(1, "Musterbank AG"),
             Line(1, "15.07.2026"),
             Line(1, "Depot-Nr.:", "9988776655"),
-            Line(1, "Referenz-Nr.:", "1032904213"),
+            Line(1, "Referenz-Nr.:", "9876543210"),
             Line(1, "Quartalsaufstellung nach Art. 63 Delegierte Verordnung"),
             Line(1, "MIFID II per " + stichtag),
         ];
@@ -1001,7 +1001,7 @@ public sealed class DocumentScanTests : IDisposable
 
         Assert.Equal(new DateOnly(2026, 6, 30), aufstellung.AsOf);
         Assert.Equal(new DateOnly(2026, 7, 15), aufstellung.IssuedOn);
-        Assert.Equal("1032904213", aufstellung.Reference);
+        Assert.Equal("9876543210", aufstellung.Reference);
         Assert.Equal(vorschlag.DocumentId, aufstellung.DocumentId);
 
         Assert.Equal("IE00TEST0001", position.Isin);

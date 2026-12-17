@@ -210,7 +210,7 @@ public sealed class CreateFormTests : IDisposable
         var result = await Service().CreateAsync(CreateObjectType.Account, new Dictionary<string, string?>
         {
             ["kind"] = "depot",
-            ["bank"] = "finanzen.net ZERO",
+            ["bank"] = "Musterbroker ZERO",
             ["opening"] = "0",
             ["asOf"] = "2026-08-01",
         });

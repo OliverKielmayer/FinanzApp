@@ -7,7 +7,7 @@ namespace FinanzApp.Tests;
 /// Die Orderdatei des Brokers — v5-Handoff, Abschnitt 11.1.
 /// </summary>
 /// <remarks>
-/// Der Aufbau stammt aus einer echten Datei (finanzen.net ZERO / Baader Bank); die Zahlen hier
+/// Der Aufbau stammt aus einer echten Datei (Musterbroker / Musterbank); die Zahlen hier
 /// sind nachgebaut, denn echte Wertpapiergeschäfte gehören nicht ins Repository. Geprüft wird,
 /// was der Handoff verbindlich nennt: nur ausgeführte Sätze, nur die ausgeführte Menge, der
 /// Zuschlag als Gebühr, und die Wiedererkennung ohne Ordernummer.
@@ -25,17 +25,17 @@ public sealed class OrderCsvParserTests
     /// <summary>Eine Zeile im Format der echten Datei.</summary>
     private static string Row(
         string status = "ausgeführt", string orderart = "Markt", string limit = "",
-        string richtung = "Kauf", string wert = "-1.427,81", string zuschlag = "0,00",
-        string datum = "13.03.2024", string zeit = "12:41:18", string kurs = "89,238",
-        string ausgefuehrt = "16", string anzahl = "16", string isin = "IE00B4L5Y983")
-        => $"iShares Core MSCI World UCITS ETF;{isin};A0RPWH;{anzahl};;{status};{orderart};"
-           + $"{limit};;09.03.2024;12:29:31;30.04.2024;{richtung};{wert};;{zuschlag};"
+        string richtung = "Kauf", string wert = "-1.425,00", string zuschlag = "0,00",
+        string datum = "06.03.2024", string zeit = "11:30:45", string kurs = "71,250",
+        string ausgefuehrt = "20", string anzahl = "20", string isin = "IE00MUSTER17")
+        => $"Musterwelt Aktien-Index UCITS ETF;{isin};A1MUST;{anzahl};;{status};{orderart};"
+           + $"{limit};;01.03.2024;10:05:12;30.04.2024;{richtung};{wert};;{zuschlag};"
            + $"{datum};{zeit};{kurs};{ausgefuehrt};0;;";
 
     private static Task<IReadOnlyList<ParsedTrade>> ParseAsync(params string[] rows)
         => Parser.ParseAsync(
             new MemoryStream(Encoding.UTF8.GetBytes(string.Join("\r\n", [Header, .. rows]))),
-            "ZERO-orders.csv");
+            "broker-orders.csv");
 
     // ── Was gelesen wird ───────────────────────────────────────────────────────────────────
 
@@ -45,26 +45,26 @@ public sealed class OrderCsvParserTests
         var satz = (await ParseAsync(Row())).Single();
 
         Assert.Null(satz.Problem);
-        Assert.Equal("IE00B4L5Y983", satz.Isin);
-        Assert.Equal("A0RPWH", satz.Wkn);
+        Assert.Equal("IE00MUSTER17", satz.Isin);
+        Assert.Equal("A1MUST", satz.Wkn);
         Assert.False(satz.IsSell);
         Assert.False(satz.IsLimit);
-        Assert.Equal(new DateTime(2024, 3, 13, 12, 41, 18), satz.ExecutedAt);
-        Assert.Equal(16m, satz.Quantity);
-        Assert.Equal(1427.81m, satz.Value);
+        Assert.Equal(new DateTime(2024, 3, 6, 11, 30, 45), satz.ExecutedAt);
+        Assert.Equal(20m, satz.Quantity);
+        Assert.Equal(1425.00m, satz.Value);
     }
 
     /// <summary>
     /// Der Kurs behält seine Nachkommastellen.
     /// </summary>
     /// <remarks>
-    /// Broker rechnen mit mehr als zwei. Auf Cent gerundet ergäbe 16 × 89,24 = 1.427,84 statt
-    /// der 1.427,81, die wirklich belastet wurden — eine Abweichung, die sich über
-    /// sechsundzwanzig Ausführungen aufsummiert.
+    /// Broker rechnen mit mehr als zwei. Auf Cent gerundet ergäbe 20 × 71,25 = 1.425,00 statt
+    /// der 1.425,00, die wirklich belastet wurden — eine Abweichung, die sich über
+    /// viele Ausführungen aufsummiert.
     /// </remarks>
     [Fact]
     public async Task Der_Kurs_behaelt_seine_Nachkommastellen()
-        => Assert.Equal(89.238m, (await ParseAsync(Row())).Single().Price);
+        => Assert.Equal(71.250m, (await ParseAsync(Row())).Single().Price);
 
     [Fact]
     public async Task Eine_Limit_Order_traegt_ihr_Limit()
@@ -90,10 +90,10 @@ public sealed class OrderCsvParserTests
     public async Task Der_Zuschlag_liegt_auf_dem_Wert()
     {
         var satz = (await ParseAsync(
-            Row(wert: "-456,64", zuschlag: "1,00", kurs: "91,328", ausgefuehrt: "5", anzahl: "5")))
+            Row(wert: "-362,00", zuschlag: "1,00", kurs: "72,400", ausgefuehrt: "5", anzahl: "5")))
             .Single();
 
-        Assert.Equal(456.64m, satz.Value);
+        Assert.Equal(362.00m, satz.Value);
         Assert.Equal(1.00m, satz.Fee);
         Assert.Equal(satz.Quantity * satz.Price, satz.Value);
     }
@@ -154,10 +154,10 @@ public sealed class OrderCsvParserTests
     }
 
     [Theory]
-    [InlineData("13.03.2024", "12:41:19", "89,238", "16")]
-    [InlineData("14.03.2024", "12:41:18", "89,238", "16")]
-    [InlineData("13.03.2024", "12:41:18", "89,239", "16")]
-    [InlineData("13.03.2024", "12:41:18", "89,238", "17")]
+    [InlineData("06.03.2024", "11:30:46", "71,250", "20")]
+    [InlineData("07.03.2024", "11:30:45", "71,250", "20")]
+    [InlineData("06.03.2024", "11:30:45", "71,251", "20")]
+    [InlineData("06.03.2024", "11:30:45", "71,250", "21")]
     public async Task Ein_anderer_Zeitpunkt_Kurs_oder_Stueck_ergibt_eine_andere_Referenz(
         string datum, string zeit, string kurs, string stueck)
     {
@@ -180,8 +180,8 @@ public sealed class OrderCsvParserTests
         var satz = (await Parser.ParseAsync(
             new MemoryStream(Encoding.UTF8.GetBytes(kopf + "\r\n" + zeile)), "x.csv")).Single();
 
-        Assert.Equal(16m, satz.Quantity);
-        Assert.Equal(89.238m, satz.Price);
+        Assert.Equal(20m, satz.Quantity);
+        Assert.Equal(71.250m, satz.Price);
     }
 
     [Fact]

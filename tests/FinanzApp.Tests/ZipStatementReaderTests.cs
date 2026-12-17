@@ -67,9 +67,9 @@ public sealed class ZipStatementReaderTests
     }
 
     private static MemoryStream DreiTage() => Zip(
-        ("2026.06.09.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")),
-        ("2026.07.20.xml", Auszug("DE45622500300002759445", "2026-07-20", "121.77", "U-2")),
-        ("2026.08.25.xml", Auszug("DE45622500300002759445", "2026-08-25", "203000.00", "U-3")));
+        ("2026.06.09.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")),
+        ("2026.07.20.xml", Auszug("DE89370400440532013000", "2026-07-20", "98.40", "U-2")),
+        ("2026.08.25.xml", Auszug("DE89370400440532013000", "2026-08-25", "185000.00", "U-3")));
 
     // ── Der gute Fall ──────────────────────────────────────────────────────────────────────
 
@@ -81,7 +81,7 @@ public sealed class ZipStatementReaderTests
         Assert.Equal(3, statement.SourceCount);
         Assert.Equal(3, statement.Records.Count);
         Assert.Equal("auszuege.zip", statement.FileName);
-        Assert.Equal("DE45622500300002759445", statement.Iban);
+        Assert.Equal("DE89370400440532013000", statement.Iban);
     }
 
     /// <summary>Die Referenzen bleiben je Buchung verschieden — sonst nützt das Archiv nichts.</summary>
@@ -106,10 +106,10 @@ public sealed class ZipStatementReaderTests
     {
         // Absichtlich verkehrt herum benannt: die Reihenfolge im Archiv darf nicht entscheiden.
         var zip = Zip(
-            ("z-alt.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")),
-            ("a-neu.xml", Auszug("DE45622500300002759445", "2026-08-25", "203000.00", "U-2")));
+            ("z-alt.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")),
+            ("a-neu.xml", Auszug("DE89370400440532013000", "2026-08-25", "185000.00", "U-2")));
 
-        Assert.Equal(203000.00m, (await Reader.ReadAsync(zip, "auszuege.zip")).ClosingBalance);
+        Assert.Equal(185000.00m, (await Reader.ReadAsync(zip, "auszuege.zip")).ClosingBalance);
     }
 
     // ── Was nicht verschwinden darf ────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ public sealed class ZipStatementReaderTests
     public async Task Eine_fremde_Datei_im_Archiv_wird_gemeldet_statt_uebersprungen()
     {
         var zip = Zip(
-            ("2026.06.09.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")),
+            ("2026.06.09.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")),
             ("Hinweis.txt", "Bitte nicht loeschen."));
 
         var statement = await Reader.ReadAsync(zip, "auszuege.zip");
@@ -144,14 +144,14 @@ public sealed class ZipStatementReaderTests
     public async Task Eine_unlesbare_Datei_laesst_die_uebrigen_durch()
     {
         var zip = Zip(
-            ("gut.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")),
+            ("gut.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")),
             ("kaputt.xml", "<Document><Nichts/></Document>"));
 
         var statement = await Reader.ReadAsync(zip, "auszuege.zip");
 
         Assert.Equal(1, statement.SourceCount);
         Assert.Contains(statement.Records, r => r.Payee == "kaputt.xml" && r.Problem is not null);
-        Assert.Contains(statement.Records, r => r.Amount == 1500.00m);
+        Assert.Contains(statement.Records, r => r.Amount == 1250.00m);
     }
 
     /// <summary>Der Beifang der Packprogramme ist kein Fehler und gehört in keine Liste.</summary>
@@ -161,7 +161,7 @@ public sealed class ZipStatementReaderTests
         var zip = Zip(
             ("__MACOSX/._2026.06.09.xml", "Muell"),
             (".DS_Store", "Muell"),
-            ("2026.06.09.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")));
+            ("2026.06.09.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")));
 
         var statement = await Reader.ReadAsync(zip, "auszuege.zip");
 
@@ -182,14 +182,14 @@ public sealed class ZipStatementReaderTests
     public async Task Ein_Archiv_mit_zwei_Konten_wird_abgewiesen()
     {
         var zip = Zip(
-            ("a.xml", Auszug("DE45622500300002759445", "2026-06-09", "1500.00", "U-1")),
+            ("a.xml", Auszug("DE89370400440532013000", "2026-06-09", "1250.00", "U-1")),
             ("b.xml", Auszug("DE12670623660009114007", "2026-06-10", "20.00", "U-2")));
 
         var fehler = await Assert.ThrowsAsync<StatementFormatException>(
             () => Reader.ReadAsync(zip, "auszuege.zip"));
 
         Assert.Contains("mehreren Konten", fehler.Message);
-        Assert.Contains("DE45622500300002759445", fehler.Message);
+        Assert.Contains("DE89370400440532013000", fehler.Message);
     }
 
     [Fact]

@@ -189,7 +189,7 @@ public sealed class IbanSuggestionTests
     [Fact]
     public void Eine_BIC_hat_acht_oder_elf_Zeichen()
     {
-        Assert.True(IbanCheck.BicIsValid("GENODES1SHA"));
+        Assert.True(IbanCheck.BicIsValid("GENODEF1MUS"));
         Assert.True(IbanCheck.BicIsValid("GENODES1"));
         Assert.False(IbanCheck.BicIsValid("GENODES1S"));
     }
