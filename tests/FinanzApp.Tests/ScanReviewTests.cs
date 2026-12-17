@@ -775,6 +775,103 @@ public sealed class ScanReviewTests : IDisposable
         Assert.Contains("Noch einmal einlesen", inhalt, StringComparison.Ordinal);
     }
 
+    // ── Der Weg hinaus ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Der mitgegebene Rückweg gilt — samt seines Abfrageteils.
+    /// </summary>
+    /// <remarks>
+    /// Die Suche steckt darin. Fiele sie unterwegs heraus, führte der Knopf zwar zum Beleg, aber
+    /// neben eine Liste ohne Filter — und genau das Nachtippen sollte er ersparen.
+    /// </remarks>
+    [Fact]
+    public void Der_mitgegebene_Rueckweg_gilt()
+        => Assert.Equal("/dokumente/7?suche=Quartal", ScanReview.ExitHref("/dokumente/7?suche=Quartal", 7));
+
+    /// <summary>
+    /// Ein Weg aus der Anwendung heraus zählt nicht — der Beleg bleibt der Ausgang.
+    /// </summary>
+    /// <remarks>
+    /// Der Wert steht in der Adresszeile und kommt damit von außen. Die zwei Schrägstriche sind
+    /// die stille Falle: <c>//fremder.example/</c> sieht wie ein Weg aus und ist für den Browser
+    /// ein fremder Rechner. Der umgekehrte Schrägstrich ebenso.
+    /// </remarks>
+    [Theory]
+    [InlineData("https://fremder.example/")]
+    [InlineData("//fremder.example/")]
+    [InlineData("/\\fremder.example/")]
+    [InlineData("dokumente/7")]
+    [InlineData("/")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Ein_Weg_aus_der_Anwendung_heraus_zaehlt_nicht(string? weg)
+        => Assert.Equal("/dokumente/7", ScanReview.ExitHref(weg, 7));
+
+    /// <summary>Ein Ziel ohne Abfrageteil bekommt ein Fragezeichen.</summary>
+    [Fact]
+    public void Ein_Ziel_ohne_Abfrageteil_bekommt_ein_Fragezeichen()
+        => Assert.Equal("/scannen/7?zurueck=%2Fdokumente%2F7",
+            ScanReview.WithExit("/scannen/7", "/dokumente/7"));
+
+    /// <summary>
+    /// Ein Ziel, das schon einen Abfrageteil trägt, bekommt ein Undzeichen.
+    /// </summary>
+    /// <remarks>
+    /// „Noch einmal einlesen“ führt auf <c>?neu=true</c>. Ein zweites Fragezeichen machte den
+    /// Rückweg zum Anhängsel dieses Wertes — und der Knopf am anderen Ende fehlte.
+    /// </remarks>
+    [Fact]
+    public void Ein_Ziel_mit_Abfrageteil_bekommt_ein_Undzeichen()
+        => Assert.Equal("/scannen/7?neu=true&zurueck=%2Fdokumente%2F7",
+            ScanReview.WithExit(ScanReview.Href("quartalsaufstellung", 7, neu: true), "/dokumente/7"));
+
+    /// <summary>
+    /// Der Rückweg wird verpackt und nicht eingefügt.
+    /// </summary>
+    /// <remarks>
+    /// Er trägt selbst einen Abfrageteil — die Suche. Dessen Fragezeichen beendete den Rückweg
+    /// sonst nach dem ersten Wort, und zurück ginge es neben eine ungefilterte Liste.
+    /// </remarks>
+    [Fact]
+    public void Der_Rueckweg_wird_verpackt()
+    {
+        var weg = ScanReview.WithExit("/scannen/7", "/dokumente/7?suche=Quartal");
+
+        Assert.Equal("/scannen/7?zurueck=%2Fdokumente%2F7%3Fsuche%3DQuartal", weg);
+        Assert.Equal(1, weg.Count(z => z == '?'));
+    }
+
+    /// <summary>Beide Hälften zusammen: Was verpackt wurde, kommt unverändert zurück.</summary>
+    /// <remarks>
+    /// Die Form aus <c>zwei-wege-eine-regel</c>: Schreiben und Lesen in einer Prüfung. Zwei
+    /// Prüfungen, die je eine Hälfte treffen, laufen auseinander, sobald die Verpackung wechselt.
+    /// </remarks>
+    [Fact]
+    public void Was_verpackt_wurde_kommt_unveraendert_zurueck()
+    {
+        const string hin = "/dokumente/7?suche=Quartal&objekt=3";
+        var adresse = ScanReview.WithExit("/scannen/7", hin);
+        var zurueck = Uri.UnescapeDataString(adresse.Split("zurueck=", StringSplitOptions.None)[1]);
+
+        Assert.Equal(hin, ScanReview.ExitHref(zurueck, 7));
+    }
+
+    /// <summary>Ohne Beleg und ohne Rückweg gibt es keinen Ausgang — und keinen Knopf.</summary>
+    [Fact]
+    public void Ohne_Beleg_und_ohne_Rueckweg_gibt_es_keinen_Ausgang()
+        => Assert.Null(ScanReview.ExitHref(null, null));
+
+    /// <summary>
+    /// Ohne Beleg gilt ein gültiger Rückweg trotzdem.
+    /// </summary>
+    /// <remarks>
+    /// Der Weg aus dem Eingang: Dort steht eine Liste und kein einzelner Beleg. Fiele er hier
+    /// heraus, bliebe gerade der Schirm ohne Ausgang, auf dem die meisten Belege durchgehen.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Beleg_gilt_ein_gueltiger_Rueckweg_trotzdem()
+        => Assert.Equal("/scaneingang", ScanReview.ExitHref("/scaneingang", null));
+
     public void Dispose()
     {
         database.Dispose();

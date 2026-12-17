@@ -105,7 +105,7 @@
     {
         <button type="button"
                 class="tap doc-row @(document.FileExists ? null : "missing") @(Id == document.Id ? "open" : null)"
-                @onclick="@(() => Navigation.NavigateTo($"/dokumente/{document.Id}"))">
+                @onclick="@(() => Navigation.NavigateTo(MitSuche($"/dokumente/{document.Id}")))">
             <span class="stack">
                 <span class="doc-name">@document.FileName</span>
                 <span class="doc-meta">@Describe(document)</span>
@@ -280,6 +280,15 @@
     [SupplyParameterFromQuery(Name = "objekt")]
     public int? PropertyFromQuery { get; set; }
 
+    /// <summary>Wonach gesucht wird — aus der Adresszeile.</summary>
+    /// <remarks>
+    /// Damit wird die gefilterte Liste ein <em>Ort</em>, zu dem man zurückkommen kann. Vorher war
+    /// sie nur ein Zustand im Schirm: Wer einen Beleg öffnete, seine Werte übernahm und
+    /// zurückkam, stand wieder vor allen Dokumenten und tippte die Suche neu.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "suche")]
+    public string? SearchFromQuery { get; set; }
+
     /// <summary>Wie viele Zeilen auf einmal dazukommen — und wie viele am Anfang stehen.</summary>
     private const int Nachschlag = 50;
 
@@ -294,6 +303,51 @@
     private CancellationTokenSource? debounce;
 
     private void MehrZeigen() => gezeigt += Nachschlag;
+
+    /// <summary>
+    /// Zieht die Suche aus der Adresse nach.
+    /// </summary>
+    /// <remarks>
+    /// Hier und <em>nicht</em> in <see cref="LoadAsync"/>: Das Laden läuft auch nach jedem
+    /// Tastenanschlag, und ein Nachziehen aus der Adresse überschriebe dort genau das, was eben
+    /// getippt wurde. Beim Aufbau läuft es einmal, und die Parameter stehen da schon.
+    /// </remarks>
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        search = SearchFromQuery ?? string.Empty;
+    }
+
+    /// <summary>Hängt Objektfilter und Suche an einen Weg innerhalb der Ablage.</summary>
+    /// <remarks>
+    /// Der Objektfilter steht schon in der Adresse und darf beim Öffnen eines Belegs nicht
+    /// verlorengehen — sonst machte das Merken der Suche den anderen Filter kaputt.
+    /// </remarks>
+    private string MitSuche(string weg)
+    {
+        var teile = new List<string>();
+
+        if (propertyFilter is { } objekt)
+        {
+            teile.Add($"objekt={objekt}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            teile.Add($"suche={Uri.EscapeDataString(search)}");
+        }
+
+        return teile.Count == 0 ? weg : $"{weg}?{string.Join("&", teile)}";
+    }
+
+    /// <summary>Schreibt die Suche in die Adresse, ohne einen Schritt im Verlauf zu hinterlassen.</summary>
+    /// <remarks>
+    /// <c>replace</c>, weil sonst jeder Tastenanschlag einen eigenen Schritt hinterließe und der
+    /// Zurück-Knopf des Browsers die Suche buchstabenweise zurückspulte.
+    /// </remarks>
+    private void SucheInDieAdresse()
+        => Navigation.NavigateTo(
+            MitSuche(Id is { } offen ? $"/dokumente/{offen}" : "/dokumente"), replace: true);
 
     protected override async Task LoadAsync()
     {
@@ -475,6 +529,7 @@
         {
             await Task.Delay(250, debounce.Token);
             await LoadAsync();
+            SucheInDieAdresse();
             StateHasChanged();
         }
         catch (OperationCanceledException)

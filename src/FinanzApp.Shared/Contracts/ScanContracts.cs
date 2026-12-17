@@ -432,6 +432,56 @@ public static class ScanReview
         AssetSheetKind.Key => false,
         _ => true,
     };
+
+    /// <summary>
+    /// Wohin der Prüfschritt <em>zurück</em> führt — der Weg hinaus statt hinein.
+    /// </summary>
+    /// <remarks>
+    /// <para>Wer aus der Ablage kommt, stand nach dem Übernehmen vor „Zum Depot“ und
+    /// „Nächster“. „Nächster“ heißt: <em>eine neue Datei hochladen</em> — für jemanden, der eine
+    /// Reihe abgelegter Belege durchgeht, der falsche Ausgang. Der richtige ist die Stelle, von
+    /// der er kam, samt der Suche, die dort stand.</para>
+    /// <para><b>Nur ein Weg innerhalb dieser Anwendung.</b> <paramref name="returnTo"/> steht in
+    /// der Adresszeile und kommt damit von außen. Ein <c>https://…</c>, ein mit zwei
+    /// Schrägstrichen beginnender Weg — den liest der Browser als fremden Rechner — oder einer
+    /// mit einem umgekehrten Schrägstrich führte aus der Anwendung heraus. Ein Knopf mit der
+    /// Aufschrift „Zurück zum Beleg“ wäre dann eine Lüge. Das fällt hier heraus und nicht an
+    /// jeder Fläche, die den Knopf zeichnet.</para>
+    /// <para>Ein bloßer Schrägstrich zählt nicht: Das ist der Startschirm und keine Stelle, von
+    /// der jemand in einen Prüfschritt gegangen wäre.</para>
+    /// <para>Bleibt nichts übrig, führt der Weg zum Beleg selbst. Das ist immer richtig und nie
+    /// genau — die Liste daneben steht dann ungefiltert —, aber besser als ein fehlender Knopf.
+    /// Ohne Beleg gibt es keinen Ausgang; dann zeichnet die Fläche keinen.</para>
+    /// </remarks>
+    public static string? ExitHref(string? returnTo, int? documentId)
+    {
+        if (returnTo is { Length: > 1 }
+            && returnTo[0] == '/'
+            && returnTo[1] != '/'
+            && !returnTo.Contains('\\'))
+        {
+            return returnTo;
+        }
+
+        return documentId is { } beleg ? $"/dokumente/{beleg}" : null;
+    }
+
+    /// <summary>
+    /// Hängt den Rückweg an einen Verweis in den Prüfschritt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Das Gegenstück zu <see cref="ExitHref"/>: Dort wird der Weg gelesen, hier
+    /// geschrieben.</para>
+    /// <para><b>Das Trennzeichen entscheidet sich am Ziel.</b> <see cref="Href"/> hängt bei der
+    /// Nachschau schon <c>?neu=true</c> an. Ein zweites Fragezeichen machte den Rückweg zum
+    /// Anhängsel dieses Wertes — die Adresse sähe richtig aus, der Knopf am anderen Ende
+    /// fehlte, und niemand wüsste warum.</para>
+    /// <para><paramref name="returnTo"/> wird verpackt und nicht eingefügt: Es trägt selbst
+    /// einen Abfrageteil („…?suche=Quartal“), und dessen Fragezeichen beendete sonst den
+    /// Rückweg nach dem ersten Wort.</para>
+    /// </remarks>
+    public static string WithExit(string href, string returnTo)
+        => $"{href}{(href.Contains('?') ? '&' : '?')}zurueck={Uri.EscapeDataString(returnTo)}";
 }
 
 /// <summary>Die Nachschau mit berichtigten Zeilen.</summary>

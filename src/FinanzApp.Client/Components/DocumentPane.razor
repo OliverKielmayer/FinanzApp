@@ -100,7 +100,7 @@
                 {
                     <AuthorizeView Roles="Owner,Member">
                         <div class="doc-actions">
-                            <a class="btn btn-primary" href="@pruefen">Werte übernehmen</a>
+                            <a class="btn btn-primary" href="@MitRueckweg(pruefen)">Werte übernehmen</a>
                         </div>
                     </AuthorizeView>
                 }
@@ -148,7 +148,7 @@
                 @if (document.RereadHref is { Length: > 0 } nochmal)
                 {
                     <AuthorizeView Roles="Owner,Member" Context="einlesen">
-                        <a class="btn btn-secondary" href="@nochmal"
+                        <a class="btn btn-secondary" href="@MitRueckweg(nochmal)"
                            title="Liest die abgelegte Datei mit den Leseregeln von heute. Übernommen wird dabei nichts.">
                             Noch einmal einlesen
                         </a>
@@ -439,6 +439,20 @@
 
 @code {
     [Parameter] public int Id { get; set; }
+
+    /// <summary>
+    /// Hängt den Rückweg an einen Verweis in den Prüfschritt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Wo jemand steht, weiß nur diese Seite. Der Server baut den Verweis und kennt die
+    /// Suche nicht, die daneben in der Liste steht — ohne sie landete der Rückweg zwar beim
+    /// Beleg, aber neben einer Liste ohne Filter.</para>
+    /// <para>Der Verweis kann schon einen Abfrageteil tragen („noch einmal einlesen“ hängt
+    /// <c>neu=true</c> an). Das Trennzeichen richtet sich danach; ein zweites Fragezeichen
+    /// machte aus dem Rückweg einen Teil des vorigen Wertes.</para>
+    /// </remarks>
+    private string MitRueckweg(string ziel)
+        => ScanReview.WithExit(ziel, "/" + Navigation.ToBaseRelativePath(Navigation.Uri));
 
     /// <summary>Wird nach dem Löschen ausgelöst, damit die Liste nachrücken kann.</summary>
     [Parameter] public EventCallback<int> OnDeleted { get; set; }

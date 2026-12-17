@@ -382,9 +382,24 @@ else if (step == Step.Values && analysis is { } geprueft)
                 @onclick="ConfirmAsync">
             @(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
         </button>
-        <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Proposal)">
-            Zurück
-        </button>
+        @*
+            Zwei verschiedene „Zurück“, weil es zwei verschiedene Wege hierher gibt.
+
+            Wer eine Datei hochgeladen hat, ist über den Vorschlag gekommen; für den ist der
+            Schritt zurück nach innen richtig. Wer einen abgelegten Beleg geöffnet hat, steigt
+            beim Werteschritt ein — für den führte derselbe Knopf auf eine Station, an der er
+            nie war, und aus der er nur über den Vorschlag wieder herausfand.
+        *@
+        @if (DocumentId is not null && Ausgang is { Length: > 0 } hinaus)
+        {
+            <a class="btn btn-secondary" href="@hinaus">Zurück zum Beleg</a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Proposal)">
+                Zurück
+            </button>
+        }
 
         @*
             Nur mit abgelegtem Beleg, und nur, wo der Text aufgehoben ist: Beim ersten Lesen
@@ -438,7 +453,19 @@ else if (step == Step.Done && result is { } fertig)
             <button type="button" class="btn btn-primary"
                     @onclick="@(() => Navigation.NavigateTo(weg))">@fertig.TargetLink</button>
         }
-        <button type="button" class="btn btn-secondary" @onclick="Restart">Nächster</button>
+        @*
+            „Nächster“ heißt: die nächste Datei hochladen. Das ist der Weg des Erfassens und
+            nicht der des Durchgehens — wer eine Reihe abgelegter Belege abarbeitet, will zurück
+            in die Liste, aus der er kam, und nicht auf den Hochladeschirm.
+        *@
+        @if (DocumentId is not null && Ausgang is { Length: > 0 } zurueck)
+        {
+            <a class="btn btn-secondary" href="@zurueck">Zurück zum Beleg</a>
+        }
+        else
+        {
+            <button type="button" class="btn btn-secondary" @onclick="Restart">Nächster</button>
+        }
     </div>
 }
 
@@ -471,6 +498,19 @@ else if (step == Step.Done && result is { } fertig)
     /// bestätigen.
     /// </remarks>
     [Parameter] public int? DocumentId { get; set; }
+
+    /// <summary>Wohin „Zurück“ führt — die Stelle, von der jemand hergekommen ist.</summary>
+    /// <remarks>
+    /// Steht in der Adresse und nicht im Schirm, weil der Weg hierher aus einem Verweis kommt:
+    /// Ein Neuladen verlöre ihn sonst, und der Knopf verschwände mitten in der Arbeit. Geprüft
+    /// wird er in <see cref="ScanReview.ExitHref"/> und nicht hier — ein Weg aus der Anwendung
+    /// heraus gehört an einer Stelle abgefangen, nicht an jeder, die einen Knopf zeichnet.
+    /// </remarks>
+    [SupplyParameterFromQuery(Name = "zurueck")]
+    public string? ReturnTo { get; set; }
+
+    /// <summary>Der geprüfte Weg hinaus — <c>null</c>, wenn es keinen gibt.</summary>
+    private string? Ausgang => ScanReview.ExitHref(ReturnTo, DocumentId);
 
     /// <summary>Die Datei noch einmal durch die Texterkennung schicken.</summary>
     /// <remarks>
