@@ -870,8 +870,18 @@ else if (step == Step.Done && result is { } fertig)
     }
 
     /// <summary>Der Wert einer Zeile, maskierbar wo es Geld ist.</summary>
+    /// <summary>Was in der Zeile steht, bevor jemand sie antippt.</summary>
+    /// <remarks>
+    /// Eine fehlende Zahl braucht ein sichtbares Wort. Ohne das stünde dort ein leerer Knopf:
+    /// anzutippen, aber nicht zu sehen — und niemand tippt auf nichts.
+    /// </remarks>
     private string Shown(ScanFieldDto feld)
-        => feld is { IsMoney: true, Number: { } betrag } ? State.Euro(betrag) : feld.Display;
+        => feld switch
+        {
+            { IsMoney: true, Number: { } betrag } => State.Euro(betrag),
+            { Missing: true, Display.Length: 0 } => "eintragen",
+            _ => feld.Display,
+        };
 
     /// <summary>Der Zeilenwert zum Eintragen — unmaskiert, im Format des Belegs.</summary>
     private static string RowRaw(ScanRowDto zeile)

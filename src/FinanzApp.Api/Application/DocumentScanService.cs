@@ -1649,6 +1649,40 @@ public sealed class DocumentScanService(
             });
         }
 
+        // Und danach die Leitwerte, die keine Regel hergab. Sie standen bisher nirgends —
+        // wer den Beleg vor sich hatte, sah nicht, dass eine Zahl fehlt, und hatte keine
+        // Stelle, sie hinzuschreiben. Der Dienst nimmt eine Eintragung für jedes Feld der Art
+        // längst entgegen (siehe die Schleife über kind.Fields in DocumentFieldExtractor);
+        // es fehlte allein die Zeile, in die man tippt.
+        //
+        // Warum nur Leitwerte: Ein fehlendes Nebenfeld ist meist keines, das fehlt, sondern
+        // eines, das dieser Beleg nicht hat. Eine Zeile „Sonderzahlung — nicht gelesen" in
+        // jedem gewöhnlichen Monat lüde dazu ein, eine zu erfinden. Ein fehlender Leitwert
+        // dagegen kostet immer etwas: Er wird geschätzt oder er hält die Übernahme auf.
+        var gefunden = werte.Select(w => w.Rule.Key).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var regel in art.Fields)
+        {
+            if (!regel.Lead
+                || gefunden.Contains(regel.Key)
+                || kopf.Contains(regel.Key)
+                || paare.Contains(regel.Key))
+            {
+                continue;
+            }
+
+            zeilen.Add(new ScanFieldDto
+            {
+                Key = regel.Key,
+                Label = regel.Label,
+                Display = string.Empty,
+                IsMoney = regel.Kind == DocumentValueKind.Money,
+                Lead = true,
+                Soft = regel.Soft,
+                Missing = true,
+            });
+        }
+
         return zeilen;
     }
 

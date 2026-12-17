@@ -357,6 +357,96 @@ public sealed class PayslipApplyTests : IDisposable
     }
 
     /// <summary>
+    /// <b>Und er steht zum Eintragen da.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Befund, der das nötig machte: Ein Leitwert, den keine Regel hergab, fiel aus
+    /// der Werteliste. Was blieb, war nicht eine Lücke, sondern eine <em>Zahl</em> — die
+    /// Übernahme schätzt die Auszahlung aus dem Brutto, und eine Schätzung sieht aus wie eine
+    /// Lesung. In der echten Ablage standen Monate mit einem geschätzten Netto, obwohl der
+    /// Betrag auf dem Papier steht; die Texterkennung hatte die Beschriftung zerlegt.</para>
+    /// <para>Der Dienst nahm eine Eintragung für jedes Feld der Art längst entgegen. Es fehlte
+    /// allein die Zeile, in die man tippt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_nicht_gelesener_Leitwert_steht_zum_Eintragen_da()
+    {
+        var ohneNetto = Abrechnung(mitNetto: false);
+        var eingang = await EinliefernAsync(ohneNetto);
+
+        using var context = database.Context();
+
+        var vorschlag = await Scans(ohneNetto, context).ReviewAsync(eingang.DocumentId);
+        var netto = vorschlag.Fields.Single(f => f.Key == "netto");
+
+        Assert.True(netto.Missing);
+        Assert.Null(netto.Number);
+        Assert.Contains("nicht gelesen", netto.Source);
+    }
+
+    /// <summary>
+    /// Ein Nebenfeld dagegen bleibt draußen.
+    /// </summary>
+    /// <remarks>
+    /// Eine Sonderzahlung gibt es in den meisten Monaten schlicht nicht. Stünde sie in jeder
+    /// Abrechnung als „nicht gelesen" da, lüde die Zeile dazu ein, eine zu erfinden — und die
+    /// Liste wäre voller Felder, die niemand füllt. Nicht gelesen heißt hier nicht fehlend.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_nicht_gelesenes_Nebenfeld_bleibt_draussen()
+    {
+        var ohneNetto = Abrechnung(mitNetto: false);
+        var eingang = await EinliefernAsync(ohneNetto);
+
+        using var context = database.Context();
+
+        var vorschlag = await Scans(ohneNetto, context).ReviewAsync(eingang.DocumentId);
+
+        Assert.DoesNotContain(vorschlag.Fields, f => f.Key == "sonderzahlung");
+    }
+
+    /// <summary>
+    /// <b>Und eingetragen schlägt die Eintragung die Schätzung.</b>
+    /// </summary>
+    /// <remarks>
+    /// Der ganze Bogen: Das Papier gibt weder Netto noch Auszahlung her, also bliebe nur die
+    /// Schätzung aus dem Brutto. Wer den Beleg vor sich hat, trägt die Zahl ein — und sie steht
+    /// im Bestand, nicht der geratene Wert.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_eingetragenes_Netto_ersetzt_die_Schaetzung()
+    {
+        var karg = Abrechnung(mitNetto: false, auszahlung: "0,00");
+
+        var zeilen = karg.Lines
+            .Where(z => !z.Text.StartsWith("DE02", StringComparison.Ordinal))
+            .Append(new PdfLine(1, ["Konto DE02 1234"]))
+            .ToList();
+
+        var inhalt = karg with { Lines = zeilen };
+        var eingang = await EinliefernAsync(inhalt);
+
+        using (var context = database.Context())
+        {
+            await Scans(inhalt, context).ConfirmAsync(new ConfirmScanRequest
+            {
+                DocumentId = eingang.DocumentId,
+                Values = new Dictionary<string, string> { ["netto"] = "3.012,80" },
+            });
+        }
+
+        using var pruef = database.Context();
+
+        var zeile = pruef.Payslips.Single(p => p.EmploymentId == stelleId);
+
+        Assert.Equal(3012.80m, zeile.Net);
+
+        // Und die Auszahlung folgt dem eingetragenen Netto statt der Schätzung.
+        Assert.Equal(3012.80m, zeile.Payout);
+        Assert.NotEqual(EmploymentService.Estimate(4827.50m), zeile.Payout);
+    }
+
+    /// <summary>
     /// Fehlt dagegen das Brutto, steht der Knopf zu Recht still — ohne es gibt es nichts zu
     /// erfassen.
     /// </summary>

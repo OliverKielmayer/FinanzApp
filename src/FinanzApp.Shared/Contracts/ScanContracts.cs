@@ -232,6 +232,22 @@ public sealed record ScanFieldDto
     /// <summary>Was an diesem Wert auffällt.</summary>
     public string? Warning { get; init; }
 
+    /// <summary>
+    /// Auf dem Papier war nichts zu finden — die Zeile steht zum Eintragen da.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Leitwert, den keine Regel hergibt, fiel bisher aus der Liste. Die Folge war
+    /// nicht „kein Wert", sondern ein <em>anderer</em>: Wo das Netto fehlt, schätzt die
+    /// Übernahme es aus dem Brutto — und eine Schätzung sieht aus wie eine Lesung. Wer den
+    /// Beleg vor sich hat, liest die Zahl in einer Sekunde; er bekam nur keine Stelle, sie
+    /// hinzuschreiben.</para>
+    /// <para>Nur <see cref="Lead"/>-Werte stehen so da. Ein nicht gelesenes Nebenfeld ist
+    /// meist keines, das fehlt, sondern eines, das dieser Beleg nicht hat — eine Sonderzahlung
+    /// gibt es in den meisten Monaten nicht, und eine Zeile „nicht gelesen" lüde dazu ein, eine
+    /// zu erfinden.</para>
+    /// </remarks>
+    public bool Missing { get; init; }
+
     /// <summary>Unsicher — die Zeile gehört angesehen.</summary>
     public bool IsUncertain => Confidence < 0.8;
 
@@ -249,6 +265,10 @@ public sealed record ScanFieldDto
             else if (SourcePage is { } seite)
             {
                 teile.Add($"Seite {seite}");
+            }
+            else if (Missing)
+            {
+                teile.Add("nicht gelesen — antippen zum Eintragen");
             }
 
             if (Warning is { Length: > 0 } hinweis)
