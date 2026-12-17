@@ -391,6 +391,10 @@ public sealed class PayslipKindTests
     [InlineData("Netto-Bezüge/NettO•Abzüge")]
     [InlineData("Netto—Bezuge/Netto-Abzüge")]
     [InlineData("Netto-Bezüge/Netto.Abz0ge")]
+    [InlineData("Notto-Bezüge/Netto-Abzüge")]
+    [InlineData("Netto-Bezüge/Notto-Abzüge")]
+    [InlineData("Netto-BezügeiNetto-Abzüge")]
+    [InlineData("Notto-BezügeiNetto-Abzüge")]
     public void Die_Nettozeile_wird_in_jeder_Schreibweise_gelesen(string beschriftung)
     {
         var werte = Lies(Abrechnung(netto: "3.012,80", nettobeschriftung: beschriftung));

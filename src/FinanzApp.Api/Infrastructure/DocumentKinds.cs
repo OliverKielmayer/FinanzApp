@@ -1495,7 +1495,25 @@ public static class DocumentKindLibrary
                 // Das ist dieselbe Lehre wie oben bei den Leitwerten, eine Stufe feiner —
                 // nicht nur „haeng nicht an der Beschriftung“, sondern auch „haeng nicht an
                 // ihrer Rechtschreibung“.
-                Pattern = @"Nett.\W{0,2}Bez\w*\s*\W\s*Nett.\W{0,3}Abz\w*\s+"
+                //
+                // Nachgemessen an der ganzen Ablage statt an zehn Belegen: die Erkennung
+                // verliest noch zwei weitere Stellen derselben Zeile. Erstens das e in
+                // „Netto“ — „Notto-Bezuege“ kommt vor, und zwar in beiden Haelften
+                // unabhaengig voneinander. Zweitens den Schraegstrich zwischen den Haelften:
+                // aus „Bezuege/Netto“ wird „BezuegeiNetto“, ein Buchstabe statt eines
+                // Trennzeichens. Ein Beleg traegt beide Fehler zugleich.
+                //
+                // Darum „N\wtt.“ statt „Nett.“ und ein Trenner, der auch fehlen darf. Das
+                // findet vier Belege mehr; in den uebrigen sechshundert der Ablage kein
+                // Fremdtreffer, und an keinem vorher gelesenen Beleg ein anderer Wert.
+                //
+                // Was es weiter NICHT liest: eine Zeile, in der das Komma des Betrags zum
+                // Leerzeichen geworden ist. Das Fangmuster liesse sich dafuer weiten, der
+                // Wert fiele danach trotzdem durch — siehe den Gegenbeweis bei
+                // <see cref="Trennzeichen"/>, wo das Leerzeichen aus gemessenem Grund fehlt.
+                // Eine Regel, die einen kaputten Beleg rettet und einen heilen zerstoert,
+                // ist keine; dieser eine Monat wird von Hand eingetragen.
+                Pattern = @"N\wtt.\W{0,2}Bez\w*\s*\W?\s*N\wtt.\W{0,3}Abz\w*\s+"
                           + @"(\d{1,3}(?:[.\s]\d{3})*,\d{2})",
                 Lead = true, Optional = true,
             },
