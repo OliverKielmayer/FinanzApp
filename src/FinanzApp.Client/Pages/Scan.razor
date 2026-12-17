@@ -410,7 +410,7 @@ else if (step == Step.Values && analysis is { } geprueft)
         *@
         @if (DocumentId is { } nochmal)
         {
-            <a class="btn btn-secondary" href="@ScanReview.Href(geprueft.KindKey, nochmal, neu: true)"
+            <a class="btn btn-secondary" href="@Nachschau(geprueft.KindKey, nochmal)"
                title="Schickt die abgelegte Datei noch einmal durch die Texterkennung. Bei einem Scan mit vielen Seiten dauert das Minuten.">
                 Noch einmal einlesen
             </a>
@@ -511,6 +511,25 @@ else if (step == Step.Done && result is { } fertig)
 
     /// <summary>Der geprüfte Weg hinaus — <c>null</c>, wenn es keinen gibt.</summary>
     private string? Ausgang => ScanReview.ExitHref(ReturnTo, DocumentId);
+
+    /// <summary>Der Weg in die Nachschau, mit dem Rückweg im Gepäck.</summary>
+    /// <remarks>
+    /// <para>„Noch einmal einlesen“ führt auf dieselbe Seite zurück — und wer dort ankommt, will
+    /// hinterher an dieselbe Stelle wie vorher. Ohne diese Zeile fiel der Rückweg genau hier
+    /// heraus: Der Knopf am anderen Ende stand noch, führte aber zum Beleg ohne die Liste, aus
+    /// der jemand kam. Ein Verlust, den keine Fehlermeldung anzeigt.</para>
+    /// <para>Weitergereicht wird nur, was <see cref="ScanReview.ExitHref"/> gelten lässt. Ein
+    /// Weg aus der Anwendung heraus soll nicht von Schirm zu Schirm wandern, bis ihn jemand
+    /// anders prüft.</para>
+    /// </remarks>
+    private string Nachschau(string? art, int beleg)
+    {
+        var weg = ScanReview.Href(art, beleg, neu: true);
+
+        return ScanReview.ExitHref(ReturnTo, null) is { } weiter
+            ? ScanReview.WithExit(weg, weiter)
+            : weg;
+    }
 
     /// <summary>Die Datei noch einmal durch die Texterkennung schicken.</summary>
     /// <remarks>
