@@ -181,6 +181,17 @@ public static class ExtensionEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
+        // Neu ablegen nach der Vorlage der Belegart.
+        //
+        // Eigener Aufruf und nicht Teil des Speicherns: Hier bewegt sich eine Datei auf der
+        // Platte, und das soll ein Mensch auslösen, der den Zielpfad vorher gelesen hat.
+        api.MapPost("/{id:int}/neu-ablegen", async (
+                int id, DocumentService service, CancellationToken ct)
+            => await service.RefileToKindAsync(id, ct) is { } ziel
+                ? Results.Ok(new { Pfad = ziel })
+                : Results.NoContent())
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapPost("/{id:int}/links", async (
             int id, CreateDocumentLinkRequest request, DocumentService service, CancellationToken ct) =>
         {

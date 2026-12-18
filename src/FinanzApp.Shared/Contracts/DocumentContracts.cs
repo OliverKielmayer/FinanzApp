@@ -76,6 +76,20 @@ public sealed record DocumentDetailDto
     public required string Title { get; init; }
     public required string FileName { get; init; }
     public required string RelativePath { get; init; }
+
+    /// <summary>
+    /// Wohin die Vorlage dieser Belegart den Beleg legen würde — falls woandershin.
+    /// </summary>
+    /// <remarks>
+    /// Steht im Vertrag und nicht erst im Knopf, damit der Schirm das Ziel <em>nennen</em>
+    /// kann, bevor jemand drückt. Ein Knopf, der eine Datei bewegt, ohne vorher zu sagen
+    /// wohin, ist eine Zusage ins Blaue — und gerade beim Verschieben möchte man vorher
+    /// wissen, ob man es wirklich will.
+    ///
+    /// <c>null</c> ist der Normalfall: Der Beleg liegt da, wo seine Art ihn haben will.
+    /// </remarks>
+    public string? RefileTarget { get; init; }
+
     public string? Extension { get; init; }
     public int? DocumentTypeId { get; init; }
     public string? TypeName { get; init; }

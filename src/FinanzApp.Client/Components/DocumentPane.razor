@@ -233,6 +233,33 @@
             <span class="detail-value num">@document.RelativePath</span>
         </div>
 
+        @*
+            Der Beleg liegt woanders, als die Vorlage seiner Art ihn haben will.
+
+            Das kommt vor, wenn die Vorlage sich nachträglich ändert — weil sie falsch war —
+            oder wenn der Beleg über einen anderen Weg hereinkam und nie einen Bereich bekam.
+            Beides bleibt sonst unsichtbar: Im Dateimanager sieht man zwei Ordner für dieselbe
+            Sache und ahnt nicht, warum.
+
+            Der Zielpfad steht da, bevor jemand drückt. Ein Knopf, der eine Datei bewegt, ohne
+            vorher zu sagen wohin, ist eine Zusage ins Blaue.
+        *@
+        @if (document.RefileTarget is { Length: > 0 } hin)
+        {
+            <div class="notice">
+                <span class="notice-title">Liegt nicht, wo die Belegart ihn haben will</span>
+                <span class="notice-text num">@hin</span>
+            </div>
+
+            <AuthorizeView Roles="Owner,Member" Context="ablegen">
+                <div class="doc-actions">
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            title="Verschiebt die Datei dorthin. Der Eintrag bleibt derselbe — Verknüpfungen, Schlagworte und gelesener Text hängen an der Nummer, nicht am Pfad."
+                            @onclick="RefileAsync">Neu ablegen</button>
+                </div>
+            </AuthorizeView>
+        }
+
         <div class="detail-block">
             <span class="detail-label">Typ · Dokumentdatum · Gültigkeit</span>
             <span class="detail-value">@DescribeMeta(document)</span>
@@ -773,6 +800,31 @@
             data = await Api.FixDocumentPathAsync(Id, newPath);
             fixing = false;
             Toasts.Show("Pfad gespeichert", ToastKind.Saved);
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Legt den Beleg dorthin, wo die Vorlage seiner Art ihn haben will.</summary>
+    /// <remarks>
+    /// Danach neu laden und nicht nur den Pfad im Schirm überschreiben: Der Hinweis darüber
+    /// hängt am selben Wert, und ein Knopf, der nach dem Drücken stehen bleibt, sieht aus,
+    /// als hätte er nicht gewirkt.
+    /// </remarks>
+    private async Task RefileAsync()
+    {
+        busy = true;
+        try
+        {
+            await Api.RefileDocumentAsync(Id);
+            await ReloadAsync();
+            Toasts.Show("Neu abgelegt", ToastKind.Saved);
         }
         catch (ApiException ex)
         {

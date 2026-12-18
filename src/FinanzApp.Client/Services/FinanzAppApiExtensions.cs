@@ -82,6 +82,16 @@ public static class FinanzAppApiExtensions
         => api.SendAsync<FixDocumentPathRequest, DocumentDetailDto>(
             HttpMethod.Put, $"api/documents/{id}/path", new FixDocumentPathRequest { RelativePath = relativePath }, ct);
 
+    /// <summary>Legt einen Beleg nach der Vorlage seiner Belegart neu ab.</summary>
+    /// <remarks>
+    /// Hier bewegt sich eine Datei auf der Platte. Der Schirm nennt den Zielpfad vorher —
+    /// er steht als <c>RefileTarget</c> am Beleg.
+    /// </remarks>
+    public static Task RefileDocumentAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Post, $"api/documents/{id}/neu-ablegen", null, ct);
+
     /// <summary>Vorsorge: Zuwachs gegen Beitrag.</summary>
     public static Task<PensionGrowthDto> GetPensionGrowthAsync(
         this FinanzAppApi api, CancellationToken ct = default)

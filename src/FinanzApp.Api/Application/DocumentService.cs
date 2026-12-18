@@ -357,6 +357,7 @@ public sealed class DocumentService(
             Title = document.Title,
             FileName = document.FileName,
             RelativePath = document.RelativePath,
+            RefileTarget = KindFolderTarget(document.ScanKind, document.RelativePath),
             Extension = document.Extension,
             DocumentTypeId = document.DocumentTypeId,
             TypeName = document.DocumentType?.Name,
@@ -782,6 +783,75 @@ public sealed class DocumentService(
         await db.SaveChangesAsync(ct);
 
         return ziel;
+    }
+
+    /// <summary>
+    /// Wohin die Vorlage dieser Belegart den Beleg legen würde — oder <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>Getrennt vom Verschieben, damit der Schirm den Zielpfad nennen kann, bevor
+    /// jemand drückt. Ein Knopf, der eine Datei bewegt, ohne vorher zu sagen wohin, ist
+    /// eine Zusage ins Blaue.</para>
+    /// <para><b>Nur Vorlagen ohne Platzhalter.</b> <c>Lebensversicherung/{ziel}/{jahr}</c>
+    /// bräuchte das Zielobjekt und den Stichtag; beide stehen hier nicht zur Verfügung, und
+    /// einen davon zu raten hieße, einen Ordner zu erfinden. Diese Belege bleiben, wo sie
+    /// sind — lieber kein Knopf als einer, der daneben legt.</para>
+    /// <para><c>null</c> heißt: keine Art, Platzhalter in der Vorlage, der Pfad stammt
+    /// nicht aus dieser Ablage, oder der Beleg liegt schon richtig.</para>
+    /// </remarks>
+    public static string? KindFolderTarget(string? scanKind, string relativePath)
+    {
+        if (scanKind is not { Length: > 0 } schluessel
+            || DocumentKindLibrary.All.FirstOrDefault(a => a.Key == schluessel) is not { } art
+            || art.FolderTemplate.Contains('{', StringComparison.Ordinal)
+            || !DocumentPathService.IsFiledHere(relativePath))
+        {
+            return null;
+        }
+
+        var ziel = string.Join('/',
+        [
+            DocumentPathService.FolderFor(art.Area),
+            .. art.FolderTemplate.Split('/', StringSplitOptions.RemoveEmptyEntries),
+            Path.GetFileName(relativePath),
+        ]);
+
+        return ziel == relativePath ? null : ziel;
+    }
+
+    /// <summary>
+    /// Legt einen Beleg dorthin, wo die Vorlage seiner Belegart ihn haben will.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Wofür das gebraucht wird.</b> Die Vorlage gilt beim Einliefern. Ändert sie
+    /// sich danach — weil sie falsch war —, bleiben die schon abgelegten Belege liegen, und
+    /// dieselbe Sache liegt an zwei Stellen. Genau das war am 18.12.2026 der Fall: Drei
+    /// Stromvorlagen stellten ihren eigenen Bereich voran und legten eine Ebene zu tief ab.
+    /// Ohne diesen Weg hätte man jede Datei im Dateimanager anfassen und den Eintrag
+    /// hinterher von Hand korrigieren müssen.</para>
+    /// <para><b>Der Eintrag bleibt derselbe.</b> Nur Pfad und Dateiname wandern mit;
+    /// Verknüpfungen, Tags, gelesener Text und Vorgänge hängen an der Nummer und nicht am
+    /// Pfad.</para>
+    /// <para>Gibt den neuen Pfad zurück, oder <c>null</c>, wenn nichts zu tun war.</para>
+    /// </remarks>
+    public async Task<string?> RefileToKindAsync(int documentId, CancellationToken ct = default)
+    {
+        var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == documentId, ct);
+
+        if (document is null
+            || KindFolderTarget(document.ScanKind, document.RelativePath) is not { } ziel
+            || paths.Move(document.RelativePath, ziel) is not { } neu)
+        {
+            return null;
+        }
+
+        document.RelativePath = neu;
+        document.FileName = Path.GetFileName(neu);
+        document.UpdatedAt = clock.Now;
+
+        await db.SaveChangesAsync(ct);
+
+        return neu;
     }
 
     /// <summary>

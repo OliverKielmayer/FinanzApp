@@ -1656,7 +1656,14 @@ public static class DocumentKindLibrary
         Target = DocumentTargetKind.Contract,
         TargetNoun = "Vertrag",
         TargetLink = "Zum Vertrag",
-        FolderTemplate = "Wohnen/Strom",
+        // Ohne den Bereich davor: Den setzt die Ablage selbst.
+        //
+        // Bis zum 18.12.2026 stand hier "Wohnen/Strom", und StoreAsync baute daraus
+        // Wohnen/Wohnen/Strom. Daneben wuchs ein zweiter Ordner Wohnen/Strom, und
+        // dieselbe Sache lag an zwei Stellen. Keine andere Vorlage nennt ihren
+        // eigenen Bereich - Lebensversicherung/{ziel}/{jahr}, Depot/{ziel}/{jahr},
+        // Gehalt/{jahr} -, diese drei waren die Ausnahme.
+        FolderTemplate = "Strom",
         FileTemplate = "Stromvertrag_{stichtag}",
 
         Markers =
@@ -1881,7 +1888,14 @@ public static class DocumentKindLibrary
         Target = DocumentTargetKind.Contract,
         TargetNoun = "Vertrag",
         TargetLink = "Zum Vertrag",
-        FolderTemplate = "Wohnen/Strom",
+        // Ohne den Bereich davor: Den setzt die Ablage selbst.
+        //
+        // Bis zum 18.12.2026 stand hier "Wohnen/Strom", und StoreAsync baute daraus
+        // Wohnen/Wohnen/Strom. Daneben wuchs ein zweiter Ordner Wohnen/Strom, und
+        // dieselbe Sache lag an zwei Stellen. Keine andere Vorlage nennt ihren
+        // eigenen Bereich - Lebensversicherung/{ziel}/{jahr}, Depot/{ziel}/{jahr},
+        // Gehalt/{jahr} -, diese drei waren die Ausnahme.
+        FolderTemplate = "Strom",
         FileTemplate = "Stromvertrag_{stichtag}",
 
         Markers =
@@ -2069,7 +2083,14 @@ public static class DocumentKindLibrary
         TargetLink = "Zum Vertrag",
         // Derselbe Ordner wie beim Vertragsschreiben, damit nicht zwei Ablagen „Strom“
         // nebeneinander entstehen.
-        FolderTemplate = "Wohnen/Strom",
+        // Ohne den Bereich davor: Den setzt die Ablage selbst.
+        //
+        // Bis zum 18.12.2026 stand hier "Wohnen/Strom", und StoreAsync baute daraus
+        // Wohnen/Wohnen/Strom. Daneben wuchs ein zweiter Ordner Wohnen/Strom, und
+        // dieselbe Sache lag an zwei Stellen. Keine andere Vorlage nennt ihren
+        // eigenen Bereich - Lebensversicherung/{ziel}/{jahr}, Depot/{ziel}/{jahr},
+        // Gehalt/{jahr} -, diese drei waren die Ausnahme.
+        FolderTemplate = "Strom",
         FileTemplate = "Stromrechnung_{stichtag}",
 
         Markers =

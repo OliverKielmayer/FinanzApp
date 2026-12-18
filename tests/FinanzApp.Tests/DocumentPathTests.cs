@@ -1,3 +1,4 @@
+using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
 
 namespace FinanzApp.Tests;
@@ -83,6 +84,38 @@ public sealed class DocumentPathTests : IDisposable
     [InlineData("Rückkauf ößü.pdf", "Rueckkauf_oessue.pdf")]
     public void Dateiname_wird_entschaerft(string input, string expected)
         => Assert.Equal(expected, FinanzApp.Api.Infrastructure.DocumentPathService.Sanitize(input));
+
+    // -- Keine Vorlage nennt ihren eigenen Bereich -----------------------------------------
+
+    /// <summary>
+    /// <b>Der Bereichsordner steht genau einmal im Pfad.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Ablage setzt ihn selbst davor: <c>StoreAsync</c> baut
+    /// <c>FolderFor(area) + "/" + subFolder</c>. Nennt die Vorlage ihn noch einmal, entsteht
+    /// <c>Wohnen/Wohnen/Strom</c> - und daneben waechst frueher oder spaeter ein zweiter
+    /// Ordner <c>Wohnen/Strom</c> aus einem anderen Weg. Dieselbe Sache liegt dann an zwei
+    /// Stellen, und wer im Dateimanager sucht, findet die Haelfte.</para>
+    /// <para><b>Ueber alle Arten und nicht ueber die drei, die es betraf.</b> Drei
+    /// Stromvorlagen trugen den Fehler, die uebrigen nicht; eine Pruefung, die nur sie
+    /// nennt, faengt die naechste nicht. Diese hier faellt bei jeder neuen Art, die den
+    /// eigenen Bereich voranstellt - auch wenn niemand mehr an diesen Tag denkt.</para>
+    /// </remarks>
+    [Fact]
+    public void Keine_Ordnervorlage_stellt_den_eigenen_Bereich_voran()
+    {
+        var fehler = DocumentKindLibrary.All
+            .Where(art => art.FolderTemplate.Split('/')[0]
+                == FinanzApp.Api.Infrastructure.DocumentPathService.FolderFor(art.Area))
+            .Select(art => $"{art.Key}: {art.FolderTemplate}")
+            .ToList();
+
+        Assert.True(
+            fehler.Count == 0,
+            "Die Ablage setzt den Bereichsordner selbst davor. Diese Vorlagen nennen ihn "
+            + "noch einmal und legen damit eine Ebene zu tief ab:\n  "
+            + string.Join("\n  ", fehler));
+    }
 
     public void Dispose()
     {
