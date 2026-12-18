@@ -1,7 +1,7 @@
 # Befund: Die Übernahme
 
-*Erster Teil des Domänenschnitts, 18.12.2026. Ein Befund, keine Änderung — die
-Entscheidungen am Ende sind offen.*
+*Erster Teil des Domänenschnitts, 18.12.2026. Ein Befund, keine Änderung. E1 und E2
+sind inzwischen entschieden und stehen unten; E3 ist offen.*
 
 ## Die Frage
 
@@ -52,17 +52,23 @@ dergleichen; eine Suche nach *ersetzt*, *korrigiert*, *Nachberechnung* findet ke
 Dabei ist das keine Randerscheinung — Nachberechnungen sind in der Lohnabrechnung
 gewöhnlich, und auf dem Papier stehen sie sogar als solche da („1. NB").
 
-**Drittens: die Reichweite ist klein.** Die Bibliothek kennt **116 Belegarten**. Davon
-haben **acht** ein Ziel:
+**Drittens: „Belegart" ist in Wahrheit zwei Begriffe.** Die Bibliothek kennt **acht**
+Arten, und alle acht haben ein Ziel — es gibt keinen Rückstand an Arten, denen eines
+fehlt:
 
     statusreport-lv · statusreport-fonds-lv · statusreport-riester
     quartalsaufstellung · gehaltsabrechnung
     stromvertrag-zusammenfassung · stromvertrag · stromrechnung
 
-Die übrigen 108 Arten können gelesen werden, aber ihre Werte gehen nirgendwohin. Das ist
-nicht zwingend falsch — nicht jeder Beleg trägt etwas, das in ein Objekt gehört. Es
-verschiebt aber die Frage: Ist die Übernahme ein Sonderweg für wenige Arten, oder der
-Normalweg, der bei den meisten nur noch nicht angelegt ist?
+Daneben stehen aber Arten, die **nicht** in der Bibliothek liegen, sondern als einzelne
+Konstanten an ihrem eigenen Weg (`ImportContracts`, `PolicyValueContracts`). Ein Beleg mit
+einer davon **sieht erkannt aus** — die Übernahme sucht ihn in der Bibliothek, findet ihn
+nicht und antwortet: „Für dieses Dokument ist kein Typ erkannt worden."
+
+*Erkannt* und *übernehmbar* sind also zwei verschiedene Eigenschaften, und nichts im Modell
+sagt das. Ein Beleg kann die eine haben und die andere nicht, ohne dass es irgendwo
+auffällt — dieselbe Form von Schaden wie oben: Es gab nichts, womit der Widerspruch hätte
+brechen können.
 
 ## Was nicht zu beanstanden ist
 
@@ -80,17 +86,32 @@ Die Uneinigkeit betrifft genau eine Stelle — und die ist dafür die gefährlic
 ## Offene Entscheidungen
 
 **E1 — Was gilt, wenn zwei Belege denselben Punkt einer Reihe belegen?**
-Eine Regel für alle vier, statt vier. Denkbar: immer fragen (wie heute beim Depot); oder
-immer annehmen und den verdrängten Stand sichtbar behalten; oder immer verweigern, aber
-überall mit einem Weg zum Ersetzen. Stummes Überschreiben sollte in keiner Fassung
-übrigbleiben.
+**Entschieden am 18.12.2026: einmal fragen, mit Liste.** Die Übernahme hält an und zeigt in
+einem Schirm, welche Punkte schon belegt sind und womit — eine Frage je Beleg, nicht je
+Kennzahl. Dann entscheidet der Mensch: ersetzen oder stehen lassen. Begründung: Die beiden
+anderen Fassungen entscheiden selbst, die eine zugunsten des neuen Belegs, die andere
+zugunsten des alten; damit läge die Entscheidung bei der Reihenfolge statt beim Menschen.
+Der Schirm erscheint **nur bei Kollision** — ein sauberer Beleg läuft durch wie bisher,
+sonst klickt ihn nach dem dritten Mal niemand mehr aufmerksam weg.
 
 **E2 — Soll ein Beleg einen anderen korrigieren können?**
-Ohne das bleibt bei zwei Belegen zu einem Monat die Reihenfolge entscheidend, und der
-Zusammenhang steht nirgends. Mit dem Begriff wird das Modell größer.
+**Entschieden am 18.12.2026: ja, als Rolle an der Verknüpfung, gesetzt aus dem Schirm von
+E1.** `LinkTargetType.Document` gibt es schon, aber die Verknüpfung trägt keine Art — mehr
+als „hängt zusammen" lässt sich heute nicht sagen, und in der echten Ablage steht keine
+einzige. Sie bekommt deshalb eine Rolle. Der Ort zum Eintragen ist der Kollisionsschirm:
+genau der Augenblick, in dem ohnehin über das Verhältnis zweier Belege nachgedacht wird.
+Eine Verknüpfung, die man eigens anlegen müsste, legt niemand an.
 
-**E3 — Ist die Übernahme Sonderweg oder Normalweg?**
-Davon hängt ab, ob sich der Aufwand einer gemeinsamen Regel lohnt — und ob die übrigen
-Belegarten Ziele bekommen sollen.
+Ausdrücklich **nicht** beschlossen: das automatische Erkennen an „1. NB", „Korrektur",
+„Storno". Eine Regel, die an einer Formulierung hängt, bricht beim ersten Absender, der es
+anders schreibt. Als Vorschlag im Schirm wäre es später denkbar; als Automatik nicht.
 
-*Nichts davon ist entschieden. Dieser Befund beschreibt nur, was ist.*
+**E3 — offen, und anders als zuerst gestellt.**
+Die erste Fassung dieses Befunds fragte, ob die Übernahme Sonderweg oder Normalweg sei, und
+stützte sich dabei auf „116 Belegarten, davon acht mit Ziel". Diese Zahl war falsch: Es
+sind **acht Arten insgesamt**, alle acht mit Ziel. Es gibt keinen Rückstand an zielfreien
+Arten, und damit auch nicht die Frage, ob sie Ziele bekommen sollen.
+
+Was die Messung stattdessen zeigt, steht oben unter *Drittens*: Es gibt Belegarten außerhalb
+der Bibliothek, und ein Beleg mit einer davon sieht erkannt aus, ohne übernehmbar zu sein.
+Die dritte Frage lautet deshalb: **Ist „Belegart" ein Begriff oder zwei?**
