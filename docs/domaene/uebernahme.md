@@ -1,7 +1,8 @@
 # Befund: Die Übernahme
 
-*Erster Teil des Domänenschnitts, 18.12.2026. Ein Befund, keine Änderung. E1 und E2
-sind inzwischen entschieden und stehen unten; E3 ist offen.*
+*Erster Teil des Domänenschnitts, 18.12.2026. Ein Befund, keine Änderung. E1 und E2 sind
+entschieden und stehen unten. E3 gab es am Ende nicht — die Nachmessung hat sie aufgelöst,
+und wie, steht dort.*
 
 ## Die Frage
 
@@ -52,23 +53,23 @@ dergleichen; eine Suche nach *ersetzt*, *korrigiert*, *Nachberechnung* findet ke
 Dabei ist das keine Randerscheinung — Nachberechnungen sind in der Lohnabrechnung
 gewöhnlich, und auf dem Papier stehen sie sogar als solche da („1. NB").
 
-**Drittens: „Belegart" ist in Wahrheit zwei Begriffe.** Die Bibliothek kennt **acht**
-Arten, und alle acht haben ein Ziel — es gibt keinen Rückstand an Arten, denen eines
-fehlt:
+**Drittens — und hier lag ich zweimal falsch.** Vollständig ausgezählt: Vier Stellen im
+Quelltext schreiben eine Belegart, zwei davon aus der Bibliothek, zwei aus eigenen
+Konstanten (Kontoauszug, Vermögensübersicht). Die Ablage trägt genau diese zehn Werte und
+keinen elften. Es gibt also acht Arten in der Bibliothek, alle acht mit Ziel, und zwei
+daneben.
 
-    statusreport-lv · statusreport-fonds-lv · statusreport-riester
-    quartalsaufstellung · gehaltsabrechnung
-    stromvertrag-zusammenfassung · stromvertrag · stromrechnung
+Mein erster Schluss daraus war, ein Beleg mit einer der beiden sehe erkannt aus, ohne
+übernehmbar zu sein, und nichts im Modell sage das. **Das stimmt nicht.** `ScanReview` sagt
+es, an einer einzigen Stelle, und begründet dort auch, warum es eine ist: „Werte
+übernehmen" über einem Kontoauszug wäre falsch, weil aus ihm Buchungen werden und keine
+Werte — und zwei Stellen, die das je für sich entscheiden, laufen auseinander, sobald eine
+Art dazukommt.
 
-Daneben stehen aber Arten, die **nicht** in der Bibliothek liegen, sondern als einzelne
-Konstanten an ihrem eigenen Weg (`ImportContracts`, `PolicyValueContracts`). Ein Beleg mit
-einer davon **sieht erkannt aus** — die Übernahme sucht ihn in der Bibliothek, findet ihn
-nicht und antwortet: „Für dieses Dokument ist kein Typ erkannt worden."
-
-*Erkannt* und *übernehmbar* sind also zwei verschiedene Eigenschaften, und nichts im Modell
-sagt das. Ein Beleg kann die eine haben und die andere nicht, ohne dass es irgendwo
-auffällt — dieselbe Form von Schaden wie oben: Es gab nichts, womit der Widerspruch hätte
-brechen können.
+Drei Fragen stehen dort beisammen: wohin der Knopf führt, wie er heißt, und ob sich der
+Beleg noch einmal lesen lässt. Jede Oberfläche holt die Antwort von dort. Gegenprobe in der
+echten Ablage: Kein Beleg dieser beiden Arten hat offene Lesewerte, und kein einziger
+Vorgang zeigt auf einen. Der Fall, den ich beschrieben hatte, tritt nicht ein.
 
 ## Was nicht zu beanstanden ist
 
@@ -83,7 +84,7 @@ einheitlich und gut:
 
 Die Uneinigkeit betrifft genau eine Stelle — und die ist dafür die gefährlichste.
 
-## Offene Entscheidungen
+## Die Entscheidungen
 
 **E1 — Was gilt, wenn zwei Belege denselben Punkt einer Reihe belegen?**
 **Entschieden am 18.12.2026: einmal fragen, mit Liste.** Die Übernahme hält an und zeigt in
@@ -106,12 +107,18 @@ Ausdrücklich **nicht** beschlossen: das automatische Erkennen an „1. NB", „
 „Storno". Eine Regel, die an einer Formulierung hängt, bricht beim ersten Absender, der es
 anders schreibt. Als Vorschlag im Schirm wäre es später denkbar; als Automatik nicht.
 
-**E3 — offen, und anders als zuerst gestellt.**
-Die erste Fassung dieses Befunds fragte, ob die Übernahme Sonderweg oder Normalweg sei, und
-stützte sich dabei auf „116 Belegarten, davon acht mit Ziel". Diese Zahl war falsch: Es
-sind **acht Arten insgesamt**, alle acht mit Ziel. Es gibt keinen Rückstand an zielfreien
-Arten, und damit auch nicht die Frage, ob sie Ziele bekommen sollen.
+**E3 — beantwortet, aber nicht vom Nutzer.**
+Die Frage hieß zuerst „Sonderweg oder Normalweg?" und stützte sich auf „116 Belegarten,
+davon acht mit Ziel". Die Zahl war falsch gezählt — der Ausdruck traf Feldschlüssel. Dann
+hieß sie „Ist Belegart ein Begriff oder zwei?" und stützte sich auf einen Mangel, den ich
+nicht nachgeprüft hatte. Beide Male stand die Antwort schon im Quelltext: zwei Begriffe,
+bewusst getrennt, mit `ScanReview` als der einen Stelle, die den Unterschied kennt.
 
-Was die Messung stattdessen zeigt, steht oben unter *Drittens*: Es gibt Belegarten außerhalb
-der Bibliothek, und ein Beleg mit einer davon sieht erkannt aus, ohne übernehmbar zu sein.
-Die dritte Frage lautet deshalb: **Ist „Belegart" ein Begriff oder zwei?**
+Es bleibt keine dritte Entscheidung. Dieser Befund trägt zwei.
+
+**Was daraus zu lernen ist, gehört in den Befund und nicht nur in ein Gedächtnis:** Beide
+Fehlgriffe hatten dieselbe Ursache — gesucht wurde nach dem, was fehlen sollte, statt
+gelesen, was dasteht. Ein `grep` nach einem Mangel findet ihn fast immer. Die Gegenprobe
+kostete danach jeweils zwei Minuten: einmal die Arten über die Daten auszählen statt über
+den Quelltext, einmal nachsehen, wer die Weiche schon stellt. Vor jedem „das Modell kann
+das nicht" steht künftig die Frage, welche Stelle es könnte — und ein Blick dorthin.
