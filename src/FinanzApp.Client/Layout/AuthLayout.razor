@@ -7,6 +7,13 @@
     Kopfzeile, Tab-Bar und Seitennavigation fehlen hier bewusst — ohne Sitzung soll nichts von
     der Anwendung durchscheinen.
 *@
+@*
+    Das Instanzband steht über allem, auch hier — und gerade hier: Die Anmeldeseite hat ihr
+    eigenes Layout und laeuft nicht durch MainLayout. Stuende es nur dort, würde es genau in
+    dem Augenblick fehlen, in dem die Verwechslung passiert: beim Anmelden.
+*@
+<InstanceBar />
+
 <div class="auth">
     <div class="auth-scroll">
         <div class="auth-content">

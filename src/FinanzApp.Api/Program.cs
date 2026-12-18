@@ -474,10 +474,13 @@ app.UseAuthorization();
 // Starten der Anwendung nichts taugt. Preisgegeben wird dabei nichts, was nicht
 // ohnehin an der Tür steht.
 app.MapGet("/api/instanz", async (
-        Microsoft.Extensions.Options.IOptions<OperationOptions> optionen, FinanzAppDbContext db, CancellationToken ct) =>
+        OperationOptions betrieb, FinanzAppDbContext db, CancellationToken ct) =>
     Results.Ok(new FinanzApp.Shared.Contracts.InstanceInfoDto
     {
-        Label = optionen.Value.InstanceLabel,
+        // Der Singleton, nicht IOptions<>: So ist OperationOptions hier registriert
+        // (AddSingleton weiter oben). Mit IOptions<> kam ein leeres Standardobjekt
+        // heraus — der Wert stand im Behaelter und hatte am Ziel keinen Schreiber.
+        Label = betrieb.InstanceLabel,
         DatabaseReachable = await db.Database.CanConnectAsync(ct),
     })).AllowAnonymous();
 
