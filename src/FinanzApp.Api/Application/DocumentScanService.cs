@@ -284,6 +284,13 @@ public sealed class DocumentScanService(
             DocumentDate = schreiben,
             AsOf = stichtag,
 
+            // Der Schlüssel geht mit hinaus, nicht nur der Wert: Ohne ihn wüsste der Schirm
+            // nicht, unter welchem Namen er eine Eintragung zurückschicken soll — und je Art
+            // heißt das Feld anders.
+            AsOfField = art.AsOfField,
+            AsOfLabel = art.Fields.FirstOrDefault(f => f.Key == art.AsOfField)?.Label,
+            AsOfByHand = werte.FirstOrDefault(w => w.Rule.Key == art.AsOfField)?.ByHand == true,
+
             Steps = Steps(art, inhalt, werte, ziel, zeilen.Count, gelesen.Proofs),
             Fields = zeilen,
             Repeat = Repeat(art, gelesen, werte),
@@ -1617,7 +1624,19 @@ public sealed class DocumentScanService(
 
         foreach (var wert in werte)
         {
-            if (kopf.Contains(wert.Rule.Key) || paare.Contains(wert.Rule.Key))
+            // Ein eingetragener Stichtag bleibt stehen, wo er eingetragen wurde.
+            //
+            // Kopfwerte sind sonst keine Zeile, weil sie oben im Vorschlag stehen. Für einen
+            // getippten gilt das nicht: Wer ihn hier eingibt, sah die Zeile im selben Moment
+            // verschwinden und den Wert nirgends wieder — nicht zu prüfen und nicht zu
+            // berichtigen, denn der Vorschlag ist von hier aus gar nicht zu erreichen. Ein
+            // Feld, das seinen eigenen Inhalt verschluckt, ist schlimmer als eines, das fehlt:
+            // Beim fehlenden weiß der Nutzer wenigstens, woran er ist.
+            var eingetragenerStichtag = wert.ByHand
+                && string.Equals(wert.Rule.Key, art.AsOfField, StringComparison.Ordinal);
+
+            if ((kopf.Contains(wert.Rule.Key) && !eingetragenerStichtag)
+                || paare.Contains(wert.Rule.Key))
             {
                 continue;
             }
@@ -1663,9 +1682,25 @@ public sealed class DocumentScanService(
 
         foreach (var regel in art.Fields)
         {
-            if (!regel.Lead
+            // Der Stichtag ist die Ausnahme von zwei Regeln auf einmal.
+            //
+            // Kopffelder stehen sonst nicht in der Liste, weil sie den Vorschlag tragen — ein
+            // Stichtag, den keine Regel hergab, trägt dort aber nichts. Und wer einen schon
+            // abgelegten Beleg öffnet, steigt gleich im Werteschritt ein und bekommt den
+            // Vorschlag überhaupt nicht zu sehen: Für ihn war ausgerechnet das Feld, das die
+            // Übernahme sperrt, unsichtbar und zugleich unerreichbar. Der Blocker nannte es,
+            // die Liste führte es nicht, und der Vorgang blieb offen.
+            //
+            // Die zweite Regel ist die unauffälligere: Hier stehen nur Leitwerte, und ein
+            // Stichtag ist an der Hälfte der Arten keiner — an einem Liefervertrag schon, an
+            // einem Statusreport nicht. Danach zu gehen hieße, die Hilfe ausgerechnet dort
+            // auszulassen, wo sie beliebig danebenliegt. Was die Übernahme sperrt, gehört in
+            // die Liste, ob Leitwert oder nicht.
+            var stichtagsfeld = string.Equals(regel.Key, art.AsOfField, StringComparison.Ordinal);
+
+            if ((!regel.Lead && !stichtagsfeld)
                 || gefunden.Contains(regel.Key)
-                || kopf.Contains(regel.Key)
+                || (kopf.Contains(regel.Key) && !stichtagsfeld)
                 || paare.Contains(regel.Key))
             {
                 continue;

@@ -177,9 +177,47 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
             <span class="label-muted">Dokumentdatum</span>
             <span class="kpi-value">@Day(vorschlag.DocumentDate)</span>
         </div>
+        @*
+            Der Stichtag entscheidet über die Übernahme: Fehlt er, steht der Knopf still.
+            Auf dem Papier steht er aber nicht immer — eine Texterkennung, die die
+            Leerzeichen verschluckt hat, oder ein Vertrag, der „Beginn mit Bestätigung“ sagt
+            und gar kein Datum trägt. Wer den Beleg vor sich hat, weiß ihn; er hatte nur
+            keine Stelle, ihn hinzuschreiben, und der Vorgang blieb darum für immer offen.
+
+            Eingetragen wird in dasselbe Feld, aus dem sonst gelesen würde, und mit derselben
+            Regel: „Dezember 2024“ an einer Abrechnung, „31.12.2025“ an einem Bericht. Der
+            Dienst rechnet danach neu — und der Blocker fällt von selbst, statt eigens
+            aufgehoben zu werden. Zwei Regeln für dieselbe Frage liefen auseinander.
+        *@
         <div class="kpi-cell">
             <span class="label-muted">Stichtag</span>
-            <span class="kpi-value accent">@Day(vorschlag.AsOf)</span>
+
+            @if (editing == vorschlag.AsOfField)
+            {
+                <input class="input value-input" value="@Day(vorschlag.AsOf, leer: true)"
+                       @onchange="e => CorrectAsync(vorschlag.AsOfField!, e.Value?.ToString())"
+                       @onblur="() => editing = null" autofocus />
+            }
+            else if (vorschlag.AsOfField is { Length: > 0 } stichtagsfeld)
+            {
+                <button type="button" class="kpi-value accent"
+                        @onclick="() => editing = stichtagsfeld">
+                    @(vorschlag.AsOf is null ? "eintragen" : Day(vorschlag.AsOf))
+                </button>
+            }
+            else
+            {
+                <span class="kpi-value accent">@Day(vorschlag.AsOf)</span>
+            }
+
+            @if (vorschlag.AsOfByHand)
+            {
+                <span class="meta">von Hand eingetragen</span>
+            }
+            else if (vorschlag.AsOf is null && vorschlag.AsOfLabel is { Length: > 0 } wie)
+            {
+                <span class="meta">nicht gelesen — @wie vom Beleg</span>
+            }
         </div>
     </div>
 
@@ -923,5 +961,12 @@ else if (step == Step.Done && result is { } fertig)
             _ => teil.Text ?? string.Empty,
         }));
 
-    private static string Day(DateOnly? tag) => tag is { } t ? GermanFormat.Date(t) : "—";
+    /// <summary>Ein Datum, wie es dasteht.</summary>
+    /// <param name="leer">
+    /// Für ein Eingabefeld: Dort gehört nichts hin, wo nichts gelesen wurde. Ein Gedankenstrich
+    /// im Feld müsste erst gelöscht werden, bevor jemand tippen kann — und wer ihn stehen lässt,
+    /// trägt ihn ein.
+    /// </param>
+    private static string Day(DateOnly? tag, bool leer = false)
+        => tag is { } t ? GermanFormat.Date(t) : leer ? string.Empty : "—";
 }

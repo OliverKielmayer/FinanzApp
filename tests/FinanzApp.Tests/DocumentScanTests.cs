@@ -185,6 +185,164 @@ public sealed class DocumentScanTests : IDisposable
             x => Assert.False(x.Confirmed));
     }
 
+    // ── Ein Stichtag, den das Papier nicht hergibt ─────────────────────────────────────────
+
+    /// <summary>Derselbe Bericht, aber die Zeile mit dem Stichtag fehlt.</summary>
+    /// <remarks>
+    /// So kommt er in der echten Ablage vor: Die Texterkennung hat die Zeile verschluckt, oder
+    /// ein Liefervertrag sagt „Beginn mit der Bestätigung“ und trägt gar kein Datum.
+    /// </remarks>
+    private static PdfContent OhneStichtag()
+        => Content(
+            [.. Statusreport().Lines.Where(
+                z => !z.Text.StartsWith("Ihr Vertragsstand zum", StringComparison.Ordinal))]);
+
+    /// <summary>
+    /// Ohne Stichtag steht der Knopf still — und der Vorschlag sagt, welches Feld fehlt.
+    /// </summary>
+    /// <remarks>
+    /// Der Schlüssel gehört hinaus und nicht nur der Wert: Ohne ihn wüsste der Schirm nicht,
+    /// unter welchem Namen er eine Eintragung zurückschicken soll. Je Art heißt das Feld
+    /// anders — <c>stichtag</c>, <c>monat</c>, <c>lieferbeginn</c>.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Stichtag_nennt_der_Vorschlag_das_fehlende_Feld()
+    {
+        var vorschlag = await AnalyseAsync(OhneStichtag());
+
+        Assert.Null(vorschlag.AsOf);
+        Assert.Contains("Ohne Stichtag", vorschlag.Blocker);
+
+        Assert.Equal("stichtag", vorschlag.AsOfField);
+        Assert.False(string.IsNullOrWhiteSpace(vorschlag.AsOfLabel));
+        Assert.False(vorschlag.AsOfByHand);
+    }
+
+    /// <summary>
+    /// <b>Eingetragen hebt sie die Sperre auf.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Befund dahinter: Zwei Vorgänge standen monatelang offen und waren mit keiner
+    /// Leseregel zu schließen — bei einem hatte die Erkennung die Leerzeichen verschluckt, der
+    /// andere trägt auf dem Papier überhaupt kein Datum. Wer den Beleg vor sich hat, weiß den
+    /// Stichtag; er hatte nur keine Stelle, ihn hinzuschreiben.</para>
+    /// <para>Der Blocker wird dabei <em>nicht</em> eigens aufgehoben: Der Dienst liest neu, der
+    /// Stichtag steht da, und die Sperre fällt von selbst. Zwei Regeln für dieselbe Frage
+    /// liefen auseinander.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_eingetragener_Stichtag_hebt_die_Sperre_auf()
+    {
+        var inhalt = OhneStichtag();
+        var vorschlag = await AnalyseAsync(inhalt);
+
+        Assert.NotNull(vorschlag.Blocker);
+
+        var zweiter = await Service(inhalt).ReviewAsync(
+            vorschlag.DocumentId,
+            values: new Dictionary<string, string> { ["stichtag"] = "31.07.2025" });
+
+        Assert.Equal(new DateOnly(2025, 7, 31), zweiter.AsOf);
+        Assert.True(zweiter.AsOfByHand);
+        Assert.Null(zweiter.Blocker);
+    }
+
+    /// <summary>
+    /// Und die Übernahme schreibt ihn in den Vertrag.
+    /// </summary>
+    /// <remarks>
+    /// Der ganze Bogen. Eine Eintragung, die nur den Schirm beruhigt und beim Speichern
+    /// verschwiegen wird, wäre schlimmer als eine Sperre: Der Nutzer hätte etwas eingetragen
+    /// und fände es nirgends wieder.
+    /// </remarks>
+    [Fact]
+    public async Task Mit_eingetragenem_Stichtag_wird_uebernommen()
+    {
+        var inhalt = OhneStichtag();
+        var vorschlag = await AnalyseAsync(inhalt);
+
+        var ergebnis = await Service(inhalt).ConfirmAsync(new ConfirmScanRequest
+        {
+            DocumentId = vorschlag.DocumentId,
+            Values = new Dictionary<string, string> { ["stichtag"] = "31.07.2025" },
+        });
+
+        Assert.True(ergebnis.Saved);
+
+        using var pruefung = database.Context();
+        var vertrag = pruefung.Policies.Single(p => p.Id == vertragId);
+
+        Assert.Equal(new DateOnly(2025, 7, 31), vertrag.ValuationDate);
+        Assert.Equal(13580.23m, vertrag.CurrentValue);
+    }
+
+    /// <summary>
+    /// <b>Und er steht auch im Werteschritt, wo der Nutzer tatsächlich einsteigt.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Befund, der den ersten Bauplan umwarf: Wer einen schon abgelegten Beleg
+    /// öffnet — und das sind genau die Vorgänge, die offen stehen —, steigt gleich im
+    /// Werteschritt ein und bekommt den Vorschlag nie zu sehen. Eine Kachel dort hätte an den
+    /// zwei Belegen, um die es ging, nichts geändert.</para>
+    /// <para>Kopffelder stehen sonst nicht in der Werteliste, weil sie den Vorschlag tragen.
+    /// Der Grund trägt nur, solange der Vorschlag sie auch zeigt: Ein Stichtag, den keine
+    /// Regel hergab, trägt dort nichts.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_fehlende_Stichtag_steht_in_der_Werteliste()
+    {
+        var vorschlag = await AnalyseAsync(OhneStichtag());
+
+        var zeile = Assert.Single(vorschlag.Fields, f => f.Key == "stichtag");
+
+        Assert.True(zeile.Missing);
+        Assert.Null(zeile.Number);
+        Assert.Contains("nicht gelesen", zeile.Source);
+    }
+
+    /// <summary>
+    /// <b>Und nach dem Eintragen bleibt er stehen, statt zu verschwinden.</b>
+    /// </summary>
+    /// <remarks>
+    /// Am laufenden Schirm gemessen und nicht am Papier erdacht: Die Zeile verschwand im
+    /// selben Moment, in dem jemand das Datum hineinschrieb — der Wert rückte in den
+    /// Vorschlagskopf, den man von hier aus nicht sieht. Übrig blieb eine Eingabe, die
+    /// nirgends mehr nachzulesen und nicht mehr zu berichtigen war. Ein Feld, das seinen
+    /// eigenen Inhalt verschluckt, ist schlimmer als eines, das fehlt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_eingetragener_Stichtag_bleibt_in_der_Liste_stehen()
+    {
+        var inhalt = OhneStichtag();
+        var vorschlag = await AnalyseAsync(inhalt);
+
+        var zweiter = await Service(inhalt).ReviewAsync(
+            vorschlag.DocumentId,
+            values: new Dictionary<string, string> { ["stichtag"] = "31.07.2025" });
+
+        var zeile = Assert.Single(zweiter.Fields, f => f.Key == "stichtag");
+
+        Assert.True(zeile.ByHand);
+        Assert.False(zeile.Missing);
+        Assert.Contains("31.07.2025", zeile.Display);
+    }
+
+    /// <summary>
+    /// Ein gelesener Stichtag bleibt draußen.
+    /// </summary>
+    /// <remarks>
+    /// Sonst stünde er zweimal da — einmal in der Kachel des Vorschlags und einmal in der
+    /// Liste darunter. Die Ausnahme gilt dem fehlenden Feld, nicht dem Kopf überhaupt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_gelesener_Stichtag_bleibt_aus_der_Liste_draussen()
+    {
+        var vorschlag = await AnalyseAsync(Statusreport());
+
+        Assert.Equal(new DateOnly(2025, 7, 31), vorschlag.AsOf);
+        Assert.DoesNotContain(vorschlag.Fields, f => f.Key == "stichtag");
+    }
+
     /// <summary>
     /// Der Vorschlag findet das Zielobjekt über seine Nummer.
     /// </summary>

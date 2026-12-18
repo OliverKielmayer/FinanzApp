@@ -68,6 +68,30 @@ public sealed record ScanAnalysisDto
     /// <summary>Fachlicher Stichtag — der maßgebliche der beiden.</summary>
     public DateOnly? AsOf { get; init; }
 
+    /// <summary>
+    /// Das Feld, aus dem der Stichtag kommt — und in das eine Eintragung gehört.
+    /// </summary>
+    /// <remarks>
+    /// Je Art ein anderes: <c>stichtag</c> an einem Bericht, <c>monat</c> an einer
+    /// Abrechnung, <c>lieferbeginn</c> an einem Liefervertrag. Fest verdrahtet ginge es an
+    /// der Hälfte der Arten vorbei — dieselbe Lehre wie bei der Vorgangszeile, die den
+    /// Stichtag im Titel trägt.
+    /// </remarks>
+    public string? AsOfField { get; init; }
+
+    /// <summary>Wie dieses Feld auf dem Beleg heißt — „Stichtag", „Abgerechneter Monat".</summary>
+    public string? AsOfLabel { get; init; }
+
+    /// <summary>
+    /// Der Stichtag steht nicht auf dem Papier, sondern hat ihn jemand eingetragen.
+    /// </summary>
+    /// <remarks>
+    /// Gehört sichtbar dazu. Ein Datum, das ein Mensch getippt hat, und eines, das auf dem
+    /// Papier steht, sehen in der Kachel gleich aus — und nur eines von beiden lässt sich am
+    /// Beleg nachprüfen.
+    /// </remarks>
+    public bool AsOfByHand { get; init; }
+
     /// <summary>Die Analyseschritte, wie sie gelaufen sind.</summary>
     public required IReadOnlyList<string> Steps { get; init; }
 

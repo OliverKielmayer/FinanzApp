@@ -713,6 +713,22 @@ body {
   color: var(--color-accent);
 }
 
+/* Ein Wert, der sich antippen laesst, sieht aus wie ein Wert und nicht wie ein Knopf.
+   Ohne diese Zeilen traegt der Browser Rahmen und Flaeche bei, und die Kachel bekaeme
+   mitten im Vorschlag ein Bedienelement, das dort nie stand. Dieselbe Behandlung wie
+   button.repeat-value und .value-amount weiter unten. */
+button.kpi-value {
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.kpi-value:hover {
+  text-decoration: underline;
+}
+
 .budget-mini {
   display: flex;
   flex-direction: column;
