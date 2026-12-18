@@ -293,5 +293,8 @@ public class DocumentLink : IHouseholdOwned
     public LinkTargetType TargetType { get; set; }
     public int TargetId { get; set; }
 
+    /// <summary>Was die Verknüpfung bedeutet. Ohne Angabe: nur, dass sie besteht.</summary>
+    public DocumentLinkRole Role { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

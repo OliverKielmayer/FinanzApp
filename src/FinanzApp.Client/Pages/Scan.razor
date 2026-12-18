@@ -415,11 +415,66 @@ else if (step == Step.Values && analysis is { } geprueft)
         </div>
     }
 
+    @*
+        Die Übernahme hat angehalten, weil an mindestens einem Punkt schon etwas steht —
+        und nichts geschrieben. Hier steht, was weichen würde, und erst der nächste Druck
+        entscheidet darüber.
+
+        Eine Frage je Beleg und nicht je Punkt: Ein Vertragsschreiben trägt bis zu elf
+        Kennzahlen, und ein Schirm je Kennzahl wäre nach dem dritten keiner mehr, den
+        jemand liest.
+    *@
+    @if (kollision is { } halt)
+    {
+        <div class="notice">
+            <span class="notice-title">Hier steht schon etwas</span>
+            <span class="notice-text">@halt.Problem Gespeichert wurde nichts.</span>
+        </div>
+
+        @foreach (var punkt in halt.Replaces)
+        {
+            <div class="import-row plain">
+                <span class="stack">
+                    <span class="import-label">@punkt.Label</span>
+                    @if (punkt.DocumentTitle is { Length: > 0 } woher)
+                    {
+                        <span class="meta">aus „@woher“</span>
+                    }
+                </span>
+                <span class="import-count accent">@Teile(punkt.Current)</span>
+            </div>
+        }
+    }
+
     <div class="actions">
-        <button type="button" class="btn btn-primary" disabled="@(busy || geprueft.Blocker is not null)"
-                @onclick="ConfirmAsync">
-            @(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
-        </button>
+        @if (kollision is { } offen)
+        {
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="ReplaceAsync">Ersetzen</button>
+
+            @*
+                Nur wo ein Beleg vermerkt ist: Ohne ihn gäbe es nichts, worauf die Verknüpfung
+                zeigen könnte, und ein Knopf, der nichts tut, ist schlimmer als keiner.
+            *@
+            @if (offen.Replaces.Any(punkt => punkt.DocumentId is not null))
+            {
+                <button type="button" class="btn btn-secondary" disabled="@busy"
+                        @onclick="ReplaceAndCorrectAsync"
+                        title="Ersetzt und vermerkt dabei am Beleg, dass dieser hier den bisherigen korrigiert.">
+                    Ersetzen · korrigiert den bisherigen
+                </button>
+            }
+
+            <button type="button" class="btn btn-secondary" disabled="@busy"
+                    @onclick="@(() => kollision = null)">Stehen lassen</button>
+        }
+        else
+        {
+            <button type="button" class="btn btn-primary" disabled="@(busy || geprueft.Blocker is not null)"
+                    @onclick="ConfirmAsync">
+                @(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
+            </button>
+        }
         @*
             Zwei verschiedene „Zurück“, weil es zwei verschiedene Wege hierher gibt.
 
@@ -591,6 +646,17 @@ else if (step == Step.Done && result is { } fertig)
     private string fileName = string.Empty;
     private ScanAnalysisDto? analysis;
     private ScanResultDto? result;
+
+    /// <summary>
+    /// Die angehaltene Übernahme, solange der Mensch nicht entschieden hat.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="result"/>, weil es das Gegenteil ist: <c>result</c> trägt, was
+    /// geschehen <em>ist</em>, und führt auf die Fertigseite. Dies trägt, was geschähe, und
+    /// bleibt auf dem Werteschritt stehen. In einem Feld zusammengelegt, landete jeder
+    /// angehaltene Vorgang auf einer Seite, die „abgelegt“ sagt.
+    /// </remarks>
+    private ScanResultDto? kollision;
     private bool busy;
 
     /// <summary>Ob die Kameravorschau offen ist.</summary>
@@ -618,6 +684,7 @@ else if (step == Step.Done && result is { } fertig)
         corrections.Clear();
         rowCorrections.Clear();
         result = null;
+        kollision = null;
 
         // Der Ladezustand gehört auf den Schirm und nicht dahinter. Ohne diese drei Zeilen
         // stünde beim ersten Aufruf der Erfassungsschritt da — als wäre nichts passiert — und
@@ -749,6 +816,7 @@ else if (step == Step.Done && result is { } fertig)
         fileName = name;
         analysis = null;
         result = null;
+        kollision = null;
         corrections.Clear();
         rowCorrections.Clear();
         step = Step.Analysis;
@@ -764,7 +832,27 @@ else if (step == Step.Done && result is { } fertig)
         }
     }
 
-    private async Task ConfirmAsync()
+    /// <summary>Übernehmen, ohne etwas zu ersetzen.</summary>
+    /// <remarks>
+    /// Drei Einstiege und kein Verfahren mit Vorgabewerten: Ein <c>@onclick</c> bindet nur an
+    /// eine Methode ohne Argumente, und eine mit lauter Vorgaben zählt nicht als solche.
+    /// </remarks>
+    private Task ConfirmAsync() => SendeAsync(ersetzen: false, korrigiert: false);
+
+    /// <summary>Übernehmen und das Vorhandene weichen lassen.</summary>
+    private Task ReplaceAsync() => SendeAsync(ersetzen: true, korrigiert: false);
+
+    /// <summary>
+    /// Ersetzen und dabei vermerken, dass dieser Beleg den verdrängten korrigiert.
+    /// </summary>
+    /// <remarks>
+    /// Der Vermerk entsteht hier und nicht an einem eigenen Schalter irgendwo am Beleg: Dies
+    /// ist der eine Augenblick, in dem ohnehin über das Verhältnis zweier Belege nachgedacht
+    /// wird. Eine Verknüpfung, die man eigens anlegen müsste, legt niemand an.
+    /// </remarks>
+    private Task ReplaceAndCorrectAsync() => SendeAsync(ersetzen: true, korrigiert: true);
+
+    private async Task SendeAsync(bool ersetzen, bool korrigiert)
     {
         if (analysis is not { } gelesen)
         {
@@ -774,18 +862,30 @@ else if (step == Step.Done && result is { } fertig)
         busy = true;
         try
         {
-            result = await Api.ConfirmScanAsync(new ConfirmScanRequest
+            var antwort = await Api.ConfirmScanAsync(new ConfirmScanRequest
             {
                 DocumentId = gelesen.DocumentId,
                 Values = corrections.Count == 0 ? null : corrections,
                 RowValues = rowCorrections.Count == 0 ? null : rowCorrections,
 
-                // Nur weil dieser Schirm den Hinweis gezeigt hat. Der Server ersetzt von sich
-                // aus nichts — sonst verlöre ein Browser mit alter, zwischengespeicherter
-                // Fassung die vorhandene Aufstellung, ohne dass jemand sie gesehen hätte.
-                Replace = gelesen.ReplacesNote is not null,
+                // Nur weil dieser Schirm den Hinweis gezeigt oder der Mensch eben gedrückt hat.
+                // Der Server ersetzt von sich aus nichts — sonst verlöre ein Browser mit alter,
+                // zwischengespeicherter Fassung die vorhandene Aufstellung, ohne dass jemand sie
+                // gesehen hätte.
+                Replace = ersetzen || gelesen.ReplacesNote is not null,
+                Corrects = korrigiert,
             });
 
+            // Angehalten statt abgelegt: Der Server hat nichts geschrieben und sagt, was im Weg
+            // steht. Der Schirm bleibt stehen, wo er ist, und fragt.
+            if (!antwort.Saved && antwort.Replaces.Count > 0)
+            {
+                kollision = antwort;
+                return;
+            }
+
+            kollision = null;
+            result = antwort;
             step = Step.Done;
         }
         catch (ApiException ex)
@@ -803,6 +903,7 @@ else if (step == Step.Done && result is { } fertig)
         step = Step.Capture;
         analysis = null;
         result = null;
+        kollision = null;
         fileName = string.Empty;
         corrections.Clear();
         rowCorrections.Clear();
@@ -952,8 +1053,11 @@ else if (step == Step.Done && result is { } fertig)
     /// Zusammengesetzt wird hier und nicht im Server: nur so laufen die Beträge darin durch
     /// <see cref="AppState.Euro"/> und verschwinden, wenn der Nutzer die Maske einschaltet.
     /// </remarks>
-    private string Effect(ScanResultDto r)
-        => string.Join(" ", r.Effect.Select(teil => teil switch
+    private string Effect(ScanResultDto r) => Teile(r.Effect);
+
+    /// <summary>Bausteine zu einer Zeile, mit der Maske dazwischen.</summary>
+    private string Teile(IReadOnlyList<ScanEffectPart> bausteine)
+        => string.Join(" ", bausteine.Select(teil => teil switch
         {
             { Money: { } betrag } => State.Euro(betrag, teil.Signed),
             { Quantity: { } menge } => GermanFormat.Quantity(menge),

@@ -461,16 +461,55 @@ public sealed class DocumentScanService(
         // seit der Analyse und ändert sich nicht.
         var gruppen = art.Repeat is null ? [] : await RowsAsync(art, dokument, request.RowValues, ct);
 
-        var ergebnis = art.Target switch
+        ScanResultDto ergebnis;
+
+        try
         {
-            DocumentTargetKind.Policy => await ApplyPolicyAsync(art, dokument, werte, ct),
-            DocumentTargetKind.Depot =>
-                await ApplyDepotAsync(art, dokument, werte, gruppen, request.Replace, ct),
-            DocumentTargetKind.Employment => await ApplyEmploymentAsync(art, dokument, werte, ct),
-            DocumentTargetKind.Contract =>
-                await ApplyContractAsync(art, dokument, werte, gruppen, ct),
-            _ => throw new RuleViolationException("Für diesen Typ gibt es kein Ziel."),
-        };
+            ergebnis = art.Target switch
+            {
+                DocumentTargetKind.Policy =>
+                    await ApplyPolicyAsync(art, dokument, werte, request.Replace, ct),
+                DocumentTargetKind.Depot =>
+                    await ApplyDepotAsync(art, dokument, werte, gruppen, request.Replace, ct),
+                DocumentTargetKind.Employment =>
+                    await ApplyEmploymentAsync(art, dokument, werte, request.Replace, ct),
+                DocumentTargetKind.Contract =>
+                    await ApplyContractAsync(art, dokument, werte, gruppen, request.Replace, ct),
+                _ => throw new RuleViolationException("Für diesen Typ gibt es kein Ziel."),
+            };
+        }
+        catch (ReplaceRequiredException halt)
+        {
+            // Nichts gespeichert, und das ist keine Hoffnung, sondern die Reihenfolge: Geworfen
+            // wird vor dem Verknüpfen, vor dem Verschieben der Datei und vor dem einen
+            // SaveChanges unten, das damit nie erreicht wird. Was bis hierher in den
+            // Zusammenhang geschrieben wurde, verfällt mit ihm.
+            return new ScanResultDto
+            {
+                Saved = false,
+                Title = "Hier steht schon etwas",
+                Subtitle = halt.Message,
+                Effect = [],
+                Problem = halt.Message,
+                Replaces = halt.Replaces,
+            };
+        }
+
+        // Die Rolle an der Verknüpfung. Was dieser Beleg verdrängt hat, hat er nach Aussage des
+        // Menschen korrigiert — gesetzt wird der Vermerk hier und nicht in den vier Wegen, denn
+        // die Frage ist für alle dieselbe, und vier Fassungen davon liefen auseinander.
+        if (request is { Replace: true, Corrects: true })
+        {
+            foreach (var punkt in ergebnis.Replaces)
+            {
+                if (punkt.DocumentId is { } verdraengt && verdraengt != dokument.Id)
+                {
+                    await documents.LinkAsync(
+                        dokument.Id, LinkTargetType.Document, verdraengt,
+                        DocumentLinkRole.Correction, ct);
+                }
+            }
+        }
 
         foreach (var zeile in rohwerte)
         {
@@ -501,7 +540,8 @@ public sealed class DocumentScanService(
     /// Zahl allein sagt niemandem, ob der Vertrag gewachsen ist.
     /// </remarks>
     private async Task<ScanResultDto> ApplyPolicyAsync(
-        DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte, CancellationToken ct)
+        DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte,
+        bool ersetzen, CancellationToken ct)
     {
         var nummer = werte.GetValueOrDefault(art.TargetNumberField)?.Text;
         var vertrag = await FindPolicyAsync(nummer, ct)
@@ -530,6 +570,31 @@ public sealed class DocumentScanService(
 
         var vorher = vertrag.CurrentValue;
         var vorherStichtag = vertrag.ValuationDate;
+
+        // Vor dem Schreiben gefragt. Bis hierher hat diese Übernahme den Stand zum selben
+        // Stichtag stumm überschrieben: Der Bericht wurde ersetzt, die Meldung sagte „abgelegt“,
+        // und was dort gestanden hatte, erfuhr niemand.
+        var verdraengt = new List<ScanReplacement>();
+
+        if (await db.PolicyReports.AsNoTracking()
+                .FirstOrDefaultAsync(r => r.PolicyId == vertrag.Id && r.AsOf == stichtag, ct)
+            is { } bisher)
+        {
+            verdraengt.Add(new ScanReplacement
+            {
+                Label = $"Stand zum {GermanFormat.Date(stichtag)}",
+                Current = [new() { Money = bisher.Value }],
+                DocumentId = bisher.DocumentId,
+                DocumentTitle = await BelegtitelAsync(bisher.DocumentId, ct),
+            });
+
+            if (!ersetzen)
+            {
+                throw new ReplaceRequiredException(
+                    $"Zum {GermanFormat.Date(stichtag)} steht bei {vertrag.Provider} schon ein "
+                    + "Stand.", verdraengt);
+            }
+        }
 
         // Der Stand geht in die Berichtsreihe, und der Vertrag bekommt seinen Kopfwert von dort:
         // er ist immer der des neuesten Berichts. Die Bestandteile hängen am Bericht, nicht am
@@ -571,6 +636,7 @@ public sealed class DocumentScanService(
             Rule = $"Absender „{vertrag.Provider}“ + „{art.Label.Split(' ')[0]}“ → künftig automatisch hierher",
             TargetLink = art.TargetLink,
             TargetHref = $"/police/{vertrag.Id}",
+            Replaces = verdraengt,
         };
     }
 
@@ -598,7 +664,7 @@ public sealed class DocumentScanService(
     /// </remarks>
     private async Task<ScanResultDto> ApplyContractAsync(
         DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte,
-        IReadOnlyList<ReadRow> gruppen, CancellationToken ct)
+        IReadOnlyList<ReadRow> gruppen, bool ersetzen, CancellationToken ct)
     {
         var nummer = werte.GetValueOrDefault(art.TargetNumberField)?.Text;
 
@@ -621,6 +687,10 @@ public sealed class DocumentScanService(
 
         var geschrieben = 0;
 
+        // Was an einem schon belegten Gültigkeitstag stünde. Gesammelt wird in jedem Fall — beim
+        // Ersetzen, damit der Vermerk weiß, welchen Beleg dieser hier verdrängt hat.
+        var verdraengt = new List<ScanReplacement>();
+
         // Der Wirkungssatz entsteht beim Schreiben und nicht danach: Es soll genau das
         // dastehen, was auch abgelegt wurde — nicht das, was abgelegt worden wäre.
         var wirkung = new List<ScanEffectPart>();
@@ -629,6 +699,30 @@ public sealed class DocumentScanService(
             string key, string label, ContractFactKind kind,
             decimal? zahl = null, string? text = null, DateOnly? datum = null, string? einheit = null)
         {
+            // Hier und nicht neben der Leseregel: Welche Kennzahlen ein Schreiben trägt, steht
+            // verteilt über hundertfünfzig Zeilen weiter unten. Eine zweite Liste davon liefe
+            // auseinander, sobald eine Kennzahl dazukommt — diese Prüfung sieht genau den
+            // Schlüssel, der gleich geschrieben wird.
+            if (await db.ContractFacts.AsNoTracking().FirstOrDefaultAsync(
+                    f => f.ContractId == vertrag.Id && f.Key == key && f.ValidFrom == ab, ct)
+                is { } bisher)
+            {
+                verdraengt.Add(new ScanReplacement
+                {
+                    Label = label,
+                    Current = Kennzahlteile(bisher),
+                    DocumentId = bisher.DocumentId,
+                    DocumentTitle = await BelegtitelAsync(bisher.DocumentId, ct),
+                });
+
+                if (!ersetzen)
+                {
+                    // Nicht schreiben und trotzdem weiterlaufen: Der Mensch soll alle besetzten
+                    // Punkte auf einmal sehen und nicht einen je Durchgang.
+                    return;
+                }
+            }
+
             if (!await PropertyService.RecordFactAsync(
                     db, clock, vertrag.Id, key, label, kind, ab, ct,
                     number: zahl, text: text, date: datum, unit: einheit,
@@ -768,6 +862,17 @@ public sealed class DocumentScanService(
             vertrag.NoticeToDate ??= kuendbar;
         }
 
+        if (!ersetzen && verdraengt.Count > 0)
+        {
+            throw new ReplaceRequiredException(
+                verdraengt.Count == 1
+                    ? $"Bei {vertrag.Provider} steht zum {GermanFormat.Date(ab)} schon eine "
+                      + "dieser Angaben."
+                    : $"Bei {vertrag.Provider} stehen zum {GermanFormat.Date(ab)} schon "
+                      + $"{verdraengt.Count} dieser Angaben.",
+                verdraengt);
+        }
+
         await documents.LinkAsync(dokument.Id, LinkTargetType.Contract, vertrag.Id, ct);
         await documents.RefileAsync(dokument.Id, dokument.Area, vertrag.Provider, ct);
 
@@ -783,6 +888,7 @@ public sealed class DocumentScanService(
             Rule = $"Absender „{vertrag.Provider}“ + „Stromvertrag“ → künftig automatisch hierher",
             TargetLink = art.TargetLink,
             TargetHref = $"/vertraege/{vertrag.Id}",
+            Replaces = verdraengt,
         };
     }
 
@@ -849,7 +955,7 @@ public sealed class DocumentScanService(
     /// </remarks>
     private async Task<ScanResultDto> ApplyEmploymentAsync(
         DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte,
-        CancellationToken ct)
+        bool ersetzen, CancellationToken ct)
     {
         var stelle = await db.Employments.FirstOrDefaultAsync(e => e.IsActive, ct)
                      ?? throw new RuleViolationException(
@@ -869,14 +975,50 @@ public sealed class DocumentScanService(
         var netto = werte.GetValueOrDefault("netto")?.Number;
         var auszahlung = werte.GetValueOrDefault("auszahlung")?.Number;
 
-        var schon = await db.Payslips.AnyAsync(
-            p => p.EmploymentId == stelle.Id && p.Month == monat, ct);
+        // Bis hierher endete dieser Weg an einer Ablehnung mit dem Rat, erst die vorhandene zu
+        // löschen. Damit entschied die Reihenfolge: Lagen zwei Belege zu einem Monat vor — eine
+        // Abrechnung und ihre Nachberechnung —, galt der, der zuerst drankam, und das Verhältnis
+        // der beiden ließ sich nirgends hinschreiben.
+        var verdraengt = new List<ScanReplacement>();
+        int? bisherigeZahlung = null;
 
-        if (schon)
+        var schon = await db.Payslips
+            .FirstOrDefaultAsync(p => p.EmploymentId == stelle.Id && p.Month == monat, ct);
+
+        if (schon is not null)
         {
-            throw new RuleViolationException(
-                $"Für {GermanFormat.MonthYear(monat)} ist bei {stelle.Employer} schon eine "
-                + "Abrechnung erfasst. Wer sie ersetzen will, löscht erst die vorhandene.");
+            verdraengt.Add(new ScanReplacement
+            {
+                Label = $"Abrechnung für {GermanFormat.MonthYear(monat)}",
+                Current = schon.Net is { } netto_bisher
+                    ?
+                    [
+                        new() { Text = "Brutto" }, new() { Money = schon.Gross },
+                        new() { Text = "· Netto" }, new() { Money = netto_bisher },
+                    ]
+                    : [new() { Text = "Brutto" }, new() { Money = schon.Gross }],
+                DocumentId = schon.DocumentId,
+                DocumentTitle = await BelegtitelAsync(schon.DocumentId, ct),
+            });
+
+            if (!ersetzen)
+            {
+                throw new ReplaceRequiredException(
+                    $"Für {GermanFormat.MonthYear(monat)} ist bei {stelle.Employer} schon eine "
+                    + "Abrechnung erfasst.", verdraengt);
+            }
+
+            // Entfernt und neu angelegt statt Feld für Feld überschrieben: So bleibt genau
+            // eine Zeile je Monat, und zwar die des Belegs, der gilt.
+            //
+            // Die zugeordnete Zahlung wandert mit. Sie hängt an der Abrechnung und nicht
+            // umgekehrt, es bleibt also nichts hängen — aber eine Nachberechnung macht die
+            // Überweisung, die stattgefunden hat, nicht ungeschehen. Ohne diese Zeile stünde
+            // der Monat hinterher als unbezahlt da, obwohl das Geld geflossen ist, und die
+            // Zuordnung hätte jemand von Hand gesetzt.
+            bisherigeZahlung = schon.TransactionId;
+
+            db.Payslips.Remove(schon);
         }
 
         // Verknüpfen und ablegen zuerst, schreiben danach. In der ersten Fassung stand das
@@ -904,6 +1046,10 @@ public sealed class DocumentScanService(
             // und fehlt auch das, wird aus dem Brutto geschätzt. Erfunden wird dabei nichts —
             // die Schätzung ist als solche gekennzeichnet.
             Payout = auszahlung ?? netto ?? EmploymentService.Estimate(brutto),
+
+            // Beim Ersetzen die Zuordnung der verdrängten Abrechnung. Steht sie, rührt die
+            // Automatik unten nichts an — was zugeordnet war, bleibt zugeordnet.
+            TransactionId = bisherigeZahlung,
         };
 
         db.Payslips.Add(zeile);
@@ -929,6 +1075,7 @@ public sealed class DocumentScanService(
             Rule = $"Absender „{stelle.Employer}“ + „Gehaltsabrechnung“ → künftig automatisch hierher",
             TargetLink = art.TargetLink,
             TargetHref = "/arbeit",
+            Replaces = verdraengt,
         };
     }
 
@@ -1283,8 +1430,40 @@ public sealed class DocumentScanService(
 
         // Vorher gefragt, nicht hinterher geraten: Nach dem Schreiben steht dort in jedem Fall
         // eine, und die Meldung soll sagen, was wirklich geschehen ist.
-        var ersetzt = ersetzen && await db.DepotStatements
-            .AnyAsync(s => s.DepotId == depot.Id && s.AsOf == stichtag, ct);
+        var verdraengt = new List<ScanReplacement>();
+
+        if (await db.DepotStatements.AsNoTracking().Include(s => s.Positions)
+                .FirstOrDefaultAsync(s => s.DepotId == depot.Id && s.AsOf == stichtag, ct)
+            is { } bisher)
+        {
+            verdraengt.Add(new ScanReplacement
+            {
+                Label = $"Aufstellung zum {GermanFormat.Date(stichtag)}",
+                Current =
+                [
+                    new()
+                    {
+                        Text = bisher.Positions.Count == 1
+                            ? "eine Position,"
+                            : $"{bisher.Positions.Count} Positionen,",
+                    },
+                    new() { Money = bisher.Positions.Sum(x => x.Value) },
+                ],
+                DocumentId = bisher.DocumentId,
+                DocumentTitle = await BelegtitelAsync(bisher.DocumentId, ct),
+            });
+
+            // Dieselbe Schranke wie in den anderen drei Wegen. Sie stand bisher erst in
+            // CreateAsync und meldete nur, dass es etwas gibt — nicht, was.
+            if (!ersetzen)
+            {
+                throw new ReplaceRequiredException(
+                    $"Zum {GermanFormat.Date(stichtag)} steht bei {depot.Name} schon eine "
+                    + "Aufstellung.", verdraengt);
+            }
+        }
+
+        var ersetzt = verdraengt.Count > 0;
 
         var aufstellung = await statements.CreateAsync(depot.Id, new CreateDepotStatementRequest
         {
@@ -1791,6 +1970,62 @@ public sealed class DocumentScanService(
         return $"Zum {GermanFormat.Date(tag)} steht bei {ziel.Name} schon eine Aufstellung: "
                + $"{verwahrer}{posten}, {GermanFormat.Euro(wert)}. "
                + "Das Übernehmen ersetzt sie samt ihren Positionen.";
+    }
+
+    /// <summary>
+    /// Wie der Beleg heißt, aus dem ein verdrängter Wert stammt.
+    /// </summary>
+    /// <remarks>
+    /// Der <em>Titel</em> und nicht der Dateiname: Eingescannte Belege heißen auf der Platte
+    /// „Scannen0002“, und das sagt niemandem, welcher Beleg gemeint ist. Fehlt der Beleg oder
+    /// war nie einer vermerkt, bleibt es leer — der Punkt ist trotzdem besetzt.
+    /// </remarks>
+    private async Task<string?> BelegtitelAsync(int? documentId, CancellationToken ct)
+        => documentId is not { } id
+            ? null
+            : await db.Documents.AsNoTracking().Where(d => d.Id == id)
+                .Select(d => d.Title).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Was in einer Kennzahl steht, in Bausteinen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für den Schirm, der fragt, ob sie weichen darf. Eine nackte Zahl beantwortet das
+    /// nicht — die Einheit gehört dazu, sonst steht eine Zahl gegen eine Zahl.</para>
+    /// <para>Bausteine und kein fertiger Satz, damit die Beträge darin durch die Maske
+    /// „Beträge verbergen“ laufen. Das Währungszeichen der Einheit fällt weg: Die Oberfläche
+    /// setzt es an den Betrag, und zweimal € in einer Zeile wäre eines zu viel.</para>
+    /// </remarks>
+    private static IReadOnlyList<ScanEffectPart> Kennzahlteile(ContractFact fakt)
+    {
+        if (fakt.Text is { Length: > 0 } wort)
+        {
+            return [new ScanEffectPart { Text = wort }];
+        }
+
+        if (fakt.Date is { } tag)
+        {
+            return [new ScanEffectPart { Text = GermanFormat.Date(tag) }];
+        }
+
+        if (fakt.Number is not { } zahl)
+        {
+            return [new ScanEffectPart { Text = "—" }];
+        }
+
+        ScanEffectPart wert = fakt.Kind switch
+        {
+            ContractFactKind.Money => new() { Money = zahl },
+            ContractFactKind.UnitPrice => new() { Price = zahl },
+            ContractFactKind.Quantity => new() { Quantity = zahl },
+            _ => new() { Text = GermanFormat.Decimal2(zahl) },
+        };
+
+        var einheit = fakt.Unit?.Replace("€", string.Empty, StringComparison.Ordinal).Trim();
+
+        return einheit is { Length: > 0 }
+            ? [wert, new ScanEffectPart { Text = einheit }]
+            : [wert];
     }
 
     private static string? Blocker(

@@ -161,6 +161,27 @@ public enum LinkTargetType
 }
 
 /// <summary>
+/// Was eine Verknüpfung <em>bedeutet</em>.
+/// </summary>
+/// <remarks>
+/// <para>Bis zum 18.12.2026 trug eine Verknüpfung keine Art: Sie sagte „hängt zusammen“ und
+/// nichts weiter. Für Beleg an Vertrag reicht das — der Beleg gehört dorthin, fertig. Für Beleg
+/// an Beleg reicht es nicht: Zwei Abrechnungen zu demselben Monat hängen zusammen, aber die
+/// Frage ist, <em>wie</em>.</para>
+/// <para><b>Gerichtet.</b> <see cref="Correction"/> heißt: Der Beleg, an dem die Verknüpfung
+/// hängt, korrigiert den, auf den sie zeigt. Die Gegenrichtung steht nicht als eigene Zeile da
+/// — eine Angabe, zwei Lesarten, und keine zweite, die ihr widersprechen kann.</para>
+/// </remarks>
+public enum DocumentLinkRole
+{
+    /// <summary>Ohne nähere Angabe — der Beleg gehört dorthin.</summary>
+    Plain = 0,
+
+    /// <summary>Dieser Beleg korrigiert den, auf den die Verknüpfung zeigt.</summary>
+    Correction = 1,
+}
+
+/// <summary>
 /// Was für eine Anlage es ist.
 /// </summary>
 /// <remarks>

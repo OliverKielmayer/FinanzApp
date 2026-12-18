@@ -106,6 +106,15 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
             LinkTargetType.Employer => await db.Employments.AsNoTracking()
                 .Where(x => x.Id == id).Select(x => x.Employer).FirstOrDefaultAsync(ct),
 
+            // Dasselbe noch einmal, am 18.12.2026: Ein Beleg kann auf einen Beleg zeigen —
+            // „dieser korrigiert jenen“ —, und ohne diese Zeile wies LinkAsync das mit
+            // derselben Meldung ab wie damals.
+            //
+            // Der Titel und nicht der Dateiname: Eingescannte Belege heißen auf der Platte
+            // „Scannen0002“, und das sagt niemandem, welcher Beleg gemeint ist.
+            LinkTargetType.Document => await db.Documents.AsNoTracking()
+                .Where(x => x.Id == id).Select(x => x.Title).FirstOrDefaultAsync(ct),
+
             _ => null,
         };
 

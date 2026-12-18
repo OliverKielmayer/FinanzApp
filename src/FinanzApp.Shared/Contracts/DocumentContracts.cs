@@ -183,6 +183,9 @@ public sealed record DocumentLinkDto
     public required LinkTargetType TargetType { get; init; }
     public required int TargetId { get; init; }
 
+    /// <summary>Was die Verknüpfung bedeutet. <c>Plain</c> heißt: nichts Näheres.</summary>
+    public DocumentLinkRole Role { get; init; }
+
     /// <summary>Name des verknüpften Objekts.</summary>
     public required string Label { get; init; }
 

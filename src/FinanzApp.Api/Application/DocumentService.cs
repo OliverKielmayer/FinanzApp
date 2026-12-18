@@ -346,6 +346,11 @@ public sealed class DocumentService(
                 Id = link.Id,
                 TargetType = link.TargetType,
                 TargetId = link.TargetId,
+
+                // Die zweite Stelle, an der eine Verknüpfung nach außen gereicht wird. Die
+                // erste ist LinkAsync. Wer dort ein Feld ergänzt und hier nicht, baut es
+                // genau für die Anzeige nicht ein, für die es gedacht war.
+                Role = link.Role,
                 Label = await labels.ResolveAsync(link.TargetType, link.TargetId, ct) ?? "Nicht mehr vorhanden",
                 TargetLabel = ObjectLabelService.TargetLabel(link.TargetType),
             });
@@ -944,8 +949,24 @@ public sealed class DocumentService(
         => labels.ResolveAsync(type, targetId, ct);
 
     /// <summary>Hängt ein Dokument an ein Fachobjekt. Prüft, dass das Ziel im Haushalt existiert.</summary>
-    public async Task<DocumentLinkDto?> LinkAsync(
+    public Task<DocumentLinkDto?> LinkAsync(
         int documentId, LinkTargetType type, int targetId, CancellationToken ct = default)
+        => LinkAsync(documentId, type, targetId, DocumentLinkRole.Plain, ct);
+
+    /// <summary>
+    /// Verknüpft einen Beleg mit einem Ziel und sagt dabei, was die Verknüpfung bedeutet.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eine Rolle wird <b>gesetzt, nie gelöscht</b>: Besteht die Verknüpfung schon und
+    /// kommt eine Rolle dazu, bekommt sie die Rolle. Kommt später ein Aufruf ohne, bleibt sie.
+    /// Sonst nähme ein beiläufiges Verknüpfen den Vermerk wieder weg, den ein Mensch gesetzt
+    /// hat — und zwar lautlos.</para>
+    /// <para>Der eindeutige Index über Beleg, Zielart und Ziel sorgt dafür, dass es je Paar bei
+    /// einer Zeile bleibt. Zwei Rollen zwischen denselben zwei Belegen gäbe es damit nicht.</para>
+    /// </remarks>
+    public async Task<DocumentLinkDto?> LinkAsync(
+        int documentId, LinkTargetType type, int targetId, DocumentLinkRole role,
+        CancellationToken ct = default)
     {
         if (!await db.Documents.AnyAsync(d => d.Id == documentId, ct))
         {
@@ -968,10 +989,16 @@ public sealed class DocumentService(
                 DocumentId = documentId,
                 TargetType = type,
                 TargetId = targetId,
+                Role = role,
                 CreatedAt = clock.Now,
             };
 
             db.DocumentLinks.Add(existing);
+            await db.SaveChangesAsync(ct);
+        }
+        else if (role != DocumentLinkRole.Plain && existing.Role != role)
+        {
+            existing.Role = role;
             await db.SaveChangesAsync(ct);
         }
 
@@ -980,6 +1007,7 @@ public sealed class DocumentService(
             Id = existing.Id,
             TargetType = type,
             TargetId = targetId,
+            Role = existing.Role,
             Label = label,
             TargetLabel = ObjectLabelService.TargetLabel(type),
         };

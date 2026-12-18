@@ -1235,9 +1235,10 @@ public sealed class DocumentScanTests : IDisposable
     {
         var zweite = await ZweiteAufstellungAsync();
 
-        await Assert.ThrowsAsync<RuleViolationException>(
-            () => Service(Quarterly("30.06.2026", "640"))
-                .ConfirmAsync(new() { DocumentId = zweite.DocumentId }));
+        var antwort = await Service(Quarterly("30.06.2026", "640"))
+            .ConfirmAsync(new() { DocumentId = zweite.DocumentId });
+
+        Assert.False(antwort.Saved);
 
         using var context = database.Context();
 
@@ -1359,10 +1360,13 @@ public sealed class DocumentScanTests : IDisposable
         await Service(Quarterly()).ConfirmAsync(new() { DocumentId = erste.DocumentId });
 
         var zweite = await AnalyseAsync(Quarterly(), "quartal-nochmal.pdf");
-        var fehler = await Assert.ThrowsAsync<RuleViolationException>(
-            () => Service(Quarterly()).ConfirmAsync(new() { DocumentId = zweite.DocumentId }));
 
-        Assert.Contains("30.06.2026", fehler.Message);
+        // Seit dem 18.12.2026 eine Ablehnung mit Liste statt einer Ausnahme — abgelehnt bleibt
+        // abgelehnt, nur erfährt der Mensch jetzt, was im Weg steht.
+        var antwort = await Service(Quarterly()).ConfirmAsync(new() { DocumentId = zweite.DocumentId });
+
+        Assert.False(antwort.Saved);
+        Assert.Contains("30.06.2026", antwort.Problem);
 
         using var context = database.Context();
         Assert.Single(context.DepotStatements);

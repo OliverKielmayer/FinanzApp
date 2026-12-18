@@ -265,6 +265,85 @@ public sealed class PayslipApplyTests : IDisposable
     }
 
     /// <summary>
+    /// Mit Erlaubnis weicht die vorhandene Abrechnung — und die zugeordnete Zahlung bleibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis zum 18.12.2026 ging das gar nicht: Der Weg lehnte ab und riet, erst die
+    /// vorhandene zu löschen. Damit entschied die Reihenfolge, welcher von zwei Belegen zu
+    /// einem Monat gilt — die Abrechnung oder ihre Nachberechnung.</para>
+    /// <para><b>Die Zahlung wandert mit.</b> Eine Nachberechnung macht die Überweisung, die
+    /// stattgefunden hat, nicht ungeschehen. Ohne das Mitnehmen stünde der Monat hinterher
+    /// als unbezahlt da, und die Zuordnung hätte jemand von Hand wieder zu setzen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Beim_Ersetzen_bleibt_die_zugeordnete_Zahlung()
+    {
+        var erster = await EinliefernAsync(Abrechnung());
+
+        using (var context = database.Context())
+        {
+            await Scans(Abrechnung(), context)
+                .ConfirmAsync(new ConfirmScanRequest { DocumentId = erster.DocumentId });
+        }
+
+        // Von Hand zugeordnet, wie es ein Mensch täte. Eine echte Buchung muss es sein: Auf
+        // eine erfundene Kennung antwortet die Datenbank mit einem verletzten Fremdschlüssel,
+        // und die Prüfung fiele aus dem falschen Grund um.
+        int zahlung;
+
+        using (var context = database.Context())
+        {
+            var konto = new Account
+            {
+                Name = "Gehaltskonto", ShortName = "Gehalt", BankName = "Musterbank",
+                Kind = AccountKind.Checking, BalanceAsOf = new DateOnly(2026, 6, 1),
+            };
+
+            context.Accounts.Add(konto);
+            context.SaveChanges();
+
+            var buchung = new Transaction
+            {
+                AccountId = konto.Id,
+                BookingDate = new DateOnly(2026, 5, 29),
+                Payee = "Musterwerk GmbH",
+                Amount = 2800.00m,
+                Kind = TransactionKind.Income,
+                CreatedAt = new DateTime(2026, 6, 1, 6, 0, 0, DateTimeKind.Local),
+            };
+
+            context.Transactions.Add(buchung);
+            context.SaveChanges();
+
+            zahlung = buchung.Id;
+
+            context.Payslips.Single(p => p.EmploymentId == stelleId).TransactionId = zahlung;
+            context.SaveChanges();
+        }
+
+        var zweiter = await EinliefernAsync(Abrechnung(auszahlung: "2.900,00"));
+
+        using (var context = database.Context())
+        {
+            var antwort = await Scans(Abrechnung(auszahlung: "2.900,00"), context)
+                .ConfirmAsync(new ConfirmScanRequest
+                {
+                    DocumentId = zweiter.DocumentId,
+                    Replace = true,
+                });
+
+            Assert.True(antwort.Saved);
+        }
+
+        using var pruef = database.Context();
+
+        var abrechnung = Assert.Single(pruef.Payslips.Where(p => p.EmploymentId == stelleId));
+
+        Assert.Equal(zweiter.DocumentId, abrechnung.DocumentId);
+        Assert.Equal(zahlung, abrechnung.TransactionId);
+    }
+
+    /// <summary>
     /// Zwei Belege desselben Monats sind eine Dublette — und die weist die Übernahme ab.
     /// </summary>
     /// <remarks>
@@ -286,11 +365,17 @@ public sealed class PayslipApplyTests : IDisposable
 
         using (var context = database.Context())
         {
-            var fehler = await Assert.ThrowsAsync<RuleViolationException>(
-                () => Scans(Abrechnung(auszahlung: "2.900,00"), context)
-                    .ConfirmAsync(new ConfirmScanRequest { DocumentId = zweiter.DocumentId }));
+            // Seit dem 18.12.2026 keine Ausnahme mehr, sondern eine Ablehnung mit Liste: Der
+            // Mensch soll sehen, was dort steht, und entscheiden können. Abgewiesen wird
+            // trotzdem — und ohne ausdrückliche Erlaubnis weicht nichts.
+            var antwort = await Scans(Abrechnung(auszahlung: "2.900,00"), context)
+                .ConfirmAsync(new ConfirmScanRequest { DocumentId = zweiter.DocumentId });
 
-            Assert.Contains("schon eine", fehler.Message);
+            Assert.False(antwort.Saved);
+            Assert.Contains("schon eine", antwort.Problem);
+
+            var punkt = Assert.Single(antwort.Replaces);
+            Assert.Equal(erster.DocumentId, punkt.DocumentId);
         }
 
         using var pruef = database.Context();

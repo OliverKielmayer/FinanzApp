@@ -352,6 +352,52 @@ public sealed record ScanResultDto
 
     /// <summary>Wenn nichts gespeichert wurde: warum.</summary>
     public string? Problem { get; init; }
+
+    /// <summary>
+    /// Was die Übernahme ersetzen würde — leer, wenn nichts dasteht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gesetzt zusammen mit <see cref="Problem"/> und <c>Saved = false</c>: Die Übernahme
+    /// hat <b>nichts</b> geschrieben, weil an diesen Punkten schon etwas steht. Der Schirm zeigt
+    /// die Liste und bietet an, sie zu ersetzen.</para>
+    /// <para><b>Eine Liste und kein Satz.</b> Ein Vertragsschreiben trägt bis zu elf Kennzahlen,
+    /// und von denen können mehrere belegt sein. Ein Satz je Punkt wäre eine Frage je Punkt —
+    /// nach der dritten klickt sie niemand mehr aufmerksam weg.</para>
+    /// <para>Bei Erfolg steht hier, was tatsächlich gewichen ist. Daran hängt die Rolle an der
+    /// Verknüpfung: Ohne zu wissen, <em>welchen</em> Beleg dieser hier verdrängt hat, ließe
+    /// sich nicht vermerken, dass er ihn korrigiert.</para>
+    /// </remarks>
+    public IReadOnlyList<ScanReplacement> Replaces { get; init; } = [];
+}
+
+/// <summary>
+/// Ein Punkt einer Reihe, an dem schon etwas steht.
+/// </summary>
+/// <remarks>
+/// Alle vier Übernahmeziele schreiben in eine nach einem Datum geordnete Reihe: der Bericht an
+/// seinen Stichtag, die Aufstellung an ihren, die Abrechnung an ihren Monat, die Kennzahl an
+/// ihren Gültigkeitstag. Dies ist ein besetzter Punkt — gleich, welches der vier Ziele ihn hält.
+/// </remarks>
+public sealed record ScanReplacement
+{
+    /// <summary>Wie der Punkt heißt — „Grundpreis“, „Bericht zum Stichtag“.</summary>
+    public required string Label { get; init; }
+
+    /// <summary>
+    /// Was dort heute steht — in Bausteinen, nicht als fertiger Satz.
+    /// </summary>
+    /// <remarks>
+    /// Aus demselben Grund wie bei <see cref="ScanResultDto.Effect"/>: Ein hier schon
+    /// formatierter Betrag entkäme der Maske „Beträge verbergen“. Zusammengesetzt wird in der
+    /// Oberfläche, wo <c>AppState.Euro</c> greift.
+    /// </remarks>
+    public IReadOnlyList<ScanEffectPart> Current { get; init; } = [];
+
+    /// <summary>Aus welchem Beleg es stammt, wenn einer vermerkt ist.</summary>
+    public int? DocumentId { get; init; }
+
+    /// <summary>Wie dieser Beleg heißt.</summary>
+    public string? DocumentTitle { get; init; }
 }
 
 /// <summary>
@@ -404,6 +450,20 @@ public sealed record ConfirmScanRequest
     /// ist die sichere Richtung — siehe dort.
     /// </remarks>
     public bool Replace { get; init; }
+
+    /// <summary>
+    /// Vermerken, dass dieser Beleg den verdrängten korrigiert.
+    /// </summary>
+    /// <remarks>
+    /// <para>Nur zusammen mit <see cref="Replace"/> sinnvoll und nur dort gesetzt, wo der Schirm
+    /// die verdrängten Punkte gezeigt hat. Angelegt wird daraus eine Verknüpfung von diesem
+    /// Beleg auf jeden verdrängten, mit der Rolle <c>Korrektur</c>.</para>
+    /// <para><b>Nicht erraten.</b> Eine Nachberechnung steht auf dem Papier oft als „1. NB“ oder
+    /// „Korrektur“ da, aber eine Regel, die daran hängt, bricht beim ersten Absender, der es
+    /// anders schreibt. Den Vermerk setzt der Mensch, in dem Augenblick, in dem er ohnehin über
+    /// das Verhältnis zweier Belege nachdenkt.</para>
+    /// </remarks>
+    public bool Corrects { get; init; }
 }
 
 /// <summary>

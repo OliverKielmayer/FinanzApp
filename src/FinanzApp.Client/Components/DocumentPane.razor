@@ -380,7 +380,16 @@
             <div class="more-row link-row">
                 <button type="button" class="tap stack" @onclick="() => OpenLink(link)">
                     <span class="more-label">@link.Label</span>
-                    <span class="meta">@link.TargetLabel</span>
+                    @*
+                        Die Rolle vor der Zielart, weil sie das Wichtigere sagt: „Korrigiert"
+                        beantwortet, warum zwei Belege zu demselben Monat dastehen. „Beleg"
+                        allein beantwortet es nicht.
+                    *@
+                    <span class="meta">
+                        @(link.Role == DocumentLinkRole.Correction
+                            ? "Korrigiert diesen Beleg"
+                            : link.TargetLabel)
+                    </span>
                 </button>
 
                 @* Nur die Verknüpfung geht, nicht das Dokument. Das steht am Knopf, damit
