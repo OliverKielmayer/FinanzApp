@@ -12,6 +12,7 @@
 # Die Vorlage bleibt ausgenommen: Sie traegt keine Werte und gehoert hierher.
 .env*
 !.env.example
+!.env.labor.example
 
 # User-specific files
 *.rsuser

@@ -1,0 +1,48 @@
+@inject HttpClient Http
+
+@*
+    Das Instanzband — welche Aufstellung hier gerade vor einem steht.
+
+    Es gibt den Betrieb mit den gültigen Daten und daneben das Labor mit einer Kopie. Beide
+    zeigen dieselbe Anwendung und unterscheiden sich nur im Port. Wer im Labor etwas löscht,
+    meint das Labor — und wer sich vertut, merkt es an nichts.
+
+    Im Betrieb steht hier nichts. Ein Band, das immer da ist, liest niemand mehr; dieselbe
+    Regel wie beim Verbindungsband. Sichtbar wird es nur, wo ein Name gesetzt ist.
+
+    Warum es über und nicht unter der Anmeldung steht: Die Verwechslung passiert davor. Wer
+    sich erst anmeldet und dann sieht, wo er ist, hat schon eine Sitzung in der falschen
+    Aufstellung.
+*@
+
+@if (name is { Length: > 0 })
+{
+    <div class="instancebar" role="status">
+        <span class="instancebar-name">@name</span>
+        <span class="instancebar-text">
+            Nicht der Betrieb — die Daten hier sind eine Kopie, Änderungen bleiben hier.
+        </span>
+    </div>
+}
+
+@code {
+    private string? name;
+
+    /// <remarks>
+    /// Ein stiller Fehlschlag ist hier richtig. Steht die Auskunft nicht zur Verfügung — alte
+    /// Fassung, Netz weg —, dann ist das Band weg und nicht die Anwendung. Ein Hinweisband,
+    /// das seinerseits eine Fehlermeldung wirft, wäre schlimmer als keines.
+    /// </remarks>
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var auskunft = await Http.GetFromJsonAsync<InstanceInfoDto>("api/instanz");
+            name = auskunft?.Label;
+        }
+        catch
+        {
+            name = null;
+        }
+    }
+}

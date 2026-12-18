@@ -14,6 +14,16 @@ public sealed class OperationOptions
 {
     public const string SectionName = "Betrieb";
 
+    /// <summary>Wie diese Aufstellung heißt, wenn sie nicht der Betrieb ist.</summary>
+    /// <remarks>
+    /// <para>Leer im Betrieb, und dann steht nirgends etwas. Ein Band, das immer da ist,
+    /// liest niemand mehr — dieselbe Regel wie beim Verbindungsband.</para>
+    /// <para>Gesetzt im Labor. Seit es zwei Aufstellungen gibt, die dieselbe Anwendung
+    /// zeigen und sich nur im Port unterscheiden, ist „voneinander zu unterscheiden"
+    /// keine Bequemlichkeit mehr: Wer im Labor etwas löscht, meint das Labor.</para>
+    /// </remarks>
+    public string InstanceLabel { get; set; } = string.Empty;
+
     /// <summary>
     /// Lässt die Anmeldung auch über eine unverschlüsselte Verbindung zu.
     /// </summary>

@@ -7648,3 +7648,23 @@ select,
 textarea {
   font-family: inherit;
 }
+
+/* Das Instanzband. Sichtbar nur, wo ein Name gesetzt ist — im Betrieb steht hier nichts. */
+.instancebar {
+    display: flex;
+    align-items: baseline;
+    gap: .6rem;
+    padding: .45rem 1rem;
+    background: #7a4a00;
+    color: #ffe9c7;
+    font-size: .82rem;
+}
+
+.instancebar-name {
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.instancebar-text { opacity: .9; }

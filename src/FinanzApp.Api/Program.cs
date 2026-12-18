@@ -461,6 +461,26 @@ app.Use(async (context, next) =>
 
 app.UseAuthorization();
 
+// Welche Aufstellung hier antwortet — und ob sie wirklich antwortet.
+//
+// Vor diesem Endpunkt gab es keinen Gesundheitstest. Geprüft wurde mit
+// "curl /api/health", und das lieferte verlässlich 200 — aber nicht von der API,
+// sondern von MapFallbackToFile weiter unten: Jeder unbekannte Pfad bekommt die
+// Startseite des Clients, mit Erfolgsmeldung. Eine Prüfung, die auch dann gelingt,
+// wenn nichts läuft außer dem Webserver, prüft nichts.
+//
+// Dieser hier steht VOR dem Rückfall, antwortet mit JSON statt HTML und fasst die
+// Datenbank an. Ohne Anmeldung, weil ein Test, der erst eine Sitzung braucht, zum
+// Starten der Anwendung nichts taugt. Preisgegeben wird dabei nichts, was nicht
+// ohnehin an der Tür steht.
+app.MapGet("/api/instanz", async (
+        Microsoft.Extensions.Options.IOptions<OperationOptions> optionen, FinanzAppDbContext db, CancellationToken ct) =>
+    Results.Ok(new FinanzApp.Shared.Contracts.InstanceInfoDto
+    {
+        Label = optionen.Value.InstanceLabel,
+        DatabaseReachable = await db.Database.CanConnectAsync(ct),
+    })).AllowAnonymous();
+
 app.MapAuth();
 app.MapApi();
 app.MapExtensions();

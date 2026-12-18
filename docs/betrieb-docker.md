@@ -231,7 +231,80 @@ Zeile je Benutzer in der neuen Personentabelle. Datenverändernde Schritte steck
 Migrationen (`Personen`, `Rechtestufe`, `Gemeinschaftsmerkmal`), und alle drei tragen nach,
 statt zu löschen.
 
-## 8. Später: auf einen eigenen Rechner umziehen
+## 8. Das Labor
+
+Bis zum 18.12.2026 gab es genau eine Aufstellung, und die hielt die gültigen Daten. Jeder
+Versuch — eine neue Leseregel, ein geänderter Ablageweg, eine Übernahme, die man einmal
+sehen will — lief damit im Archiv. Das geht so lange gut, bis es einmal nicht gut geht.
+
+Daneben steht jetzt das **Labor**: dieselbe Anwendung, eigener Bestand, kein Weg nach
+draußen.
+
+| | Betrieb | Labor |
+|---|---|---|
+| Port | 5111, alle Schnittstellen | 5112, **nur dieser Rechner** |
+| Daten | `C:\FinanzApp\daten` | `C:\FinanzApp\labor\daten` |
+| Bank, Postausgang, Claude | wie eingestellt | **fest zugenagelt** |
+| Ordnerdienst | ja | nein |
+| Oben im Schirm | nichts | orangefarbenes Band „LABOR“ |
+
+### Starten und anhalten
+
+Jeder Aufruf braucht **beide** Angaben — den Projektnamen und die `.env.labor`:
+
+```
+docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor up -d
+docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor ps
+docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor down
+```
+
+Fehlt der Projektname, teilt sich das Labor Container und Netz mit dem Betrieb, und ein
+`down` fasst die laufende Anwendung an. Fehlt die `.env.labor`, bricht schon das Einlesen
+ab — `LABOR_DATEN` hat absichtlich keinen Standardwert.
+
+Das ist lästig, und das soll es sein. Ein kurzer Befehl wäre einer, den man aus Gewohnheit
+im falschen Fenster tippt.
+
+### Auffrischen
+
+Das Labor ist eine Kopie, kein zweiter Betrieb. Nach einer Weile steht darin, was man
+hineinprobiert hat — und das ist gut so, bis man wieder von vorn ansehen will, wie sich
+eine Regel am echten Bestand verhält:
+
+```
+.\werkzeuge\labor-auffrischen.ps1              # Datenbank und Belege
+.\werkzeuge\labor-auffrischen.ps1 -NurDatenbank  # nur die Datenbank, Sekunden
+```
+
+Die Richtung ist fest verdrahtet: Betrieb → Labor, nie umgekehrt. Ein Schalter dafür wäre
+der eine Schalter, den irgendwann jemand falsch herum stellt.
+
+### Was fest steht und warum
+
+In `docker-compose.labor.yml` stehen Bank, Postausgang und die Claude-Schnittstelle als
+**leere Werte**, nicht als `${...}`. Das ist der Unterschied zwischen „ist gerade aus“ und
+„kann nicht an“: Eine Einstellung, die man setzen kann, wird irgendwann gesetzt — beim
+Kopieren einer Zeile, oder weil jemand die falsche Datei mit `--env-file` angibt.
+
+`LaborAufstellungTests` hält diese Zeilen fest. Die Prüfung misst nicht, ob die Anwendung
+läuft; sie misst, dass niemand den Riegel durch einen Schalter ersetzt hat.
+
+Claude ist auch deshalb aus, weil im Labor Kopien echter Belege liegen und nur erfundene
+Belege an die Schnittstelle gehen. Wer an diesem Weg arbeiten will, nimmt ein zweites,
+leeres Labor mit erfundenen Belegen.
+
+### Ob etwas läuft
+
+```
+curl http://localhost:5111/api/instanz
+curl http://127.0.0.1:5112/api/instanz
+```
+
+Antwortet mit `{"label":"...","databaseReachable":true}`. **Nicht** mit `curl /api/health`
+prüfen: Jeder unbekannte `/api`-Pfad bekommt von `MapFallbackToFile` die Startseite des
+Clients — mit 200, auch wenn außer dem Webserver nichts läuft.
+
+## 9. Später: auf einen eigenen Rechner umziehen
 
 Es wechseln nur Pfade und Adressen:
 
@@ -246,7 +319,7 @@ Der Scaneingang muss dann dort liegen oder dorthin eingehängt sein. Und der Ord
 nur **einmal** laufen: Zwei Dienste am selben Ordner und am selben Postfach holen jeden Beleg
 doppelt.
 
-## 9. Später: ein Zertifikat davorstellen
+## 10. Später: ein Zertifikat davorstellen
 
 Dann ändert sich dreierlei:
 

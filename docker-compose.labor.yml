@@ -1,0 +1,91 @@
+# Das Labor: dieselbe Anwendung, eigener Bestand, kein Weg nach draussen.
+#
+# WOFUER. Bis zum 18.12.2026 gab es genau eine Aufstellung, und die hielt die gueltigen
+# Daten. Jeder Versuch - eine neue Leseregel, ein geaenderter Ablageweg, eine Uebernahme,
+# die man einmal sehen will - lief damit im Archiv. Das geht so lange gut, bis es einmal
+# nicht gut geht.
+#
+# WIE ZU STARTEN. JEDER Aufruf braucht beide Angaben - den Projektnamen und die .env.labor.
+# Fehlt der Projektname, teilt sich das Labor Container und Netz mit dem Betrieb, und ein
+# "down" fasst die laufende Anwendung an. Fehlt die .env.labor, bricht schon das Einlesen ab:
+# LABOR_DATEN hat keinen Standardwert, und das ist Absicht - lieber ein Abbruch als ein Labor,
+# das sich stillschweigend in den Ordner des Betriebs einhaengt.
+#
+#     docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor up -d
+#     docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor ps
+#     docker compose -p finanzapp-labor -f docker-compose.labor.yml --env-file .env.labor down
+#
+# Das ist laestig, und das soll es sein. Ein kurzer Befehl waere einer, den man aus Gewohnheit
+# im falschen Fenster tippt.
+#
+# WAS HIER FEHLT UND WARUM. Keinen Ordnerdienst. Der wuerde den echten Scaneingang
+# leerraeumen - dieselben Dateien, die der Betrieb gerade holen will.
+
+services:
+
+  labor:
+    build:
+      context: .
+      dockerfile: src/FinanzApp.Api/Dockerfile
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      TZ: ${ZEITZONE:-Europe/Berlin}
+
+      ConnectionStrings__FinanzApp: "Data Source=/daten/finanzapp.db"
+      Documents__Root: /daten/Dokumente
+      Betrieb__DataProtectionRoot: /daten/schluessel
+      Betrieb__AllowInsecureHttp: "${HTTP_UNVERSCHLUESSELT:-false}"
+
+      # Der Name, der oben im Schirm steht - vor der Anmeldung und danach. Im Betrieb ist
+      # diese Zeile nicht gesetzt, und dann steht dort nichts.
+      Betrieb__InstanceLabel: "Labor"
+
+      # ── Die Wege nach draussen. Fest, nicht aus der .env ────────────────────────────
+      #
+      # Hier steht absichtlich kein ${...}. Eine Einstellung, die man setzen kann, wird
+      # irgendwann gesetzt - versehentlich, beim Kopieren einer Zeile, oder weil jemand
+      # die falsche Datei mit --env-file angibt. Was hier leer steht, bleibt leer, auch
+      # wenn das Labor mit der .env des Betriebs gestartet wird.
+      #
+      # Das ist der Unterschied zwischen "ist gerade aus" und "kann nicht an".
+
+      # Keine Bank. Leer heisst: kein Abruf, kein Dialog, keine PIN-Abfrage.
+      Bankzugang__ProductId: ""
+
+      # Kein Postausgang. Ein Labor, das Mail verschicken kann, verschickt irgendwann eine.
+      Mail__User: ""
+      Mail__Password: ""
+
+      # Kein Sprachmodell von aussen - und auch das oertliche aus, damit ein Durchgang im
+      # Labor nicht die Maschine belegt, waehrend der Betrieb daneben darauf wartet.
+      Sprachmodell__Enabled: "false"
+
+      # Claude aus. Nicht aus Sparsamkeit: Im Labor liegen Kopien echter Belege, und die
+      # Abmachung ist, dass nur erfundene Belege an die Schnittstelle gehen. Wer an diesem
+      # Weg arbeiten will, nimmt ein zweites, leeres Labor mit erfundenen Belegen - nicht
+      # dieses hier.
+      Claude__Enabled: "false"
+      Claude__ApiKey: ""
+
+      # Kein Nachziehen aus der gewachsenen Ablage. Das Labor bekommt seinen Bestand als
+      # Kopie und soll ihn nicht waehrend der Arbeit unter sich veraendern.
+      Bestand__Folder: ""
+
+    volumes:
+      # Eigener Ordner. Steht hier aus Versehen der des Betriebs, faellt das an zwei Dingen
+      # auf: der Port ist ein anderer, und die Anwendung traegt oben das Instanzband.
+      - ${LABOR_DATEN:?LABOR_DATEN fehlt - siehe .env.labor.example}:/daten
+
+      # Compose kann eine Einhaengung nicht weglassen, also steht hier ein leerer Ordner
+      # und nicht die echte Ablage. Bestand__Folder ist ohnehin leer.
+      - ${LABOR_LEER:-./docs}:/archiv:ro
+
+    ports:
+      # Nur auf diesen Rechner, anders als im Betrieb. Das Labor traegt Kopien echter
+      # Unterlagen; es muss nicht im Tunnel stehen, und was nicht erreichbar ist, muss
+      # auch nicht abgesichert werden.
+      - "127.0.0.1:${LABOR_PORT:-5112}:8080"
+
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
