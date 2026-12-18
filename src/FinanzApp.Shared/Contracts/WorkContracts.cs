@@ -81,9 +81,20 @@ public sealed record TaskItemDto
     /// <para>Ein Schreiben hat kein solches Objekt. Was es verlangt, steht auf dem Papier und
     /// sonst nirgends; ob es jemand getan hat, weiß nur er selbst. Dasselbe gilt für eine
     /// Aufgabe, die jemand von Hand angelegt hat.</para>
+    /// <para><b>Und für einen Beleg, dessen Werte nicht ins Objekt gehören.</b> Ein
+    /// <see cref="TaskSource.DocumentValuesOpen"/>-Vorgang spiegelt zwar einen Stand — die
+    /// gelesenen Angaben stehen noch nicht im Objekt —, aber dieser Stand ändert sich bei
+    /// manchen Belegen nie, weil er sich nicht ändern <em>soll</em>: ein Auftrag, dessen
+    /// Bestätigung längst übernommen ist; ein zweites Schreiben zum selben Monat. Ohne Knopf
+    /// stünde die Zeile für immer in der Liste und sagte bei jedem Blick dasselbe Falsche.</para>
+    /// <para>Abgehakt ist hier nicht verschwunden: Die Zeile steht unter „Erledigt“ weiter da,
+    /// mit dem Zeitpunkt. Zurückholen lässt sie sich nicht — <c>Upsert</c> belebt eine
+    /// erledigte Aufgabe nicht wieder —, und genau deshalb heißt der Knopf an dieser Zeile
+    /// nicht „Erledigt“: Übernommen wurde nichts, und das darf er nicht behaupten.</para>
     /// </remarks>
     public bool CanComplete => State != TaskState.Done
-        && Source is TaskSource.Manual or TaskSource.DocumentAction;
+        && Source is TaskSource.Manual or TaskSource.DocumentAction
+            or TaskSource.DocumentValuesOpen;
 
     /// <summary>
     /// Buchungen, die diese Forderung bezahlt haben könnten.

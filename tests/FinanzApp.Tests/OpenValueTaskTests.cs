@@ -284,6 +284,47 @@ public sealed class OpenValueTaskTests : IDisposable
     /// Anzahl bleiben lesbar. Dafür braucht ein Beleg mit <paramref name="feld"/> mindestens
     /// einen offenen Wert.
     /// </remarks>
+    // ── Was sich nicht übernehmen lässt ───────────────────────────────────────────────────
+
+    /// <summary>
+    /// <b>Ein Beleg, der nichts beizutragen hat, lässt sich von Hand schließen.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Anlass: ein Stromvertrag, dessen Bestätigung längst übernommen war. Die eine
+    /// Angabe, die der Auftrag hergab, war die Zählernummer der alten Lieferstelle — sie hätte
+    /// die richtige überschrieben. Der Vorgang meldete trotzdem bei jedem Blick, es stünde
+    /// etwas aus, und es gab keinen Weg, das zu beenden.</para>
+    /// <para>Die Prüfung hängt am Zusammenspiel zweier Stellen: Der Haken steht nur, weil
+    /// <c>CanComplete</c> ihn zulässt, und er hält nur, weil <c>Upsert</c> eine erledigte
+    /// Aufgabe nicht wiederbelebt. Fiele eine der beiden weg, stünde die Zeile beim nächsten
+    /// Durchgang wieder offen — und der Haken wäre eine Geste ohne Wirkung.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_abgehakter_Werte_Vorgang_steht_nach_dem_Kehren_nicht_wieder_auf()
+    {
+        Beleg("Stromvertrag", offen: 2, uebernommen: 0);
+
+        var vorgang = await EinzigerVorgangAsync();
+        Assert.True(vorgang.CanComplete);
+
+        using (var context = database.Context())
+        {
+            Assert.True(await new TaskService(context, clock, new ObjectLabelService(context))
+                .SetStateAsync(vorgang.Id, TaskState.Done));
+        }
+
+        // Der Beleg hat unverändert offene Angaben — der nächste Durchgang legt ihn wieder an,
+        // wenn ihn nichts hält.
+        var danach = await VorgaengeAsync();
+        var zeile = Assert.Single(danach);
+
+        Assert.Equal(TaskState.Done, zeile.State);
+        Assert.False(zeile.CanComplete);
+
+        using var pruefung = database.Context();
+        Assert.NotNull(pruefung.TaskItems.Single(t => t.Id == vorgang.Id).CompletedAt);
+    }
+
     private int Beleg(
         string titel, int offen, int uebernommen,
         string? art = null, string? feld = null, string? wert = null)

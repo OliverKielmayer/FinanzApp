@@ -34,12 +34,33 @@ public sealed class TaskCompletionTests : IDisposable
         => Assert.True(Vorgang(quelle).CanComplete);
 
     /// <summary>
+    /// <b>Und ein Beleg, dessen Werte nicht ins Objekt gehören, ebenso.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Diese Zeile stand bis zum 18.12.2026 in der Liste darunter, mit der Begründung:
+    /// „sie werden im Prüfschritt übernommen, und dort verschwindet der Vorgang von selbst“.
+    /// Das trifft auf die meisten Belege zu und auf manche nie.</para>
+    /// <para>Der Anlass war ein Stromvertrag: ein Auftrag, dessen Bestätigung längst
+    /// übernommen war. Zu übernehmen gab es nichts — die eine Angabe, die er hergab, war die
+    /// Zählernummer der <em>alten</em> Lieferstelle und hätte die richtige überschrieben.
+    /// Daneben eine zweite Abrechnung zum selben Monat, die aus demselben Grund nie
+    /// durchgeht. Ohne Knopf stehen solche Zeilen für immer da und sagen bei jedem Blick
+    /// dasselbe Falsche.</para>
+    /// <para>Abgehakt heißt nicht verschwunden: Die Zeile steht unter „Erledigt“ weiter da.
+    /// Zurückholen lässt sie sich nicht, und darum heißt der Knopf dort auch nicht
+    /// „Erledigt“ — übernommen wurde nichts.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Beleg_ohne_zu_uebernehmende_Werte_darf_abgehakt_werden()
+        => Assert.True(Vorgang(TaskSource.DocumentValuesOpen).CanComplete);
+
+    /// <summary>
     /// Was den Stand eines Objekts spiegelt, wird am Objekt erledigt.
     /// </summary>
     /// <remarks>
     /// Eine offene Rechnung hier abzuhaken hieße: Die Rechnung bleibt offen, und der einzige
-    /// Hinweis darauf ist weg. Dasselbe gilt für gelesene Werte, die niemand übernommen hat —
-    /// sie werden im Prüfschritt übernommen, und dort verschwindet der Vorgang von selbst.
+    /// Hinweis darauf ist weg. Diese vier schließen sich am Objekt — die Rechnung wird
+    /// bezahlt, der Vertrag gekündigt, die Arztrechnung eingereicht, der Ausweis erneuert.
     /// </remarks>
     [Theory]
     [InlineData(TaskSource.InvoiceDue)]
@@ -47,7 +68,6 @@ public sealed class TaskCompletionTests : IDisposable
     [InlineData(TaskSource.MedicalBillOpen)]
     [InlineData(TaskSource.ReimbursementOverdue)]
     [InlineData(TaskSource.DocumentExpiry)]
-    [InlineData(TaskSource.DocumentValuesOpen)]
     public void Ein_gespiegelter_Vorgang_darf_nicht_abgehakt_werden(TaskSource quelle)
         => Assert.False(Vorgang(quelle).CanComplete);
 

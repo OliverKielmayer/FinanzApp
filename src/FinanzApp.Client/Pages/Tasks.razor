@@ -201,12 +201,20 @@
                             @onclick="() => ToggleMailAsync(item)">Mail</button>
                 }
 
+                @*
+                    Der Knopf heißt nicht überall gleich.
+
+                    „Erledigt" an einer Zeile, die „Werte übernehmen" heißt, läse sich als
+                    „habe ich übernommen" — und das Gegenteil ist der Fall: Der Beleg gibt
+                    nichts her, was ins Objekt gehört. Ein Wort, das zwei Dinge bedeutet, ist
+                    hier schon einmal teuer geworden.
+                *@
                 @if (item.CanComplete)
                 {
                     <AuthorizeView Roles="Owner,Member" Context="abhaken">
                         <button type="button" class="btn btn-ghost" disabled="@busy"
-                                title="Abhaken — der Vorgang kommt nicht wieder"
-                                @onclick="() => CompleteAsync(item)">Erledigt</button>
+                                title="@AbhakenHinweis(item)"
+                                @onclick="() => CompleteAsync(item)">@AbhakenWort(item)</button>
                     </AuthorizeView>
                 }
             </div>
@@ -818,13 +826,27 @@
     /// zur Liste, und eine Liste mit einer Zeile weniger und derselben Zahl daneben wäre
     /// falsch.
     /// </remarks>
+    /// <summary>Wie der Knopf an dieser Zeile heißt.</summary>
+    private static string AbhakenWort(TaskItemDto item)
+        => item.Source == TaskSource.DocumentValuesOpen ? "Nichts zu übernehmen" : "Erledigt";
+
+    /// <summary>Was er erklärt, bevor jemand drückt.</summary>
+    private static string AbhakenHinweis(TaskItemDto item)
+        => item.Source == TaskSource.DocumentValuesOpen
+            ? "Die gelesenen Angaben gehören nicht ins Objekt — die Zeile wandert nach „Erledigt“ und kommt nicht zurück"
+            : "Abhaken — der Vorgang kommt nicht wieder";
+
+    /// <summary>Und was danach dasteht.</summary>
+    private static string AbhakenMeldung(TaskItemDto item)
+        => item.Source == TaskSource.DocumentValuesOpen ? "Nichts zu übernehmen" : "Erledigt";
+
     private Task CompleteAsync(TaskItemDto item) => RunAsync(async () =>
     {
         busy = true;
         try
         {
             await Api.SetTaskStateAsync(item.Id, TaskState.Done);
-            Toasts.Show("Erledigt", ToastKind.Saved);
+            Toasts.Show(AbhakenMeldung(item), ToastKind.Saved);
             await ReloadAsync();
         }
         finally
