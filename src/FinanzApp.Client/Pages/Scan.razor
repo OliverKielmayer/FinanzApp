@@ -453,10 +453,15 @@ else if (step == Step.Values && analysis is { } geprueft)
                     @onclick="ReplaceAsync">Ersetzen</button>
 
             @*
-                Nur wo ein Beleg vermerkt ist: Ohne ihn gäbe es nichts, worauf die Verknüpfung
-                zeigen könnte, und ein Knopf, der nichts tut, ist schlimmer als keiner.
+                Nur wo ein ANDERER Beleg vermerkt ist. Ohne einen gäbe es nichts, worauf die
+                Verknüpfung zeigen könnte — und zeigt der Vermerk auf den Beleg, der gerade
+                übernommen wird, zeigte er auf sich selbst. Das Anlegen überspringt beides,
+                der Knopf täte also nichts, und ein Knopf, der nichts tut, ist schlimmer als
+                keiner. Aufgefallen beim ersten Versuch im Labor: Ein noch einmal eingelesener
+                Beleg verdrängt seinen eigenen früheren Stand.
             *@
-            @if (offen.Replaces.Any(punkt => punkt.DocumentId is not null))
+            @if (offen.Replaces.Any(punkt =>
+                punkt.DocumentId is { } woher && woher != geprueft.DocumentId))
             {
                 <button type="button" class="btn btn-secondary" disabled="@busy"
                         @onclick="ReplaceAndCorrectAsync"

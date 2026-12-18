@@ -73,9 +73,24 @@ import sqlite3
 d = sqlite3.connect('file:$quelle?mode=ro', uri=True)
 d.execute("VACUUM INTO '$ziel'")
 d.close()
+
+# VACUUM INTO legt eine FRISCHE Datenbank an - mit Standardwerten, nicht mit denen der
+# Quelle. Der Betrieb laeuft im WAL-Modus, die Kopie kaeme ohne diese Zeilen im
+# Rollback-Modus heraus, und dort sperrt jeder Leser den Schreiber aus. Im Labor sah das
+# am 18.12.2026 so aus: Die Seite blieb auf Schritt eins stehen, und im Protokoll stand
+# 'database is locked'. Gefunden hat das keine Pruefung, sondern der erste Versuch,
+# wirklich damit zu arbeiten.
+k = sqlite3.connect('$ziel')
+k.execute('PRAGMA journal_mode = WAL')
+modus = k.execute('PRAGMA journal_mode').fetchone()[0]
+k.close()
+
+if modus != 'wal':
+    raise SystemExit('Die Kopie steht im Modus %s statt wal.' % modus)
 "@
 $py | python -I -
-Write-Output ("   {0:N1} MB" -f ((Get-Item $ziel).Length / 1MB))
+if ($LASTEXITCODE -ne 0) { throw "Die Datenbankkopie ist nicht zustande gekommen." }
+Write-Output ("   {0:N1} MB, journal_mode = wal" -f ((Get-Item $ziel).Length / 1MB))
 
 if ($NurDatenbank) {
     Write-Output "Belege uebersprungen (-NurDatenbank)."
