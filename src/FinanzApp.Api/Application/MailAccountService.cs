@@ -167,7 +167,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, Kurz(ex), ct);
+            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
             throw;
         }
     }
@@ -202,7 +202,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, Kurz(ex), ct);
+            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
             throw;
         }
     }
@@ -243,7 +243,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, Kurz(ex), ct);
+            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
             throw;
         }
     }
@@ -276,7 +276,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, Kurz(ex), ct);
+            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
             throw;
         }
     }
@@ -305,7 +305,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, Kurz(ex), ct);
+            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
             throw;
         }
     }
@@ -331,7 +331,7 @@ public sealed class MailAccountService(
         {
             // Kein Weiterwerfen: Die Antwort auf „geht es?“ ist „nein, weil …“ und kein
             // Fehlerbildschirm. Der Grund steht danach auch in der Kontenliste.
-            var grund = Kurz(ex);
+            var grund = MailProblem.Beschreiben(ex, konto.Host, konto.Folder);
             log.LogWarning(ex, "Postfach {Konto} nicht erreichbar.", konto.Label);
             await MerkenAsync(konto, grund, ct);
 
@@ -387,20 +387,6 @@ public sealed class MailAccountService(
         // Abbruch ist ein abgebrochener Aufruf — und dann stürbe genau das Speichern,
         // das festhalten soll, woran es lag.
         await db.SaveChangesAsync(problem is null ? ct : CancellationToken.None);
-    }
-
-    /// <summary>
-    /// Der Fehler auf eine Zeile — ohne das, was darin stehen könnte.
-    /// </summary>
-    /// <remarks>
-    /// Nur die erste Zeile und gedeckelt. Mancher Server schickt bei abgelehnter Anmeldung
-    /// den Benutzernamen in der Meldung zurück; eine mehrzeilige Serverantwort in einer
-    /// Tabellenzelle wäre außerdem unlesbar.
-    /// </remarks>
-    private static string Kurz(Exception ex)
-    {
-        var text = ex.Message.Split('\n')[0].Trim();
-        return text.Length <= 300 ? text : text[..300] + " …";
     }
 
     private static void Pruefen(SaveMailAccountRequest request, bool kennwortNoetig)
