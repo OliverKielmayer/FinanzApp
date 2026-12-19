@@ -1174,5 +1174,71 @@ public sealed class AblageordnerTests : IDisposable
         Assert.NotEmpty(rufer);
     }
 
+    // ── Die Fusszeile ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>Die Seite nennt den Ausschnitt neben dem Bestand.</summary>
+    /// <remarks>
+    /// <para><b>Beide Zahlen, denn beide werden gebraucht.</b> Die Bestandszahl trägt die
+    /// Übersicht und die Zahl neben „ohne Objekt"; ließe der Filter sie mitschrumpfen, stünde
+    /// dort beim gefilterten Blick eine Null und die Ablage sähe aufgeräumt aus.</para>
+    /// <para>Die Fußzeile der Liste braucht die andere. Im Labor stand am 19.12.2026 unter
+    /// einem Fach mit einem einzigen Beleg die volle Bestandszahl.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_Seite_nennt_den_Ausschnitt_neben_dem_Bestand()
+    {
+        using var context = database.Context();
+
+        var fach = await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        Beleg(context, DocumentArea.Housing, fach.Id);
+        Beleg(context, DocumentArea.Housing);
+        Beleg(context, DocumentArea.Health);
+
+        var seite = await Ablage(context).GetPageAsync(
+            DocumentArea.Housing, folderId: fach.Id, folderView: true);
+
+        Assert.Equal(1, seite.FilteredCount);
+        Assert.Equal(3, seite.TotalCount);
+    }
+
+    /// <summary>Ohne Filter stehen beide Zahlen gleich.</summary>
+    [Fact]
+    public async Task Ohne_Filter_stehen_beide_Zahlen_gleich()
+    {
+        using var context = database.Context();
+
+        Beleg(context, DocumentArea.Housing);
+        Beleg(context, DocumentArea.Health);
+
+        var seite = await Ablage(context).GetPageAsync();
+
+        Assert.Equal(seite.TotalCount, seite.FilteredCount);
+    }
+
+    /// <summary>Unter der Liste steht die zweite Zahl nur, wenn sie etwas sagt.</summary>
+    /// <remarks>
+    /// Dieselbe Zahl zweimal, mit „von" dazwischen, sagt nichts und liest sich wie ein
+    /// Fehler. Die Form „eins von vielen" ist dieselbe wie bei den Konten — ein zweiter
+    /// Satzbau für dieselbe Aussage wäre eine Sprache mehr, die niemand gelernt hat.
+    ///
+    /// Die Zahlen hier sind erfunden und stammen nicht aus der Ablage des Nutzers: Dieses
+    /// Verzeichnis ist öffentlich, und eine Bestandsgröße ist auch als Testwert eine
+    /// Auskunft über ihn.
+    /// </remarks>
+    [Theory]
+    [InlineData(42, 42, "42 Dokumente")]
+    [InlineData(1, 1, "1 Dokument")]
+    [InlineData(0, 0, "0 Dokumente")]
+    [InlineData(1, 42, "1 von 42 Dokumenten")]
+    [InlineData(7, 42, "7 von 42 Dokumenten")]
+    [InlineData(0, 42, "0 von 42 Dokumenten")]
+    public void Unter_der_Liste_steht_die_zweite_Zahl_nur_wenn_sie_etwas_sagt(
+        int gezeigt, int bestand, string erwartet)
+        => Assert.Equal(erwartet, Documents.Fusszeile(gezeigt, bestand));
+
     public void Dispose() => database.Dispose();
 }

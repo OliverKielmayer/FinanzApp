@@ -89,15 +89,30 @@ public sealed class DokumentenlisteTests
         Assert.Contains("gezeigt = Nachschlag;", maske[laden..ende], StringComparison.Ordinal);
     }
 
-    /// <summary>Die Zahl unter der Liste bleibt die volle.</summary>
+    /// <summary>Die Zahl unter der Liste nennt den Ausschnitt neben dem Bestand.</summary>
     /// <remarks>
-    /// Sie zaehlt den Bestand und nicht den Ausschnitt. Zeigte sie den Ausschnitt, haette man
-    /// zwei Zahlen, die dasselbe zu sagen scheinen und es nicht tun.
+    /// <para><b>Hier stand bis zum 19.12.2026 das Gegenteil</b>, mit dieser Begruendung: „Sie
+    /// zaehlt den Bestand und nicht den Ausschnitt. Zeigte sie den Ausschnitt, haette man zwei
+    /// Zahlen, die dasselbe zu sagen scheinen und es nicht tun." Die Sorge war richtig — zwei
+    /// lose Zahlen nebeneinander sind nicht zu lesen.</para>
+    /// <para>Mit den Faechern wurde der Preis dafuer sichtbar: Unter einem Fach mit einem
+    /// einzigen Beleg stand die volle Bestandszahl. Das ist keine Aussage ueber den Bestand,
+    /// sondern eine falsche ueber das, was man sieht.</para>
+    /// <para>Die Form „eins von vielen" loest beides: Es sind keine zwei Behauptungen, sondern eine.
+    /// Sie ist dieselbe wie bei den Konten (<c>FilteredCount von TotalCount</c>) — ein zweiter
+    /// Satzbau fuer dieselbe Aussage waere eine Sprache mehr, die niemand gelernt hat. Sind
+    /// beide Zahlen gleich, steht weiterhin nur eine.</para>
+    /// <para>Die Bestandszahl selbst bleibt unangetastet: Sie traegt die Uebersicht und die
+    /// Zahl neben „ohne Objekt". Siehe
+    /// <c>PropertyDocumentFilterTests.Die_Zahlen_am_Kopf_zaehlen_den_ganzen_Bestand</c>.</para>
     /// </remarks>
     [Fact]
-    public void Der_Fuss_zaehlt_den_ganzen_Bestand()
+    public void Der_Fuss_nennt_den_Ausschnitt_neben_dem_Bestand()
     {
-        Assert.Contains("@total @(total == 1 ? \"Dokument\" : \"Dokumente\")", Maske(), StringComparison.Ordinal);
+        Assert.Contains("@Fusszeile(gefiltert, total)", Maske(), StringComparison.Ordinal);
+
+        // Nicht mehr die alte Form -- sonst stuenden beide da und niemand wuesste, welche gilt.
+        Assert.DoesNotContain("@total @(total == 1 ?", Maske(), StringComparison.Ordinal);
     }
 
     // ── Die Spalten, die fuer sich scrollen ────────────────────────────────────────────

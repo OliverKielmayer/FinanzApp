@@ -235,7 +235,7 @@
         <div class="doc-foot">
             @* Klammern um den Ausdruck: ohne sie liest Razor „Dokumente@MissingSuffix“ als
                E-Mail-Adresse und gibt sie wörtlich aus. *@
-            <span class="num">@total @(total == 1 ? "Dokument" : "Dokumente")@(MissingSuffix)</span>
+            <span class="num">@Fusszeile(gefiltert, total)@(MissingSuffix)</span>
             <span>sortiert nach Dokumentdatum</span>
         </div>
     }
@@ -373,6 +373,7 @@
     private IReadOnlyList<DocumentListItemDto> documents = [];
     private IReadOnlyList<ObjectHitDto> objects = [];
     private int total;
+    private int gefiltert;
     private int missing;
     private int withoutText;
     private bool reading;
@@ -477,6 +478,7 @@
             folderPath = page.FolderPath;
             propertyName = page.PropertyName;
             objects = [];
+            gefiltert = page.FilteredCount;
             total = page.TotalCount;
             missing = page.MissingFileCount;
             withoutText = page.WithoutTextCount;
@@ -511,7 +513,13 @@
         // Sie hier stehen zu lassen, hiesse: ein Filter, der für eine Hälfte der Antwort
         // gilt und für die andere nicht.
         objects = propertyFilter is null ? result.Objects : [];
+
+        // Beide gleich, und das ist hier richtig: Die Suche liefert nur Treffer, also ist
+        // der Ausschnitt alles, was es zu zaehlen gibt. Bliebe hier die Zahl des letzten
+        // Ladens stehen, stuende unter sieben Treffern "sieben von neunundneunzig" -- eine
+        // Zahl aus einem Blick, den niemand mehr vor sich hat.
         total = documents.Count;
+        gefiltert = total;
         missing = documents.Count(d => !d.FileExists);
     }
 
@@ -806,6 +814,21 @@
     private string EmptyText => string.IsNullOrWhiteSpace(search)
         ? "In diesem Bereich liegt noch kein Dokument."
         : "Kein Dokument passt zur Suche.";
+
+    /// <summary>Was unter der Liste steht.</summary>
+    /// <remarks>
+    /// <para><b>Zwei Zahlen, sobald sie auseinandergehen.</b> Die bloße Bestandszahl unter
+    /// einem Fach mit einem einzigen Beleg liest sich als Aussage über das, was man sieht —
+    /// und ist dann falsch. Die Form „eins von vielen" ist dieselbe wie bei den Konten; ein
+    /// zweiter Satzbau für dieselbe Aussage wäre eine Sprache mehr, die niemand gelernt
+    /// hat.</para>
+    /// <para>Sind sie gleich, steht nur eine Zahl: dieselbe Zahl zweimal, mit „von"
+    /// dazwischen, sagt nichts und liest sich wie ein Fehler.</para>
+    /// </remarks>
+    public static string Fusszeile(int gezeigt, int bestand)
+        => gezeigt == bestand
+            ? $"{bestand} {(bestand == 1 ? "Dokument" : "Dokumente")}"
+            : $"{gezeigt} von {bestand} {(bestand == 1 ? "Dokument" : "Dokumenten")}";
 
     private string MissingSuffix => missing == 0
         ? string.Empty

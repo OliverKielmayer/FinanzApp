@@ -65,6 +65,20 @@ public sealed record DocumentPageDto
     /// </remarks>
     public IReadOnlyList<DocumentFolderDto> FolderPath { get; init; } = [];
 
+    /// <summary>
+    /// Wie viele Belege dieser Ausschnitt zeigt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Neben <see cref="TotalCount"/> und nicht an seiner Stelle: Jener zählt den ganzen
+    /// Bestand und muss das auch, denn die Zahl neben „ohne Objekt" sagt, wie viel in der
+    /// <em>ganzen</em> Ablage noch unverknüpft ist — ließe sie der Objektfilter mitschrumpfen,
+    /// stünde dort beim gefilterten Blick eine Null.</para>
+    /// <para>Der Fuß der Liste braucht aber die andere Zahl. Die Bestandszahl unter einem Fach
+    /// mit einem einzigen Beleg liest sich als Aussage über das, was man sieht — und ist dann
+    /// falsch.</para>
+    /// </remarks>
+    public int FilteredCount { get; init; }
+
     public required int TotalCount { get; init; }
     public required int MissingFileCount { get; init; }
 

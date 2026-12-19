@@ -90,6 +90,7 @@ public sealed class DocumentService(
             Items = filtered,
             Folders = faecher,
             FolderPath = weg,
+            FilteredCount = filtered.Count,
             TotalCount = documents.Count,
             MissingFileCount = documents.Count(d => !d.FileExists),
             WithoutTextCount = await db.Documents.CountAsync(d => d.ContentText == null, ct),
