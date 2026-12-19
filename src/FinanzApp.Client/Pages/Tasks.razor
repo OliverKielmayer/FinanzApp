@@ -303,7 +303,10 @@
             @if (dating == item.Id)
             {
                 <div class="work-match">
-                    <span class="work-match-text">
+                    @* work-match-text schrumpft sonst auf seine Inhaltsbreite — die zwei
+                       Felder landen dann untereinander, waehrend die Knoepfe oben stehen
+                       bleiben. Siehe .work-match-grow. *@
+                    <span class="work-match-text work-match-grow">
                         <div class="field-add deadline-add">
                             <label class="deadline-field">
                                 <span class="meta">Bis wann?</span>

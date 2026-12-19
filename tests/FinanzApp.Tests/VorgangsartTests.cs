@@ -230,6 +230,48 @@ public sealed class VorgangsartTests : IDisposable
         Assert.Null(danach.RemindDaysBefore);
     }
 
+    // ── Die Maske steht in einer Huelle, die wachsen muss ─────────────────────────────────
+
+    /// <summary>
+    /// Die Fristmaske sitzt in einer Hülle, die wachsen darf — und die Regel dazu steht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Im Probelauf gefunden, nicht im Testlauf.</b> Die Maske übernahm die Hülle
+    /// der Umbenennen-Maske. Die trägt sonst nur Text und darf deshalb auf ihre
+    /// Inhaltsbreite schrumpfen — gemessen 239 Pixel, während die Zeile mit den Knöpfen
+    /// darum 1209 breit war. Das zweite Feld rutschte unter das erste, die Knöpfe blieben
+    /// oben: zwei Masken statt einer.</para>
+    /// <para><b>Beide Seiten, nicht eine.</b> Eine Prüfung, die nur den Klassennamen im
+    /// Markup sucht, ist grün, wenn die Regel im Stilblatt fehlt — und umgekehrt. Ein
+    /// Klassenname ohne Regel ist ein Wort ohne Wirkung. Siehe
+    /// <c>Zwei Wege, dieselbe Zeile</c>: Was an zwei Stellen stimmen muss, wird an beiden
+    /// geprüft oder an keiner.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Fristmaske_sitzt_in_einer_Huelle_die_waechst()
+    {
+        var seite = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "Tasks.razor"));
+        var stil = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Stilblaetter", "app.css"));
+
+        // Die Hülle, in der die Fristfelder stehen, trägt die Klasse.
+        var block = seite[seite.IndexOf("dating == item.Id", StringComparison.Ordinal)..];
+        block = block[..block.IndexOf("deadline-add", StringComparison.Ordinal)];
+
+        // Am Attribut und nicht am Wort: Die Bemerkung darüber nennt die Klasse auch, und
+        // eine Suche nach dem blossen Wort bestand an ihr, während das Markup sie längst
+        // verloren hatte. Siehe „Ein Name, zwei Bedeutungen".
+        Assert.Contains("class=\"work-match-text work-match-grow\"", block);
+
+        // Und die Klasse bewirkt etwas.
+        var regel = stil[stil.IndexOf(".work-match-grow", StringComparison.Ordinal)..];
+        regel = regel[..(regel.IndexOf('}') + 1)];
+
+        Assert.Contains("flex", regel);
+        Assert.DoesNotContain("flex: 0 0", regel);
+    }
+
     // ── Die Frist ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Eine Frist lässt sich nachtragen.</summary>

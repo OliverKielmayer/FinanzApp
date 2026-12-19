@@ -4311,6 +4311,19 @@ button.kpi-value:hover {
   min-width: 0;
 }
 
+/*
+  Diese Huelle traegt sonst nur Text und darf deshalb auf ihre Inhaltsbreite schrumpfen.
+  Wer Eingabefelder hineinstellt, bekommt dadurch eine Zeile von gut zweihundert Pixeln,
+  waehrend die Knoepfe daneben in einer zwoelfhundert Pixel breiten Zeile stehen — das
+  zweite Feld rutscht unter das erste, die Knoepfe bleiben oben, und es sieht aus wie
+  zwei Masken.
+
+  Gemessen und nicht geraten: Die Huelle war 239 Pixel breit, die Zeile darum 1209.
+*/
+.work-match-grow {
+  flex: 1 1 auto;
+}
+
 .work-match-line {
   font-size: 12px;
   color: var(--color-neutral-800);
