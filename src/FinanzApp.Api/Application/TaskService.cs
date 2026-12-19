@@ -248,6 +248,8 @@ public sealed class TaskService(
 
             if (vorhanden is not null)
             {
+                await NachtragenAsync(vorhanden, request, ct);
+
                 return ToDto(
                     vorhanden,
                     clock.Today,
@@ -277,6 +279,8 @@ public sealed class TaskService(
             // sondern die Bedingung, unter der wir hier stehen.
             if (schon?.TaskItem is { } bekannt)
             {
+                await NachtragenAsync(bekannt, request, ct);
+
                 return ToDto(bekannt, clock.Today, hatMail: true);
             }
         }
@@ -580,6 +584,53 @@ public sealed class TaskService(
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Traegt eine Entscheidung an einem Vorgang nach, den es schon gab.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Sonst verfiele sie stumm.</b> Beide Riegel darueber geben den vorhandenen
+    /// Vorgang zurueck, statt einen zweiten anzulegen — richtig so. Was sie bis hierher
+    /// nebenbei wegwarfen, war alles, was der Aufrufer sonst noch mitbrachte: Wer am
+    /// Pruefschirm „bezahlen, bis Ende Januar“ waehlte und dabei auf einen Beleg sah, zu dem
+    /// laengst ein Vorgang lief, bekam eine Bestaetigung und keine Wirkung.</para>
+    /// <para><b>Nur was dasteht, wird nachgetragen.</b> Eine Art von „nur merken“ und eine
+    /// fehlende Frist sind keine Entscheidung, sondern ihr Ausbleiben — die wuerden sonst eine
+    /// Frist wegnehmen, die schon jemand gesetzt hat. Was einmal entschieden wurde,
+    /// ueberschreibt nur eine neue Entscheidung und kein Nichts.</para>
+    /// <para>Der Vorlauf haengt an der Frist und wandert nur mit ihr: Allein nachgetragen
+    /// stuende er womoeglich an einem Vorgang ohne Frist, und dort greift er nie.</para>
+    /// </remarks>
+    private async Task NachtragenAsync(
+        TaskItem vorhanden, CreateTaskRequest request, CancellationToken ct)
+    {
+        var geaendert = false;
+
+        if (request.Kind is not TaskKind.None && vorhanden.Kind != request.Kind)
+        {
+            vorhanden.Kind = request.Kind;
+            geaendert = true;
+        }
+
+        if (request.DueOn is { } neueFrist && vorhanden.DueOn != neueFrist)
+        {
+            vorhanden.DueOn = neueFrist;
+            vorhanden.RemindDaysBefore = request.RemindDaysBefore;
+
+            // Wie beim Verschieben einer Frist: Von ihr aus rechnet der Nachfolger.
+            if (vorhanden.RepeatUnit is not null)
+            {
+                vorhanden.RepeatAnchor = neueFrist;
+            }
+
+            geaendert = true;
+        }
+
+        if (geaendert)
+        {
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     /// <summary>

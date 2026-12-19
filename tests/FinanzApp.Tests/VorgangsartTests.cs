@@ -105,6 +105,131 @@ public sealed class VorgangsartTests : IDisposable
         Assert.False(await Dienst(context).SetKindAsync(99999, TaskKind.Pay));
     }
 
+    // ── Gibt es den Vorgang schon ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Zeigt schon ein Vorgang auf den Beleg, landet die Entscheidung trotzdem.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Im Probelauf gefunden, nicht im Testlauf.</b> Alle Prüfungen waren grün, die
+    /// Eichung bestanden — und am Schirm wählte „bezahlen, bis Ende Januar“ nichts aus, weil
+    /// zu dem Beleg längst ein Vorgang lief. Die Dublettenschranke gab den vorhandenen zurück
+    /// und warf alles weg, was sonst noch mitkam. Die Maske zeigte eine Bestätigung.</para>
+    /// <para>Dass ein zweiter Vorgang nicht entsteht, ist richtig. Dass die Entscheidung dabei
+    /// verfällt, war es nie.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Am_vorhandenen_Vorgang_wird_die_Entscheidung_nachgetragen()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        var erster = await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+        });
+
+        var zweiter = await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+            Kind = TaskKind.Pay,
+            DueOn = new DateOnly(2027, 1, 31),
+            RemindDaysBefore = 7,
+        });
+
+        // Derselbe Vorgang, kein zweiter.
+        Assert.Equal(erster.Id, zweiter.Id);
+        Assert.Single(context.TaskItems);
+
+        var danach = context.TaskItems.Single();
+
+        Assert.Equal(TaskKind.Pay, danach.Kind);
+        Assert.Equal(new DateOnly(2027, 1, 31), danach.DueOn);
+        Assert.Equal(7, danach.RemindDaysBefore);
+
+        // Und die Zeile, die zurückkommt, sagt dasselbe — sonst stünde am Schirm der alte
+        // Stand, während in der Ablage der neue steht.
+        Assert.Equal(TaskKind.Pay, zweiter.Kind);
+        Assert.Equal(new DateOnly(2027, 1, 31), zweiter.DueOn);
+    }
+
+    /// <summary>
+    /// „Nur ablegen“ nimmt einem vorhandenen Vorgang nichts weg.
+    /// </summary>
+    /// <remarks>
+    /// Keine Art und keine Frist sind keine Entscheidung, sondern ihr Ausbleiben. Würden sie
+    /// nachgetragen, löschte jeder Beleg, den jemand bloß ablegt, die Frist eines Vorgangs,
+    /// die ein anderer gesetzt hat — und zwar lautlos.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Entscheidung_bleibt_am_vorhandenen_Vorgang_alles_stehen()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+            Kind = TaskKind.Cancel,
+            DueOn = new DateOnly(2027, 1, 31),
+            RemindDaysBefore = 7,
+        });
+
+        await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+        });
+
+        var danach = context.TaskItems.Single();
+
+        Assert.Equal(TaskKind.Cancel, danach.Kind);
+        Assert.Equal(new DateOnly(2027, 1, 31), danach.DueOn);
+        Assert.Equal(7, danach.RemindDaysBefore);
+    }
+
+    /// <summary>Eine neue Frist bringt ihren eigenen Vorlauf mit — auch den fehlenden.</summary>
+    /// <remarks>
+    /// Der Vorlauf gehört zur Frist und nicht zum Vorgang. Bliebe er beim Verschieben stehen,
+    /// erinnerte der Vorgang nach einem Wechsel von „sieben Tage vorher“ auf gar keine
+    /// Erinnerung weiter — an einem Tag, den niemand mehr gewählt hat.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_neue_Frist_bringt_ihren_Vorlauf_mit()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+            DueOn = new DateOnly(2027, 1, 31),
+            RemindDaysBefore = 7,
+        });
+
+        await dienst.CreateAsync(new CreateTaskRequest
+        {
+            Title = "Scannen_0002",
+            SourceType = LinkTargetType.Document,
+            SourceId = 4711,
+            DueOn = new DateOnly(2027, 2, 28),
+        });
+
+        var danach = context.TaskItems.Single();
+
+        Assert.Equal(new DateOnly(2027, 2, 28), danach.DueOn);
+        Assert.Null(danach.RemindDaysBefore);
+    }
+
     // ── Die Frist ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Eine Frist lässt sich nachtragen.</summary>
