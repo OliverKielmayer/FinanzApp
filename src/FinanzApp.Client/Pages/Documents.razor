@@ -68,17 +68,25 @@
 @if (area is { } offenerBereich && string.IsNullOrWhiteSpace(search))
 {
     <div class="folder-bar">
-        <div class="folder-path">
-            <button type="button" class="chip @(folder is null ? "active" : null)"
-                    @onclick="() => OpenFolderAsync(null)">@DocumentAreaNames.Label(offenerBereich)</button>
+        @{ var rueckweg = Rueckweg(offenerBereich, folderPath); }
 
-            @foreach (var stufe in folderPath)
-            {
-                <span class="folder-sep">›</span>
-                <button type="button" class="chip @(folder == stufe.Id ? "active" : null)"
-                        @onclick="() => OpenFolderAsync(stufe.Id)">@stufe.Name</button>
-            }
-        </div>
+        @if (rueckweg.Count > 0)
+        {
+            <div class="folder-path">
+                @for (var i = 0; i < rueckweg.Count; i++)
+                {
+                    var stufe = rueckweg[i];
+
+                    @if (i > 0)
+                    {
+                        <span class="folder-sep">›</span>
+                    }
+
+                    <button type="button" class="chip @(stufe.Ordner == folder ? "active" : null)"
+                            @onclick="() => OpenFolderAsync(stufe.Ordner)">@stufe.Name</button>
+                }
+            </div>
+        }
 
         @if (folders.Count > 0)
         {
@@ -121,7 +129,13 @@
             else
             {
                 <div class="folder-actions">
-                    <button type="button" class="field-drop" @onclick="StartFolder">Ordner anlegen</button>
+                    @*
+                        btn-secondary und nicht field-drop: In diesem Haus ist field-drop der
+                        Stil zum Wegnehmen -- so steht "entfernen" an den Name-Wert-Paaren.
+                        Ein Anlegen in derselben Gestalt las sich wie das Gegenteil.
+                    *@
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="StartFolder">Ordner anlegen</button>
 
                     @if (folder is not null)
                     {
@@ -658,6 +672,21 @@
         => weg.Count == 0
             ? $"Entsteht unmittelbar in {DocumentAreaNames.Label(area)}."
             : $"Entsteht in {DocumentAreaNames.Label(area)} › {string.Join(" › ", weg.Select(f => f.Name))}.";
+
+    /// <summary>Die Stufen des Rückwegs, von außen nach innen. Leer heißt: Es gibt keinen.</summary>
+    /// <remarks>
+    /// <para><b>Auf der obersten Ebene gibt es keinen.</b> Dort <em>ist</em> die Chipreihe darüber
+    /// der Weg zurück. Eine zusätzliche Stufe mit dem Bereichsnamen stellte zwei fast gleiche
+    /// Knöpfe übereinander, die dasselbe Wort tragen und verschiedene Dinge tun — gemessen am
+    /// 19.12.2026 im Labor, zwei lila „Wohnen" mit 109 Bildpunkten Abstand.</para>
+    /// <para>Steht man dagegen in einem Fach, fängt der Weg beim Bereich an: Er ist dann das
+    /// äußerste Ziel und nicht mehr die Lage, in der man sich befindet.</para>
+    /// </remarks>
+    public static IReadOnlyList<(int? Ordner, string Name)> Rueckweg(
+        DocumentArea area, IReadOnlyList<DocumentFolderDto> weg)
+        => weg.Count == 0
+            ? []
+            : [(null, DocumentAreaNames.Label(area)), .. weg.Select(f => ((int?)f.Id, f.Name))];
 
     private async Task OpenFolderAsync(int? next)
     {

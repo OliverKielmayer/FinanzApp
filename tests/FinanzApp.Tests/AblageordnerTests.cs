@@ -989,5 +989,73 @@ public sealed class AblageordnerTests : IDisposable
             ]));
     }
 
+    /// <summary>Auf der obersten Ebene gibt es keinen Rückweg.</summary>
+    /// <remarks>
+    /// Dort <em>ist</em> die Chipreihe darüber der Weg zurück. Im Labor standen am 19.12.2026
+    /// zwei fast gleiche lila Knöpfe übereinander, beide mit „Wohnen" beschriftet und mit
+    /// verschiedener Wirkung. Keine der damals grünen Prüfungen hat das gesehen — ein Schirm
+    /// muss angesehen werden.
+    /// </remarks>
+    [Fact]
+    public void Auf_der_obersten_Ebene_gibt_es_keinen_Rueckweg()
+        => Assert.Empty(Documents.Rueckweg(DocumentArea.Housing, []));
+
+    /// <summary>Im Fach fängt der Rückweg beim Bereich an.</summary>
+    [Fact]
+    public void Im_Fach_faengt_der_Rueckweg_beim_Bereich_an()
+    {
+        var weg = Documents.Rueckweg(DocumentArea.Housing,
+        [
+            new DocumentFolderDto
+            {
+                Id = 7, Area = DocumentArea.Housing, Name = "Nebenkosten",
+                DocumentCount = 0, HasChildren = true,
+            },
+            new DocumentFolderDto
+            {
+                Id = 9, Area = DocumentArea.Housing, ParentId = 7, Name = "Strom",
+                DocumentCount = 0, HasChildren = false,
+            },
+        ]);
+
+        Assert.Equal(["Wohnen", "Nebenkosten", "Strom"], weg.Select(s => s.Name));
+
+        // Die erste Stufe fuehrt in den Bereich selbst -- darum kein Ordner.
+        Assert.Null(weg[0].Ordner);
+        Assert.Equal([7, 9], weg.Skip(1).Select(s => s.Ordner));
+    }
+
+    /// <summary>Anlegen trägt nicht den Stil des Wegnehmens.</summary>
+    /// <remarks>
+    /// <para><b>Am Aussehen und nicht am Verhalten.</b> In diesem Haus ist
+    /// <c>field-drop</c> der Stil zum Wegnehmen — so steht „entfernen" an den
+    /// Name-Wert-Paaren. Ein Anlegen in derselben Gestalt las sich wie das Gegenteil, und
+    /// keine Verhaltensprüfung kann das je sehen.</para>
+    /// <para>Die Prüfung nennt beide Knöpfe: Fiele der Wegnehmen-Knopf weg, wäre die halbe
+    /// Aussage still verschwunden.</para>
+    /// </remarks>
+    [Fact]
+    public void Anlegen_traegt_nicht_den_Stil_des_Wegnehmens()
+    {
+        var seite = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "Documents.razor"));
+
+        var anlegen = seite.IndexOf("Ordner anlegen</button>", StringComparison.Ordinal);
+        var wegnehmen = seite.IndexOf("Diesen Ordner wegnehmen</button>", StringComparison.Ordinal);
+
+        Assert.True(anlegen > 0, "Der Knopf zum Anlegen steht nicht mehr auf der Seite.");
+        Assert.True(wegnehmen > 0, "Der Knopf zum Wegnehmen steht nicht mehr auf der Seite.");
+
+        // Rueckwaerts bis zum oeffnenden <button -- das ist die Gestalt dieses Knopfes.
+        string Gestalt(int ende)
+        {
+            var anfang = seite.LastIndexOf("<button", ende, StringComparison.Ordinal);
+            return seite[anfang..ende];
+        }
+
+        Assert.DoesNotContain("field-drop", Gestalt(anlegen));
+        Assert.Contains("btn-secondary", Gestalt(anlegen));
+        Assert.Contains("field-drop", Gestalt(wegnehmen));
+    }
+
     public void Dispose() => database.Dispose();
 }
