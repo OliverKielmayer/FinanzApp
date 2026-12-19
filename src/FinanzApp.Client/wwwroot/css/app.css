@@ -4384,6 +4384,26 @@ button.kpi-value:hover {
   ueberfaellig, Konto), und eine siebte Bedeutung waere eine zu viel. Das Zeichen kommt vom
   Anbieter; diese Anwendung setzt es nicht und nimmt es nicht weg.
 */
+.mail-clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: var(--color-neutral-600);
+}
+
+.mail-clip-icon {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+.mail-clip-count {
+  font-size: 11px;
+  line-height: 1;
+}
+
 .mail-unread .work-title {
   font-weight: 700;
 }

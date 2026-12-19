@@ -1,0 +1,51 @@
+@*
+    Die Bueroklammer an einer Mailzeile.
+
+    Vorher stand dort das Wort: "Absender · Datum · 1 Anhang". Das las sich wie eine
+    weitere Angabe zur Mail und nicht wie das, was es ist -- ein Hinweis, dass hier etwas
+    zum Mitnehmen haengt. Ein Zeichen findet das Auge beim Ueberfliegen einer langen
+    Liste; ein Wort am Ende einer Zeile muss gelesen werden.
+
+    Fuer Vorleser bleibt das Wort erhalten. Anders als beim Sinnbild eines Bereichs steht
+    hier naemlich kein Name daneben, der dasselbe schon sagt: Ohne den verdeckten Text
+    waere die Angabe fuer sie verschwunden.
+
+    Ab zwei Anhaengen steht die Zahl daneben. Bei einem waere sie eine Wiederholung --
+    die Klammer sagt schon, dass etwas haengt.
+*@
+@if (Count > 0)
+{
+    <span class="mail-clip" title="@Text(Count)">
+        @*
+            Lucide "paperclip", dieselben Strichvorgaben wie beim Sinnbild eines Bereichs:
+            24er-Feld, 1.6 Strichstaerke, runde Enden. Ein Zeichen, das aus einem anderen
+            Satz stammt, faellt in einer Liste sofort auf.
+        *@
+        <svg class="mail-clip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+             aria-hidden="true" focusable="false">
+            <path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+        </svg>
+
+        @if (Count > 1)
+        {
+            <span class="mail-clip-count">@Count</span>
+        }
+
+        <span class="visually-hidden">@Text(Count)</span>
+    </span>
+}
+
+@code {
+    /// <summary>Wie viele Anhaenge an der Mail haengen.</summary>
+    [Parameter, EditorRequired]
+    public int Count { get; set; }
+
+    /// <summary>Die Angabe in Worten -- fuer Vorleser und fuer den Hinweis beim Zeigen.</summary>
+    /// <remarks>
+    /// Steht hier und nicht im Markup, damit sie sich pruefen laesst, ohne die Komponente
+    /// zu zeichnen. Fuer Blazor-Komponenten gibt es in diesem Projekt kein Pruefwerk.
+    /// </remarks>
+    public static string Text(int count)
+        => count == 1 ? "1 Anhang" : $"{count} Anhänge";
+}

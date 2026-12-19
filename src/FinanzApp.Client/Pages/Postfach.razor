@@ -67,7 +67,7 @@
                         @onclick="() => OeffnenAsync(mail)">
                     <span class="stack">
                         <span class="work-title">@mail.Subject</span>
-                        <span class="work-due">@Zeile(mail)</span>
+                        <span class="work-due">@Zeile(mail)<AttachmentMark Count="mail.Attachments" /></span>
                     </span>
                 </button>
 
@@ -533,11 +533,6 @@
             mail.From,
             GermanFormat.Date(DateOnly.FromDateTime(mail.SentAt.LocalDateTime)),
         };
-
-        if (mail.Attachments > 0)
-        {
-            teile.Add($"{mail.Attachments} {(mail.Attachments == 1 ? "Anhang" : "Anhänge")}");
-        }
 
         return string.Join(" · ", teile);
     }
