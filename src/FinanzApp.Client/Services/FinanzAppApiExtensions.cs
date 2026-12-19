@@ -115,6 +115,26 @@ public static class FinanzAppApiExtensions
         => api.SendAsync<object?, ActionScanResultDto>(
             HttpMethod.Post, $"api/documents/durchsehen?limit={limit}", null, ct);
 
+    /// <summary>Was zu einem Beleg an Werten dasteht — gelesen wie eingetragen.</summary>
+    public static Task<IReadOnlyList<DocumentFieldDto>> GetDocumentFieldsAsync(
+        this FinanzAppApi api, int documentId, CancellationToken ct = default)
+        => api.GetAsync<IReadOnlyList<DocumentFieldDto>>(
+            $"api/documents/{documentId}/felder", ct);
+
+    /// <summary>Schreibt ein Paar zum Beleg dazu — oder berichtigt eins.</summary>
+    public static Task<DocumentFieldDto> AddDocumentFieldAsync(
+        this FinanzAppApi api, int documentId, AddDocumentFieldRequest request,
+        CancellationToken ct = default)
+        => api.SendAsync<AddDocumentFieldRequest, DocumentFieldDto>(
+            HttpMethod.Post, $"api/documents/{documentId}/felder", request, ct);
+
+    /// <summary>Nimmt ein eingetragenes Paar wieder weg.</summary>
+    public static Task RemoveDocumentFieldAsync(
+        this FinanzAppApi api, int documentId, string key, CancellationToken ct = default)
+        => api.SendAsync<RemoveDocumentFieldRequest, object?>(
+            HttpMethod.Post, $"api/documents/{documentId}/felder/entfernen",
+            new RemoveDocumentFieldRequest { Key = key }, ct);
+
     /// <summary>Ob ein Lesedienst eingerichtet ist — sonst erscheint der Knopf nicht.</summary>
     public static Task<DocumentReaderStateDto> GetDocumentReaderStateAsync(
         this FinanzAppApi api, CancellationToken ct = default)

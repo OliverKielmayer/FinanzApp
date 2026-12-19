@@ -358,6 +358,58 @@ public sealed record DocumentReadingDto
     public required string Model { get; init; }
 }
 
+/// <summary>
+/// Ein Wert, der zu einem Beleg gehört — gelesen oder eingetragen.
+/// </summary>
+public sealed record DocumentFieldDto
+{
+    /// <summary>Der Schlüssel in der Ablage. Zum Löschen, nicht zum Anzeigen.</summary>
+    public required string Key { get; init; }
+
+    /// <summary>Wie das Feld heißt.</summary>
+    public required string Label { get; init; }
+
+    /// <summary>Was darin steht.</summary>
+    public required string Value { get; init; }
+
+    /// <summary>
+    /// Ob ein Mensch ihn eingetragen hat.
+    /// </summary>
+    /// <remarks>
+    /// Gehört an die Anzeige. Eine getippte Zahl neben einer gelesenen zu zeigen, ohne zu
+    /// sagen welche welche ist, macht aus zwei Angaben eine — und wer später eine Abweichung
+    /// sucht, sucht am falschen Ende.
+    /// </remarks>
+    public required bool ByHand { get; init; }
+
+    /// <summary>Auf welcher Seite der Wert stand, wenn ihn eine Regel las.</summary>
+    public int? Page { get; init; }
+}
+
+/// <summary>Ein Paar, das ein Mensch zu einem Beleg dazuschreibt.</summary>
+/// <remarks>
+/// Derselbe Name ein zweites Mal berichtigt das Paar, statt ein zweites danebenzustellen.
+/// </remarks>
+public sealed record AddDocumentFieldRequest
+{
+    /// <summary>Wie das Feld heißen soll.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>Was darin stehen soll.</summary>
+    public required string Value { get; init; }
+}
+
+/// <summary>Welches eingetragene Paar wieder weg soll.</summary>
+/// <remarks>
+/// Der Schlüssel steht im Rumpf und nicht in der Adresse. Er trägt den Namen mit, den ein
+/// Mensch getippt hat — und was der lautet, entscheidet dieser Quelltext nicht. Adressen
+/// landen in Protokollen, Rümpfe nicht.
+/// </remarks>
+public sealed record RemoveDocumentFieldRequest
+{
+    public required string Key { get; init; }
+}
+
 /// <summary>Ob ein Lesedienst eingerichtet ist.</summary>
 /// <remarks>
 /// Die Maske fragt das, bevor sie den Knopf zeigt. Ein Knopf, der sicher scheitert, ist

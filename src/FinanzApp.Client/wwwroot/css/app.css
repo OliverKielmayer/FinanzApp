@@ -4603,6 +4603,70 @@ button.kpi-value:hover {
   margin: 10px 0 0;
 }
 
+/* Eingetragene Paare am Beleg. Dass ein Wert getippt und nicht gelesen ist, steht an ihm
+   dran: Zwei Angaben nebeneinander, von denen nur eine vom Papier kommt, sind sonst eine. */
+.field-hand {
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--color-neutral-600);
+  border: 1px solid var(--color-divider);
+  border-radius: 4px;
+}
+
+.field-drop {
+  margin-left: 8px;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: var(--color-neutral-600);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.field-drop:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.field-drop:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Umbricht auf schmalen Schirmen, statt die Felder zu quetschen. */
+.field-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.field-add input {
+  min-width: 0;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  border-radius: 6px;
+}
+
+.field-add .field-name {
+  flex: 1 1 150px;
+}
+
+.field-add .field-value {
+  flex: 2 1 180px;
+}
+
+.field-add .btn {
+  flex: 0 0 auto;
+}
+
 .triage-hint {
   margin: 0 16px 4px;
   padding: 10px 12px;

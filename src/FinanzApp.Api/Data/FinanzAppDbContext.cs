@@ -1450,6 +1450,10 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasOne(x => x.Document).WithMany()
                 .HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.DocumentId);
+
+            // Zweimal derselbe Schlüssel am selben Beleg ergibt zwei Wahrheiten über dasselbe
+            // Feld, und welche gilt, entschiede die Reihenfolge beim Lesen.
+            e.HasIndex(x => new { x.DocumentId, x.FieldKey }).IsUnique();
         });
 
         b.Entity<DocumentTextCache>(e =>

@@ -45,6 +45,30 @@ public static class ExtensionEndpoints
         api.MapGet("/types", async (DocumentService service, CancellationToken ct)
             => Results.Ok(await service.GetTypesAsync(ct)));
 
+        // Was zu einem Beleg an Werten dasteht, gelesen wie eingetragen.
+        api.MapGet("/{id:int}/felder", async (
+                int id, DocumentService service, CancellationToken ct)
+            => Results.Ok(await service.FieldsAsync(id, ct)));
+
+        // Ein Paar dazuschreiben. Derselbe Name berichtigt, statt danebenzustellen.
+        api.MapPost("/{id:int}/felder", async (
+                int id, AddDocumentFieldRequest request, DocumentService service,
+                CancellationToken ct)
+            => await service.AddFieldAsync(id, request, ct) is { } feld
+                ? Results.Ok(feld)
+                : Results.BadRequest())
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // Ein eingetragenes Paar wieder wegnehmen. Der Schlüssel steht im Rumpf: Er trägt
+        // einen getippten Namen mit, und Adressen landen in Protokollen.
+        api.MapPost("/{id:int}/felder/entfernen", async (
+                int id, RemoveDocumentFieldRequest request, DocumentService service,
+                CancellationToken ct)
+            => await service.RemoveFieldAsync(id, request.Key, ct)
+                ? Results.NoContent()
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         // Freigabe eines Dokuments: Haushalt oder nur ich.
         api.MapPut("/{id:int}/freigabe", async (
                 int id, DocumentSharingRequest request, DocumentService service, CancellationToken ct)

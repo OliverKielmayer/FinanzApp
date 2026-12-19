@@ -234,7 +234,11 @@ public sealed class DocumentScanService(
             .Where(x => x.Confirmed)
             .ToDictionary(x => x.FieldKey, x => x.Value, StringComparer.Ordinal);
 
-        db.DocumentExtractions.RemoveRange(bisher.Where(x => !vonHand.Contains(x.FieldKey)));
+        // Eingetragene Paare bleiben. Sie haben keine Regel — das ist ja der Grund, warum sie
+        // jemand tippen musste — und stünden damit in keiner neuen Lesung. Ohne diese
+        // Bedingung räumte sie jeder zweite Blick auf den Beleg lautlos weg.
+        db.DocumentExtractions.RemoveRange(
+            bisher.Where(x => !x.ByHand && !vonHand.Contains(x.FieldKey)));
 
         // Nur das Gelesene. Eine eingetragene Zahl im Leseabdruck stünde dort als Lesung, und
         // beim nächsten Öffnen wüsste niemand mehr, welche Zahl vom Papier kam. Mitgeschickt

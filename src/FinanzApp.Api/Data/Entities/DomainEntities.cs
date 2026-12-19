@@ -1128,6 +1128,20 @@ public class DocumentExtraction : IHouseholdOwned
     /// <summary>Hat ein Mensch ihn übernommen? Vorher verändert er nichts.</summary>
     public bool Confirmed { get; set; }
 
+    /// <summary>
+    /// Ob ein Mensch ihn eingetragen hat, statt dass eine Regel ihn las.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dieselbe Frage, die diese Tabelle überhaupt begründet: gelesen oder getippt.
+    /// Bisher war sie nur am Leseabdruck zu beantworten und nicht an der Zeile selbst.</para>
+    /// <para><b>Daran hängt mehr als eine Anzeige.</b> Die Nachschau räumt den Abdruck bei
+    /// jedem Blick leer und schreibt ihn neu — was keine Regel liest, verschwände dabei. Ein
+    /// eingetragener Wert hat aber keine Regel; das ist ja der Grund, warum ihn jemand
+    /// eintippen musste. Ohne dieses Feld wäre er beim nächsten Öffnen weg, und zwar
+    /// lautlos.</para>
+    /// </remarks>
+    public bool ByHand { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }
 

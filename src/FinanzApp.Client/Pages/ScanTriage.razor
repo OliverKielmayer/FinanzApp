@@ -527,6 +527,68 @@
                 <p class="triage-hint">@schiefgegangen</p>
             }
 
+            @*
+                Was über diesen Beleg bekannt ist — und ein Platz für das, was keine Regel
+                findet. Der steht hier und nicht auf dem Werte-Schirm: Dort gibt es für einen
+                Beleg ohne erkannte Art gar keine Felder, und der Schirm sagt genau das. Wer
+                etwas festhalten will, steht dort vor einer Wand.
+            *@
+            <div class="reading-panel">
+                <div class="reading-head">
+                    <strong>Werte am Beleg</strong>
+                    <span class="meta">@Werteliste(felder)</span>
+                </div>
+
+                @if (felder.Count > 0)
+                {
+                    <dl class="reading-grid">
+                        @foreach (var feld in felder)
+                        {
+                            <dt>
+                                @feld.Label
+                                @if (feld.ByHand)
+                                {
+                                    <span class="field-hand">eingetragen</span>
+                                }
+                            </dt>
+                            <dd>
+                                @feld.Value
+                                @if (feld.ByHand)
+                                {
+                                    <button type="button" class="field-drop" disabled="@busy"
+                                            title="Nimmt dieses Paar wieder weg."
+                                            @onclick="() => FeldEntfernenAsync(feld.Key)">
+                                        entfernen
+                                    </button>
+                                }
+                            </dd>
+                        }
+                    </dl>
+                }
+
+                <AuthorizeView Roles="Owner,Member" Context="werte">
+                    <div class="field-add">
+                        <input type="text" class="field-name" @bind="feldName"
+                               @bind:event="oninput" maxlength="@FreeField.NameLength"
+                               placeholder="Name, z. B. Zählernummer" />
+                        <input type="text" class="field-value" @bind="feldWert"
+                               @bind:event="oninput" maxlength="@FreeField.ValueLength"
+                               placeholder="Wert" @onkeydown="FeldTasteAsync" />
+                        <button type="button" class="btn btn-secondary"
+                                disabled="@(busy || !KannEintragen)"
+                                title="Schreibt das Paar zum Beleg. Derselbe Name berichtigt, was schon dasteht."
+                                @onclick="FeldEintragenAsync">
+                            Dazuschreiben
+                        </button>
+                    </div>
+                </AuthorizeView>
+
+                @if (feldfehler is { Length: > 0 } feldschief)
+                {
+                    <p class="triage-hint">@feldschief</p>
+                }
+            </div>
+
             @* Blättern und zurück sind kein Schreiben — die stehen jedem offen. *@
             @if (NaechsterId is { } weiter)
             {
@@ -780,6 +842,22 @@
     /// <summary>Was schiefging, in einem Satz.</summary>
     private string? lesefehler;
 
+    /// <summary>Was zu diesem Beleg an Werten dasteht — gelesen wie eingetragen.</summary>
+    private IReadOnlyList<DocumentFieldDto> felder = [];
+
+    /// <summary>Der Name, der gerade getippt wird.</summary>
+    private string feldName = string.Empty;
+
+    /// <summary>Der Wert, der gerade getippt wird.</summary>
+    private string feldWert = string.Empty;
+
+    /// <summary>Was beim Eintragen schiefging.</summary>
+    private string? feldfehler;
+
+    /// <summary>Ob sich aus dem Getippten ein Paar machen lässt.</summary>
+    private bool KannEintragen
+        => FreeField.Name(feldName) is not null && FreeField.Value(feldWert) is not null;
+
     protected override async Task LoadAsync()
     {
         data = await Api.GetScanInboxAsync();
@@ -797,6 +875,8 @@
         }
 
         Vorbelegen();
+
+        await FelderLadenAsync();
     }
 
     /// <summary>
@@ -844,6 +924,132 @@
         finally
         {
             liestGerade = false;
+        }
+    }
+
+    /// <summary>
+    /// Was über dem Werteblock steht.
+    /// </summary>
+    /// <remarks>
+    /// „Nichts“ ist hier eine Aussage und kein leerer Platz: Bei einem Beleg ohne erkannte Art
+    /// liest keine Regel etwas, und genau dann soll dastehen, dass hier Platz ist.
+    /// </remarks>
+    public static string Werteliste(IReadOnlyList<DocumentFieldDto> felder)
+    {
+        if (felder.Count == 0)
+        {
+            return "nichts gelesen — hier ist Platz für das, was auf dem Beleg steht";
+        }
+
+        var eingetragen = felder.Count(f => f.ByHand);
+        var gelesen = felder.Count - eingetragen;
+        var teile = new List<string>();
+
+        if (gelesen > 0)
+        {
+            teile.Add($"{gelesen} gelesen");
+        }
+
+        if (eingetragen > 0)
+        {
+            teile.Add($"{eingetragen} eingetragen");
+        }
+
+        return string.Join(" · ", teile);
+    }
+
+    /// <summary>Die Eingabetaste im Wertfeld trägt ein.</summary>
+    private async Task FeldTasteAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && KannEintragen && !busy)
+        {
+            await FeldEintragenAsync();
+        }
+    }
+
+    /// <summary>Schreibt das getippte Paar zum Beleg.</summary>
+    private async Task FeldEintragenAsync()
+    {
+        if (Aktueller is not { } beleg || !KannEintragen || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        feldfehler = null;
+
+        try
+        {
+            await Api.AddDocumentFieldAsync(
+                beleg.DocumentId,
+                new AddDocumentFieldRequest { Name = feldName, Value = feldWert });
+
+            // Die Liste kommt vom Server und nicht aus dem, was eben hinausging: Ein Name, der
+            // schon dasteht, berichtigt ein Paar, statt eins dazuzustellen — und das sieht man
+            // nur an der neuen Liste.
+            felder = await Api.GetDocumentFieldsAsync(beleg.DocumentId);
+            feldName = string.Empty;
+            feldWert = string.Empty;
+        }
+        catch
+        {
+            feldfehler = "Das Paar ließ sich nicht festhalten. Am Beleg hat sich nichts geändert.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Nimmt ein eingetragenes Paar wieder weg.</summary>
+    private async Task FeldEntfernenAsync(string key)
+    {
+        if (Aktueller is not { } beleg || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        feldfehler = null;
+
+        try
+        {
+            await Api.RemoveDocumentFieldAsync(beleg.DocumentId, key);
+            felder = await Api.GetDocumentFieldsAsync(beleg.DocumentId);
+        }
+        catch
+        {
+            feldfehler = "Das Paar ließ sich nicht wegnehmen. Am Beleg hat sich nichts geändert.";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Holt, was zu diesem Beleg an Werten dasteht.
+    /// </summary>
+    /// <remarks>
+    /// Eigens und nicht mit der Eingangsliste: Die trägt alle offenen Belege, und für jeden
+    /// außer dem einen, der gerade dasteht, wäre es umsonst geholt.
+    /// </remarks>
+    private async Task FelderLadenAsync()
+    {
+        if (Aktueller is not { } beleg)
+        {
+            felder = [];
+
+            return;
+        }
+
+        try
+        {
+            felder = await Api.GetDocumentFieldsAsync(beleg.DocumentId);
+        }
+        catch
+        {
+            felder = [];
         }
     }
 

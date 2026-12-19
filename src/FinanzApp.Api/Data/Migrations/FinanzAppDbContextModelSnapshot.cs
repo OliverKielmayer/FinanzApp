@@ -1144,6 +1144,9 @@ namespace FinanzApp.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("ByHand")
+                        .HasColumnType("INTEGER");
+
                     b.Property<double>("Confidence")
                         .HasColumnType("REAL");
 
@@ -1180,6 +1183,9 @@ namespace FinanzApp.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DocumentId");
+
+                    b.HasIndex("DocumentId", "FieldKey")
+                        .IsUnique();
 
                     b.ToTable("DocumentExtractions");
                 });

@@ -1639,4 +1639,127 @@ public sealed class DocumentService(
         ".csv" => "text/csv",
         _ => "application/octet-stream",
     };
+
+    // ── Werte am Beleg ────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Alles, was zu diesem Beleg an Werten dasteht — gelesen wie eingetragen.
+    /// </summary>
+    /// <remarks>
+    /// Eine Liste und nicht zwei. Wer vor einem Beleg sitzt, will wissen, was über ihn bekannt
+    /// ist; woher jede Zeile kommt, steht an ihr dran.
+    /// </remarks>
+    public async Task<IReadOnlyList<DocumentFieldDto>> FieldsAsync(
+        int documentId, CancellationToken ct = default)
+        => await db.DocumentExtractions.AsNoTracking()
+            .Where(x => x.DocumentId == documentId)
+            .OrderByDescending(x => x.ByHand)
+            .ThenBy(x => x.Label)
+            .Select(x => new DocumentFieldDto
+            {
+                Key = x.FieldKey,
+                Label = x.Label,
+                Value = x.Value,
+                ByHand = x.ByHand,
+                Page = x.SourcePage,
+            })
+            .ToListAsync(ct);
+
+    /// <summary>
+    /// Schreibt ein Paar zum Beleg dazu — oder berichtigt eins, das schon dasteht.
+    /// </summary>
+    /// <returns>
+    /// Das Paar, oder <c>null</c>, wenn Name oder Wert nichts hergeben oder es den Beleg nicht
+    /// gibt.
+    /// </returns>
+    /// <remarks>
+    /// <para><b>Bestätigt von Anfang an.</b> Ein gelesener Wert wartet auf einen Menschen, der
+    /// ihn verantwortet; hier hat der Mensch ihn geschrieben. Stünde er als unbestätigt da,
+    /// zählte der Eingang ihn als offene Arbeit, die niemand je erledigen kann.</para>
+    /// <para><b>Volle Sicherheit, und das ist keine Schmeichelei.</b> Die Zahl sagt, wie sicher
+    /// eine Leseregel war; wer tippt, liest nicht. Eine Null stünde für „kaum zu trauen“ und
+    /// wäre das Gegenteil der Wahrheit.</para>
+    /// </remarks>
+    public async Task<DocumentFieldDto?> AddFieldAsync(
+        int documentId, AddDocumentFieldRequest request, CancellationToken ct = default)
+    {
+        if (FreeField.Name(request.Name) is not { } name
+            || FreeField.Value(request.Value) is not { } wert
+            || FreeField.Key(name) is not { } schluessel)
+        {
+            return null;
+        }
+
+        if (!await db.Documents.AnyAsync(d => d.Id == documentId, ct))
+        {
+            return null;
+        }
+
+        var zeile = await db.DocumentExtractions
+            .FirstOrDefaultAsync(x => x.DocumentId == documentId && x.FieldKey == schluessel, ct);
+
+        if (zeile is null)
+        {
+            zeile = new DocumentExtraction
+            {
+                DocumentId = documentId,
+                FieldKey = schluessel,
+                Label = name,
+                Value = wert,
+                CreatedAt = clock.Now,
+            };
+
+            db.DocumentExtractions.Add(zeile);
+        }
+
+        // Der Name wird mitgeschrieben: Derselbe Schlüssel entsteht auch aus einer anderen
+        // Schreibweise desselben Namens, und dann soll die neuere dastehen.
+        zeile.Label = name;
+        zeile.Value = wert;
+        zeile.ByHand = true;
+        zeile.Confirmed = true;
+        zeile.Confidence = 1;
+        zeile.SourcePage = null;
+
+        await db.SaveChangesAsync(ct);
+
+        return new DocumentFieldDto
+        {
+            Key = zeile.FieldKey,
+            Label = zeile.Label,
+            Value = zeile.Value,
+            ByHand = true,
+        };
+    }
+
+    /// <summary>
+    /// Nimmt ein eingetragenes Paar wieder weg.
+    /// </summary>
+    /// <remarks>
+    /// Nur eingetragene. Ein gelesener Wert gehört zum Leseabdruck; ihn hier zu löschen hieße,
+    /// den Abdruck zu verändern, ohne die Datei anzufassen — und beim nächsten Blick stünde er
+    /// wieder da. Das sähe aus, als hätte das Löschen nicht funktioniert.
+    /// </remarks>
+    public async Task<bool> RemoveFieldAsync(
+        int documentId, string key, CancellationToken ct = default)
+    {
+        if (!FreeField.Ist(key))
+        {
+            return false;
+        }
+
+        var zeile = await db.DocumentExtractions
+            .FirstOrDefaultAsync(
+                x => x.DocumentId == documentId && x.FieldKey == key && x.ByHand, ct);
+
+        if (zeile is null)
+        {
+            return false;
+        }
+
+        db.DocumentExtractions.Remove(zeile);
+        await db.SaveChangesAsync(ct);
+
+        return true;
+    }
 }
