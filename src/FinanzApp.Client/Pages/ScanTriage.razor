@@ -377,6 +377,68 @@
         </div>
 
         @*
+            Was über diesen Beleg bekannt ist — und ein Platz für das, was keine Regel
+            findet. Der steht hier und nicht auf dem Werte-Schirm: Dort gibt es für einen
+            Beleg ohne erkannte Art gar keine Felder, und der Schirm sagt genau das. Wer
+            etwas festhalten will, steht dort vor einer Wand.
+        *@
+        <div class="reading-panel">
+            <div class="reading-head">
+                <strong>Werte am Beleg</strong>
+                <span class="meta">@Werteliste(felder)</span>
+            </div>
+
+            @if (felder.Count > 0)
+            {
+                <dl class="reading-grid">
+                    @foreach (var feld in felder)
+                    {
+                        <dt>
+                            @feld.Label
+                            @if (feld.ByHand)
+                            {
+                                <span class="field-hand">eingetragen</span>
+                            }
+                        </dt>
+                        <dd>
+                            @feld.Value
+                            @if (feld.ByHand)
+                            {
+                                <button type="button" class="field-drop" disabled="@busy"
+                                        title="Nimmt dieses Paar wieder weg."
+                                        @onclick="() => FeldEntfernenAsync(feld.Key)">
+                                    entfernen
+                                </button>
+                            }
+                        </dd>
+                    }
+                </dl>
+            }
+
+            <AuthorizeView Roles="Owner,Member" Context="werte">
+                <div class="field-add">
+                    <input type="text" class="field-name" @bind="feldName"
+                           @bind:event="oninput" maxlength="@FreeField.NameLength"
+                           placeholder="Name, z. B. Zählernummer" />
+                    <input type="text" class="field-value" @bind="feldWert"
+                           @bind:event="oninput" maxlength="@FreeField.ValueLength"
+                           placeholder="Wert" @onkeydown="FeldTasteAsync" />
+                    <button type="button" class="btn btn-secondary"
+                            disabled="@(busy || !KannEintragen)"
+                            title="Schreibt das Paar zum Beleg. Derselbe Name berichtigt, was schon dasteht."
+                            @onclick="FeldEintragenAsync">
+                        Dazuschreiben
+                    </button>
+                </div>
+            </AuthorizeView>
+
+            @if (feldfehler is { Length: > 0 } feldschief)
+            {
+                <p class="triage-hint">@feldschief</p>
+            }
+        </div>
+
+        @*
             Der Hauptschalter sagt, was als Nächstes kommt — und was überhaupt geschieht.
             „Zuordnen“ mit Objekt, „Ablegen“ ohne; „und weiter“ bei einem Stapel, „und fertig“
             beim letzten. Wer liest, was er drückt, soll nicht überrascht werden: ein Beleg,
@@ -526,68 +588,6 @@
             {
                 <p class="triage-hint">@schiefgegangen</p>
             }
-
-            @*
-                Was über diesen Beleg bekannt ist — und ein Platz für das, was keine Regel
-                findet. Der steht hier und nicht auf dem Werte-Schirm: Dort gibt es für einen
-                Beleg ohne erkannte Art gar keine Felder, und der Schirm sagt genau das. Wer
-                etwas festhalten will, steht dort vor einer Wand.
-            *@
-            <div class="reading-panel">
-                <div class="reading-head">
-                    <strong>Werte am Beleg</strong>
-                    <span class="meta">@Werteliste(felder)</span>
-                </div>
-
-                @if (felder.Count > 0)
-                {
-                    <dl class="reading-grid">
-                        @foreach (var feld in felder)
-                        {
-                            <dt>
-                                @feld.Label
-                                @if (feld.ByHand)
-                                {
-                                    <span class="field-hand">eingetragen</span>
-                                }
-                            </dt>
-                            <dd>
-                                @feld.Value
-                                @if (feld.ByHand)
-                                {
-                                    <button type="button" class="field-drop" disabled="@busy"
-                                            title="Nimmt dieses Paar wieder weg."
-                                            @onclick="() => FeldEntfernenAsync(feld.Key)">
-                                        entfernen
-                                    </button>
-                                }
-                            </dd>
-                        }
-                    </dl>
-                }
-
-                <AuthorizeView Roles="Owner,Member" Context="werte">
-                    <div class="field-add">
-                        <input type="text" class="field-name" @bind="feldName"
-                               @bind:event="oninput" maxlength="@FreeField.NameLength"
-                               placeholder="Name, z. B. Zählernummer" />
-                        <input type="text" class="field-value" @bind="feldWert"
-                               @bind:event="oninput" maxlength="@FreeField.ValueLength"
-                               placeholder="Wert" @onkeydown="FeldTasteAsync" />
-                        <button type="button" class="btn btn-secondary"
-                                disabled="@(busy || !KannEintragen)"
-                                title="Schreibt das Paar zum Beleg. Derselbe Name berichtigt, was schon dasteht."
-                                @onclick="FeldEintragenAsync">
-                            Dazuschreiben
-                        </button>
-                    </div>
-                </AuthorizeView>
-
-                @if (feldfehler is { Length: > 0 } feldschief)
-                {
-                    <p class="triage-hint">@feldschief</p>
-                }
-            </div>
 
             @* Blättern und zurück sind kein Schreiben — die stehen jedem offen. *@
             @if (NaechsterId is { } weiter)

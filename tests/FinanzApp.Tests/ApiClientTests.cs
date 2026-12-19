@@ -1,5 +1,7 @@
 using System.Net;
 using System.Runtime.CompilerServices;
+using FinanzApp.Shared.Contracts;
+using System.Reflection;
 using FinanzApp.Client.Services;
 
 namespace FinanzApp.Tests;
@@ -132,6 +134,111 @@ public sealed class ApiClientTests
 
         Assert.Equal(HttpMethod.Post, handler.Received!.Method);
         Assert.Equal("/api/auth/password", handler.Received.RequestUri!.AbsolutePath);
+    }
+
+    /// <summary>
+    /// <b>Jede</b> Methode ohne Ergebnis verträgt die leere Antwort.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die beiden Prüfungen darüber stehen je für eine Methode. Genau daran ist diese
+    /// Zuordnung ein zweites Mal gerissen: Eine neu dazugekommene Methode rief den falschen
+    /// Helfer, und niemand trug hier eine dritte Prüfung nach. Der Server nahm den Wert weg,
+    /// die Anzeige meldete einen Fehlschlag — und das ist schlimmer als ein Fehler, weil sie
+    /// das Gegenteil von dem sagt, was geschehen ist.</para>
+    /// <para>Darum hier nicht noch eine Zeile, sondern die Form: Wer kein Ergebnis
+    /// zurückgibt, ruft einen Endpunkt ohne Rumpf und muss das aushalten. Das gilt für jede
+    /// Methode, die es heute gibt, und für jede, die noch kommt.</para>
+    /// <para>Was das <i>nicht</i> fängt: eine Methode <i>mit</i> Ergebnis an einem Endpunkt,
+    /// der 204 antwortet. Die Form sagt dort nichts, weil die Rückgabe wie ein voller Rumpf
+    /// aussieht.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Keine_Methode_ohne_Ergebnis_stolpert_ueber_die_leere_Antwort()
+    {
+        var (api, _) = Build();
+        var klagen = new List<string>();
+        var geprueft = 0;
+
+        foreach (var methode in OhneErgebnis())
+        {
+            object?[] gaben;
+
+            try
+            {
+                gaben = [.. methode.GetParameters().Select(p => Wert(p.ParameterType, api))];
+            }
+            catch (NotSupportedException)
+            {
+                // Ein Übergabewert, den dieses Gerüst nicht bauen kann. Lieber auffallen als
+                // schweigend überspringen: eine Prüfung, die leise weniger prüft, ist die
+                // gefährlichste Art von grün.
+                klagen.Add($"{methode.Name}: Übergabewerte nicht baubar");
+                continue;
+            }
+
+            geprueft++;
+
+            try
+            {
+                await (Task)methode.Invoke(methode.IsStatic ? null : api, gaben)!;
+            }
+            catch (TargetInvocationException ausgepackt)
+            {
+                klagen.Add($"{methode.Name}: {ausgepackt.InnerException?.Message}");
+            }
+            catch (ApiException fehler)
+            {
+                klagen.Add($"{methode.Name}: {fehler.Message}");
+            }
+        }
+
+        Assert.True(geprueft > 20, $"Nur {geprueft} Methoden gefunden — die Suche greift nicht.");
+        Assert.Empty(klagen);
+    }
+
+    /// <summary>Alle Methoden am Client, die kein Ergebnis zurückgeben.</summary>
+    private static IEnumerable<MethodInfo> OhneErgebnis()
+    {
+        var eigene = typeof(FinanzAppApi).GetMethods(BindingFlags.Public | BindingFlags.Instance)
+            .Where(m => m.ReturnType == typeof(Task));
+
+        var angehaengte = typeof(FinanzAppApi).Assembly.GetTypes()
+            .Where(t => t.IsSealed && t.IsAbstract && t.Namespace?.Contains("Services") == true)
+            .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static))
+            .Where(m => m.ReturnType == typeof(Task)
+                        && m.GetParameters() is [{ ParameterType: var erster }, ..]
+                        && erster == typeof(FinanzAppApi));
+
+        return eigene.Concat(angehaengte).Where(m => !m.IsGenericMethodDefinition);
+    }
+
+    /// <summary>Ein harmloser Wert je Übergabe — der Attrappen-Server sieht ihn ohnehin nur an.</summary>
+    private static object? Wert(Type art, FinanzAppApi api)
+    {
+        if (art == typeof(FinanzAppApi)) { return api; }
+        if (art == typeof(CancellationToken)) { return CancellationToken.None; }
+        if (art == typeof(string)) { return "x"; }
+        if (art.IsEnum) { return Enum.GetValues(art).GetValue(0); }
+        if (art.IsArray) { return Array.CreateInstance(art.GetElementType()!, 0); }
+
+        if (Nullable.GetUnderlyingType(art) is not null)
+        {
+            return null;
+        }
+
+        if (art.IsValueType)
+        {
+            return Activator.CreateInstance(art);
+        }
+
+        if (art.IsInterface || art.IsAbstract)
+        {
+            throw new NotSupportedException(art.Name);
+        }
+
+        // Rümpfe sind Records mit Pflichtfeldern. Uninitialisiert reicht: Hier wird nur
+        // verschickt, und was auf dem Draht steht, prüfen andere Tests.
+        return RuntimeHelpers.GetUninitializedObject(art);
     }
 
     [Fact]

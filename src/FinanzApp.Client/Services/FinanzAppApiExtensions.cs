@@ -129,9 +129,15 @@ public static class FinanzAppApiExtensions
             HttpMethod.Post, $"api/documents/{documentId}/felder", request, ct);
 
     /// <summary>Nimmt ein eingetragenes Paar wieder weg.</summary>
+    /// <remarks>
+    /// Über <c>SendWithoutResultAsync</c>: Der Endpunkt antwortet 204, und ein leerer Rumpf
+    /// ohne Inhaltsart ist kein JSON. Der andere Helfer liest die Antwort und meldete einen
+    /// Fehlschlag, nachdem der Server das Paar längst weggenommen hatte — schlimmer als ein
+    /// Fehler, weil die Anzeige dann das Gegenteil von dem sagt, was geschehen ist.
+    /// </remarks>
     public static Task RemoveDocumentFieldAsync(
         this FinanzAppApi api, int documentId, string key, CancellationToken ct = default)
-        => api.SendAsync<RemoveDocumentFieldRequest, object?>(
+        => api.SendWithoutResultAsync(
             HttpMethod.Post, $"api/documents/{documentId}/felder/entfernen",
             new RemoveDocumentFieldRequest { Key = key }, ct);
 
