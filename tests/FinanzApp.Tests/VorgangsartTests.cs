@@ -272,6 +272,77 @@ public sealed class VorgangsartTests : IDisposable
         Assert.DoesNotContain("flex: 0 0", regel);
     }
 
+    // ── Ein Hinweis muss lesbar sein, auch auf dem Telefon ───────────────────────────────
+
+    /// <summary>
+    /// Ein Zusatz ohne <c>multiline</c> ist ein kurzer Wert und kein Satz.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Zum zweiten Mal dieselbe Falle.</b> <c>work-match-why</c> schneidet in einer
+    /// Zeile ab — richtig für einen Nebenwert, falsch für einen Hinweis, den jemand lesen
+    /// soll. Am 15.12.2026 endete so der Rat unter dem Kennwortfeld des Postfachs nach der
+    /// Hälfte; <c>.multiline</c> entstand deswegen. Am 19.12.2026 stand unter der neuen
+    /// Fristmaske „Ohne Frist steht der Vorgang in k…“, und zwei Zeilen weiter traf es die
+    /// Umbenennen-Maske genauso — seit jeher.</para>
+    /// <para><b>Darum eine Liste und keine Textregel.</b> Was in so einem Zusatz steht, kommt
+    /// oft aus einem Ausdruck: <c>@fehler</c> und <c>Fristhinweis(…)</c> tragen ihren Satz
+    /// nicht im Markup, und keine Suche nach einem Punkt findet sie. Wer einen neuen Zusatz
+    /// ohne <c>multiline</c> schreibt, muss ihn hier eintragen — und dabei entscheiden, ob er
+    /// wirklich ein Wert ist.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Zusatz_ohne_multiline_ist_ein_kurzer_Wert()
+    {
+        // Kurze Werte und Beschriftungen: eine Zeile, Abschneiden ist richtig.
+        var werte = new[]
+        {
+            "Ordner werden geholt",
+            "Wohin?",
+            "Wird geholt",
+            "@inhalt.From",
+            "@mail.From",
+            "@(fund.Evidence",
+        };
+
+        var ordner = Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages");
+        var klagen = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.GetFiles(ordner, "*.razor"))
+        {
+            var text = File.ReadAllText(datei);
+            const string suche = "class=\"work-match-why";
+
+            for (var p = text.IndexOf(suche, StringComparison.Ordinal); p >= 0;
+                 p = text.IndexOf(suche, p + 1, StringComparison.Ordinal))
+            {
+                gesehen++;
+
+                var ab = p + suche.Length;
+
+                // Trägt er multiline, ist er als Satz gemeint und in Ordnung.
+                if (text[ab] != '"') { continue; }
+
+                var roh = text[(ab + 2)..Math.Min(ab + 122, text.Length)];
+                var inhalt = string.Join(' ', roh.Split(
+                    (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+                if (!werte.Any(w => inhalt.StartsWith(w, StringComparison.Ordinal)))
+                {
+                    klagen.Add($"{Path.GetFileName(datei)}: "
+                               + $"{inhalt[..Math.Min(40, inhalt.Length)]}");
+                }
+            }
+        }
+
+        // Wie weit sie wirklich sieht. Ohne das hier ist eine Regel, die nur noch in eine
+        // Datei schaut, genauso grün wie eine, die alle liest — gemessen am 19.12.2026,
+        // als genau diese Mutation nichts rot machte. Siehe „Prüfung erst eichen".
+        Assert.True(gesehen > 12, $"Nur {gesehen} Zusätze angesehen — die Suche greift zu kurz.");
+
+        Assert.Empty(klagen);
+    }
+
     // ── Die Frist ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Eine Frist lässt sich nachtragen.</summary>

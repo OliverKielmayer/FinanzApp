@@ -325,7 +325,9 @@
                             }
                         </div>
 
-                        <span class="work-match-why">
+                        @* multiline, weil hier ein Satz steht und kein Nebenwert: Ohne ihn
+                           endet der Hinweis auf dem Telefon nach der Haelfte. *@
+                        <span class="work-match-why multiline">
                             @(problem is { Length: > 0 } fristfehler
                                 ? fristfehler
                                 : ScanTriage.Fristhinweis(DueFreshDay, LeadFreshDays))
@@ -350,11 +352,11 @@
 
                         @if (problem is { Length: > 0 } fehler)
                         {
-                            <span class="work-match-why">@fehler</span>
+                            <span class="work-match-why multiline">@fehler</span>
                         }
                         else
                         {
-                            <span class="work-match-why">
+                            <span class="work-match-why multiline">
                                 Frist und Beschreibung bleiben am Bestand — nur der Titel wird
                                 deiner.
                             </span>
