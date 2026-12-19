@@ -374,7 +374,7 @@ public sealed class FreieFelderTests : IDisposable
 
     /// <summary>Die Zeile über dem Block zählt beide Herkünfte getrennt.</summary>
     [Theory]
-    [InlineData(0, 0, "nichts gelesen — hier ist Platz für das, was auf dem Beleg steht")]
+    [InlineData(0, 0, "nichts gelesen")]
     [InlineData(3, 0, "3 gelesen")]
     [InlineData(0, 2, "2 eingetragen")]
     [InlineData(3, 1, "3 gelesen · 1 eingetragen")]

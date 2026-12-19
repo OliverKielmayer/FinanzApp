@@ -1,0 +1,22 @@
+@*
+    Das Sinnbild zu einer Handlung oder einem Begriff.
+
+    Es ist fuer Vorleser unsichtbar: Daneben steht immer das Wort, und zwar als Text. Ein
+    Sinnbild allein, ohne Wort, waere fuer einen Vorleser gar nichts -- darum traegt kein
+    Knopf in dieser Anwendung nur ein Zeichen.
+
+    Wo es keine Zeichnung gibt, steht nichts. Dass kein benutzter Begriff leer ausgeht,
+    prueft SinnbildTests und nicht das Auge.
+*@
+@if (ActionIcons.Fuer(Name) is { } zeichnung)
+{
+    <svg class="actionicon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"
+         aria-hidden="true" focusable="false">@((MarkupString)zeichnung)</svg>
+}
+
+@code {
+    /// <summary>Der Begriff — der Schluessel zur Zeichnung.</summary>
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = default!;
+}

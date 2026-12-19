@@ -71,9 +71,9 @@
                 *@
                 <AuthorizeView Roles="Owner,Member" Context="zuordnen">
                     <NotAuthorized>
-                        <div class="triage-hint">
-                            Dieser Beleg lässt sich ansehen, aber nicht einordnen: Dafür fehlt
-                            das Schreibrecht im Haushalt. Er bleibt im Eingang stehen.
+                        <div class="state-line">
+                            <ActionIcon Name="achtung" />
+                            <span>Nur ansehen — kein Schreibrecht</span>
                         </div>
                     </NotAuthorized>
                     <Authorized>
@@ -88,25 +88,23 @@
                        Kontoauszug“ und „eine Steuerbescheid“. Das Geschlecht steckt im Namen,
                        den der Haushalt selbst vergibt — raten lässt es sich nicht, und ein
                        falscher Artikel lässt den ganzen Satz nach Maschine klingen. *@
-                    <div class="triage-hint">
-                        Dem Text nach: <strong>@geraten</strong>, Ablage unter @beleg.SuggestedArea.
+                    <div class="state-line">
+                        <ActionIcon Name="lesen" />
+                        <span><strong>@geraten</strong> · @beleg.SuggestedArea</span>
                         @if (!beleg.SuggestedTypeExists)
                         {
-                            <text>
-                                Diesen Dokumenttyp gibt es im Haushalt noch nicht —
-                                <a href="/dokumenttypen">jetzt anlegen</a>.
-                            </text>
+                            <a href="/dokumenttypen">anlegen</a>
                         }
                     </div>
                 }
 
                 <div class="picker">
-                    <span class="label-strong">Typ</span>
+                    <span class="label-strong with-icon"><ActionIcon Name="typ" />Typ</span>
                     @if (types.Count == 0)
                     {
                         <span class="meta">
-                            Es gibt noch keinen Dokumenttyp.
-                            <a href="/dokumenttypen">Hier lässt sich einer anlegen.</a>
+                            Kein Dokumenttyp —
+                            <a href="/dokumenttypen">anlegen</a>
                         </span>
                     }
                     else
@@ -137,7 +135,7 @@
                 @if (faecher.Count > 0)
                 {
                     <div class="picker">
-                        <span class="label-strong">Fach</span>
+                        <span class="label-strong with-icon"><ActionIcon Name="fach" />Fach</span>
 
                         <select class="input" aria-label="Fach wählen" disabled="@busy"
                                 value="@(fach?.ToString() ?? string.Empty)"
@@ -153,7 +151,7 @@
                 }
 
                 <div class="picker">
-                    <span class="label-strong">Objekt</span>
+                    <span class="label-strong with-icon"><ActionIcon Name="objekt" />Objekt</span>
 
                     @if (anlegen)
                     {
@@ -185,16 +183,14 @@
                         }
                         else if (gelesen is { HasContent: true })
                         {
-                            <div class="triage-hint">
-                                Aus dem Beleg gelesen. Unter jedem Feld steht die Zeile, aus der
-                                der Wert stammt — bitte einmal dagegenhalten.
-                            </div>
+                            @* Hier stand ein Satz, der erklaerte, dass unter jedem Feld seine
+                               Fundstelle steht. Die Fundstelle steht dort -- das sieht man. *@
                         }
                         else if (gelesen is not null)
                         {
-                            <div class="triage-hint">
-                                Aus diesem Beleg war nichts zu lesen — keine der üblichen
-                                Beschriftungen steht darauf. Die Werte bitte eintragen.
+                            <div class="state-line">
+                                <ActionIcon Name="achtung" />
+                                <span>Nichts gelesen</span>
                             </div>
                         }
 
@@ -523,7 +519,10 @@
                     }
                 </div>
 
-                <p class="triage-hint">@Fristhinweis(Fristtag, Vorlauftage)</p>
+                <p class="state-line">
+                    <ActionIcon Name="frist" />
+                    <span>@Fristhinweis(Fristtag, Vorlauftage)</span>
+                </p>
             }
         </div>
 
@@ -547,6 +546,7 @@
                 *@
                 <button type="button" class="btn btn-primary" disabled="@(!CanAssign)"
                         @onclick="() => AssignAsync(mitVorgang: MitVorgang(art))">
+                    <ActionIcon Name="@(MitVorgang(art) ? "vorgang" : "ablegen")" />
                     @Hauptschalter(picked is not null, NaechsterId is not null, art)
                 </button>
 
@@ -569,6 +569,7 @@
                     <button type="button" class="btn btn-ghost" disabled="@(!CanAssign)"
                             title="Legt den Beleg ab und macht zugleich einen Vorgang daraus — für alles, was noch eine Handlung braucht."
                             @onclick="() => AssignAsync(mitVorgang: true)">
+                        <ActionIcon Name="vorgang" />
                         @(picked is null ? "Ablegen" : "Zuordnen") und Vorgang
                     </button>
                 }
@@ -593,18 +594,16 @@
                 *@
                 @if (typeId is null && beleg.CanTakeValues)
                 {
-                    <span class="triage-hint">
-                        Dieser Beleg braucht keinen Typ: Seine Werte gehen über
-                        <strong>@(beleg.ValuesLabel ?? "Werte übernehmen")</strong> in die
-                        Objekte, und danach verschwindet er von selbst aus dem Eingang.
+                    <span class="state-line">
+                        <ActionIcon Name="betrag" />
+                        <span>Kein Typ nötig</span>
                     </span>
                 }
                 else if (typeId is null)
                 {
-                    <span class="triage-hint">
-                        @(picked is null
-                            ? "Noch kein Typ gewählt — er steht oben unter „Typ“ und ist das Einzige, was der Beleg hier zwingend braucht."
-                            : "Das Objekt steht, der Typ fehlt noch — er steht oben unter „Typ“.")
+                    <span class="state-line">
+                        <ActionIcon Name="achtung" />
+                        <span>Typ fehlt</span>
                     </span>
                 }
 
@@ -612,9 +611,9 @@
                    hinterher. Vorher entscheiden ist billiger als nachher suchen. *@
                 @if (picked is null && typeId is not null)
                 {
-                    <span class="triage-hint">
-                        Noch kein Objekt gewählt — der Beleg wird abgelegt und bleibt unter
-                        „ohne Objekt“ auffindbar.
+                    <span class="state-line">
+                        <ActionIcon Name="objekt" />
+                        <span>Ohne Objekt</span>
                     </span>
                 }
 
@@ -622,6 +621,7 @@
                 {
                     <button type="button" class="btn btn-ghost" disabled="@busy"
                             @onclick="@(() => Navigation.NavigateTo(pruefen))">
+                        <ActionIcon Name="betrag" />
                         @(beleg.ValuesLabel ?? "Werte lesen")
                     </button>
                 }
@@ -640,6 +640,7 @@
                     <button type="button" class="btn btn-ghost" disabled="@(busy || liestGerade)"
                             title="@Lesehinweis(wer)"
                             @onclick="LesenAsync">
+                        <ActionIcon Name="lesen" />
                         @Leseknopf(wer, liestGerade)
                     </button>
                 }
@@ -687,10 +688,12 @@
                         }
                     </dl>
 
-                    <p class="triage-hint">
-                        @(fund.TextStored
-                            ? "Der abgeschriebene Text wurde abgelegt — der Beleg ist jetzt durchsuchbar. Die Werte oben sind Vorschläge und nicht gespeichert."
-                            : "Der Beleg hatte schon einen Text; der bleibt stehen. Die Werte oben sind Vorschläge und nicht gespeichert.")
+                    @* Der Rest des Satzes ist weg; das hier nicht. Ein Modell erfindet
+                       Betraege ueberzeugend, und ein erfundener Betrag sieht aus wie ein
+                       gelesener. Wer das nicht weiss, uebernimmt ihn. *@
+                    <p class="state-line">
+                        <ActionIcon Name="achtung" />
+                        <span>Vorschläge, nicht gespeichert</span>
                     </p>
                 </div>
             }
@@ -704,12 +707,14 @@
             {
                 <button type="button" class="btn btn-secondary" disabled="@busy"
                         @onclick="@(() => Navigation.NavigateTo($"/scaneingang/{weiter}"))">
+                    <ActionIcon Name="ueberspringen" />
                     Überspringen
                 </button>
             }
 
             <button type="button" class="btn btn-ghost" disabled="@busy"
                     @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">
+                <ActionIcon Name="eingang" />
                 Zum Eingang
             </button>
 
@@ -721,6 +726,7 @@
             <AuthorizeView Roles="Owner,Member" Context="entfernen">
                 <button type="button" class="btn btn-ghost" disabled="@busy"
                         @onclick="@(() => loeschen = !loeschen)">
+                    <ActionIcon Name="@(loeschen ? "beleg" : "loeschen")" />
                     @(loeschen ? "Doch behalten" : "Löschen")
                 </button>
             </AuthorizeView>
@@ -736,10 +742,10 @@
             <AuthorizeView Roles="Owner,Member" Context="rueckfrage">
                 <div class="notice">
                     <span class="notice-title">@AktuellerName löschen?</span>
+                    @* Gekuerzt, nicht gestrichen. Eine Folge ist keine Erklaerung: Wer einen
+                       Doppelscan wegwirft, muss wissen, dass die Datei liegen bleibt. *@
                     <span class="notice-text">
-                        Der Eintrag verschwindet aus dem Scaneingang und aus der Dokumentsuche.
-                        Die Datei selbst bleibt im Dokumentordner liegen — gelöscht wird sie
-                        dort von Hand oder gar nicht.
+                        Weg aus Eingang und Suche. Die Datei bleibt im Ordner.
                     </span>
 
                     <div class="doc-actions">
@@ -763,12 +769,13 @@
             Fenster. Eine leere Seite ließe raten; dieser Satz sagt, was passiert ist.
         *@
         <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="erledigt" /></span>
             <span class="empty-area-title">Dieser Beleg wartet nicht mehr</span>
-            <span class="empty-area-text">
-                Er ist zugeordnet oder weggeräumt worden. Im Eingang steht, was noch offen ist.
-            </span>
             <button type="button" class="btn btn-primary"
-                    @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">Zum Eingang</button>
+                    @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">
+                <ActionIcon Name="eingang" />
+                Zum Eingang
+            </button>
         </div>
     }
 </AsyncView>
@@ -1043,7 +1050,7 @@
     {
         if (art is TaskKind.None)
         {
-            return "nichts weiter — der Beleg wird nur abgelegt";
+            return "nur ablegen";
         }
 
         var name = Arten.First(a => a.Wahl == art).Name;
@@ -1065,20 +1072,19 @@
     {
         if (frist is not { } tag)
         {
-            return "Ohne Frist steht der Vorgang in keinem Kalender. "
-                   + "Er bleibt in der Liste offener Vorgänge.";
+            return "Ohne Frist — kein Kalender";
         }
 
         if (vorlauf is not { } tage)
         {
-            return $"Steht am {tag:dd.MM.yyyy} im Kalender.";
+            return $"Kalender {tag:dd.MM.yyyy}";
         }
 
         return tage == 0
-            ? $"Steht am {tag:dd.MM.yyyy} im Kalender und erinnert am selben Tag."
-            : $"Steht am {tag:dd.MM.yyyy} im Kalender und erinnert "
-              + $"{tage} {(tage == 1 ? "Tag" : "Tage")} vorher, ab dem "
-              + $"{tag.AddDays(-tage):dd.MM.yyyy}.";
+            ? $"Kalender {tag:dd.MM.yyyy} · Erinnerung am selben Tag"
+            : $"Kalender {tag:dd.MM.yyyy} · Erinnerung "
+              + $"{tage} {(tage == 1 ? "Tag" : "Tage")} vorher, "
+              + $"ab {tag.AddDays(-tage):dd.MM.yyyy}";
     }
 
     protected override async Task LoadAsync()
@@ -1161,7 +1167,7 @@
     {
         if (felder.Count == 0)
         {
-            return "nichts gelesen — hier ist Platz für das, was auf dem Beleg steht";
+            return "nichts gelesen";
         }
 
         var eingetragen = felder.Count(f => f.ByHand);

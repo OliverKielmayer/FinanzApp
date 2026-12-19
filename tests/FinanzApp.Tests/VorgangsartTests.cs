@@ -507,8 +507,8 @@ public sealed class VorgangsartTests : IDisposable
 
     /// <summary>Die Zeile über dem Block sagt, was die Entscheidung bedeutet.</summary>
     [Theory]
-    [InlineData(TaskKind.None, "", "nichts weiter — der Beleg wird nur abgelegt")]
-    [InlineData(TaskKind.None, "2027-01-31", "nichts weiter — der Beleg wird nur abgelegt")]
+    [InlineData(TaskKind.None, "", "nur ablegen")]
+    [InlineData(TaskKind.None, "2027-01-31", "nur ablegen")]
     [InlineData(TaskKind.Pay, "", "bezahlen · ohne Frist")]
     [InlineData(TaskKind.Pay, "2027-01-31", "bezahlen · bis 31.01.2027")]
     [InlineData(TaskKind.Cancel, "unsinn", "kündigen · ohne Frist")]

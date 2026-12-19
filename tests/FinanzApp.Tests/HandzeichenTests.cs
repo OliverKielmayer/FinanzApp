@@ -1,0 +1,199 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using FinanzApp.Client.Navigation;
+
+namespace FinanzApp.Tests;
+
+/// <summary>
+/// Die Sinnbilder der Handlungen: jedes benutzte ist gezeichnet, und keines schweigt.
+/// </summary>
+/// <remarks>
+/// <para><b>Der Fehler, der hier droht, macht keinen Lärm.</b> <c>ActionIcon</c> gibt nichts
+/// aus, wenn es den Namen nicht kennt. Ein Tippfehler in <c>Name="ablegn"</c> baut sauber,
+/// prüft sauber, und am Schirm fehlt stumm ein Zeichen — bei einem Knopf, den man nur selten
+/// sieht, womöglich für immer.</para>
+/// <para>Darum sucht die erste Prüfung die Namen im Quelltext der Schirme <i>selbst</i>,
+/// statt eine Liste zu führen, die ich pflegen müsste. Was gefunden wird, muss gezeichnet
+/// sein; was gezeichnet ist, muss irgendwo stehen.</para>
+/// </remarks>
+public sealed class HandzeichenTests
+{
+    private static readonly string Wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme");
+
+    /// <summary>Alle Namen, die irgendein Schirm an <c>ActionIcon</c> übergibt.</summary>
+    private static IReadOnlyList<(string Name, string Datei)> BenutzteNamen()
+    {
+        var gefunden = new List<(string, string)>();
+
+        foreach (var datei in Directory.GetFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(datei);
+
+            // Jeder Aufruf, vom Namen bis zum schliessenden Zeichen. Aus ihm alle Woerter
+            // in Anfuehrungszeichen: beim festen Fall ist das der Name, beim bedingten sind
+            // es beide Zweige -- und beide erscheinen am Schirm, nur nie zugleich.
+            //
+            // Erst stand hier ein Muster, das den Ausdruck zwischen Klammern suchte. Es
+            // brach an der ersten inneren Klammer ab, und damit war „ablegen" fuer die
+            // Suche unsichtbar. Gefunden hat das die Gegenrichtung: eine Zeichnung, die
+            // angeblich niemand ruft, obwohl der Hauptschalter sie traegt.
+            foreach (Match aufruf in Regex.Matches(text, "<ActionIcon.*?/>", RegexOptions.Singleline))
+            {
+                foreach (Match wort in Regex.Matches(aufruf.Value, "\"([a-z]+)\""))
+                {
+                    gefunden.Add((wort.Groups[1].Value, Path.GetFileName(datei)));
+                }
+            }
+        }
+
+        return gefunden;
+    }
+
+    public static TheoryData<string, string> JedesHandzeichen()
+    {
+        var daten = new TheoryData<string, string>();
+
+        foreach (var (begriff, zeichnung) in ActionIcons.Alle)
+        {
+            daten.Add(begriff, zeichnung);
+        }
+
+        return daten;
+    }
+
+    /// <summary>Jeder benutzte Name ist gezeichnet.</summary>
+    /// <remarks>
+    /// Die Prüfung sagt auch, wie viele Namen sie gefunden hat. Eine Suche, die keinen
+    /// findet, hat nichts zu beanstanden und sähe aus wie eine, die alles geprüft hat —
+    /// derselbe Fehllauf, der schon einmal einen ungeprüften Bestand vollständig geprüft
+    /// aussehen ließ.
+    /// </remarks>
+    [Fact]
+    public void Jeder_benutzte_Name_ist_gezeichnet()
+    {
+        var benutzt = BenutzteNamen();
+
+        Assert.True(benutzt.Count >= 10,
+            $"Nur {benutzt.Count} Zeichen an den Schirmen gefunden — die Suche greift zu kurz.");
+
+        var blind = benutzt
+            .Where(b => ActionIcons.Fuer(b.Name) is null)
+            .Select(b => $"{b.Datei} ruft „{b.Name}“ — dazu gibt es keine Zeichnung.")
+            .Distinct()
+            .ToList();
+
+        Assert.Empty(blind);
+    }
+
+    /// <summary>Keine Zeichnung liegt herum, die kein Schirm benutzt.</summary>
+    /// <remarks>
+    /// Die Gegenrichtung. Eine Zeichnung ohne Leser ist kein Schaden am Schirm, aber sie
+    /// ist Quelltext, den niemand mehr prüft und den der Nächste für benutzt hält.
+    /// </remarks>
+    [Fact]
+    public void Keine_Zeichnung_ohne_Leser()
+    {
+        var benutzt = BenutzteNamen().Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
+
+        var ungelesen = ActionIcons.Alle.Keys
+            .Where(k => !benutzt.Contains(k))
+            .ToList();
+
+        Assert.True(ungelesen.Count == 0,
+            $"Gezeichnet, aber von keinem Schirm gerufen: {string.Join(", ", ungelesen)}.");
+    }
+
+    /// <summary>Kein Handzeichen nennt eine Farbe.</summary>
+    /// <remarks>
+    /// Dieselbe Eigenschaft wie bei den Bereichen: Weil keine Zeichnung eine Farbe nennt,
+    /// erbt jede die der Schrift daneben und wechselt den einstellbaren Farbton mit.
+    /// </remarks>
+    [Theory]
+    [MemberData(nameof(JedesHandzeichen))]
+    public void Kein_Handzeichen_nennt_eine_Farbe(string begriff, string zeichnung)
+    {
+        foreach (var verboten in new[] { "fill=", "stroke=", "style=", "color", "#" })
+        {
+            Assert.False(zeichnung.Contains(verboten, StringComparison.OrdinalIgnoreCase),
+                $"{begriff} nennt „{verboten}“ — damit folgt es der Schrift nicht mehr.");
+        }
+    }
+
+    /// <summary>Jede Zeichnung ist wohlgeformt und besteht nur aus Strich und Kreis.</summary>
+    /// <remarks>
+    /// Sie wird als rohe Auszeichnung eingesetzt. Eine zerrissene zerreißt die Seite, ohne
+    /// dass der Bau etwas meldete.
+    /// </remarks>
+    [Theory]
+    [MemberData(nameof(JedesHandzeichen))]
+    public void Jede_Zeichnung_ist_wohlgeformt(string begriff, string zeichnung)
+    {
+        var teile = XDocument.Parse($"<svg>{zeichnung}</svg>").Root!.Elements().ToArray();
+
+        Assert.True(teile.Length > 0, $"{begriff} ist leer.");
+
+        foreach (var teil in teile)
+        {
+            Assert.True(teil.Name.LocalName is "path" or "circle",
+                $"{begriff} enthält „{teil.Name.LocalName}“.");
+        }
+    }
+
+    /// <summary>Jeder Kreis liegt ganz im Raster.</summary>
+    [Theory]
+    [MemberData(nameof(JedesHandzeichen))]
+    public void Jeder_Kreis_liegt_im_Raster(string begriff, string zeichnung)
+    {
+        foreach (var kreis in XDocument.Parse($"<svg>{zeichnung}</svg>")
+                     .Root!.Elements().Where(e => e.Name.LocalName == "circle"))
+        {
+            double Wert(string name) => double.Parse(kreis.Attribute(name)!.Value,
+                System.Globalization.CultureInfo.InvariantCulture);
+
+            var (x, y, r) = (Wert("cx"), Wert("cy"), Wert("r"));
+
+            Assert.True(x - r >= 0 && y - r >= 0 && x + r <= 24 && y + r <= 24,
+                $"{begriff}: Kreis um ({x}|{y}) mit Radius {r} ragt aus dem Raster.");
+        }
+    }
+
+    /// <summary>Ein Zustand steht nicht in der Reihe der Knöpfe.</summary>
+    /// <remarks>
+    /// <para><b>Was hier schiefging.</b> Die Zustandszeile trägt Zeichen und Wort, waagerecht,
+    /// im selben Abstand wie ein Knopf — nur grau. Im Fuß des Prüfschirms reihte sie sich
+    /// damit zwischen „Ablegen und Vorgang" und „Werte lesen" ein und sah aus wie ein Knopf,
+    /// auf den man gerade nicht drücken darf. „Ohne Objekt" ist aber kein Schalter.</para>
+    /// <para><b>Was diese Prüfung ist und was nicht.</b> Sie liest einen Wert aus dem
+    /// Stilblatt und beweist damit nichts über das Aussehen — das sieht nur das Auge, und
+    /// nur dieses hat den Fehler gefunden. Sie hält fest, was danach entschieden wurde,
+    /// damit es nicht beim nächsten Umbau still zurückfällt.</para>
+    /// <para>Die erste Fassung gab der Zeile nur die volle Breite. Das zerriss die Reihe an
+    /// ihrer Stelle im Quelltext, und die halben Knöpfe rutschten unter den Rand — darum
+    /// gehört beides geprüft: eigene Zeile <i>und</i> nach vorn gezogen.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Zustand_steht_nicht_in_der_Knopfreihe()
+    {
+        var stilblatt = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Stilblaetter", "app.css"));
+
+        var anfang = stilblatt.IndexOf(".triage-foot .state-line", StringComparison.Ordinal);
+        Assert.True(anfang >= 0, "Die Regel für die Zustandszeile im Fuß gibt es nicht mehr.");
+
+        var block = stilblatt[anfang..stilblatt.IndexOf('}', anfang)];
+
+        Assert.Contains("flex-basis: 100%", block, StringComparison.Ordinal);
+        Assert.Contains("order: -1", block, StringComparison.Ordinal);
+    }
+
+    /// <summary>Das Bauteil holt die Zeichnung aus dem Satz und erfindet sie nicht.</summary>
+    [Fact]
+    public void Das_Bauteil_holt_die_Zeichnung_aus_dem_Satz()
+    {
+        var teil = File.ReadAllText(
+            Path.Combine(Wurzel, "Components", "ActionIcon.razor"));
+
+        Assert.Contains("ActionIcons.Fuer(Name)", teil, StringComparison.Ordinal);
+        Assert.Contains("aria-hidden=\"true\"", teil, StringComparison.Ordinal);
+    }
+}

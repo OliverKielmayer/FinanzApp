@@ -1840,6 +1840,74 @@ button.kpi-value:hover {
   border-bottom: 1px solid var(--color-divider);
 }
 
+/* Das Sinnbild zu einer Handlung oder einem Begriff.
+
+   Es folgt der Schrift daneben: Groesse am Schriftgrad, Farbe aus currentColor. Dadurch
+   wird es grau in einer ruhenden Zeile und nimmt den Akzent an, sobald die Zeile gilt --
+   ohne dass hier eine Farbe steht, die den einstellbaren Farbton verpassen wuerde. */
+.actionicon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* Beschriftung mit Zeichen davor. Statt eines Satzes, der erklaert, steht hier das
+   Zeichen und das Wort. */
+/* Eine Zustandszeile: Zeichen und wenige Worte, kein Satz.
+
+   Sie ersetzt die erklaerenden Saetze, die hier standen. Ein Satz erklaert, warum etwas
+   so ist; diese Zeile sagt, was ist. Was die Anwendung tut, wenn man drueckt, steht am
+   Knopf -- nicht daneben. */
+.state-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--color-neutral-700);
+}
+
+/* Im Fuss steht die Zustandszeile allein.
+
+   Ohne diese Regel reiht sie sich in die Knopfreihe ein: gleicher Abstand, Zeichen und
+   Wort nebeneinander, nur grau -- und sieht damit aus wie ein Knopf, der gesperrt ist.
+   „Ohne Objekt" stand so zwischen „Ablegen und Vorgang" und „Werte lesen" und sah aus wie
+   etwas, auf das man druecken koennte und gerade nicht darf. Ein Zustand ist aber keine
+   Handlung, und was nicht zu druecken ist, darf nicht in der Reihe der Knoepfe stehen. */
+.triage-foot .state-line {
+  flex-basis: 100%;
+
+  /* Und zwar oben. Eine volle Breite allein genuegt nicht: Die Zeile steht im Quelltext
+     zwischen den Knoepfen, und dort zerrisse sie die Reihe -- die Haelfte der Knoepfe
+     rutschte unter den Rand. Nach vorn gezogen bildet sie eine eigene Zeile darueber,
+     und die Knoepfe bleiben beieinander. */
+  order: -1;
+}
+
+/* Das Zeichen ueber einer leeren Flaeche. Gross, grau, und allein -- darunter steht das
+   Wort, das sagt, worum es geht. */
+.empty-area-icon {
+  display: block;
+  color: var(--color-neutral-400);
+}
+
+.empty-area-icon .actionicon {
+  width: 36px;
+  height: 36px;
+}
+
+.label-strong.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Ein Knopf, der ein Zeichen vor seinem Wort traegt. */
+.btn > .actionicon {
+  margin-right: 6px;
+  margin-left: -2px;
+  vertical-align: -0.2em;
+}
+
 .picker.last {
   border-bottom-width: 2px;
 }
