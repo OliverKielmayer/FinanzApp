@@ -4574,11 +4574,14 @@ button.kpi-value:hover {
   border-radius: 8px;
 }
 
+/* Umbricht, statt die Ueberschrift zu quetschen: Auf einem Handyschirm drueckte die
+   Zeile daneben "Werte am Beleg" auf zwei Zeilen, obwohl darunter Platz frei war. */
 .reading-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-bottom: 8px;
 }
 
