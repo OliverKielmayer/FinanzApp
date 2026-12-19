@@ -56,6 +56,90 @@
 </div>
 
 @*
+    Die Faecher des Bereichs.
+
+    Sie stehen zwischen Filterreihe und Liste, weil sie beides sind: ein Filter und ein Ort.
+    Der Weg zurueck steht davor — eine Ablage, aus der man nur ueber den Bereich wieder
+    herausfindet, ist eine Falle.
+
+    Ohne Bereich gibt es sie nicht: Ein Ordner haengt in einem Bereich, und eine Ansicht ueber
+    alle zeigte Faecher, die unter verschiedenen Schildern haengen und zufaellig gleich heissen.
+*@
+@if (area is { } offenerBereich && string.IsNullOrWhiteSpace(search))
+{
+    <div class="folder-bar">
+        <div class="folder-path">
+            <button type="button" class="chip @(folder is null ? "active" : null)"
+                    @onclick="() => OpenFolderAsync(null)">@DocumentAreaNames.Label(offenerBereich)</button>
+
+            @foreach (var stufe in folderPath)
+            {
+                <span class="folder-sep">›</span>
+                <button type="button" class="chip @(folder == stufe.Id ? "active" : null)"
+                        @onclick="() => OpenFolderAsync(stufe.Id)">@stufe.Name</button>
+            }
+        </div>
+
+        @if (folders.Count > 0)
+        {
+            <div class="folder-cloud">
+                @foreach (var fach in folders)
+                {
+                    <button type="button" class="chip folder-chip"
+                            @onclick="() => OpenFolderAsync(fach.Id)"
+                            title="@Fachhinweis(fach)">
+                        @fach.Name
+                        @if (fach.DocumentCount > 0)
+                        {
+                            <span class="num">@fach.DocumentCount</span>
+                        }
+                        @if (fach.HasChildren)
+                        {
+                            <span class="folder-more">›</span>
+                        }
+                    </button>
+                }
+            </div>
+        }
+
+        <AuthorizeView Roles="Owner,Member" Context="ordner">
+            @if (creating)
+            {
+                <div class="field-add folder-add">
+                    <input class="input folder-name" placeholder="Name des Ordners"
+                           aria-label="Name des Ordners" value="@freshFolder"
+                           @onkeydown="OnFolderKey"
+                           @oninput="e => freshFolder = e.Value?.ToString() ?? string.Empty" />
+                    <button type="button" class="btn btn-primary" disabled="@busyFolder"
+                            @onclick="CreateFolderAsync">Anlegen</button>
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="CancelFolder">Abbrechen</button>
+                </div>
+
+                <p class="triage-hint">@Ortshinweis(offenerBereich, folderPath)</p>
+            }
+            else
+            {
+                <div class="folder-actions">
+                    <button type="button" class="field-drop" @onclick="StartFolder">Ordner anlegen</button>
+
+                    @if (folder is not null)
+                    {
+                        <button type="button" class="field-drop"
+                                @onclick="DeleteFolderAsync">Diesen Ordner wegnehmen</button>
+                    }
+                </div>
+            }
+
+            @if (folderProblem is { Length: > 0 } klage)
+            {
+                <p class="triage-hint folder-problem">@klage</p>
+            }
+        </AuthorizeView>
+    </div>
+}
+
+@*
     Die Liste in einem eigenen Rahmen: Ab Tablet scrollt sie fuer sich, waehrend Suchfeld
     und Filterreihe darueber stehen bleiben. Ohne den Rahmen waere das Suchfeld bei Beleg
     hundertfuenfzig weit ausserhalb des Bildes — man muesste erst zurueckscrollen, um die
@@ -252,7 +336,7 @@
     /// Welcher Bereich zuerst kommt, ist eine Frage dieses Bildschirms. Wie er heißt, ist es
     /// nicht — der Name muss überall derselbe sein.
     /// </remarks>
-    private static readonly (DocumentArea? Area, string Label)[] Areas =
+    public static readonly (DocumentArea? Area, string Label)[] Areas =
     [
         (null, "Alle"),
         .. new[]
@@ -264,6 +348,11 @@
             DocumentArea.Finance,
             DocumentArea.Vehicle,
             DocumentArea.Personal,
+
+            // Stand jahrelang nicht in dieser Reihe, obwohl Belege darin lagen: Sie waren
+            // ueber keinen Filter zu erreichen, nur ueber „Alle" oder die Suche. Zuletzt und
+            // nicht zuerst, weil „Sonstiges" das Fach fuer das ist, was nirgends sonst passt.
+            DocumentArea.Other,
         }.Select(a => ((DocumentArea?)a, DocumentAreaNames.Label(a))),
     ];
 
@@ -295,6 +384,13 @@
     private int gezeigt = Nachschlag;
 
     private DocumentArea? area;
+    private int? folder;
+    private IReadOnlyList<DocumentFolderDto> folders = [];
+    private IReadOnlyList<DocumentFolderDto> folderPath = [];
+    private bool creating;
+    private bool busyFolder;
+    private string freshFolder = string.Empty;
+    private string? folderProblem;
     private int? propertyFilter;
     private string? propertyName;
     private bool withoutLink;
@@ -361,8 +457,10 @@
         if (string.IsNullOrWhiteSpace(search))
         {
             var page = await Api.GetDocumentsAsync(area, withoutLink: withoutLink,
-                propertyId: propertyFilter);
+                propertyId: propertyFilter, folderId: folder, folderView: Ordnersicht(area, search));
             documents = page.Items;
+            folders = page.Folders;
+            folderPath = page.FolderPath;
             propertyName = page.PropertyName;
             objects = [];
             total = page.TotalCount;
@@ -514,8 +612,135 @@
         }
 
         area = next;
+
+        // Der Ordner geht mit dem Bereich. Er haengt in genau einem, und wer den Bereich
+        // wechselt, stuende sonst in einem Fach, das es hier nicht gibt -- die Liste waere
+        // leer und niemand wuesste, warum.
+        folder = null;
+        CancelFolder();
+
         await ReloadAsync();
     }
+
+    /// <summary>Ob die Liste als Ablage gezeigt wird oder als eine Reihe.</summary>
+    /// <remarks>
+    /// <para><b>Beim Suchen aus.</b> Wer etwas sucht, meint den ganzen Bereich und nicht das
+    /// Fach, in dem er zufällig steht. Eine Suche, die im offenen Ordner bliebe, fände nichts
+    /// und sähe aus wie ein Defekt — der Beleg liegt ja da, nur eine Ebene weiter.</para>
+    /// <para><b>Ohne Bereich aus.</b> Ein Ordner hängt in einem Bereich. „Alle" zeigt Belege
+    /// aus acht Bereichen, und unter welchem Fach sie liegen, ist dort keine Frage.</para>
+    /// </remarks>
+    public static bool Ordnersicht(DocumentArea? area, string? search)
+        => area is not null && string.IsNullOrWhiteSpace(search);
+
+    /// <summary>Was an einem Fach steht, wenn die Maus darauf liegt.</summary>
+    public static string Fachhinweis(DocumentFolderDto fach)
+    {
+        var teile = new List<string>();
+
+        if (fach.DocumentCount > 0)
+        {
+            teile.Add(fach.DocumentCount == 1 ? "ein Beleg" : $"{fach.DocumentCount} Belege");
+        }
+
+        if (fach.HasChildren) { teile.Add("Unterordner"); }
+
+        return teile.Count == 0 ? $"{fach.Name} — noch leer" : $"{fach.Name} — {string.Join(", ", teile)}";
+    }
+
+    /// <summary>Wo der neue Ordner entsteht.</summary>
+    /// <remarks>
+    /// Steht unter dem Eingabefeld, weil der Ort nicht aus dem Feld hervorgeht: Dasselbe
+    /// Formular legt mal auf der obersten Ebene an und mal drei tiefer, je nachdem, wo
+    /// jemand gerade steht.
+    /// </remarks>
+    public static string Ortshinweis(DocumentArea area, IReadOnlyList<DocumentFolderDto> weg)
+        => weg.Count == 0
+            ? $"Entsteht unmittelbar in {DocumentAreaNames.Label(area)}."
+            : $"Entsteht in {DocumentAreaNames.Label(area)} › {string.Join(" › ", weg.Select(f => f.Name))}.";
+
+    private async Task OpenFolderAsync(int? next)
+    {
+        if (next == folder) { return; }
+
+        folder = next;
+        CancelFolder();
+        await ReloadAsync();
+    }
+
+    private void StartFolder()
+    {
+        creating = true;
+        freshFolder = string.Empty;
+        folderProblem = null;
+    }
+
+    private void CancelFolder()
+    {
+        creating = false;
+        freshFolder = string.Empty;
+        folderProblem = null;
+    }
+
+    private async Task OnFolderKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") { await CreateFolderAsync(); }
+        else if (e.Key == "Escape") { CancelFolder(); }
+    }
+
+    private Task CreateFolderAsync() => RunAsync(async () =>
+    {
+        if (area is not { } bereich || string.IsNullOrWhiteSpace(freshFolder)) { return; }
+
+        busyFolder = true;
+        folderProblem = null;
+
+        try
+        {
+            var neu = await Api.CreateDocumentFolderAsync(bereich, folder, freshFolder.Trim());
+            CancelFolder();
+
+            if (neu is not null) { Toasts.Show($"Ordner „{neu.Name}“ angelegt"); }
+
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            folderProblem = ex.Message;
+        }
+        finally
+        {
+            busyFolder = false;
+        }
+    });
+
+    /// <summary>Nimmt den offenen Ordner weg und steigt eine Ebene hoch.</summary>
+    /// <remarks>
+    /// Der Dienst weist ab, solange etwas darin liegt, und sagt was. Darum braucht es hier
+    /// keine Rückfrage: Es gibt nichts zu verlieren, was eine Rückfrage schützen würde.
+    /// </remarks>
+    private Task DeleteFolderAsync() => RunAsync(async () =>
+    {
+        if (folder is not { } offen) { return; }
+
+        folderProblem = null;
+
+        try
+        {
+            await Api.DeleteDocumentFolderAsync(offen);
+
+            // Eine Ebene hoch und nicht in den Bereich: Wer drei tief stand, stuende sonst
+            // ploetzlich ganz oben und muesste sich den Weg neu suchen.
+            folder = folderPath.Count >= 2 ? folderPath[^2].Id : null;
+
+            Toasts.Show("Ordner weggenommen");
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            folderProblem = ex.Message;
+        }
+    });
 
     private async Task OnSearchInput(ChangeEventArgs e)
     {

@@ -24,7 +24,8 @@ public static class FinanzAppApiExtensions
 
     public static Task<DocumentPageDto> GetDocumentsAsync(
         this FinanzAppApi api, DocumentArea? area = null, string? search = null,
-        bool withoutLink = false, int? propertyId = null, CancellationToken ct = default)
+        bool withoutLink = false, int? propertyId = null,
+        int? folderId = null, bool folderView = false, CancellationToken ct = default)
     {
         var query = new List<string>();
         if (propertyId is { } objekt)
@@ -45,6 +46,20 @@ public static class FinanzAppApiExtensions
         if (!string.IsNullOrWhiteSpace(search))
         {
             query.Add("search=" + Uri.EscapeDataString(search));
+        }
+
+        // Die Ordnersicht steht ausdruecklich am Draht und wird nicht aus dem Ordner
+        // abgeleitet: Ohne Ordner und mit Sicht sind die Belege gemeint, die unmittelbar im
+        // Bereich liegen -- ohne Ordner und ohne Sicht alle. Das sind zwei Dinge, und eine
+        // abgeleitete Annahme koennte nur eines davon.
+        if (folderView)
+        {
+            query.Add("ordnersicht=true");
+
+            if (folderId is { } fach)
+            {
+                query.Add("ordner=" + fach);
+            }
         }
 
         return api.GetAsync<DocumentPageDto>(

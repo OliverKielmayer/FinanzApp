@@ -23,6 +23,9 @@ public sealed record DocumentListItemDto
     /// <summary>Freie Schlagworte. Sie stehen in der Zeile und greifen in der Suche.</summary>
     public IReadOnlyList<string> Tags { get; init; } = [];
 
+    /// <summary>In welchem selbst angelegten Ordner der Beleg liegt. Leer: im Bereich selbst.</summary>
+    public int? FolderId { get; init; }
+
     /// <summary>Wer es sehen darf. Die Zeile trägt ein Zeichen, wenn es privat ist.</summary>
     public DocumentSharing Sharing { get; init; } = DocumentSharing.Household;
 
@@ -46,6 +49,22 @@ public sealed record DocumentPageDto
     public string? PropertyName { get; init; }
 
     public required IReadOnlyList<DocumentListItemDto> Items { get; init; }
+
+    /// <summary>Die Ordner auf der Ebene, die gerade offen ist.</summary>
+    /// <remarks>
+    /// Mit derselben Antwort wie die Liste und nicht aus einem zweiten Abruf — wie beim
+    /// Objektnamen daneben und aus demselben Grund: Zwei Abrufe könnten auseinanderlaufen,
+    /// und dann stünde ein Ordner da, dessen Belege die Liste nicht zeigt.
+    /// </remarks>
+    public IReadOnlyList<DocumentFolderDto> Folders { get; init; } = [];
+
+    /// <summary>Der Weg vom Bereich bis zum offenen Ordner — der äußerste zuerst.</summary>
+    /// <remarks>
+    /// Ohne ihn wüsste niemand, wo er steht. Eine Ablage ohne Weg zurück ist eine Falle:
+    /// Man kommt hinein und findet nur über den Bereich wieder heraus.
+    /// </remarks>
+    public IReadOnlyList<DocumentFolderDto> FolderPath { get; init; } = [];
+
     public required int TotalCount { get; init; }
     public required int MissingFileCount { get; init; }
 

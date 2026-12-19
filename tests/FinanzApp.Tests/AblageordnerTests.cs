@@ -2,6 +2,8 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Client.Pages;
+using Microsoft.Extensions.Logging.Abstractions;
 using FinanzApp.Shared.Contracts;
 
 namespace FinanzApp.Tests;
@@ -22,7 +24,18 @@ public sealed class AblageordnerTests : IDisposable
     private readonly TestDatabase database = new();
     private readonly IClock clock = TestDatabase.ClockAt(2026, 12, 19);
 
+    private readonly string root =
+        Path.Combine(Path.GetTempPath(), "finanzapp-tests", Guid.NewGuid().ToString("N"));
+
     private DocumentFolderService Dienst(FinanzAppDbContext context) => new(context, clock);
+
+    private DocumentService Ablage(FinanzAppDbContext context) => new(
+        context,
+        TestDatabase.PathService(root),
+        new ObjectLabelService(context),
+        clock,
+        new PdfPigTextReader(),
+        NullLogger<DocumentService>.Instance);
 
     // Jeder Beleg bekommt seinen eigenen Pfad: Auf HouseholdId und RelativePath liegt ein
     // eindeutiger Index -- zwei Belege mit demselben Pfad waeren dieselbe Datei.
@@ -725,6 +738,255 @@ public sealed class AblageordnerTests : IDisposable
     {
         using var context = database.Context();
         Assert.Empty(await Dienst(context).ListAsync());
+    }
+
+    // ── Die Liste in der Ordnersicht ──────────────────────────────────────────────────────
+
+    /// <summary>In der Ordnersicht kommen nur die Belege der offenen Ebene.</summary>
+    /// <remarks>
+    /// <para><b>Die Lücke, die eine Eichung zeigte.</b> Am 19.12.2026 machte die Mutation
+    /// „Der Belegfilter der Ordnersicht fällt weg" keine einzige Prüfung rot: Die Regeln des
+    /// Ordnerdienstes waren gedeckt, der Weg von dort in die Liste nicht. Ein Dienst, den
+    /// keine Prüfung aufruft, ist ungeprüft, auch wenn alles um ihn herum grün ist.</para>
+    /// <para>Ohne Ordner und mit Sicht sind die Belege gemeint, die unmittelbar im Bereich
+    /// liegen — nicht alle. Das ist der Unterschied zwischen einer Ablage und einer Reihe.</para>
+    /// </remarks>
+    [Fact]
+    public async Task In_der_Ordnersicht_kommen_nur_die_Belege_der_Ebene()
+    {
+        using var context = database.Context();
+
+        var fach = await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        Beleg(context, DocumentArea.Housing);
+        Beleg(context, DocumentArea.Housing, fach.Id);
+        Beleg(context, DocumentArea.Housing, fach.Id);
+
+        var ablage = Ablage(context);
+
+        var oben = await ablage.GetPageAsync(
+            DocumentArea.Housing, folderId: null, folderView: true);
+        Assert.Single(oben.Items);
+
+        var drin = await ablage.GetPageAsync(
+            DocumentArea.Housing, folderId: fach.Id, folderView: true);
+        Assert.Equal(2, drin.Items.Count);
+        Assert.All(drin.Items, i => Assert.Equal(fach.Id, i.FolderId));
+    }
+
+    /// <summary>Ohne Ordnersicht spielt der Ordner keine Rolle.</summary>
+    /// <remarks>
+    /// So sieht die Suche aus, die über alle Fächer gehen soll — und so sah die Liste aus,
+    /// bevor es Ordner gab. Wer hier filterte, nähme der Suche ihren Zweck.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Ordnersicht_kommen_alle_Belege_des_Bereichs()
+    {
+        using var context = database.Context();
+
+        var fach = await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        Beleg(context, DocumentArea.Housing);
+        Beleg(context, DocumentArea.Housing, fach.Id);
+
+        var seite = await Ablage(context).GetPageAsync(DocumentArea.Housing);
+
+        Assert.Equal(2, seite.Items.Count);
+        Assert.Empty(seite.Folders);
+        Assert.Empty(seite.FolderPath);
+    }
+
+    /// <summary>Die Ebene zeigt die Fächer, die unmittelbar darin hängen.</summary>
+    [Fact]
+    public async Task Die_Ebene_zeigt_ihre_eigenen_Faecher()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        var oben = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, ParentId = oben.Id, Name = "Strom",
+        });
+
+        await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Miete",
+        });
+
+        var ablage = Ablage(context);
+
+        var wurzel = await ablage.GetPageAsync(
+            DocumentArea.Housing, folderId: null, folderView: true);
+        Assert.Equal(["Miete", "Nebenkosten"], wurzel.Folders.Select(f => f.Name));
+
+        var drin = await ablage.GetPageAsync(
+            DocumentArea.Housing, folderId: oben.Id, folderView: true);
+        Assert.Equal(["Strom"], drin.Folders.Select(f => f.Name));
+    }
+
+    /// <summary>Der Weg zurück läuft vom Bereich zum offenen Ordner.</summary>
+    /// <remarks>
+    /// Die Reihenfolge ist die Aussage: Eine Brotkrumenzeile, die von innen nach außen läuft,
+    /// liest sich wie ein Weg in die falsche Richtung. Auch das deckte bis zur Eichung keine
+    /// Prüfung — die Mutation „Der Weg zurück wird nicht umgedreht" blieb stumm.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Weg_zurueck_laeuft_von_aussen_nach_innen()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        var a = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var b = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, ParentId = a.Id, Name = "Strom",
+        });
+
+        var c = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, ParentId = b.Id, Name = "Abrechnungen",
+        });
+
+        var seite = await Ablage(context).GetPageAsync(
+            DocumentArea.Housing, folderId: c.Id, folderView: true);
+
+        Assert.Equal(
+            ["Nebenkosten", "Strom", "Abrechnungen"],
+            seite.FolderPath.Select(f => f.Name));
+    }
+
+    /// <summary>Ohne Bereich gibt es keine Fächer.</summary>
+    /// <remarks>
+    /// Ein Ordner hängt in einem Bereich. „Alle" zeigte sonst Fächer, die unter verschiedenen
+    /// Schildern hängen und zufällig gleich heißen.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Bereich_gibt_es_keine_Faecher()
+    {
+        using var context = database.Context();
+
+        await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var seite = await Ablage(context).GetPageAsync(area: null, folderView: true);
+
+        Assert.Empty(seite.Folders);
+    }
+
+    // ── Der Schirm ────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Jeder Bereich hat einen Knopf — auch der letzte.</summary>
+    /// <remarks>
+    /// <para><b>Gemessen, nicht vermutet.</b> „Sonstiges" stand jahrelang nicht in der
+    /// Chipreihe, obwohl Belege darin lagen: Sie waren über keinen Filter zu erreichen, nur
+    /// über „Alle" oder die Suche. Aufgefallen ist es erst beim Nachzählen der Ablage.</para>
+    /// <para>Die Prüfung hängt an der Aufzählung und nicht an einer Zahl. Kommt ein neuer
+    /// Bereich dazu, fällt sie — und das ist der Zweck: Ein Fach ohne Tür entsteht so nicht
+    /// wieder.</para>
+    /// </remarks>
+    [Fact]
+    public void Jeder_Bereich_hat_einen_Knopf()
+    {
+        var inDerReihe = Documents.Areas.Where(a => a.Area is not null)
+            .Select(a => a.Area!.Value).ToHashSet();
+
+        var fehlend = Enum.GetValues<DocumentArea>().Where(a => !inDerReihe.Contains(a)).ToList();
+
+        Assert.Empty(fehlend);
+
+        // Und „Alle" steht vorn, denn es ist der Zustand, in dem die Seite aufgeht.
+        Assert.Null(Documents.Areas[0].Area);
+    }
+
+    /// <summary>Jeder Bereich trägt ein Wort.</summary>
+    [Fact]
+    public void Jeder_Bereich_traegt_ein_Wort()
+    {
+        foreach (var (bereich, name) in Documents.Areas)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(name), $"{bereich} ohne Wort");
+        }
+
+        Assert.Equal(
+            Documents.Areas.Length,
+            Documents.Areas.Select(a => a.Label).Distinct().Count());
+    }
+
+    /// <summary>Die Ordnersicht ist aus, solange jemand sucht.</summary>
+    /// <remarks>
+    /// Wer etwas sucht, meint den ganzen Bereich und nicht das Fach, in dem er zufällig
+    /// steht. Eine Suche, die im offenen Ordner bliebe, fände nichts und sähe aus wie ein
+    /// Defekt — der Beleg liegt ja da, nur eine Ebene weiter.
+    /// </remarks>
+    [Theory]
+    [InlineData(null, null, false)]
+    [InlineData(null, "police", false)]
+    [InlineData(DocumentArea.Housing, null, true)]
+    [InlineData(DocumentArea.Housing, "", true)]
+    [InlineData(DocumentArea.Housing, "   ", true)]
+    [InlineData(DocumentArea.Housing, "police", false)]
+    public void Die_Ordnersicht_haengt_an_Bereich_und_Suche(
+        DocumentArea? bereich, string? suche, bool erwartet)
+        => Assert.Equal(erwartet, Documents.Ordnersicht(bereich, suche));
+
+    /// <summary>Am Fach steht, was darin liegt.</summary>
+    [Theory]
+    [InlineData(0, false, "Strom — noch leer")]
+    [InlineData(1, false, "Strom — ein Beleg")]
+    [InlineData(4, false, "Strom — 4 Belege")]
+    [InlineData(0, true, "Strom — Unterordner")]
+    [InlineData(2, true, "Strom — 2 Belege, Unterordner")]
+    public void Am_Fach_steht_was_darin_liegt(int belege, bool kinder, string erwartet)
+        => Assert.Equal(erwartet, Documents.Fachhinweis(new DocumentFolderDto
+        {
+            Id = 1, Area = DocumentArea.Housing, Name = "Strom",
+            DocumentCount = belege, HasChildren = kinder,
+        }));
+
+    /// <summary>Unter dem Eingabefeld steht, wo der Ordner entsteht.</summary>
+    /// <remarks>
+    /// Aus dem Feld geht der Ort nicht hervor: Dasselbe Formular legt mal auf der obersten
+    /// Ebene an und mal drei tiefer, je nachdem, wo jemand gerade steht.
+    /// </remarks>
+    [Fact]
+    public void Der_Ortshinweis_nennt_den_ganzen_Weg()
+    {
+        Assert.Equal(
+            "Entsteht unmittelbar in Wohnen.",
+            Documents.Ortshinweis(DocumentArea.Housing, []));
+
+        Assert.Equal(
+            "Entsteht in Wohnen › Nebenkosten › Strom.",
+            Documents.Ortshinweis(DocumentArea.Housing,
+            [
+                new DocumentFolderDto
+                {
+                    Id = 1, Area = DocumentArea.Housing, Name = "Nebenkosten",
+                    DocumentCount = 0, HasChildren = true,
+                },
+                new DocumentFolderDto
+                {
+                    Id = 2, Area = DocumentArea.Housing, ParentId = 1, Name = "Strom",
+                    DocumentCount = 0, HasChildren = false,
+                },
+            ]));
     }
 
     public void Dispose() => database.Dispose();

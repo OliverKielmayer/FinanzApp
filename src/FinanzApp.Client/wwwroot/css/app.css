@@ -4153,6 +4153,69 @@ button.kpi-value:hover {
   border-bottom: 1px solid var(--color-divider);
 }
 
+/*
+  Die Faecher des Bereichs.
+
+  Eigener Streifen unter der Filterreihe und mit eigener Farbe: Die Chips darueber sind
+  Filter, die ab- und anschaltbar sind; diese hier sind ein Ort, an dem man steht. Saehen
+  sie gleich aus, waere nicht zu erkennen, was ein Klick bedeutet.
+*/
+.folder-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.folder-path,
+.folder-cloud,
+.folder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Das Zeichen zwischen zwei Stufen ist kein Knopf und darf nicht wie einer aussehen. */
+.folder-sep {
+  color: var(--color-neutral-600);
+  font-size: 12px;
+  user-select: none;
+}
+
+.folder-chip .num {
+  margin-left: 6px;
+}
+
+/* Das Zeichen sagt: Hier geht es noch weiter. Ohne waere ein voller Ordner von einem
+   leeren erst nach dem Klick zu unterscheiden. */
+.folder-more {
+  margin-left: 6px;
+  color: var(--color-neutral-600);
+}
+
+.folder-add {
+  align-items: center;
+}
+
+.folder-add .folder-name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+/*
+  Abgesetzt und nicht grau: Was hier steht, ist eine Abweisung und kein Hinweis.
+
+  --color-accent-800 und keine eigene Rotfarbe -- dieselbe wie .state-error-text. Ein
+  zweiter Farbwert fuer dieselbe Aussage liefe beim naechsten Umfaerben auseinander, und
+  ein eigenes Rot gibt es in dieser Anwendung nicht.
+*/
+.folder-problem {
+  color: var(--color-accent-800);
+}
+
 .work-row {
   display: flex;
   justify-content: space-between;

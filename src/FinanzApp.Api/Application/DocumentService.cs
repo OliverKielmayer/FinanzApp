@@ -47,9 +47,15 @@ public sealed class DocumentService(
     /// Nur Dokumente, die an keinem Objekt hängen. Der Filter für alles, was abgelegt wurde,
     /// bevor sein Objekt existierte.
     /// </param>
+    /// <param name="folderView">
+    /// Ob die Ablage als Ordner gezeigt wird. Ist sie an, kommen nur die Belege der offenen
+    /// Ebene — mit <paramref name="folderId"/> leer sind das die, die unmittelbar im Bereich
+    /// liegen. Ist sie aus, spielt der Ordner keine Rolle: So sieht die Suche aus, die über
+    /// alle Faecher gehen soll, und so sah die Liste aus, bevor es Ordner gab.
+    /// </param>
     public async Task<DocumentPageDto> GetPageAsync(
         DocumentArea? area = null, string? search = null, bool withoutLink = false,
-        int? propertyId = null,
+        int? propertyId = null, int? folderId = null, bool folderView = false,
         CancellationToken ct = default)
     {
         var documents = await LoadAsync(ct);
@@ -73,12 +79,17 @@ public sealed class DocumentService(
             .Where(d => !withoutLink || d.LinkedLabel is null)
             .Where(d => teile.Count == 0 || Matches(d, teile))
             .Where(d => amObjekt is null || amObjekt.Contains(d.Id))
+            .Where(d => !folderView || d.FolderId == folderId)
             .ToList();
+
+        var (faecher, weg) = await EbeneAsync(area, folderId, folderView, ct);
 
         return new DocumentPageDto
         {
             PropertyName = objektName,
             Items = filtered,
+            Folders = faecher,
+            FolderPath = weg,
             TotalCount = documents.Count,
             MissingFileCount = documents.Count(d => !d.FileExists),
             WithoutTextCount = await db.Documents.CountAsync(d => d.ContentText == null, ct),
@@ -1185,6 +1196,63 @@ public sealed class DocumentService(
         _ => 1,
     };
 
+    /// <summary>Die Faecher der offenen Ebene und der Weg dorthin.</summary>
+    /// <remarks>
+    /// Ohne Bereich gibt es keine Ordner: Die Faecher stehen in einem Bereich, und eine
+    /// Ansicht ueber alle Bereiche zeigte Ordner, die unter verschiedenen Schildern haengen
+    /// und zufaellig gleich heissen.
+    /// </remarks>
+    private async Task<(IReadOnlyList<DocumentFolderDto> Ebene, IReadOnlyList<DocumentFolderDto> Weg)>
+        EbeneAsync(DocumentArea? area, int? folderId, bool folderView, CancellationToken ct)
+    {
+        if (!folderView || area is not { } bereich) { return ([], []); }
+
+        var alle = await db.DocumentFolders.AsNoTracking()
+            .Where(f => f.Area == bereich)
+            .OrderBy(f => f.Name)
+            .ToListAsync(ct);
+
+        if (alle.Count == 0) { return ([], []); }
+
+        var ids = alle.Select(f => f.Id).ToList();
+
+        var belege = await db.Documents.AsNoTracking()
+            .Where(d => d.FolderId != null && ids.Contains(d.FolderId.Value))
+            .GroupBy(d => d.FolderId!.Value)
+            .Select(g => new { Id = g.Key, Anzahl = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Anzahl, ct);
+
+        var eltern = alle.Where(f => f.ParentId is not null)
+            .Select(f => f.ParentId!.Value).ToHashSet();
+
+        DocumentFolderDto Zeile(DocumentFolder f) => new()
+        {
+            Id = f.Id,
+            Area = f.Area,
+            ParentId = f.ParentId,
+            Name = f.Name,
+            DocumentCount = belege.GetValueOrDefault(f.Id),
+            HasChildren = eltern.Contains(f.Id),
+        };
+
+        var ebene = alle.Where(f => f.ParentId == folderId).Select(Zeile).ToList();
+
+        // Der Weg zurueck, vom offenen Ordner nach oben und dann umgedreht. Die Schranke
+        // gegen den Ring ist dieselbe wie im Ordnerdienst: Gaebe es doch einmal einen,
+        // liefe die Schleife endlos -- und eine Anwendung, die haengt, sagt nicht, warum.
+        var weg = new List<DocumentFolderDto>();
+        var lauf = folderId is { } offen ? alle.FirstOrDefault(f => f.Id == offen) : null;
+
+        while (lauf is not null && weg.Count <= DocumentFolderService.MaximaleTiefe)
+        {
+            weg.Add(Zeile(lauf));
+            lauf = lauf.ParentId is { } oben ? alle.FirstOrDefault(f => f.Id == oben) : null;
+        }
+
+        weg.Reverse();
+        return (ebene, weg);
+    }
+
     private async Task<List<DocumentListItemDto>> LoadAsync(CancellationToken ct)
     {
         var rows = await db.Documents.AsNoTracking()
@@ -1228,6 +1296,7 @@ public sealed class DocumentService(
                 DocumentDate = row.DocumentDate,
                 LinkedLabel = linkedLabel,
                 Tags = SplitTags(row.Tags),
+                FolderId = row.FolderId,
                 Sharing = row.Sharing,
                 FileExists = paths.Exists(row.RelativePath, vorhandene),
             });

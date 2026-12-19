@@ -39,8 +39,10 @@ public static class ExtensionEndpoints
 
         api.MapGet("/", async (
                 DocumentArea? area, string? search, bool? ohneObjekt, int? objekt,
+                int? ordner, bool? ordnersicht,
                 DocumentService service, CancellationToken ct)
-            => Results.Ok(await service.GetPageAsync(area, search, ohneObjekt ?? false, objekt, ct)));
+            => Results.Ok(await service.GetPageAsync(
+                area, search, ohneObjekt ?? false, objekt, ordner, ordnersicht ?? false, ct)));
 
         // ── Die Ordner der Ablage ────────────────────────────────────────────────────────
         //
