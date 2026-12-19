@@ -124,12 +124,5 @@ services:
       Ordnerdienst__Email: ${ORDNERDIENST_EMAIL:-}
       Ordnerdienst__Password: ${ORDNERDIENST_PASSWORT:-}
 
-      # Die zweite Quelle desselben Eingangs. Aus, solange nichts danebensteht.
-      Postfach__Enabled: "${POSTFACH_AKTIV:-false}"
-      Postfach__Host: ${POSTFACH_HOST:-}
-      Postfach__User: ${POSTFACH_BENUTZER:-}
-      Postfach__Password: ${POSTFACH_PASSWORT:-}
-      Postfach__Folder: ${POSTFACH_ORDNER:-FinanzApp}
-
     volumes:
       - ${FINANZAPP_SCANEINGANG:?FINANZAPP_SCANEINGANG fehlt - siehe .env.example}:/scaneingang

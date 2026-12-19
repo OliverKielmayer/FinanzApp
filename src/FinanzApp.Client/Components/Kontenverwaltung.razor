@@ -163,7 +163,7 @@ else
     [Parameter] public IReadOnlyList<MailAccountDto> Konten { get; set; } = [];
 
     /// <summary>Wird gerufen, wenn sich an den Konten etwas geändert hat.</summary>
-    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public EventCallback<MailAccountChange> OnChanged { get; set; }
 
     private Entwurf? bearbeitet;
     private string? problem;
@@ -264,7 +264,7 @@ else
             }
 
             bearbeitet = null;
-            await OnChanged.InvokeAsync();
+            await OnChanged.InvokeAsync(MailAccountChange.Saved);
         }
         catch (Exception ex)
         {
@@ -284,7 +284,7 @@ else
             await Api.DeleteMailAccountAsync(id);
             bearbeitet = null;
             loeschen = null;
-            await OnChanged.InvokeAsync();
+            await OnChanged.InvokeAsync(MailAccountChange.Deleted);
         }
         catch (Exception ex)
         {
@@ -309,7 +309,7 @@ else
                 : $"„{konto.Label}“: {ergebnis.Problem}");
 
             // Der Befund steht danach auch am Konto — die Liste muss ihn sehen.
-            await OnChanged.InvokeAsync();
+            await OnChanged.InvokeAsync(MailAccountChange.Probed);
         }
         catch (Exception ex)
         {

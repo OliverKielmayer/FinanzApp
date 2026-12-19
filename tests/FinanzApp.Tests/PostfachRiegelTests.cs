@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using FinanzApp.Api.Application;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
@@ -113,8 +112,8 @@ public sealed class PostfachRiegelTests : IDisposable
     [Fact]
     public void Jeder_Weg_zum_Postfach_traegt_den_Riegel()
     {
-        var wege = Koerper(Path.Combine(
-            Wurzel(), "src", "FinanzApp.Api", "Application", "MailAccountService.cs"));
+        var wege = Quelltext.OeffentlicheRuempfe(Path.Combine(
+            Quelltext.Wurzel(), "src", "FinanzApp.Api", "Application", "MailAccountService.cs"));
 
         var hinaus = wege
             .Where(w => w.Value.Contains("Zugang(konto)", StringComparison.Ordinal))
@@ -129,27 +128,6 @@ public sealed class PostfachRiegelTests : IDisposable
 
         // Genau einer darf fehlen, und es muss dieser sein.
         Assert.Equal(["ProbeAsync"], ohne);
-    }
-
-    /// <summary>Der Ordnerdienst hört bei abgelehnter Anmeldung auf, statt zu wiederholen.</summary>
-    /// <remarks>
-    /// Seine Zugangsdaten stehen in der Umgebung und können sich im Lauf nicht ändern — ein
-    /// Wiederholen trüge also unverändert dieselbe Ablehnung vor, Tag und Nacht. Verhalten
-    /// lässt sich das ohne IMAP-Server nicht prüfen; dass der Zweig da ist und abbricht,
-    /// schon.
-    /// </remarks>
-    [Fact]
-    public void Der_Ordnerdienst_hoert_bei_abgelehnter_Anmeldung_auf()
-    {
-        var zeilen = File.ReadAllLines(Path.Combine(
-            Wurzel(), "src", "FinanzApp.Ordnerdienst", "MailboxWorker.cs"));
-
-        var i = Array.FindIndex(zeilen, z =>
-            z.Contains("catch (Exception ex) when (MailProblem.IstAnmeldungAbgelehnt(ex))",
-                StringComparison.Ordinal));
-
-        Assert.True(i >= 0, "Es gibt keinen Zweig für die abgelehnte Anmeldung.");
-        Assert.Contains("break;", string.Join("\n", Block(zeilen, i + 1)), StringComparison.Ordinal);
     }
 
     // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
@@ -180,76 +158,6 @@ public sealed class PostfachRiegelTests : IDisposable
         Secret = kennwort,
         Folder = "INBOX",
     };
-
-    /// <summary>Die Rümpfe aller öffentlichen Methoden einer Datei, nach Namen.</summary>
-    /// <remarks>
-    /// Zeilenweise und über die Klammern gezählt, nicht mit einem regulären Ausdruck. Ein
-    /// <c>.*?</c> über eine ganze Quelldatei sprengt den Kellerspeicher der Regex-Maschine —
-    /// beim ersten Versuch hier ist genau das passiert, und der Prüflauf stürzte mitten in
-    /// der Meldung ab. Von außen sah es aus, als sei nur eine Prüfung gelaufen.
-    /// </remarks>
-    private static Dictionary<string, string> Koerper(string datei)
-    {
-        var zeilen = File.ReadAllLines(datei);
-        var treffer = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        for (var i = 0; i < zeilen.Length; i++)
-        {
-            var zeile = zeilen[i];
-            if (!zeile.StartsWith("    public ", StringComparison.Ordinal) ||
-                !zeile.Contains('(', StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var klammer = zeile.IndexOf('(', StringComparison.Ordinal);
-            var name = zeile[..klammer].Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1];
-
-            treffer[name] = string.Join("\n", Block(zeilen, i));
-        }
-
-        return treffer;
-    }
-
-    /// <summary>Von dieser Zeile bis zur schließenden Klammer, über die Tiefe gezählt.</summary>
-    private static IEnumerable<string> Block(string[] zeilen, int ab)
-    {
-        var tiefe = 0;
-        var begonnen = false;
-
-        for (var i = ab; i < zeilen.Length; i++)
-        {
-            foreach (var z in zeilen[i])
-            {
-                if (z == '{')
-                {
-                    tiefe++;
-                    begonnen = true;
-                }
-                else if (z == '}')
-                {
-                    tiefe--;
-                }
-            }
-
-            yield return zeilen[i];
-
-            if (begonnen && tiefe <= 0)
-            {
-                yield break;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Der Projektordner, aus dem Pfad dieser Datei — nicht aus dem Ausgabeordner.
-    /// </summary>
-    /// <remarks>
-    /// <c>AppContext.BaseDirectory</c> liegt bei einem eigenen Ausgabeordner außerhalb des
-    /// Projekts, und die Suche ginge ins Leere.
-    /// </remarks>
-    private static string Wurzel([CallerFilePath] string hier = "")
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(hier)!, "..", ".."));
 
     public void Dispose() => database.Dispose();
 }

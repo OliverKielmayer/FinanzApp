@@ -35,7 +35,6 @@
     <!-- Dieselben Verträge wie Client und API. Ein eigener Satz Datenklassen im Dienst wiche
          irgendwann ab, und der Fehler zeigte sich erst im Betrieb. -->
     <ProjectReference Include="..\FinanzApp.Shared\FinanzApp.Shared.csproj" />
-    <ProjectReference Include="..\FinanzApp.Mail\FinanzApp.Mail.csproj" />
   </ItemGroup>
 
 </Project>

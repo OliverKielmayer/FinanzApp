@@ -350,7 +350,16 @@
     }
 
     /// <summary>Nach einer Änderung an den Konten: Liste und Eingang neu holen.</summary>
-    private async Task NachAenderungAsync() => await ReloadAsync();
+    private async Task NachAenderungAsync(MailAccountChange grund)
+    {
+        // Die Regel steht in MailAccountChanges und wird dort geprüft — hier nur angewandt.
+        if (grund.BackToInbox())
+        {
+            verwalten = false;
+        }
+
+        await ReloadAsync();
+    }
 
     private async Task OeffnenAsync(MailHeadlineDto mail)
     {
