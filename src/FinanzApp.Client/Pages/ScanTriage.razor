@@ -1097,7 +1097,7 @@
             leser = null;
         }
 
-        Vorbelegen();
+        await VorbelegenAsync();
 
         await FelderLadenAsync();
     }
@@ -1310,7 +1310,7 @@
     /// danebensteht und abgetippt werden will, erreicht das nicht — er muss im Feld stehen.
     /// Bestätigt wird er trotzdem von Hand: Ohne Objekt geht ohnehin nichts weiter.
     /// </remarks>
-    private void Vorbelegen()
+    private async Task VorbelegenAsync()
     {
         if (vorbelegtFuer == Id || Aktueller is not { } beleg)
         {
@@ -1345,6 +1345,10 @@
         typeId = types
             .FirstOrDefault(t => string.Equals(t.Name, geraten, StringComparison.OrdinalIgnoreCase))
             ?.Id;
+
+        // Und die Faecher dazu. Ohne diese Zeile stuende die Art da und der Fachblock nicht
+        // -- bei jedem Beleg, dessen Art die Erkennung richtig raet, also bei den meisten.
+        await FaecherLadenAsync();
     }
 
     /// <summary>
@@ -1381,10 +1385,28 @@
         if (typeId == id) { return; }
 
         typeId = id;
+        await FaecherLadenAsync();
+    }
+
+    /// <summary>
+    /// Holt die Fächer des Bereichs, in den die gewählte Art führt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine Stelle, zwei Wege.</b> Die Art wird auf zwei Arten gesetzt: von Hand mit
+    /// einem Chip, und beim Aufbau aus dem Vorschlag der Erkennung. Der zweite ist der
+    /// häufigere — die App errät die Art meistens. Lud nur der erste die Fächer, wäre die
+    /// ganze Fachwahl gebaut und so gut wie nie zu sehen.</para>
+    /// <para>Genau so war es am 19.12.2026 eine Stunde lang: eingecheckt, ausgerollt, und am
+    /// Schirm erschien nichts, weil der Typ schon stand.</para>
+    /// </remarks>
+    private async Task FaecherLadenAsync()
+    {
+        // Zuerst weg, dann holen. Die Art zieht den Bereich nach sich, und ein Fach aus dem
+        // alten hinge an einem Beleg, den sein eigener Bereichsfilter nie zeigt.
         fach = null;
         faecher = [];
 
-        if (types.FirstOrDefault(t => t.Id == id) is not { } art) { return; }
+        if (types.FirstOrDefault(t => t.Id == typeId) is not { } art) { return; }
 
         try
         {

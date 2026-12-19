@@ -1401,24 +1401,70 @@ public sealed class AblageordnerTests : IDisposable
         Assert.Equal("Wohnen", ScanTriage.Bereichsname(arten, 7));
     }
 
-    /// <summary>Der Artwechsel räumt die Fachwahl ab.</summary>
+    /// <summary>Wer die Belegart setzt, holt die Fächer dazu.</summary>
     /// <remarks>
-    /// <para><b>Am Rumpf der Methode und nicht am Verhalten.</b> Die Wahl ist ein Zustand im
-    /// Schirm; kein Dienst sieht sie, bevor gedrückt wird. Dieselbe Form wie
-    /// <c>DokumentenlisteTests.Jeder_neue_Blick_faengt_oben_an</c>, die so den Deckel der
-    /// Liste prüft.</para>
-    /// <para>Ohne das Abräumen hinge am nächsten Druck ein Fach aus dem alten Bereich. Der
-    /// Dienst wiese es ab — aber erst nach dem Druck, und der Schirm sähe bis dahin aus, als
-    /// wäre alles richtig gewählt.</para>
+    /// <para><b>Zwei Wege setzen dieselbe Zeile.</b> Die Art wird von Hand mit einem Chip
+    /// gewählt — und beim Aufbau aus dem Vorschlag der Erkennung. Der zweite ist der
+    /// häufigere, denn die App errät die Art meistens.</para>
+    /// <para>Am 19.12.2026 lud nur der erste die Fächer. Eingecheckt, ausgerollt, und am
+    /// Schirm erschien nichts: Der Typ stand schon, also kam der Fachblock bei fast jedem
+    /// Beleg nie. Keine der damals grünen Prüfungen hat das gesehen — sie riefen den Weg,
+    /// den ich gebaut hatte, nicht den, den die App geht.</para>
+    /// <para><b>Darum sucht die Prüfung die Stellen selbst</b>, statt die zwei zu nennen, die
+    /// ich kenne. Kommt ein dritter Weg dazu, fällt sie. Das ist ihr Zweck: Sie weiß nicht
+    /// mehr als der Quelltext, aber sie vergisst auch nichts.</para>
     /// </remarks>
     [Fact]
-    public void Der_Artwechsel_raeumt_die_Fachwahl_ab()
+    public void Wer_die_Belegart_setzt_holt_die_Faecher_dazu()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanTriage.razor"));
+
+        // Jede Zuweisung an typeId -- nicht die Vergleiche.
+        var stellen = new List<int>();
+        for (var i = maske.IndexOf("typeId =", StringComparison.Ordinal); i >= 0;
+             i = maske.IndexOf("typeId =", i + 1, StringComparison.Ordinal))
+        {
+            if (!maske.AsSpan(i).StartsWith("typeId ==")) { stellen.Add(i); }
+        }
+
+        Assert.True(stellen.Count >= 3,
+            $"Nur {stellen.Count} Zuweisungen gefunden — die Suche greift zu kurz.");
+
+        // Zu jeder die umgebende Methode, und in deren Rumpf muss der Lader stehen.
+        var klagen = new List<string>();
+
+        foreach (var stelle in stellen)
+        {
+            var kopf = maske.LastIndexOf("\n    private ", stelle, StringComparison.Ordinal);
+            Assert.True(kopf >= 0, "Zuweisung ausserhalb einer Methode.");
+
+            var ende = maske.IndexOf("\n    }", stelle, StringComparison.Ordinal);
+            var rumpf = maske[kopf..(ende < 0 ? maske.Length : ende)];
+            var name = rumpf[..rumpf.IndexOf('(')].Split(' ')[^1];
+
+            if (!rumpf.Contains("FaecherLadenAsync", StringComparison.Ordinal))
+            {
+                klagen.Add($"{name} setzt die Art, holt aber keine Faecher.");
+            }
+        }
+
+        Assert.Empty(klagen);
+    }
+
+    /// <summary>Der Lader räumt die alte Wahl ab, bevor er holt.</summary>
+    /// <remarks>
+    /// Die Art zieht den Bereich nach sich. Bliebe die Wahl stehen, hinge am nächsten Druck
+    /// ein Fach aus dem alten Bereich — der Dienst wiese es ab, aber erst nach dem Druck, und
+    /// bis dahin sähe der Schirm aus, als wäre alles richtig gewählt.
+    /// </remarks>
+    [Fact]
+    public void Der_Lader_raeumt_die_alte_Wahl_ab()
     {
         var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanTriage.razor"));
 
         var anfang = maske.IndexOf(
-            "private async Task TypWaehlenAsync(int id)", StringComparison.Ordinal);
-        Assert.True(anfang >= 0, "TypWaehlenAsync gibt es nicht mehr.");
+            "private async Task FaecherLadenAsync()", StringComparison.Ordinal);
+        Assert.True(anfang >= 0, "FaecherLadenAsync gibt es nicht mehr.");
 
         var ende = maske.IndexOf("\n    }", anfang, StringComparison.Ordinal);
         var rumpf = maske[anfang..ende];
@@ -1426,9 +1472,14 @@ public sealed class AblageordnerTests : IDisposable
         Assert.Contains("fach = null;", rumpf, StringComparison.Ordinal);
         Assert.Contains("faecher = [];", rumpf, StringComparison.Ordinal);
 
-        // Und die Typzeile geht ueber diese Methode -- sonst raeumte sie nie jemand auf.
+        // Und zwar davor: Scheitert das Holen, darf die alte Wahl nicht stehen bleiben.
+        Assert.True(
+            rumpf.IndexOf("fach = null;", StringComparison.Ordinal)
+            < rumpf.IndexOf("GetDocumentFoldersAsync", StringComparison.Ordinal),
+            "Die alte Wahl wird erst nach dem Holen abgeraeumt.");
+
+        // Die Typzeile geht ueber die Methode und nicht an ihr vorbei.
         Assert.Contains("TypWaehlenAsync(type.Id)", maske, StringComparison.Ordinal);
-        Assert.DoesNotContain("@onclick=\"() => typeId = type.Id\"", maske, StringComparison.Ordinal);
     }
 
     public void Dispose() => database.Dispose();
