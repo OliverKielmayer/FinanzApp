@@ -107,6 +107,50 @@ public class MailProblemTests
         Assert.DoesNotContain("„“", satz);
     }
 
+    // ── Abgelehnt oder nur still? ──────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Eine_abgelehnte_Anmeldung_wird_als_solche_erkannt()
+    {
+        Assert.True(MailProblem.IstAnmeldungAbgelehnt(
+            new AuthenticationException("LOGIN failed")));
+
+        Assert.True(MailProblem.IstAnmeldungAbgelehnt(
+            new ServiceNotAuthenticatedException()));
+    }
+
+    [Fact]
+    public void Schweigen_und_Abweisen_sind_keine_abgelehnte_Anmeldung()
+    {
+        // Beides geht vorüber oder liegt am Port. Wer sie mitzählt, verriegelt ein Konto,
+        // dessen Kennwort tadellos ist.
+        Assert.False(MailProblem.IstAnmeldungAbgelehnt(new TaskCanceledException()));
+        Assert.False(MailProblem.IstAnmeldungAbgelehnt(new TimeoutException()));
+        Assert.False(MailProblem.IstAnmeldungAbgelehnt(
+            new SocketException((int)SocketError.ConnectionRefused)));
+    }
+
+    [Fact]
+    public void Ein_gescheiterter_Handschlag_ist_keine_abgelehnte_Anmeldung()
+    {
+        // Die Falle: SslHandshakeException erbt von derselben Wurzel wie die abgelehnte
+        // Anmeldung, meint aber das Gegenteil — es kam gar nicht erst zu einer. Ein naives
+        // „ist eine AuthenticationException“ verriegelte das Konto wegen eines Zertifikats,
+        // und niemand käme auf die Idee, dort nach dem Kennwort zu sehen.
+        var huelle = new InvalidOperationException("verpackt",
+            new SslHandshakeException("Das Zertifikat wurde nicht angenommen."));
+
+        Assert.False(MailProblem.IstAnmeldungAbgelehnt(huelle));
+    }
+
+    [Fact]
+    public void Auch_unter_einer_Huelle_wird_die_Ablehnung_erkannt()
+    {
+        var tief = new IOException("aussen", new AuthenticationException("LOGIN failed"));
+
+        Assert.True(MailProblem.IstAnmeldungAbgelehnt(tief));
+    }
+
     [Fact]
     public void Wofuer_es_keinen_Satz_gibt_kommt_die_erste_Zeile_gedeckelt()
     {

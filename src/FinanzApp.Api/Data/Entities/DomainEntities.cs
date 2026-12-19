@@ -886,6 +886,18 @@ public class MailAccount : IHouseholdOwned
     /// abgelehnt hat, von einem stillen nicht zu unterscheiden.
     /// </remarks>
     public string? LastError { get; set; }
+
+    /// <summary>Wann der Server zuletzt die Anmeldung abgelehnt hat. Null heißt: nie.</summary>
+    /// <remarks>
+    /// <para>Solange hier etwas steht, fragt von selbst nichts mehr nach. Ein abgelehntes
+    /// Kennwort wird durch Wiederholen nicht richtig — es wird nur erneut vorgetragen, und
+    /// davon sperren Anbieter die Herkunft. Am 15.12.2026 ist genau das passiert und hat
+    /// den Zugang für Tage gekostet, auch den, der mit richtigen Daten lief.</para>
+    /// <para>Gelöscht wird die Marke beim Berichtigen der Zugangsdaten und bei einem
+    /// geglückten „Prüfen“. „Prüfen“ selbst läuft immer: Der Mensch, der drückt, ist kein
+    /// Dienst, der alle fünf Minuten anklopft.</para>
+    /// </remarks>
+    public DateTime? AuthRejectedAt { get; set; }
 }
 
 public class TaskMail : IHouseholdOwned

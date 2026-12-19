@@ -117,6 +117,10 @@ public sealed class MailAccountService(
         // eingetragen ist.
         konto.LastError = null;
 
+        // Und der Riegel fällt. Genau dafür ist er da: Er hält, bis jemand die Daten
+        // ansieht — und das ist eben geschehen.
+        konto.AuthRejectedAt = null;
+
         await db.SaveChangesAsync(ct);
         return Zeile(konto);
     }
@@ -145,6 +149,8 @@ public sealed class MailAccountService(
             return null;
         }
 
+        Riegel(konto);
+
         try
         {
             var köpfe = await MailboxReader.ListAsync(Zugang(konto), Sichtbar, ct);
@@ -167,7 +173,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+            await GescheitertAsync(konto, ex, ct);
             throw;
         }
     }
@@ -181,6 +187,8 @@ public sealed class MailAccountService(
         {
             return null;
         }
+
+        Riegel(konto);
 
         try
         {
@@ -202,7 +210,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+            await GescheitertAsync(konto, ex, ct);
             throw;
         }
     }
@@ -224,6 +232,8 @@ public sealed class MailAccountService(
             return null;
         }
 
+        Riegel(konto);
+
         try
         {
             var ordner = await MailboxWriter.FoldersAsync(Zugang(konto), ct);
@@ -243,7 +253,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+            await GescheitertAsync(konto, ex, ct);
             throw;
         }
     }
@@ -267,6 +277,8 @@ public sealed class MailAccountService(
             return null;
         }
 
+        Riegel(konto);
+
         try
         {
             var ergebnis = await MailboxWriter.MoveAsync(Zugang(konto), uid, zielpfad.Trim(), ct);
@@ -276,7 +288,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+            await GescheitertAsync(konto, ex, ct);
             throw;
         }
     }
@@ -296,6 +308,8 @@ public sealed class MailAccountService(
             return null;
         }
 
+        Riegel(konto);
+
         try
         {
             var ergebnis = await MailboxWriter.TrashAsync(Zugang(konto), uid, ct);
@@ -305,7 +319,7 @@ public sealed class MailAccountService(
         }
         catch (Exception ex)
         {
-            await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+            await GescheitertAsync(konto, ex, ct);
             throw;
         }
     }
@@ -333,7 +347,7 @@ public sealed class MailAccountService(
             // Fehlerbildschirm. Der Grund steht danach auch in der Kontenliste.
             var grund = MailProblem.Beschreiben(ex, konto.Host, konto.Folder);
             log.LogWarning(ex, "Postfach {Konto} nicht erreichbar.", konto.Label);
-            await MerkenAsync(konto, grund, ct);
+            await GescheitertAsync(konto, ex, ct);
 
             return new MailProbeDto { Ok = false, Count = 0, Problem = grund };
         }
@@ -349,10 +363,47 @@ public sealed class MailAccountService(
         var konto = await db.MailAccounts.AsNoTracking()
             .FirstOrDefaultAsync(k => k.Id == id, ct);
 
-        return konto is null ? null : Zugang(konto);
+        if (konto is null)
+        {
+            return null;
+        }
+
+        Riegel(konto);
+        return Zugang(konto);
     }
 
     // ── Innen ──────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Wirft, solange der Server die Anmeldung abgelehnt hat.</summary>
+    /// <remarks>
+    /// Vor jedem Weg außer „Prüfen“. Der Sinn ist nicht, dem Benutzer etwas zu verbieten —
+    /// es scheiterte ohnehin —, sondern <em>keine weitere Fehlanmeldung</em> abzusetzen.
+    /// Davon sperren Anbieter die Herkunft, und dann ist auch der Weg zu, der vorher lief.
+    /// </remarks>
+    private static void Riegel(MailAccount k)
+    {
+        if (k.AuthRejectedAt is null)
+        {
+            return;
+        }
+
+        throw new RuleViolationException(
+            "Dieses Konto wartet: Der Server hat die Anmeldung abgelehnt. Bis die "
+            + "Zugangsdaten berichtigt sind, wird nicht von selbst wieder angefragt — "
+            + "wiederholte Fehlanmeldungen bringen den Anbieter dazu, den Zugang ganz zu "
+            + "sperren. Mit „Prüfen“ lässt sich ein Versuch erzwingen.");
+    }
+
+    /// <summary>Was schiefging festhalten — und bei abgelehnter Anmeldung den Riegel setzen.</summary>
+    private async Task GescheitertAsync(MailAccount konto, Exception ex, CancellationToken ct)
+    {
+        if (MailProblem.IstAnmeldungAbgelehnt(ex))
+        {
+            konto.AuthRejectedAt = clock.Now;
+        }
+
+        await MerkenAsync(konto, MailProblem.Beschreiben(ex, konto.Host, konto.Folder), ct);
+    }
 
     private MailboxAccess Zugang(MailAccount k) => new(
         k.Host, k.Port, k.UseSsl, k.Username, Schutz.Unprotect(k.SecretCipher), k.Folder);
@@ -368,6 +419,7 @@ public sealed class MailAccountService(
         Folder = k.Folder,
         LastSeenAt = k.LastSeenAt,
         LastError = k.LastError,
+        AuthRejectedAt = k.AuthRejectedAt,
     };
 
     private static string Ordner(string? wert)

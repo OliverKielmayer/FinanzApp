@@ -26,6 +26,24 @@
                 @onclick="() => ProbeAsync(konto)">Prüfen</button>
     </div>
 
+    @*
+        Der Riegel steht ueber dem Grund: Er sagt nicht, was schiefging, sondern was die
+        App deshalb nicht mehr tut. Ohne diese Zeile sieht es aus, als werde weiter
+        versucht — und der naechste Griff waere, laenger zu warten.
+    *@
+    @if (konto.AuthRejectedAt is not null)
+    {
+        <div class="work-match">
+            <span class="work-match-text">
+                <span class="work-match-why multiline">
+                    Wartet auf berichtigte Zugangsdaten. Von selbst wird nicht wieder
+                    angefragt — wiederholte Fehlanmeldungen bringen den Anbieter dazu, den
+                    Zugang ganz zu sperren. „Prüfen“ versucht es trotzdem.
+                </span>
+            </span>
+        </div>
+    }
+
     @if (konto.LastError is { Length: > 0 } problem)
     {
         <div class="work-match">

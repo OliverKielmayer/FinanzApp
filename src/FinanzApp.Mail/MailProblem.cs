@@ -65,6 +65,24 @@ public static class MailProblem
         };
     }
 
+    /// <summary>Ob der Server die Anmeldung abgelehnt hat — und nicht bloß geschwiegen.</summary>
+    /// <remarks>
+    /// <para>Der Unterschied entscheidet, ob ein Wiederholen Sinn hat. Ein Aussetzer geht
+    /// vorüber; ein abgelehntes Kennwort wird durch Wiederholen nicht richtig. Es wird nur
+    /// alle fünf Minuten erneut vorgetragen, und das lässt kein Anbieter lange zu.</para>
+    /// <para>Genau so ging am 15.12.2026 der Zugang zu einem Postfach verloren: Ein
+    /// vertippter Benutzername erzeugte Fehlanmeldungen, der Anbieter sperrte daraufhin die
+    /// Herkunft — und damit auch den Weg, der mit richtigen Daten seit Wochen lief. Drei
+    /// Tage später war er immer noch zu.</para>
+    /// <para><see cref="SslHandshakeException"/> fällt ausdrücklich heraus. Sie erbt von
+    /// derselben Wurzel wie die abgelehnte Anmeldung, meint aber etwas ganz anderes: Es kam
+    /// gar nicht erst zu einer Anmeldung. Wer sie mitzählt, verriegelt ein Konto wegen eines
+    /// Zertifikats.</para>
+    /// </remarks>
+    public static bool IstAnmeldungAbgelehnt(Exception ex)
+        => Kern(ex) is (ServiceNotAuthenticatedException or AuthenticationException)
+            and not SslHandshakeException;
+
     /// <summary>Die erste Zeile, gedeckelt — für alles, wofür es keinen eigenen Satz gibt.</summary>
     /// <remarks>
     /// Nur die erste Zeile: Mancher Server schickt bei abgelehnter Anmeldung den

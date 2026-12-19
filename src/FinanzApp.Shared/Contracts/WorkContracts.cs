@@ -179,6 +179,13 @@ public sealed record MailAccountDto
 
     /// <summary>Was beim letzten Versuch schiefging — oder <c>null</c>.</summary>
     public string? LastError { get; init; }
+
+    /// <summary>Gesetzt, solange der Server die Anmeldung abgelehnt hat.</summary>
+    /// <remarks>
+    /// Für die Anzeige: Ein Konto mit Marke wird nicht mehr von selbst angefragt, und das
+    /// soll dastehen — sonst sieht es aus, als werde es weiter versucht.
+    /// </remarks>
+    public DateTime? AuthRejectedAt { get; init; }
 }
 
 /// <summary>Ein Konto eintragen oder ändern.</summary>

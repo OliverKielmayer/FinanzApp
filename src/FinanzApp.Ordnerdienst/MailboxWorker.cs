@@ -1,3 +1,4 @@
+using FinanzApp.Mail;
 using FinanzApp.Shared.Contracts;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -41,12 +42,36 @@ public sealed class MailboxWorker(
             {
                 break;
             }
+            catch (Exception ex) when (MailProblem.IstAnmeldungAbgelehnt(ex))
+            {
+                // Hier wird aufgehört, und nur hier. Die Zugangsdaten dieses Dienstes stehen
+                // in der Umgebung und können sich im Lauf nicht ändern — ein Wiederholen
+                // trüge also unverändert dieselbe abgelehnte Anmeldung vor, alle
+                // SweepSeconds, Tag und Nacht. Genau das hat am 15.12.2026 den Zugang zu
+                // einem Postfach gekostet: Der Anbieter sperrte daraufhin die Herkunft, und
+                // damit auch den Weg, der mit richtigen Daten seit Wochen lief.
+                //
+                // Der Ordner läuft weiter — er hängt an einem anderen Dienst.
+                log.LogError(
+                    ex,
+                    "Das Postfach hat die Anmeldung abgelehnt. Es wird nicht wieder "
+                        + "versucht: Dieselben Daten werden nicht von selbst richtig, und "
+                        + "wiederholte Fehlanmeldungen bringen den Anbieter dazu, den "
+                        + "Zugang ganz zu sperren. Zugangsdaten berichtigen, dann den "
+                        + "Dienst neu starten. Grund: {Grund}",
+                    MailProblem.Beschreiben(ex, options.Host, options.Folder));
+
+                break;
+            }
             catch (Exception ex)
             {
                 // Ein Postfach, das gerade nicht erreichbar ist, darf den Dienst nicht beenden —
                 // der Ordner läuft daneben weiter. Gemeldet wird es trotzdem bei jedem
                 // Durchgang: Ein Postfach, das seit Tagen schweigt, soll im Protokoll stehen.
-                log.LogError(ex, "Der Durchgang über das Postfach ist gescheitert.");
+                log.LogError(
+                    ex,
+                    "Der Durchgang über das Postfach ist gescheitert: {Grund}",
+                    MailProblem.Beschreiben(ex, options.Host, options.Folder));
             }
 
             try
