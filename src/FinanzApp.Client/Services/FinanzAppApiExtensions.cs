@@ -248,10 +248,16 @@ public static class FinanzAppApiExtensions
         => api.SendWithoutResultAsync<object?>(
             HttpMethod.Post, $"api/postfaecher/{id}/eingang/{uid}/papierkorb", null, ct);
 
-    /// <summary>Aus der Mail einen Vorgang machen. Die Nachricht bleibt liegen.</summary>
-    public static Task<TaskItemDto> TakeOverMailAsync(
+    /// <summary>
+    /// Die Mail ins Haus holen. Die Nachricht bleibt liegen.
+    /// </summary>
+    /// <remarks>
+    /// Mit Anhang gehen die Anhänge in den Beleg-Eingang; mit keinem wird die Mail selbst zum
+    /// Vorgang. Was es wurde, sagt die Antwort.
+    /// </remarks>
+    public static Task<MailIntakeResultDto> TakeOverMailAsync(
         this FinanzAppApi api, int id, uint uid, CancellationToken ct = default)
-        => api.SendAsync<object?, TaskItemDto>(
+        => api.SendAsync<object?, MailIntakeResultDto>(
             HttpMethod.Post, $"api/postfaecher/{id}/eingang/{uid}/vorgang", null, ct);
 
     /// <summary>Die Mail zu einem Vorgang — erst auf Verlangen.</summary>

@@ -900,7 +900,7 @@ public class MailAccount : IHouseholdOwned
     public DateTime? AuthRejectedAt { get; set; }
 }
 
-public class TaskMail : IHouseholdOwned
+public class TaskMail : IHouseholdOwned, IMailOrigin
 {
     public int Id { get; set; }
     public int HouseholdId { get; set; }
@@ -919,8 +919,8 @@ public class TaskMail : IHouseholdOwned
     /// </remarks>
     public string? MessageId { get; set; }
 
-    public required string Subject { get; set; }
-    public required string From { get; set; }
+    public string Subject { get; set; } = "";
+    public string From { get; set; } = "";
 
     /// <summary>Wann die Mail abgeschickt wurde — nicht, wann sie hier ankam.</summary>
     public DateTime SentAt { get; set; }
@@ -932,7 +932,7 @@ public class TaskMail : IHouseholdOwned
     /// Säuberung gehört an eine Stelle und nicht an jede Anzeige. Enthielt die Mail nur HTML,
     /// steht hier der daraus gewonnene Text und <see cref="FromHtml"/> sagt es.
     /// </remarks>
-    public required string Body { get; set; }
+    public string Body { get; set; } = "";
 
     /// <summary>Ob der Text aus einer HTML-Fassung gewonnen wurde.</summary>
     /// <remarks>
@@ -942,6 +942,152 @@ public class TaskMail : IHouseholdOwned
     public bool FromHtml { get; set; }
 
     /// <summary>Wann die Mail hier abgelegt wurde.</summary>
+    public DateTime StoredAt { get; set; }
+}
+
+
+/// <summary>
+/// Was eine Mail mitbringt, gleich woran sie hängt.
+/// </summary>
+/// <remarks>
+/// <para>Dieselbe Mail kann an zwei Dingen hängen: an einem <see cref="TaskMail">Vorgang</see>,
+/// wenn sie ohne Anhang kam und selbst die Sache ist, oder an einem
+/// <see cref="DocumentMail">Beleg</see>, wenn sie einen mitbrachte. Der Umschlag ist beidemal
+/// derselbe.</para>
+/// <para><b>Darum diese Schnittstelle.</b> Zwei Tabellen mit denselben Spalten laufen
+/// auseinander: Jemand ergänzt ein Feld an der einen und übersieht die andere, und auffallen
+/// würde es nur dort, wo jemand hinsieht. Hier steht die Liste einmal, beide tragen sie, und
+/// eine Prüfung hält sie nebeneinander.</para>
+/// </remarks>
+public interface IMailOrigin
+{
+    /// <summary>Der <c>Message-Id</c>-Kopf, oder nichts.</summary>
+    string? MessageId { get; set; }
+
+    string Subject { get; set; }
+
+    string From { get; set; }
+
+    /// <summary>Wann die Mail abgeschickt wurde — nicht, wann sie hier ankam.</summary>
+    DateTime SentAt { get; set; }
+
+    /// <summary>Der Text der Nachricht, als Klartext.</summary>
+    string Body { get; set; }
+
+    /// <summary>Ob der Text aus einer HTML-Fassung gewonnen wurde.</summary>
+    bool FromHtml { get; set; }
+
+    /// <summary>Wann die Mail hier abgelegt wurde.</summary>
+    DateTime StoredAt { get; set; }
+}
+
+/// <summary>
+/// Die Mail, mit der ein Beleg ins Haus kam.
+/// </summary>
+/// <remarks>
+/// <para><b>Der Umschlag gehört zum Beleg.</b> Am 19.12.2026 entschieden: Ein Anhang aus dem
+/// Postfach geht zuerst in den Eingang und wird dort angesehen; ein Vorgang entsteht erst, wenn
+/// jemand Handlungsbedarf sieht. Bis dahin hätte die Mail nirgends gelegen — und bei einer
+/// Rechnung oder einer Kündigungsfrist steht die Frist oft nur in ihr und nicht im Anhang.</para>
+/// <para><b>Eine Zeile je Beleg, nicht je Mail.</b> Brachte eine Mail drei Anhänge, trägt jeder
+/// seinen Umschlag. Das kostet den Text dreimal und spart die Frage, welcher der drei der
+/// eigentliche ist — eine Frage, die vorher mit „der erste“ beantwortet war, und zwar
+/// stillschweigend.</para>
+/// </remarks>
+/// <summary>
+/// Wie ein Umschlag befuellt wird — einmal, fuer beide Traeger.
+/// </summary>
+/// <remarks>
+/// Ohne diese Stelle stuende das Abschreiben zweimal da: einmal beim Vorgang, einmal beim
+/// Beleg. Zwei Abschriften laufen auseinander — die eine kuerzt den Betreff, die andere nicht,
+/// und welche von beiden ein Beleg erwischt, haengt daran, auf welchem Weg er kam.
+/// </remarks>
+public static class MailOrigins
+{
+    /// <summary>So lang duerfen Betreff und Absender in der Ablage sein.</summary>
+    public const int Feldlaenge = 300;
+
+    /// <summary>Der Umschlag am Vorgang.</summary>
+    public static TaskMail FuerVorgang(TaskItem vorgang, MailOriginRequest post, DateTime jetzt)
+    {
+        var umschlag = new TaskMail { TaskItem = vorgang };
+        Fuellen(umschlag, post, jetzt);
+
+        return umschlag;
+    }
+
+    /// <summary>Der Umschlag am Beleg.</summary>
+    public static DocumentMail FuerBeleg(int belegId, MailOriginRequest post, DateTime jetzt)
+    {
+        var umschlag = new DocumentMail { DocumentId = belegId };
+        Fuellen(umschlag, post, jetzt);
+
+        return umschlag;
+    }
+
+    /// <summary>Schreibt die Angaben der Mail in den Traeger.</summary>
+    /// <param name="ziel">Der Umschlag am Vorgang oder am Beleg.</param>
+    /// <param name="post">Was die Mail mitbrachte.</param>
+    /// <param name="jetzt">Wann sie hier abgelegt wird.</param>
+    private static void Fuellen(IMailOrigin ziel, MailOriginRequest post, DateTime jetzt)
+    {
+        ziel.MessageId = post.MessageId;
+        ziel.Subject = Gekuerzt(post.Subject);
+        ziel.From = Gekuerzt(post.From);
+
+        // Oertliche Zeit, wie ueberall sonst im Bestand. Die Zeitzone der Mail gehoert dem
+        // Absender; aufgehoben wird, wann es hier war.
+        ziel.SentAt = post.SentAt.LocalDateTime;
+        ziel.Body = post.Body;
+        ziel.FromHtml = post.FromHtml;
+        ziel.StoredAt = jetzt;
+    }
+
+    /// <summary>
+    /// Auf die Laenge bringen, die die Spalte hergibt.
+    /// </summary>
+    /// <remarks>
+    /// Ein Betreff, den die Datenbank zurueckwirft, liesse die ganze Uebernahme scheitern —
+    /// waehrend Mail und Anhang voellig in Ordnung sind.
+    /// </remarks>
+    private static string Gekuerzt(string wert)
+    {
+        var sauber = wert.Trim();
+
+        return sauber.Length <= Feldlaenge ? sauber : sauber[..Feldlaenge];
+    }
+}
+
+public class DocumentMail : IHouseholdOwned, IMailOrigin
+{
+    public int Id { get; set; }
+
+    public int HouseholdId { get; set; }
+
+    /// <summary>Der Beleg, mit dem die Mail kam.</summary>
+    public int DocumentId { get; set; }
+
+    public Document? Document { get; set; }
+
+    /// <inheritdoc />
+    public string? MessageId { get; set; }
+
+    /// <inheritdoc />
+    public string Subject { get; set; } = "";
+
+    /// <inheritdoc />
+    public string From { get; set; } = "";
+
+    /// <inheritdoc />
+    public DateTime SentAt { get; set; }
+
+    /// <inheritdoc />
+    public string Body { get; set; } = "";
+
+    /// <inheritdoc />
+    public bool FromHtml { get; set; }
+
+    /// <inheritdoc />
     public DateTime StoredAt { get; set; }
 }
 

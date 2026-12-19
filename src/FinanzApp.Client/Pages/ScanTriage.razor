@@ -385,8 +385,20 @@
         <div class="triage-foot">
             <AuthorizeView Roles="Owner,Member" Context="schalter">
                 <button type="button" class="btn btn-primary" disabled="@(!CanAssign)"
-                        @onclick="AssignAsync">
+                        @onclick="() => AssignAsync(mitVorgang: false)">
                     @(picked is null ? "Ablegen" : "Zuordnen")@(NaechsterId is null ? " und fertig" : " und weiter")
+                </button>
+
+                @*
+                    Der zweite Ausgang. Ein Beleg endet auf genau einem von beiden: in der
+                    Ablage, oder in der Ablage und zugleich in einem Vorgang, weil noch etwas
+                    zu tun ist. Dass beide nebeneinanderstehen, ist die Entscheidung — sie
+                    hier zu treffen ist der Zweck dieses Schirms.
+                *@
+                <button type="button" class="btn btn-ghost" disabled="@(!CanAssign)"
+                        title="Legt den Beleg ab und macht zugleich einen Vorgang daraus — für alles, was noch eine Handlung braucht."
+                        @onclick="() => AssignAsync(mitVorgang: true)">
+                    @(picked is null ? "Ablegen" : "Zuordnen") und Vorgang
                 </button>
 
                 @*
@@ -1288,7 +1300,24 @@
     /// zugeordneten Beleg, „abgelegt, noch ohne Objekt“ für den anderen — eine Meldung, die
     /// beides gleich nennt, verschweigt genau den Unterschied, auf den es ankommt.</para>
     /// </remarks>
-    private async Task AssignAsync()
+    /// <summary>
+    /// Was nach dem Ablegen dasteht.
+    /// </summary>
+    /// <remarks>
+    /// Drei Aussagen in einem Satz, und jede muss stimmen: wohin der Beleg ging, ob ein Objekt
+    /// dranhängt, und ob daraus ein Vorgang wurde. Eine Meldung, die den Vorgang verschweigt,
+    /// liesse den Benutzer ihn für nicht angelegt halten — und er legte ihn noch einmal an.
+    /// </remarks>
+    public static string Gemeldet(string dateiname, string? ziel, bool mitVorgang)
+    {
+        var wohin = ziel is { } ort
+            ? $"{dateiname} liegt jetzt bei {ort}."
+            : $"{dateiname} ist abgelegt — noch ohne Objekt.";
+
+        return mitVorgang ? wohin + " Ein Vorgang steht dazu." : wohin;
+    }
+
+    private async Task AssignAsync(bool mitVorgang)
     {
         if (Aktueller is not { } beleg || typeId is not { } type)
         {
@@ -1300,6 +1329,25 @@
 
         try
         {
+            TaskItemDto? vorgang = null;
+
+            // Zuerst der Vorgang, dann das Ablegen. Scheitert der Vorgang, liegt der Beleg
+            // noch im Eingang und der Weg lässt sich wiederholen. Andersherum wäre der Beleg
+            // weg und der Vorgang fehlte — und niemand sähe, dass etwas fehlt.
+            //
+            // Die Mail wird nicht mitgeschickt: Hängt eine am Beleg, holt der Vorgangsdienst
+            // sie selbst. Eine zweite Stelle, die sie mitgäbe, wäre eine zweite, die sie
+            // vergessen kann.
+            if (mitVorgang)
+            {
+                vorgang = await Api.CreateTaskAsync(new CreateTaskRequest
+                {
+                    Title = beleg.Title,
+                    SourceType = LinkTargetType.Document,
+                    SourceId = beleg.DocumentId,
+                });
+            }
+
             await Api.AssignScanInboxAsync(
                 beleg.Id,
                 new AssignScanInboxRequest
@@ -1309,9 +1357,8 @@
                     TargetId = picked?.TargetId,
                 });
 
-            Toasts.Show(picked is { } ziel
-                ? $"{beleg.FileName} liegt jetzt bei {ziel.Label}."
-                : $"{beleg.FileName} ist abgelegt — noch ohne Objekt.", ToastKind.Saved);
+            Toasts.Show(
+                Gemeldet(beleg.FileName, picked?.Label, vorgang is not null), ToastKind.Saved);
 
             Navigation.NavigateTo(weiter is { } naechster
                 ? $"/scaneingang/{naechster}"

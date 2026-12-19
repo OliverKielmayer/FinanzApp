@@ -1218,6 +1218,55 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("DocumentLinks");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentMail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("From")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("FromHtml")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("StoredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId")
+                        .IsUnique();
+
+                    b.HasIndex("HouseholdId", "MessageId");
+
+                    b.ToTable("DocumentMails");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentShare", b =>
                 {
                     b.Property<int>("Id")
@@ -3521,6 +3570,17 @@ namespace FinanzApp.Api.Data.Migrations
                     b.HasOne("FinanzApp.Api.Data.Entities.Document", "Document")
                         .WithMany("Links")
                         .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentMail", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.Document", "Document")
+                        .WithOne()
+                        .HasForeignKey("FinanzApp.Api.Data.Entities.DocumentMail", "DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 

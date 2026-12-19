@@ -700,6 +700,17 @@ public sealed record ScanInboxItemDto
     public required int Id { get; init; }
     public required int DocumentId { get; init; }
     public required string FileName { get; init; }
+
+    /// <summary>
+    /// Wie der Beleg heisst, wenn man ihn einem Menschen hinstellt.
+    /// </summary>
+    /// <remarks>
+    /// Nicht der Dateiname: Der ist bei einem Anhang aus dem Postfach oft eine Vorgangsnummer
+    /// beim Absender. Angezeigt wird in der Liste weiter der Dateiname — gebraucht wird der
+    /// Titel dort, wo aus dem Beleg ein Vorgang wird und dieser Vorgang einen Namen braucht.
+    /// </remarks>
+    public required string Title { get; init; }
+
     public string? Sender { get; init; }
     public int? PageCount { get; init; }
 

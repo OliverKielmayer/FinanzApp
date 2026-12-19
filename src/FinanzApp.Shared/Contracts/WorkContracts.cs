@@ -316,6 +316,24 @@ public sealed record TaskMailDto
 /// <para><see cref="MessageId"/> dient zugleich der Wiedererkennung. Dieselbe Mail ein zweites
 /// Mal eingeworfen bekommt keinen zweiten Vorgang.</para>
 /// </remarks>
+/// <summary>
+/// Was aus einer uebernommenen Mail geworden ist.
+/// </summary>
+/// <remarks>
+/// Zwei Ausgaenge, und sie schliessen einander aus. Brachte die Mail Anhaenge, liegen die
+/// jetzt im Eingang und warten auf die Durchsicht — ein Vorgang entsteht erst dort, wenn
+/// jemand Handlungsbedarf sieht. Brachte sie keine, ist die Mail selbst die Sache und wird
+/// gleich zum Vorgang: Es gaebe nichts anzusehen.
+/// </remarks>
+public sealed record MailIntakeResultDto
+{
+    /// <summary>Wie viele Anhaenge jetzt im Eingang liegen.</summary>
+    public required int Documents { get; init; }
+
+    /// <summary>Der Vorgang — nur, wenn die Mail ohne Anhang kam.</summary>
+    public TaskItemDto? Task { get; init; }
+}
+
 public sealed record MailOriginRequest
 {
     /// <summary>

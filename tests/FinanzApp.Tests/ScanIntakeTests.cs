@@ -95,14 +95,73 @@ public sealed class ScanIntakeTests : IDisposable
     /// </remarks>
     private async Task<ScanIntakeResultDto> TakeInAsync(
         PdfContent inhalt, string dateiname = "scan_0001.pdf", string? herkunft = null,
-        string? bytes = null)
+        string? bytes = null, MailOriginRequest? post = null)
     {
         using var context = database.Context();
 
         var datei = bytes ?? $"%PDF-1.4 Beleg {++eingeliefert}";
 
         return await Service(inhalt, context).TakeInAsync(
-            new MemoryStream(Encoding.UTF8.GetBytes(datei)), dateiname, herkunft);
+            new MemoryStream(Encoding.UTF8.GetBytes(datei)), dateiname, herkunft, post: post);
+    }
+
+    /// <summary>Ein Umschlag, wie ihn das Postfach mitschickt.</summary>
+    private static MailOriginRequest Umschlag() => new()
+    {
+        MessageId = "<abc123@beispiel.invalid>",
+        Subject = "Rechnung zu Ihrem Kaufvertrag",
+        From = "Beispiel Versand <keine-antwort@beispiel.invalid>",
+        SentAt = new DateTimeOffset(2026, 12, 11, 9, 30, 0, TimeSpan.FromHours(1)),
+        Body = "Ihre Rechnung ist am 05.01.2027 fällig.",
+        FromHtml = false,
+    };
+
+    /// <summary>Kam der Beleg aus einer Mail, hängt sie danach an ihm.</summary>
+    [Fact]
+    public async Task Ein_Beleg_aus_dem_Postfach_traegt_seine_Mail()
+    {
+        var ergebnis = await TakeInAsync(Statusreport(), post: Umschlag());
+
+        using var context = database.Context();
+        var umschlag = context.DocumentMails.Single(m => m.DocumentId == ergebnis.DocumentId);
+
+        Assert.Equal("Rechnung zu Ihrem Kaufvertrag", umschlag.Subject);
+        Assert.Contains("05.01.2027", umschlag.Body, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ohne Mail hängt nichts am Beleg.</summary>
+    /// <remarks>
+    /// Ein Blatt aus dem Scanner-Ordner hat keinen Umschlag. Hinge trotzdem einer daran, wäre
+    /// er erfunden — und sähe aus wie eine Tatsache.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_aus_dem_Ordner_traegt_keine_Mail()
+    {
+        var ergebnis = await TakeInAsync(Statusreport());
+
+        using var context = database.Context();
+
+        Assert.Empty(context.DocumentMails.Where(m => m.DocumentId == ergebnis.DocumentId));
+    }
+
+    /// <summary>
+    /// Dieselbe Mail zweimal übernommen gibt keinen zweiten Umschlag.
+    /// </summary>
+    /// <remarks>
+    /// Ohne diese Regel bräche der eindeutige Index, und zwar nicht leise: Die ganze Übernahme
+    /// scheiterte, obwohl nichts fehlt — der Beleg liegt ja schon da, samt seiner Mail.
+    /// </remarks>
+    [Fact]
+    public async Task Dieselbe_Mail_zweimal_gibt_keinen_zweiten_Umschlag()
+    {
+        var erste = await TakeInAsync(Statusreport(), bytes: "%PDF-1.4 derselbe", post: Umschlag());
+        var zweite = await TakeInAsync(Statusreport(), bytes: "%PDF-1.4 derselbe", post: Umschlag());
+
+        Assert.Equal(erste.DocumentId, zweite.DocumentId);
+
+        using var context = database.Context();
+
+        Assert.Single(context.DocumentMails.Where(m => m.DocumentId == erste.DocumentId));
     }
 
     private static PdfLine Line(int seite, params string[] zellen) => new(seite, zellen);

@@ -452,6 +452,11 @@ public sealed class WaechterTests : IDisposable
         //                          und nicht mehr hierher.
         //                          Ihr Lesen folgt dem Vorgang: dieselbe Modulbedingung, eine
         //                          Zeile daneben in der Einordnung.
+        //   DocumentMail           seit dem 19.12.2026, und aus demselben Grund wie TaskMail:
+        //                          Sie entsteht mit dem Beleg, mit dem sie kam, und fällt mit
+        //                          ihm. Es gibt keinen Weg, eine Mail zu ändern. Ihr Lesen
+        //                          folgt dem Beleg — abhängig eingeordnet, eine Zeile neben
+        //                          den anderen Begleitern des Belegs.
         // Die Wartung zählt mit: Sie steht nicht in der Regierung, weil ihr Träger erst in der
         // Zeile steht — eine feste Spalte gibt es für sie nicht. Geprüft wird sie trotzdem, nur
         // über die zweite Liste. Sie hier zu vergessen hieße, eine dritte Ausnahme zu erfinden,
@@ -463,7 +468,7 @@ public sealed class WaechterTests : IDisposable
         Assert.Equal(
             [
                 typeof(Appointment), typeof(AuditEntry), typeof(DepotStatementPosition),
-                typeof(MailAccount), typeof(ReportView), typeof(TaskMail),
+                typeof(DocumentMail), typeof(MailAccount), typeof(ReportView), typeof(TaskMail),
             ],
             ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());

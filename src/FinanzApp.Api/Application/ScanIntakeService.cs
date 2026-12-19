@@ -57,10 +57,55 @@ public sealed class ScanIntakeService(
     /// Die Schublade, falls der Einlieferer sie kennt — beim nachgezogenen Bestand der Ordner,
     /// in dem die Datei lag. Sie greift nur, wo keine Leseregel gefasst hat.
     /// </param>
+    /// <summary>
+    /// Liefert eine Datei ein — und haengt ihr den Umschlag an, mit dem sie kam.
+    /// </summary>
+    /// <param name="post">
+    /// Die Mail, falls die Datei aus einem Postfach kam. Sonst nichts: Ein Blatt aus dem
+    /// Scanner-Ordner hat keinen Umschlag, und auch keines vom Handy.
+    /// </param>
     public async Task<ScanIntakeResultDto> TakeInAsync(
         Stream content, string fileName, string? source,
         IntakeSource via = IntakeSource.None, DocumentArea? bereich = null,
-        string? titel = null, CancellationToken ct = default)
+        string? titel = null, MailOriginRequest? post = null,
+        CancellationToken ct = default)
+    {
+        var ergebnis = await EinliefernAsync(content, fileName, source, via, bereich, titel, ct);
+
+        if (post is not null)
+        {
+            await UmschlagAsync(ergebnis.DocumentId, post, ct);
+        }
+
+        return ergebnis;
+    }
+
+    /// <summary>
+    /// Haengt die Mail an den Beleg, mit dem sie kam.
+    /// </summary>
+    /// <remarks>
+    /// <para>In einem eigenen Zug und nicht in der Einlieferung: Die endet auf vier Wegen —
+    /// Beleg, Kontoauszug, Vermoegensuebersicht, Dublette. Vier Stellen waeren vier
+    /// Gelegenheiten, den Umschlag zu vergessen, und auffallen wuerde es nur bei dem Weg, den
+    /// gerade jemand ansieht.</para>
+    /// <para><b>Eine Dublette traegt ihren schon.</b> Dieselbe Datei ein zweites Mal aus
+    /// derselben Mail zu holen braucht keinen zweiten Umschlag — und der eindeutige Index
+    /// liesse ihn auch nicht zu.</para>
+    /// </remarks>
+    private async Task UmschlagAsync(int belegId, MailOriginRequest post, CancellationToken ct)
+    {
+        if (await db.DocumentMails.AnyAsync(m => m.DocumentId == belegId, ct))
+        {
+            return;
+        }
+
+        db.DocumentMails.Add(MailOrigins.FuerBeleg(belegId, post, clock.Now));
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task<ScanIntakeResultDto> EinliefernAsync(
+        Stream content, string fileName, string? source,
+        IntakeSource via, DocumentArea? bereich, string? titel, CancellationToken ct)
     {
         // Nicht jede eingelieferte Datei ist ein Beleg. Die Vermögensübersicht des Maklers ist
         // eine Tabelle mit einer Zeile je Vertrag; sie durch die Belegerkennung zu schicken

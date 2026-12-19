@@ -306,27 +306,20 @@ public sealed class TaskService(
 
         // In einem Zug mit dem Vorgang. Zwei Speicherungen hiessen: Der Vorgang steht, die Mail
         // fehlt — und übrig bliebe wieder eine Zeile, von der niemand weiss, worum es geht.
-        if (request.Mail is { } post)
-        {
-            db.TaskMails.Add(new TaskMail
-            {
-                TaskItem = item,
-                MessageId = post.MessageId,
-                Subject = Gekuerzt(post.Subject, 300),
-                From = Gekuerzt(post.From, 300),
+        // Der Umschlag: aus der Anfrage, sonst von dem Beleg, aus dem der Vorgang entsteht.
+        // Seit dem 19.12.2026 geht ein Anhang aus dem Postfach zuerst in den Eingang, und die
+        // Mail haengt bis dahin an ihm. Wer dort einen Vorgang anlegt, soll sie nicht noch
+        // einmal mitschicken muessen — und wuerde es vergessen.
+        var post = request.Mail ?? await VomBelegAsync(request, ct);
 
-                // Örtliche Zeit, wie überall sonst im Bestand. Die Zeitzone der Mail gehört dem
-                // Absender; aufgehoben wird, wann es hier war.
-                SentAt = post.SentAt.LocalDateTime,
-                Body = post.Body,
-                FromHtml = post.FromHtml,
-                StoredAt = clock.Now,
-            });
+        if (post is not null)
+        {
+            db.TaskMails.Add(MailOrigins.FuerVorgang(item, post, clock.Now));
         }
 
         await db.SaveChangesAsync(ct);
 
-        return ToDto(item, clock.Today, request.Mail is not null);
+        return ToDto(item, clock.Today, post is not null);
     }
 
     /// <summary>
@@ -337,6 +330,37 @@ public sealed class TaskService(
     /// das Kürzen scheitert das Speichern an der Spaltenbreite — und die Mail bliebe liegen,
     /// mit einer Meldung, aus der niemand ableitet, dass es an einem langen Betreff lag.
     /// </remarks>
+    /// <summary>
+    /// Der Umschlag des Belegs, aus dem der Vorgang entsteht.
+    /// </summary>
+    /// <remarks>
+    /// Nur wenn die Quelle ein Beleg ist. Ein Vorgang, der von einem Vertrag oder einem
+    /// Fahrzeug ausgeht, kam mit keiner Mail — dort waere die Frage sinnlos und die Abfrage
+    /// Arbeit fuer nichts.
+    /// </remarks>
+    private async Task<MailOriginRequest?> VomBelegAsync(
+        CreateTaskRequest request, CancellationToken ct)
+    {
+        if (request.SourceType != LinkTargetType.Document || request.SourceId is not { } beleg)
+        {
+            return null;
+        }
+
+        var umschlag = await db.DocumentMails
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.DocumentId == beleg, ct);
+
+        return umschlag is null ? null : new MailOriginRequest
+        {
+            MessageId = umschlag.MessageId,
+            Subject = umschlag.Subject,
+            From = umschlag.From,
+            SentAt = umschlag.SentAt,
+            Body = umschlag.Body,
+            FromHtml = umschlag.FromHtml,
+        };
+    }
+
     private static string Gekuerzt(string wert, int laenge)
     {
         var sauber = wert.Trim();

@@ -73,8 +73,10 @@
 
                 <AuthorizeView Roles="Owner,Member" Context="uebernehmen">
                     <button type="button" class="btn btn-ghost" disabled="@busy"
-                            title="Aus dieser Mail einen Vorgang machen. Die Nachricht bleibt liegen."
-                            @onclick="() => UebernehmenAsync(mail)">Übernehmen</button>
+                            title="@(mail.Attachments > 0
+                                       ? "Die Anhänge in den Beleg-Eingang legen. Dort wird entschieden, ob daraus ein Vorgang wird. Die Nachricht bleibt liegen."
+                                       : "Aus dieser Mail einen Vorgang machen. Sie bringt keinen Anhang mit, den man erst ansehen müsste. Die Nachricht bleibt liegen.")"
+                            @onclick="() => UebernehmenAsync(mail)">@(mail.Attachments > 0 ? "In den Eingang" : "Als Vorgang")</button>
 
                     <button type="button" class="btn btn-ghost" disabled="@busy"
                             title="In einen anderen Ordner des Postfachs legen"
@@ -397,7 +399,32 @@
     }
 
     /// <summary>
-    /// Aus der Mail einen Vorgang machen.
+    /// Was nach der Übernahme dasteht.
+    /// </summary>
+    /// <remarks>
+    /// Eine eigene Methode und kein Satz an der Aufrufstelle: Sie ist die einzige Stelle, an
+    /// der sich prüfen lässt, dass die Meldung zum Ergebnis passt. Beide Ausgänge müssen
+    /// auseinandergehalten werden — sonst stünde nach dem einen der Satz des anderen, und das
+    /// fiele erst auf, wenn jemand den Vorgang sucht, den es nie gab.
+    /// </remarks>
+    public static string Gemeldet(MailIntakeResultDto ergebnis)
+    {
+        if (ergebnis.Task is { } vorgang)
+        {
+            return $"„{vorgang.Title}“ steht als Vorgang. Die Mail bleibt liegen.";
+        }
+
+        // Keine Zahl bei einem einzigen: „1 Anhang liegt“ liest sich wie gezählt, und gezählt
+        // werden muss hier nichts.
+        var was = ergebnis.Documents == 1
+            ? "Der Anhang liegt"
+            : $"{ergebnis.Documents} Anhänge liegen";
+
+        return $"{was} im Beleg-Eingang. Die Mail bleibt liegen.";
+    }
+
+    /// <summary>
+    /// Die Mail ins Haus holen.
     /// </summary>
     /// <remarks>
     /// Danach wird nicht neu geladen: Der Eingang ist unverändert — die Nachricht liegt
@@ -414,8 +441,8 @@
         busy = true;
         try
         {
-            var vorgang = await Api.TakeOverMailAsync(id, mail.Uid);
-            Toasts.Show($"„{vorgang.Title}“ steht als Vorgang. Die Mail bleibt liegen.");
+            var ergebnis = await Api.TakeOverMailAsync(id, mail.Uid);
+            Toasts.Show(Gemeldet(ergebnis));
         }
         catch (Exception ex)
         {

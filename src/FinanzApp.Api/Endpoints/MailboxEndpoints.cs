@@ -175,16 +175,31 @@ public static class MailboxEndpoints
                 : nachricht.Subject.Trim();
             var von = Absender(nachricht);
 
+            // Einmal gebaut und zweimal gebraucht: Der Umschlag haengt sich an jeden Anhang,
+            // und wenn keiner kam, an den Vorgang.
+            var umschlag = new MailOriginRequest
+            {
+                MessageId = nachricht.MessageId?.Trim(),
+                Subject = betreff,
+                From = von,
+                SentAt = nachricht.Date,
+                Body = text,
+                FromHtml = ausHtml,
+            };
+
             // Die Anhänge gehen denselben Weg wie jeder andere Beleg: durch den Eingang, mit
             // Dublettenprüfung am Abdruck. Was der Eingang nicht will, bleibt liegen — ohne
             // die Übernahme zu verhindern, denn die Mail selbst ist die Sache.
             var abgelegt = new List<int>();
+            var versucht = 0;
             foreach (var teil in nachricht.Attachments.OfType<MimePart>())
             {
                 if (string.IsNullOrWhiteSpace(teil.FileName))
                 {
                     continue;
                 }
+
+                versucht++;
 
                 try
                 {
@@ -202,6 +217,11 @@ public static class MailboxEndpoints
                         // aus dem Herkunftssatz darueber gelesen. Ein Filter, der an einer
                         // Formulierung haengt, zerbricht beim ersten Umformulieren.
                         titel: MailTitle.Fuer(betreff),
+
+                        // Der Umschlag haengt am Beleg und nicht am Vorgang: Den gibt es
+                        // jetzt noch nicht, und bei einer Rechnung oder einer Frist steht
+                        // sie oft nur in der Mail und nicht im Anhang.
+                        post: umschlag,
                         ct: ct);
 
                     if (ergebnis.DocumentId is { } nr)
@@ -217,35 +237,34 @@ public static class MailboxEndpoints
                 }
             }
 
+            // Hier endet die Uebernahme, wenn etwas mitkam: Die Anhaenge liegen im Eingang
+            // und werden dort angesehen. Ein Vorgang entsteht erst, wenn jemand ihn dort
+            // anlegt — vorher weiss niemand, ob es ueberhaupt Handlungsbedarf gibt.
+            if (abgelegt.Count > 0)
+            {
+                return Results.Ok(new MailIntakeResultDto { Documents = abgelegt.Count });
+            }
+
+            // Ohne Anhang ist die Mail selbst die Sache. Es gaebe nichts anzusehen, also
+            // entsteht der Vorgang gleich — wie bisher.
             try
             {
                 var vorgang = await vorgaenge.CreateAsync(
                     new CreateTaskRequest
                     {
                         Title = betreff,
-                        Detail = $"Mail von {von} vom {nachricht.Date:dd.MM.yyyy}"
-                                 + (abgelegt.Count == 0
-                                     ? " · ohne Anhang"
-                                     : $" · {abgelegt.Count} "
-                                       + (abgelegt.Count == 1 ? "Anhang" : "Anhänge")),
+                        // Nicht pauschal „ohne Anhang“: Kam einer und liess sich nicht
+                        // ablegen, stuende hier das Gegenteil der Wahrheit, und niemand
+                        // suchte danach.
+                        Detail = $"Mail von {von} vom {nachricht.Date:dd.MM.yyyy} · "
+                                 + (versucht == 0 ? "ohne Anhang" : "Anhang nicht übernommen"),
 
-                        // Nur zusammen. Eine Art ohne Nummer zeigt so wenig irgendwohin wie nichts.
-                        SourceType = abgelegt.Count == 0 ? null : LinkTargetType.Document,
-                        SourceId = abgelegt.Count == 0 ? null : abgelegt[0],
-
-                        Mail = new MailOriginRequest
-                        {
-                            MessageId = nachricht.MessageId?.Trim(),
-                            Subject = betreff,
-                            From = von,
-                            SentAt = nachricht.Date,
-                            Body = text,
-                            FromHtml = ausHtml,
-                        },
+                        // Keine Quelle: Es gibt keinen Beleg.
+                        Mail = umschlag,
                     },
                     ct);
 
-                return Results.Ok(vorgang);
+                return Results.Ok(new MailIntakeResultDto { Documents = 0, Task = vorgang });
             }
             catch (ArgumentException ex)
             {
@@ -267,7 +286,7 @@ public static class MailboxEndpoints
     private static uint? Nummer(long wert)
         => wert is > 0 and <= uint.MaxValue ? (uint)wert : null;
 
-    /// <summary>Der Betreff, wenn die Mail keinen traegt.</summary>
+    /// <summary>Wie der Absender dasteht: Name und Anschrift, sonst nur die Anschrift.</summary>
     private static string Absender(MimeMessage nachricht)
     {
         if (nachricht.From.Mailboxes.FirstOrDefault() is not { } von)

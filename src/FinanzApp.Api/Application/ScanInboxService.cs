@@ -92,6 +92,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         Id = x.Id,
                         DocumentId = x.DocumentId,
                         FileName = x.Document?.FileName ?? "Beleg",
+                        Title = x.Document?.Title ?? x.Document?.FileName ?? "Beleg",
                         Sender = x.Sender,
                         PageCount = x.PageCount,
                         Source = x.Document?.Source ?? IntakeSource.None,

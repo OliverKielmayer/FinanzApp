@@ -164,6 +164,8 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<TaskItem> TaskItems => Set<TaskItem>();
     public DbSet<TaskMail> TaskMails => Set<TaskMail>();
 
+    public DbSet<DocumentMail> DocumentMails => Set<DocumentMail>();
+
     public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
@@ -579,6 +581,11 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Haushaltsweit<AccountShare>();
         s.Abhaengig<BankTransfer, Account>(u => u.Account!);
         s.Abhaengig<DocumentExtraction, Document>(a => a.Document!);
+
+        // Der Umschlag teilt die Tuer seines Belegs: Wer den Beleg sehen darf, darf auch
+        // wissen, womit er kam. Eine eigene Regel waere eine zweite Stelle fuer dieselbe
+        // Aussage.
+        s.Abhaengig<DocumentMail, Document>(m => m.Document!);
         s.Abhaengig<DocumentTextCache, Document>(t => t.Document!);
         s.Abhaengig<DocumentLink, Document>(v => v.Document!);
 
@@ -1674,6 +1681,29 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             e.HasOne(x => x.TaskItem)
                 .WithOne()
                 .HasForeignKey<TaskMail>(x => x.TaskItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<DocumentMail>(e =>
+        {
+            // Dieselben Laengen wie am Vorgang: Es ist derselbe Umschlag, und zwei Grenzen
+            // fuer dasselbe Feld hiessen, dass ein Betreff je nach Weg anders abschneidet.
+            e.Property(x => x.Subject).HasMaxLength(300).IsRequired();
+            e.Property(x => x.From).HasMaxLength(300).IsRequired();
+            e.Property(x => x.MessageId).HasMaxLength(400);
+            e.Property(x => x.Body).IsRequired();
+
+            // Ein Umschlag je Beleg. Der Beleg kam mit genau einer Mail.
+            e.HasIndex(x => x.DocumentId).IsUnique();
+
+            // Dieselbe Wiedererkennung wie am Vorgang, und aus demselben Grund nicht eindeutig:
+            // Eine Mail mit drei Anhaengen traegt dreimal dieselbe Kennung.
+            e.HasIndex(x => new { x.HouseholdId, x.MessageId });
+
+            // Faellt der Beleg, faellt sein Umschlag mit.
+            e.HasOne(x => x.Document)
+                .WithOne()
+                .HasForeignKey<DocumentMail>(x => x.DocumentId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
