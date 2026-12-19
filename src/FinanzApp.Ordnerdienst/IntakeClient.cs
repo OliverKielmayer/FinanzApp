@@ -105,8 +105,7 @@ public sealed class IntakeClient : IIntakeClient, IDisposable
             using var file = new StreamContent(content);
 
             // Der ganze Satz und nicht nur der Pfad: Der Eingang setzt nichts mehr davor,
-            // weil er nicht wissen kann, woher die Bytes kommen. Beim Postfach steht hier
-            // MailItem.Source — dieselbe Stelle, andere Worte.
+            // weil er nicht wissen kann, woher die Bytes kommen.
             return await PostAsync(
                 file, Path.GetFileName(path), "Aus dem überwachten Ordner: " + path,
                 IntakeSource.Folder, ct);
@@ -135,100 +134,16 @@ public sealed class IntakeClient : IIntakeClient, IDisposable
         }
     }
 
-    /// <summary>
-    /// Legt einen Vorgang an.
-    /// </summary>
+    /// <summary>Der eine Weg zum Eingang.</summary>
     /// <remarks>
-    /// Scheitert er, bleibt es bei <c>false</c> und die Mail geht trotzdem durch: Ein Vorgang
-    /// ist die Notiz zur Mail, nicht ihr Inhalt. Sie deswegen liegen zu lassen hiesse, einen
-    /// Beleg zurueckzuhalten, weil sein Merkzettel nicht geschrieben werden konnte.
-    /// </remarks>
-    public async Task<bool> CreateTaskAsync(CreateTaskRequest request, CancellationToken ct)
-    {
-        if (!signedIn && await SignInAsync(ct) is not null)
-        {
-            return false;
-        }
-
-        try
-        {
-            using var response = await http.PostAsJsonAsync("api/tasks", request, Json, ct);
-
-            if (response.StatusCode is HttpStatusCode.Unauthorized)
-            {
-                signedIn = false;
-            }
-
-            return response.IsSuccessStatusCode;
-        }
-        catch (HttpRequestException)
-        {
-            return false;
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Reicht einen Anhang weiter, der nie als Datei auf der Platte lag.</summary>
-    /// <remarks>
-    /// <para>Ein Mailanhang hat keinen Pfad. Ihn erst in einen Ordner zu schreiben, nur damit
-    /// der vorhandene Weg ihn findet, hiesse: ein zweites Original anlegen, das danach jemand
-    /// aufraeumen muss — und die Herkunft verlieren, denn im Dokument stuende dann der
-    /// Ablageordner und nicht der Absender.</para>
-    /// <para>Dieselben Antworten, dieselbe Wiederholung bei abgelaufener Sitzung: Was sich
-    /// unterscheidet, ist nur, woher die Bytes kommen.</para>
-    /// </remarks>
-    public async Task<HandoverResult> HandOverAsync(
-        byte[] content, string fileName, string source, CancellationToken ct)
-    {
-        var (result, sessionExpired) = await SendAsync(content, fileName, source, ct);
-
-        return sessionExpired
-            ? (await SendAsync(content, fileName, source, ct)).Result
-            : result;
-    }
-
-    private async Task<(HandoverResult Result, bool SessionExpired)> SendAsync(
-        byte[] content, string fileName, string source, CancellationToken ct)
-    {
-        if (!signedIn && await SignInAsync(ct) is { } problem)
-        {
-            return (new HandoverResult(HandoverStatus.Blocked, problem), false);
-        }
-
-        try
-        {
-            using var file = new ByteArrayContent(content);
-
-            // Fest und nicht durchgereicht: Diese Überladung nimmt Bytes entgegen, die nie
-            // als Datei auf der Platte lagen — das ist genau der Anhang einer Mail. Käme
-            // hier je etwas anderes an, wäre der Weg die falsche Frage.
-            return await PostAsync(file, fileName, source, IntakeSource.Mailbox, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            return (Handover.Failure(ex), false);
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return (new HandoverResult(
-                HandoverStatus.Deferred, "Der Server hat nicht rechtzeitig geantwortet."), false);
-        }
-    }
-
-    /// <summary>
-    /// Der eine Weg zum Eingang — gleich, ob die Bytes aus einer Datei oder aus einer Mail
-    /// kommen.
-    /// </summary>
-    /// <remarks>
-    /// Die Herkunft geht zweimal mit, und das ist Absicht. <c>source</c> ist der ganze Satz
-    /// fuer Menschen und steht danach als Beschreibung am Dokument — ohne ihn liesse sich ein
-    /// Beleg nicht mehr bis zu seiner Quelle zurueckverfolgen, und genau das ist bei einer Mail
-    /// die Frage, die zuerst kommt: von wem kam das. <c>via</c> ist derselbe Umstand in einem
-    /// Wort und traegt den Filter des Posteingangs; er darf nicht aus dem Satz gelesen werden,
-    /// sonst zerbraeche er beim ersten Umformulieren.
+    /// <para>Die Herkunft geht zweimal mit, und das ist Absicht. <c>source</c> ist der ganze
+    /// Satz fuer Menschen und steht danach als Beschreibung am Dokument — ohne ihn liesse
+    /// sich ein Beleg nicht mehr bis zu seiner Quelle zurueckverfolgen. <c>via</c> ist
+    /// derselbe Umstand in einem Wort und traegt den Filter des Eingangs; er darf nicht aus
+    /// dem Satz gelesen werden, sonst zerbraeche er beim ersten Umformulieren.</para>
+    /// <para>Dass hier ein <c>via</c> steht und nicht einfach <c>Folder</c>: Bis zum
+    /// 19.12.2026 kam derselbe Dienst auch an einem Postfach vorbei. Der Weg liegt jetzt in
+    /// der App, der Eingang kennt aber weiterhin mehrere Herkuenfte.</para>
     /// </remarks>
     private async Task<(HandoverResult Result, bool SessionExpired)> PostAsync(
         HttpContent file, string fileName, string source, IntakeSource via,
