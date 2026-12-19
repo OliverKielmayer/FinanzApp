@@ -318,6 +318,50 @@ public static class FinanzAppApiExtensions
         => api.SendWithoutResultAsync(
             HttpMethod.Patch, $"api/tasks/{id}/art", new SetTaskKindRequest { Kind = kind }, ct);
 
+    // ── Die Ordner der Ablage ────────────────────────────────────────────────────────────
+
+    /// <summary>Die Ordner eines Bereichs — oder aller, wenn keiner genannt ist.</summary>
+    public static Task<IReadOnlyList<DocumentFolderDto>?> GetDocumentFoldersAsync(
+        this FinanzAppApi api, DocumentArea? area = null, CancellationToken ct = default)
+        => api.GetAsync<IReadOnlyList<DocumentFolderDto>>(
+            area is { } bereich ? $"api/documents/ordner?bereich={bereich}" : "api/documents/ordner",
+            ct);
+
+    /// <summary>Legt einen Ordner an.</summary>
+    public static Task<DocumentFolderDto?> CreateDocumentFolderAsync(
+        this FinanzAppApi api, DocumentArea area, int? parentId, string name,
+        CancellationToken ct = default)
+        => api.SendAsync<CreateDocumentFolderRequest, DocumentFolderDto>(
+            HttpMethod.Post, "api/documents/ordner",
+            new CreateDocumentFolderRequest { Area = area, ParentId = parentId, Name = name }, ct);
+
+    /// <summary>Gibt dem Ordner einen anderen Namen.</summary>
+    public static Task RenameDocumentFolderAsync(
+        this FinanzAppApi api, int id, string name, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/documents/ordner/{id}",
+            new RenameDocumentFolderRequest { Name = name }, ct);
+
+    /// <summary>Haengt den Ordner woanders ein.</summary>
+    public static Task MoveDocumentFolderAsync(
+        this FinanzAppApi api, int id, int? parentId, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/documents/ordner/{id}/eltern",
+            new MoveDocumentFolderRequest { ParentId = parentId }, ct);
+
+    /// <summary>Nimmt den Ordner weg. Nur, wenn nichts mehr darin liegt.</summary>
+    public static Task DeleteDocumentFolderAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Delete, $"api/documents/ordner/{id}", null, ct);
+
+    /// <summary>Legt ein Dokument in einen Ordner — oder zurueck in den Bereich.</summary>
+    public static Task SetDocumentFolderAsync(
+        this FinanzAppApi api, int documentId, int? folderId, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/documents/{documentId}/ordner",
+            new SetDocumentFolderRequest { FolderId = folderId }, ct);
+
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(
         this FinanzAppApi api, int taskId, int transactionId, CancellationToken ct = default)

@@ -433,3 +433,47 @@ public sealed record DocumentReaderStateDto
     /// </remarks>
     public required bool Local { get; init; }
 }
+
+/// <summary>Ein Ordner der Ablage, wie ihn der Schirm zeigt.</summary>
+public sealed record DocumentFolderDto
+{
+    public required int Id { get; init; }
+    public required DocumentArea Area { get; init; }
+    public int? ParentId { get; init; }
+    public required string Name { get; init; }
+
+    /// <summary>Wie viele Belege unmittelbar darin liegen — ohne die der Unterordner.</summary>
+    /// <remarks>
+    /// Ohne die Zahl sähe ein voller Ordner aus wie ein leerer, und niemand wüsste vor dem
+    /// Hineingehen, ob sich das lohnt. Unmittelbar und nicht gesamt, weil sonst ein Ordner,
+    /// der selbst nichts enthält, eine Zahl trüge und beim Öffnen leer wäre.
+    /// </remarks>
+    public required int DocumentCount { get; init; }
+
+    /// <summary>Ob Unterordner darin stehen. Daran hängt, ob er sich löschen lässt.</summary>
+    public required bool HasChildren { get; init; }
+}
+
+public sealed record CreateDocumentFolderRequest
+{
+    public required DocumentArea Area { get; init; }
+    public int? ParentId { get; init; }
+    public required string Name { get; init; }
+}
+
+public sealed record RenameDocumentFolderRequest
+{
+    public required string Name { get; init; }
+}
+
+public sealed record MoveDocumentFolderRequest
+{
+    /// <summary>Der neue Ordner darüber — oder <c>null</c> für die oberste Ebene des Bereichs.</summary>
+    public int? ParentId { get; init; }
+}
+
+public sealed record SetDocumentFolderRequest
+{
+    /// <summary>In welchen Ordner das Dokument kommt — oder <c>null</c> für den Bereich selbst.</summary>
+    public int? FolderId { get; init; }
+}

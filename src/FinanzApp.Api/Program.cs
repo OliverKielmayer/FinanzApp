@@ -260,6 +260,7 @@ builder.Services.AddSingleton<IPdfTextReader, ScanTextReader>();
 builder.Services.AddScoped<PensionGrowthService>();
 builder.Services.AddScoped<ObjectLabelService>();
 builder.Services.AddScoped<DocumentService>();
+builder.Services.AddScoped<DocumentFolderService>();
 builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<DocumentReadingService>();
 builder.Services.AddScoped<TaskService>();

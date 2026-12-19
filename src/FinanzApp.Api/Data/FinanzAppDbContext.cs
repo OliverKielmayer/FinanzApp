@@ -89,6 +89,7 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<DocumentLink> DocumentLinks => Set<DocumentLink>();
+    public DbSet<DocumentFolder> DocumentFolders => Set<DocumentFolder>();
     public DbSet<MedicalBill> MedicalBills => Set<MedicalBill>();
     public DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
@@ -588,6 +589,13 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         s.Abhaengig<DocumentMail, Document>(m => m.Document!);
         s.Abhaengig<DocumentTextCache, Document>(t => t.Document!);
         s.Abhaengig<DocumentLink, Document>(v => v.Document!);
+
+        // Der Ordner ist ein leeres Fach und haengt an keinem Beleg -- er bleibt stehen, wenn
+        // alles daraus verschwindet. Darum haushaltsweit und nicht abhaengig: Wer die Ablage
+        // sieht, sieht ihre Faecher. Was darin liegt, entscheidet weiter jeder Beleg fuer sich;
+        // ein Fach gibt nichts preis als seinen Namen. Wer ihn so waehlt, dass er etwas verraet,
+        // trifft dieselbe Entscheidung wie bei einem Belegtitel.
+        s.Haushaltsweit<DocumentFolder>();
 
         // Eine fünfte fiel am 08.12.2026 beim Einordnen der neuen Ressourcen auf —
         // ReportView — und ist noch am selben Tag entschieden worden; sie steht jetzt weiter
@@ -1117,6 +1125,30 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
             e.HasOne(x => x.DocumentType).WithMany(t => t.Documents)
                 .HasForeignKey(x => x.DocumentTypeId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        b.Entity<DocumentFolder>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(60).IsRequired();
+
+            // Zwei gleichnamige Geschwister waeren zwei Wege mit demselben Schild. Der Index
+            // steht auf ParentId mit, weil derselbe Name unter verschiedenen Eltern richtig
+            // ist: „Vertraege" unter Wohnen und unter Arbeit sind zwei Sachen.
+            e.HasIndex(x => new { x.HouseholdId, x.Area, x.ParentId, x.Name }).IsUnique();
+
+            // Restrict und nicht Cascade: Ein geloeschter Ordner darf seine Unterordner nicht
+            // stillschweigend mitnehmen. Der Dienst weist das Loeschen vorher ab und sagt,
+            // was noch darin liegt.
+            e.HasOne(x => x.Parent).WithMany(x => x.Children)
+                .HasForeignKey(x => x.ParentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Document>(e =>
+        {
+            // SetNull: Faellt ein Ordner weg, liegt der Beleg wieder unmittelbar im Bereich.
+            // Cascade wuerde den Beleg mitloeschen -- das Blatt wegen des Ordners.
+            e.HasOne(x => x.Folder).WithMany()
+                .HasForeignKey(x => x.FolderId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<DocumentLink>(e =>

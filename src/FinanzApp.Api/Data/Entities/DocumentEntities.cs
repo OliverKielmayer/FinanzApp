@@ -197,6 +197,15 @@ public class Document : IHouseholdOwned, IGeteilteSache
     /// </remarks>
     public string? ContentText { get; set; }
 
+    /// <summary>In welchem selbst angelegten Ordner das Dokument liegt. Leer: direkt im Bereich.</summary>
+    /// <remarks>
+    /// Der Ordner muss im selben Bereich stehen wie das Dokument. Wechselt der Bereich, fällt
+    /// die Zuordnung weg — ein Ordner aus „Wohnen" wäre unter „Gesundheit" kein Weg, sondern
+    /// eine Zeile, die auf nichts zeigt. Siehe <see cref="DocumentFolder"/>.
+    /// </remarks>
+    public int? FolderId { get; set; }
+    public DocumentFolder? Folder { get; set; }
+
     /// <summary>Woher der Text stammt — Textebene, Bild ohne Erkennung, oder Erkennung.</summary>
     public TextSource? TextSource { get; set; }
 
@@ -295,6 +304,39 @@ public class DocumentLink : IHouseholdOwned
 
     /// <summary>Was die Verknüpfung bedeutet. Ohne Angabe: nur, dass sie besteht.</summary>
     public DocumentLinkRole Role { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Ein Ordner der Ablage, den jemand selbst angelegt hat.</summary>
+/// <remarks>
+/// <para><b>Warum es ihn braucht.</b> Die Anwendung kennt acht Bereiche, und die Dateien liegen
+/// auf der Platte in Ordnern, die so heißen. Eine Ebene tiefer gibt es schon etwas — Regeln
+/// legen beim Ablegen Unterordner an. Anlegen konnte so einen Ordner bis hierher niemand: Wem
+/// die acht Fächer nicht reichten, der hatte keine Antwort.</para>
+/// <para><b>Ein Ordner gehört zu genau einem Bereich.</b> Sein Elternteil liegt im selben.
+/// Sonst stünde derselbe Ordner unter zwei Bereichen und niemand wüsste, welcher Weg zu ihm
+/// führt — und ein Beleg, der den Bereich wechselt, läge plötzlich in einem Ordner, der dort
+/// nie stand.</para>
+/// <para><b>Er bewegt keine Datei.</b> Der Ordner ist eine Sortierung in der Anwendung; die
+/// Datei bleibt, wo sie liegt. Ein Teil des Archivs liegt außerhalb der Anwendung, und ein
+/// halb gelungener Verschiebelauf über sechshundert Belege wäre schwer zurückzudrehen.
+/// Verschoben wird höchstens die Zeile, nie das Blatt.</para>
+/// </remarks>
+public class DocumentFolder : IHouseholdOwned
+{
+    public int Id { get; set; }
+    public int HouseholdId { get; set; }
+
+    public DocumentArea Area { get; set; }
+
+    /// <summary>Der Ordner darüber — oder <c>null</c>, wenn er direkt im Bereich steht.</summary>
+    public int? ParentId { get; set; }
+    public DocumentFolder? Parent { get; set; }
+
+    public ICollection<DocumentFolder> Children { get; set; } = [];
+
+    public required string Name { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

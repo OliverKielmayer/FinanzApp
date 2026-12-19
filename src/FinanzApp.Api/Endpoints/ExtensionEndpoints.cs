@@ -42,6 +42,51 @@ public static class ExtensionEndpoints
                 DocumentService service, CancellationToken ct)
             => Results.Ok(await service.GetPageAsync(area, search, ohneObjekt ?? false, objekt, ct)));
 
+        // ── Die Ordner der Ablage ────────────────────────────────────────────────────────
+        //
+        // Unter /api/documents und nicht unter einem eigenen Stamm: Ein Ordner ohne Belege
+        // ist nichts, und wer die Belege holt, holt gleich daneben die Faecher, in denen sie
+        // liegen. Ein zweiter Stamm waere ein zweiter Ort, an dem dieselbe Berechtigung
+        // getrennt richtig bleiben muesste.
+
+        api.MapGet("/ordner", async (
+                DocumentArea? bereich, DocumentFolderService service, CancellationToken ct)
+            => Results.Ok(await service.ListAsync(bereich, ct)));
+
+        api.MapPost("/ordner", async (
+                CreateDocumentFolderRequest request, DocumentFolderService service,
+                CancellationToken ct)
+            => await Beanstandet(async () => await service.CreateAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPatch("/ordner/{id:int}", async (
+                int id, RenameDocumentFolderRequest request, DocumentFolderService service,
+                CancellationToken ct)
+            => await Beanstandet(async () => await service.RenameAsync(id, request.Name, ct)
+                ? Results.NoContent() : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPatch("/ordner/{id:int}/eltern", async (
+                int id, MoveDocumentFolderRequest request, DocumentFolderService service,
+                CancellationToken ct)
+            => await Beanstandet(async () => await service.MoveAsync(id, request.ParentId, ct)
+                ? Results.NoContent() : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapDelete("/ordner/{id:int}", async (
+                int id, DocumentFolderService service, CancellationToken ct)
+            => await Beanstandet(async () => await service.DeleteAsync(id, ct)
+                ? Results.NoContent() : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPatch("/{id:int}/ordner", async (
+                int id, SetDocumentFolderRequest request, DocumentFolderService service,
+                CancellationToken ct)
+            => await Beanstandet(async () =>
+                await service.SetDocumentFolderAsync(id, request.FolderId, ct)
+                    ? Results.NoContent() : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapGet("/types", async (DocumentService service, CancellationToken ct)
             => Results.Ok(await service.GetTypesAsync(ct)));
 

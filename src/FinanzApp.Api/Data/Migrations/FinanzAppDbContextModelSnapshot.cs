@@ -1077,6 +1077,9 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("FolderId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("HasGeneratedName")
                         .HasColumnType("INTEGER");
 
@@ -1127,6 +1130,8 @@ namespace FinanzApp.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DocumentTypeId");
+
+                    b.HasIndex("FolderId");
 
                     b.HasIndex("HouseholdId", "ContentHash");
 
@@ -1188,6 +1193,39 @@ namespace FinanzApp.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("DocumentExtractions");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentFolder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Area")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("HouseholdId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("HouseholdId", "Area", "ParentId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("DocumentFolders");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentLink", b =>
@@ -3560,7 +3598,14 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasForeignKey("DocumentTypeId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("FinanzApp.Api.Data.Entities.DocumentFolder", "Folder")
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("DocumentType");
+
+                    b.Navigation("Folder");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentExtraction", b =>
@@ -3572,6 +3617,16 @@ namespace FinanzApp.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Document");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentFolder", b =>
+                {
+                    b.HasOne("FinanzApp.Api.Data.Entities.DocumentFolder", "Parent")
+                        .WithMany("Children")
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Parent");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentLink", b =>
@@ -4127,6 +4182,11 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Navigation("Links");
 
                     b.Navigation("Shares");
+                });
+
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentFolder", b =>
+                {
+                    b.Navigation("Children");
                 });
 
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.DocumentType", b =>
