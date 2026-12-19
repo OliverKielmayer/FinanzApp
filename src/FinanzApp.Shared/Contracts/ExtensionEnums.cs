@@ -329,6 +329,33 @@ public enum MedicalBillStatus
     Rejected = 6,
 }
 
+/// <summary>
+/// Was an einem Vorgang zu tun ist.
+/// </summary>
+/// <remarks>
+/// <para>Nicht zu verwechseln mit <see cref="TaskSource"/>: Die sagt, <i>woher</i> ein Vorgang
+/// kommt, diese sagt, <i>was</i> zu tun ist. Ein Schreiben, das eine Zahlung verlangt, und
+/// eine erfasste Rechnung haben verschiedene Quellen und dieselbe Art.</para>
+/// <para><b><see cref="None"/> ist kein Notbehelf.</b> Viele Schreiben verlangen etwas, ohne
+/// ein Verb dafuer zu nennen: Da liegt etwas an, und womit es endet, weiss man noch nicht.
+/// Wer diesen Fall nur als Luecke fuehrt, zwingt zu einer Wahl, die keine ist.</para>
+/// <para>Die Reihenfolge der uebrigen folgt dem, was Schreiben ueblicherweise verlangen, und
+/// nicht dem Alphabet — das stellte das Seltenste nach vorn. <see cref="Cancel"/> steht dabei,
+/// weil Vertraege Kuendigungsfristen tragen: Nicht jede Art muss haeufig sein, um vorgesehen
+/// zu gehoeren.</para>
+/// </remarks>
+public enum TaskKind
+{
+    /// <summary>Nur merken. Etwas liegt an, ohne dass ein Verb dafuer dasteht.</summary>
+    None = 0,
+
+    Pay = 1,
+    Cancel = 2,
+    Reply = 3,
+    Submit = 4,
+    Check = 5,
+}
+
 public enum TaskState
 {
     Open = 0,

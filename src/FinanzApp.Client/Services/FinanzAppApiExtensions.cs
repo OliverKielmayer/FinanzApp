@@ -300,6 +300,24 @@ public static class FinanzAppApiExtensions
         => api.SendWithoutResultAsync(
             HttpMethod.Patch, $"api/tasks/{id}/state", new UpdateTaskStateRequest { State = state }, ct);
 
+    /// <summary>Traegt Frist und Erinnerung an einem bestehenden Vorgang nach.</summary>
+    /// <remarks>
+    /// Beides in einem Zug: Ein Vorlauf ohne Frist greift nie, und zwei Abrufe koennten
+    /// dazwischen genau diesen Zustand hinterlassen.
+    /// </remarks>
+    public static Task SetTaskDueAsync(
+        this FinanzAppApi api, int id, DateOnly? dueOn, int? remindDaysBefore,
+        CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/tasks/{id}/frist",
+            new SetTaskDueRequest { DueOn = dueOn, RemindDaysBefore = remindDaysBefore }, ct);
+
+    /// <summary>Setzt, was an einem Vorgang zu tun ist.</summary>
+    public static Task SetTaskKindAsync(
+        this FinanzAppApi api, int id, TaskKind kind, CancellationToken ct = default)
+        => api.SendWithoutResultAsync(
+            HttpMethod.Patch, $"api/tasks/{id}/art", new SetTaskKindRequest { Kind = kind }, ct);
+
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(
         this FinanzAppApi api, int taskId, int transactionId, CancellationToken ct = default)

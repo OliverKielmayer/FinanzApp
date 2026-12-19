@@ -439,6 +439,65 @@
         </div>
 
         @*
+            Die Entscheidung am Ende: Besteht Handlungsbedarf, und welcher?
+
+            Sie steht hier und nicht auf der Vorgangsseite, weil hier der Beleg daneben liegt.
+            Wer dort einen Vorgang nachbearbeitet, hat das Schreiben nicht mehr vor sich — und
+            genau daran hing bisher, dass offene Vorgänge fast durchweg ohne Frist dastanden
+            und damit in keinem Kalender.
+
+            „Erinnerung“ und „Kalendereintrag“ sind hier dasselbe: Ein Vorgang mit Frist steht
+            im Kalender, ohne Frist nicht. Zwei Knöpfe dafür wären zwei Namen für einen Weg.
+        *@
+        <div class="reading-panel">
+            <div class="reading-head">
+                <strong>Was ist zu tun?</strong>
+                <span class="meta">@Tunliste(art, frist)</span>
+            </div>
+
+            <div class="chipcloud">
+                @foreach (var (wahl, name) in Arten)
+                {
+                    <button type="button" class="chip @(art == wahl ? "active" : null)"
+                            disabled="@busy" @onclick="() => art = wahl">@name</button>
+                }
+            </div>
+
+            @*
+                Frist und Vorlauf stehen erst da, wenn etwas zu tun ist. Ein Datumsfeld an
+                einem Beleg, der nur abgelegt wird, fragt nach etwas, das niemanden angeht.
+            *@
+            @if (art is not TaskKind.None)
+            {
+                <div class="field-add deadline-add">
+                    <label class="deadline-field">
+                        <span class="meta">Bis wann?</span>
+                        <input class="input" type="date" value="@frist" disabled="@busy"
+                               @oninput="e => frist = e.Value?.ToString() ?? string.Empty" />
+                    </label>
+
+                    @*
+                        Der Vorlauf greift nur mit Frist — ohne sie gäbe es keinen Tag, von dem
+                        aus zurückzurechnen wäre. Der Dienst weist das ab; hier steht das Feld
+                        erst gar nicht, damit niemand gegen eine Wand tippt.
+                    *@
+                    @if (Fristtag is not null)
+                    {
+                        <label class="deadline-field">
+                            <span class="meta">Erinnern, Tage vorher</span>
+                            <input class="input" type="number" min="0" max="365" value="@vorlauf"
+                                   disabled="@busy"
+                                   @oninput="e => vorlauf = e.Value?.ToString() ?? string.Empty" />
+                        </label>
+                    }
+                </div>
+
+                <p class="triage-hint">@Fristhinweis(Fristtag, Vorlauftage)</p>
+            }
+        </div>
+
+
+        @*
             Der Hauptschalter sagt, was als Nächstes kommt — und was überhaupt geschieht.
             „Zuordnen“ mit Objekt, „Ablegen“ ohne; „und weiter“ bei einem Stapel, „und fertig“
             beim letzten. Wer liest, was er drückt, soll nicht überrascht werden: ein Beleg,
@@ -446,9 +505,18 @@
         *@
         <div class="triage-foot">
             <AuthorizeView Roles="Owner,Member" Context="schalter">
+                @*
+                    Ist oben eine Art gewählt, trägt auch der Hauptschalter den Vorgang. Sonst
+                    verfiele die Entscheidung stumm: Wer „bezahlen“ wählt und dann den ersten
+                    Knopf drückt, bekäme einen abgelegten Beleg und nichts, was ihn ans
+                    Bezahlen erinnert — und erführe es nie.
+
+                    Darum sagt der Knopf es auch. Ein Schalter, der mehr tut, als draufsteht,
+                    ist schlimmer als einer, der weniger tut.
+                *@
                 <button type="button" class="btn btn-primary" disabled="@(!CanAssign)"
-                        @onclick="() => AssignAsync(mitVorgang: false)">
-                    @(picked is null ? "Ablegen" : "Zuordnen")@(NaechsterId is null ? " und fertig" : " und weiter")
+                        @onclick="() => AssignAsync(mitVorgang: MitVorgang(art))">
+                    @Hauptschalter(picked is not null, NaechsterId is not null, art)
                 </button>
 
                 @*
@@ -457,11 +525,22 @@
                     zu tun ist. Dass beide nebeneinanderstehen, ist die Entscheidung — sie
                     hier zu treffen ist der Zweck dieses Schirms.
                 *@
-                <button type="button" class="btn btn-ghost" disabled="@(!CanAssign)"
-                        title="Legt den Beleg ab und macht zugleich einen Vorgang daraus — für alles, was noch eine Handlung braucht."
-                        @onclick="() => AssignAsync(mitVorgang: true)">
-                    @(picked is null ? "Ablegen" : "Zuordnen") und Vorgang
-                </button>
+                @*
+                    Nur ohne gewählte Art. Steht oben eine, sagt der Hauptschalter schon
+                    „und Vorgang“, und zwei gleich beschriftete Knöpfe nebeneinander sind
+                    keine Wahl, sondern eine Frage ohne Antwort.
+
+                    Ohne Art bleibt er: „Hier ist noch etwas zu tun, was genau weiß ich
+                    nicht“ ist ein ehrlicher Zustand und soll einen Weg haben.
+                *@
+                @if (art is TaskKind.None)
+                {
+                    <button type="button" class="btn btn-ghost" disabled="@(!CanAssign)"
+                            title="Legt den Beleg ab und macht zugleich einen Vorgang daraus — für alles, was noch eine Handlung braucht."
+                            @onclick="() => AssignAsync(mitVorgang: true)">
+                        @(picked is null ? "Ablegen" : "Zuordnen") und Vorgang
+                    </button>
+                }
 
                 @*
                     Der Schalter ist grau, solange der Typ fehlt — und das sagte bisher
@@ -858,6 +937,117 @@
     private bool KannEintragen
         => FreeField.Name(feldName) is not null && FreeField.Value(feldWert) is not null;
 
+    // ── Was ist zu tun ────────────────────────────────────────────────────────────────────
+
+    private TaskKind art = TaskKind.None;
+    private string frist = string.Empty;
+    private string vorlauf = string.Empty;
+
+    /// <summary>
+    /// Die Arten in der Reihenfolge, in der sie im Bestand vorkommen.
+    /// </summary>
+    /// <remarks>
+    /// Nach Häufigkeit und nicht nach Alphabet: Wer sie alphabetisch sortiert, stellt das
+    /// Seltenste nach vorn. „Nur ablegen“ steht zuerst, weil es der Normalfall ist.
+    /// </remarks>
+    public static readonly IReadOnlyList<(TaskKind Wahl, string Name)> Arten =
+    [
+        (TaskKind.None, "nur ablegen"),
+        (TaskKind.Pay, "bezahlen"),
+        (TaskKind.Reply, "antworten"),
+        (TaskKind.Cancel, "kündigen"),
+        (TaskKind.Submit, "einreichen"),
+        (TaskKind.Check, "prüfen"),
+    ];
+
+    private DateOnly? Fristtag
+        => DateOnly.TryParse(frist, out var tag) ? tag : null;
+
+    /// <summary>
+    /// Der Vorlauf, oder <c>null</c>, wenn das Feld leer steht.
+    /// </summary>
+    /// <remarks>
+    /// Leer heißt keine Erinnerung; eine getippte Null heißt „am Tag der Frist“. Dieselbe
+    /// Unterscheidung wie auf der Vorgangsseite, und aus demselben Grund: Ein <c>int</c> mit
+    /// Vorgabewert könnte die beiden nicht auseinanderhalten.
+    /// </remarks>
+    private int? Vorlauftage
+        => Fristtag is not null && int.TryParse(vorlauf, out var tage) && tage >= 0
+            ? tage
+            : null;
+
+    /// <summary>
+    /// Ob der Hauptschalter einen Vorgang mitnimmt.
+    /// </summary>
+    /// <remarks>
+    /// Mit Namen und nicht als Ausdruck im Markup: So laesst sich pruefen, dass es den
+    /// Ausgang ohne Vorgang weiterhin gibt. Eine Formpruefung, die nur nach
+    /// <c>mitVorgang: false</c> sucht, prueft die Schreibweise und nicht die Sache.
+    /// </remarks>
+    public static bool MitVorgang(TaskKind art) => art is not TaskKind.None;
+
+    /// <summary>
+    /// Was auf dem Hauptschalter steht.
+    /// </summary>
+    /// <remarks>
+    /// Er trägt den Vorgang mit, sobald eine Art gewählt ist — und sagt das dann auch. Ein
+    /// Schalter, der mehr tut, als draufsteht, ist schlimmer als einer, der weniger tut.
+    /// </remarks>
+    public static string Hauptschalter(bool mitObjekt, bool esFolgtEiner, TaskKind art)
+    {
+        var tun = mitObjekt ? "Zuordnen" : "Ablegen";
+
+        if (art is not TaskKind.None)
+        {
+            return $"{tun} und Vorgang";
+        }
+
+        return esFolgtEiner ? $"{tun} und weiter" : $"{tun} und fertig";
+    }
+
+    /// <summary>Die Zeile über dem Block — was die Entscheidung gerade bedeutet.</summary>
+    public static string Tunliste(TaskKind art, string? frist)
+    {
+        if (art is TaskKind.None)
+        {
+            return "nichts weiter — der Beleg wird nur abgelegt";
+        }
+
+        var name = Arten.First(a => a.Wahl == art).Name;
+
+        return DateOnly.TryParse(frist, out var tag)
+            ? $"{name} · bis {tag:dd.MM.yyyy}"
+            : $"{name} · ohne Frist";
+    }
+
+    /// <summary>
+    /// Was eine Frist bewirkt — und was ihr Fehlen bewirkt.
+    /// </summary>
+    /// <remarks>
+    /// Der Satz nennt den Kalender ausdrücklich. Dass ein Vorgang mit Frist dort steht und
+    /// einer ohne nicht, ist die Regel, an der in einem gewachsenen Bestand fast jeder offene
+    /// Vorgang vorbeiläuft — und sie stand nirgends am Schirm, wo die Entscheidung fällt.
+    /// </remarks>
+    public static string Fristhinweis(DateOnly? frist, int? vorlauf)
+    {
+        if (frist is not { } tag)
+        {
+            return "Ohne Frist steht der Vorgang in keinem Kalender. "
+                   + "Er bleibt in der Liste offener Vorgänge.";
+        }
+
+        if (vorlauf is not { } tage)
+        {
+            return $"Steht am {tag:dd.MM.yyyy} im Kalender.";
+        }
+
+        return tage == 0
+            ? $"Steht am {tag:dd.MM.yyyy} im Kalender und erinnert am selben Tag."
+            : $"Steht am {tag:dd.MM.yyyy} im Kalender und erinnert "
+              + $"{tage} {(tage == 1 ? "Tag" : "Tage")} vorher, ab dem "
+              + $"{tag.AddDays(-tage):dd.MM.yyyy}.";
+    }
+
     protected override async Task LoadAsync()
     {
         data = await Api.GetScanInboxAsync();
@@ -1124,6 +1314,14 @@
             ?.Id;
     }
 
+    /// <summary>
+    /// Räumt alles weg, was am vorigen Beleg hing.
+    /// </summary>
+    /// <remarks>
+    /// Läuft beim Wechsel auf den nächsten Beleg. Was hier fehlt, wandert mit: Eine getippte
+    /// Entscheidung, die am nächsten Blatt noch dasteht, ist schlimmer als gar keine — sie
+    /// sieht aus, als hätte jemand sie für dieses Blatt getroffen.
+    /// </remarks>
     private void Reset()
     {
         picked = null;
@@ -1131,6 +1329,17 @@
         hits = [];
         anlegen = false;
         gelesen = null;
+
+        art = TaskKind.None;
+        frist = string.Empty;
+        vorlauf = string.Empty;
+
+        feldName = string.Empty;
+        feldWert = string.Empty;
+        feldfehler = null;
+        lesefund = null;
+        lesefehler = null;
+
         CancelObject();
     }
 
@@ -1590,6 +1799,9 @@
                     Title = beleg.Title,
                     SourceType = LinkTargetType.Document,
                     SourceId = beleg.DocumentId,
+                    Kind = art,
+                    DueOn = Fristtag,
+                    RemindDaysBefore = Vorlauftage,
                 });
             }
 

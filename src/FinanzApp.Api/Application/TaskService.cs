@@ -288,6 +288,7 @@ public sealed class TaskService(
             DueOn = request.DueOn,
             State = TaskState.Open,
             Source = TaskSource.Manual,
+            Kind = request.Kind,
             SourceType = request.SourceType,
             SourceId = request.SourceId,
             RepeatUnit = request.RepeatUnit,
@@ -382,6 +383,7 @@ public sealed class TaskService(
         Title = item.Title,
         TitleEdited = item.TitleEdited,
         Detail = item.Detail,
+        Kind = item.Kind,
         CreatedOn = DateOnly.FromDateTime(item.CreatedAt),
         HasMail = hatMail,
         DueOn = item.DueOn,
@@ -576,6 +578,91 @@ public sealed class TaskService(
             Nachruecken(item);
         }
 
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Traegt Frist und Vorlauf an einem bestehenden Vorgang nach — oder nimmt sie weg.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bisher liessen sich beide nur beim Anlegen setzen. Wer einen Vorgang ohne Frist
+    /// hatte, konnte ihr keine geben. Ein Vorgang ohne Frist steht in keinem Kalender,
+    /// denn dort steht einer genau dann, wenn er eine hat — und in einem gewachsenen
+    /// Bestand ist das die Lage fast jedes offenen Vorgangs.</para>
+    /// <para>Dieselben Schranken wie beim Anlegen, und aus denselben Gruenden: Ein Vorlauf
+    /// ohne Frist greift nie, und eine Wiederholung ohne Frist wiederholt nichts. Die Frist
+    /// wegzunehmen, waehrend eine Wiederholung dranhaengt, ist deshalb kein Loeschen eines
+    /// Feldes, sondern das Abschalten der Wiederholung — und das sagt der Dienst, statt es
+    /// still zu tun.</para>
+    /// </remarks>
+    public async Task<bool> SetDueAsync(
+        int id, DateOnly? dueOn, int? remindDaysBefore, CancellationToken ct = default)
+    {
+        if (remindDaysBefore is { } vorlauf)
+        {
+            if (dueOn is null)
+            {
+                throw new RuleViolationException(
+                    "Eine Erinnerung braucht eine Frist — von ihr aus wird zurückgerechnet.");
+            }
+
+            if (vorlauf < 0)
+            {
+                throw new RuleViolationException(
+                    "Der Vorlauf einer Erinnerung ist null Tage oder mehr.");
+            }
+        }
+
+        var item = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        if (item is null)
+        {
+            return false;
+        }
+
+        if (!await SichtbarAsync(item, ct: ct))
+        {
+            return false;
+        }
+
+        if (dueOn is null && item.RepeatUnit is not null)
+        {
+            throw new RuleViolationException(
+                "Dieser Vorgang wiederholt sich. Ohne Frist gibt es keinen Tag, von dem aus "
+                + "der nächste gerechnet würde.");
+        }
+
+        item.DueOn = dueOn;
+        item.RemindDaysBefore = remindDaysBefore;
+
+        // Der Anker der Wiederholung wandert mit: Von ihm aus rechnet der Nachfolger. Bliebe
+        // er stehen, käme nach dem Verschieben einer Frist der alte Termin wieder heraus.
+        if (item.RepeatUnit is not null)
+        {
+            item.RepeatAnchor = dueOn;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>Setzt, was an einem Vorgang zu tun ist.</summary>
+    /// <remarks>
+    /// Anders als die Quelle darf die Art sich aendern: Sie ist die Lesart eines Menschen und
+    /// keine Herkunft. Wer beim Ansehen „bezahlen“ waehlte und spaeter merkt, dass erst zu
+    /// antworten ist, soll das hinschreiben koennen, statt einen zweiten Vorgang anzulegen.
+    /// </remarks>
+    public async Task<bool> SetKindAsync(int id, TaskKind kind, CancellationToken ct = default)
+    {
+        var item = await db.TaskItems.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        if (item is null || !await SichtbarAsync(item, ct: ct))
+        {
+            return false;
+        }
+
+        item.Kind = kind;
         await db.SaveChangesAsync(ct);
         return true;
     }

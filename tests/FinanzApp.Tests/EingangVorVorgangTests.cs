@@ -50,15 +50,23 @@ public sealed class EingangVorVorgangTests
     /// Ohne den zweiten wäre die Reihenfolge nur umgestellt und nichts gewonnen: Der Vorgang
     /// liesse sich nirgends mehr anlegen.
     /// </remarks>
-    [Theory]
-    [InlineData("AssignAsync(mitVorgang: false)")]
-    [InlineData("AssignAsync(mitVorgang: true)")]
-    public void Der_Pruefschirm_hat_beide_Ausgaenge(string ausgang)
-        => Assert.Contains(
-            ausgang,
+    [Fact]
+    public void Der_Pruefschirm_hat_beide_Ausgaenge()
+    {
+        // Der Ausgang mit Vorgang steht wörtlich im Markup: ein eigener Knopf.
+        Assert.Contains(
+            "AssignAsync(mitVorgang: true)",
             File.ReadAllText(Quelltext.Datei(
                 "src", "FinanzApp.Client", "Pages", "ScanTriage.razor")),
             StringComparison.Ordinal);
+
+        // Der ohne Vorgang hängt am Hauptschalter und daran, was dort gewählt ist. Gefragt
+        // wird die Regel und nicht ihre Schreibweise: Diese Prüfung stand vorher auf dem
+        // Wort „mitVorgang: false“ und schlug an, als derselbe Ausgang über einen Ausdruck
+        // lief — obwohl es ihn unverändert gab.
+        Assert.False(ScanTriage.MitVorgang(TaskKind.None));
+        Assert.True(ScanTriage.MitVorgang(TaskKind.Pay));
+    }
 
     [Fact]
     public void Ein_einzelner_Anhang_wird_nicht_gezaehlt()

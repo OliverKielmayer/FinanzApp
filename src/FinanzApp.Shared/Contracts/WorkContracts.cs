@@ -36,6 +36,9 @@ public sealed record TaskItemDto
     public DateOnly? DueOn { get; init; }
     public required TaskState State { get; init; }
     public required TaskSource Source { get; init; }
+
+    /// <summary>Was zu tun ist. <see cref="TaskKind.None"/> heisst: nur merken.</summary>
+    public TaskKind Kind { get; init; }
     public LinkTargetType? SourceType { get; init; }
     public int? SourceId { get; init; }
 
@@ -115,6 +118,24 @@ public sealed record TaskItemDto
 public sealed record LinkTaskDocumentRequest
 {
     public int? DocumentId { get; init; }
+}
+
+/// <summary>Frist und Vorlauf an einem bestehenden Vorgang nachtragen.</summary>
+/// <remarks>
+/// Beides in einem Zug, weil der Vorlauf ohne Frist nichts ergibt: Zwei Abrufe koennten
+/// zwischendurch einen Zustand hinterlassen, den der Dienst gar nicht zulaesst.
+/// <c>null</c> in beiden nimmt Frist und Erinnerung weg.
+/// </remarks>
+public sealed record SetTaskDueRequest
+{
+    public DateOnly? DueOn { get; init; }
+    public int? RemindDaysBefore { get; init; }
+}
+
+/// <summary>Setzt, was an einem Vorgang zu tun ist.</summary>
+public sealed record SetTaskKindRequest
+{
+    public required TaskKind Kind { get; init; }
 }
 
 /// <summary>Einem Vorgang einen anderen Titel geben.</summary>
@@ -359,6 +380,9 @@ public sealed record MailOriginRequest
 public sealed record CreateTaskRequest
 {
     public required string Title { get; init; }
+
+    /// <summary>Was zu tun ist. Weggelassen heisst <see cref="TaskKind.None"/> — nur merken.</summary>
+    public TaskKind Kind { get; init; }
     public string? Detail { get; init; }
     public DateOnly? DueOn { get; init; }
 

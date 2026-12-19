@@ -4673,6 +4673,32 @@ button.kpi-value:hover {
   flex: 0 0 auto;
 }
 
+/* Frist und Vorlauf am Entscheidungsblock. Jedes Feld traegt seine Beschriftung ueber
+   sich: Ein Datumsfeld ohne Wort daneben sagt nicht, wofuer das Datum steht. */
+.deadline-add {
+  align-items: flex-end;
+}
+
+.deadline-field {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.deadline-field .input {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Der Vorlauf braucht weniger Platz als ein Datum — aber erst, wenn die Zeile ihn hat. */
+@media (min-width: 560px) {
+  .deadline-field:last-child {
+    flex: 0 1 180px;
+  }
+}
+
 .triage-hint {
   margin: 0 16px 4px;
   padding: 10px 12px;

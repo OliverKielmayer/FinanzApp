@@ -732,6 +732,16 @@ public class TaskItem : IHouseholdOwned
     public TaskState State { get; set; }
     public TaskSource Source { get; set; }
 
+    /// <summary>
+    /// Was zu tun ist — bezahlen, kuendigen, antworten und so fort.
+    /// </summary>
+    /// <remarks>
+    /// Steht neben <see cref="Source"/> und nicht darin: Die Quelle sagt, woher der Vorgang
+    /// kam, und die aendert sich nie mehr. Was zu tun ist, entscheidet ein Mensch beim
+    /// Ansehen — und er darf es spaeter anders sehen.
+    /// </remarks>
+    public TaskKind Kind { get; set; }
+
     /// <summary>Objekt, aus dem die Aufgabe entstanden ist.</summary>
     public LinkTargetType? SourceType { get; set; }
     public int? SourceId { get; set; }

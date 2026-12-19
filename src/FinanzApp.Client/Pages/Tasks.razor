@@ -162,6 +162,18 @@
                 </AuthorizeView>
 
                 @*
+                    Die Frist nachtragen. Bis hierher ging das nur beim Anlegen: Wer einen
+                    Vorgang ohne Frist hatte, konnte ihr keine geben — und ein Vorgang ohne
+                    Frist steht in keinem Kalender. Im gewachsenen Bestand traf das auf fast
+                    jeden offenen zu.
+                *@
+                <AuthorizeView Roles="Owner,Member" Context="fristen">
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            title="@(item.DueOn is null ? "Eine Frist setzen" : "Die Frist ändern")"
+                            @onclick="() => StartDue(item)">Frist</button>
+                </AuthorizeView>
+
+                @*
                     Abhaken gibt es nur, wo kein Objekt den Stand trägt. Eine offene Rechnung
                     wird an der Rechnung bezahlt; hier abgehakt bliebe sie offen, und der
                     einzige Hinweis darauf wäre weg.
@@ -288,6 +300,44 @@
                 </div>
             }
 
+            @if (dating == item.Id)
+            {
+                <div class="work-match">
+                    <span class="work-match-text">
+                        <div class="field-add deadline-add">
+                            <label class="deadline-field">
+                                <span class="meta">Bis wann?</span>
+                                <input class="input" type="date" value="@dueFresh"
+                                       @oninput="e => dueFresh = e.Value?.ToString() ?? string.Empty" />
+                            </label>
+
+                            @if (DueFreshDay is not null)
+                            {
+                                <label class="deadline-field">
+                                    <span class="meta">Erinnern, Tage vorher</span>
+                                    <input class="input" type="number" min="0" max="365"
+                                           value="@leadFresh"
+                                           @oninput="e => leadFresh = e.Value?.ToString() ?? string.Empty" />
+                                </label>
+                            }
+                        </div>
+
+                        <span class="work-match-why">
+                            @(problem is { Length: > 0 } fristfehler
+                                ? fristfehler
+                                : ScanTriage.Fristhinweis(DueFreshDay, LeadFreshDays))
+                        </span>
+                    </span>
+
+                    <AuthorizeView Roles="Owner,Member" Context="fristspeichern">
+                        <button type="button" class="btn btn-primary" disabled="@busy"
+                                @onclick="() => SaveDueAsync(item)">Speichern</button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="CancelDue">Abbrechen</button>
+                    </AuthorizeView>
+                </div>
+            }
+
             @if (renaming == item.Id)
             {
                 <div class="work-match">
@@ -385,6 +435,21 @@
 
     /// <summary>Der Vorgang, dessen Titel gerade bearbeitet wird.</summary>
     private int? renaming;
+
+    // ── Frist nachtragen ──────────────────────────────────────────────────────────────────
+
+    private int? dating;
+    private string dueFresh = string.Empty;
+    private string leadFresh = string.Empty;
+
+    private DateOnly? DueFreshDay
+        => DateOnly.TryParse(dueFresh, out var tag) ? tag : null;
+
+    /// <summary>Der Vorlauf, oder <c>null</c> bei leerem Feld — leer heisst keine Erinnerung.</summary>
+    private int? LeadFreshDays
+        => DueFreshDay is not null && int.TryParse(leadFresh, out var tage) && tage >= 0
+            ? tage
+            : null;
     private string fresh = string.Empty;
     private string? problem;
 
@@ -540,7 +605,70 @@
         renaming = item.Id;
         fresh = item.Title;
         problem = null;
+        dating = null;
     }
+
+    private void StartDue(TaskItemDto item)
+    {
+        dating = item.Id;
+        dueFresh = item.DueOn is { } tag ? tag.ToString("yyyy-MM-dd") : string.Empty;
+        leadFresh = item.RemindDaysBefore?.ToString() ?? string.Empty;
+        problem = null;
+        renaming = null;
+    }
+
+    private void CancelDue()
+    {
+        dating = null;
+        problem = null;
+    }
+
+    /// <summary>
+    /// Schreibt Frist und Vorlauf.
+    /// </summary>
+    /// <remarks>
+    /// Die Schranken stehen im Dienst, nicht hier: Ein Vorlauf ohne Frist und eine
+    /// Wiederholung ohne Frist werden dort abgewiesen, mit einem Satz, der sagt warum. Der
+    /// faengt ihn ab und stellt ihn hin, statt ihn als Meldung vorbeiziehen zu lassen — wer
+    /// das Feld noch vor sich hat, soll daneben lesen, was ihm fehlt.
+    /// </remarks>
+    private Task SaveDueAsync(TaskItemDto item) => RunAsync(async () =>
+    {
+        busy = true;
+
+        try
+        {
+            await Api.SetTaskDueAsync(item.Id, DueFreshDay, LeadFreshDays);
+
+            dating = null;
+            problem = null;
+            await LoadAsync();
+
+            Toasts.Show(
+                DueFreshDay is null ? "Frist weggenommen." : "Frist gesetzt.", ToastKind.Saved);
+        }
+        catch (ApiException fehler)
+        {
+            problem = fehler.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    /// <summary>
+    /// Was an einem Vorgang zu tun ist, als Wort — oder <c>null</c>, wo nichts Besonderes ist.
+    /// </summary>
+    /// <remarks>
+    /// Dieselben Woerter wie am Pruefschirm, wo die Entscheidung faellt. Zwei Listen waeren
+    /// zwei Gelegenheiten, verschiedene Namen fuer dieselbe Sache zu schreiben — und wer die
+    /// Zeile liest, wuesste nicht, dass er dasselbe gewaehlt hat.
+    /// </remarks>
+    public static string? Artname(TaskKind art)
+        => art is TaskKind.None
+            ? null
+            : ScanTriage.Arten.First(a => a.Wahl == art).Name;
 
     private void CancelRename()
     {
@@ -758,6 +886,13 @@
     public static string Describe(TaskItemDto item, DateOnly? heute = null)
     {
         var parts = new List<string>();
+
+        // Ganz vorn: Was zu tun ist, ist die wichtigste Auskunft der Zeile. „Nur merken“
+        // steht nicht da — stünde es an jeder zweiten Zeile, sähe man die anderen nicht mehr.
+        if (Artname(item.Kind) is { } tun)
+        {
+            parts.Add(tun);
+        }
 
         if (item.Detail is { Length: > 0 } detail)
         {

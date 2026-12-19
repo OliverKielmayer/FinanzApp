@@ -313,6 +313,24 @@ public static class ExtensionEndpoints
             => await service.SetStateAsync(id, request.State, ct) ? Results.NoContent() : Results.NotFound())
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Frist und Erinnerung nachtragen. Bis hierher ließen sie sich nur beim Anlegen
+        // setzen: Wer einen Vorgang ohne Frist hatte, konnte ihr keine geben — und ein
+        // Vorgang ohne Frist steht in keinem Kalender.
+        api.MapPatch("/{id:int}/frist", async (
+                int id, SetTaskDueRequest request, TaskService service, CancellationToken ct)
+            => await Beanstandet(async () => await service.SetDueAsync(
+                    id, request.DueOn, request.RemindDaysBefore, ct)
+                ? Results.NoContent()
+                : Results.NotFound()))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPatch("/{id:int}/art", async (
+                int id, SetTaskKindRequest request, TaskService service, CancellationToken ct)
+            => await service.SetKindAsync(id, request.Kind, ct)
+                ? Results.NoContent()
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         // Umbenennen. Was die Anwendung selbst anlegt, heißt nach einem Dateinamen oder einem
         // Mailbetreff — „Scannen_1“ sagt in einer Liste offener Vorgänge nichts.
         api.MapPatch("/{id:int}/beleg", async (
