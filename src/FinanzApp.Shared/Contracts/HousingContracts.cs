@@ -851,4 +851,18 @@ public sealed record AssignScanInboxRequest
     public required int DocumentTypeId { get; init; }
     public LinkTargetType? TargetType { get; init; }
     public int? TargetId { get; init; }
+
+    /// <summary>
+    /// In welches selbst angelegte Fach der Beleg soll. <c>null</c>: unmittelbar in den Bereich.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Hier und nicht erst hinterher.</b> Auf dem Prüfschirm fällt die Entscheidung,
+    /// was mit einem Beleg geschieht. Käme das Fach erst danach, landete jeder Beleg zuerst
+    /// auf der obersten Ebene und müsste ein zweites Mal angefasst werden — und was zweimal
+    /// angefasst werden muss, wird beim ersten Mal halb getan.</para>
+    /// <para>Der Bereich steht nicht daneben: Er kommt aus der gewählten Belegart. Ein Fach
+    /// aus einem anderen Bereich wird darum abgewiesen — sonst hinge der Beleg in einem Fach,
+    /// das sein eigener Bereichsfilter nie zeigt.</para>
+    /// </remarks>
+    public int? FolderId { get; init; }
 }

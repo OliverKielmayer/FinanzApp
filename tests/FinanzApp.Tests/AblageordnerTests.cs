@@ -1240,5 +1240,196 @@ public sealed class AblageordnerTests : IDisposable
         int gezeigt, int bestand, string erwartet)
         => Assert.Equal(erwartet, Documents.Fusszeile(gezeigt, bestand));
 
+    // ── Das Fach am Pruefschirm ───────────────────────────────────────────────────────────
+
+    /// <summary>Eine Belegart, wie der Haushalt sie pflegt.</summary>
+    private static int Art(FinanzAppDbContext context, string name, DocumentArea bereich)
+    {
+        var typ = new DocumentType { Name = name, Area = bereich };
+        context.DocumentTypes.Add(typ);
+        context.SaveChanges();
+        return typ.Id;
+    }
+
+    /// <summary>Ein Beleg, der im Eingang wartet.</summary>
+    private int Wartend(FinanzAppDbContext context)
+    {
+        var lauf = Interlocked.Increment(ref naechster);
+        var dateiname = $"Scannen_{lauf:0000}.pdf";
+        var relativ = $"Sonstiges/{dateiname}";
+        var absolut = Path.Combine(root, relativ.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(absolut)!);
+        File.WriteAllText(absolut, "Beleg");
+
+        var dokument = new Document
+        {
+            Title = Path.GetFileNameWithoutExtension(dateiname),
+            RelativePath = relativ,
+            FileName = dateiname,
+            Extension = ".pdf",
+            Area = DocumentArea.Other,
+            ContentHash = Guid.NewGuid().ToString("N"),
+            CreatedAt = clock.Now,
+            UpdatedAt = clock.Now,
+        };
+
+        context.Documents.Add(dokument);
+        context.SaveChanges();
+
+        var eingang = new ScanInboxItem { DocumentId = dokument.Id, CreatedAt = clock.Now };
+        context.ScanInbox.Add(eingang);
+        context.SaveChanges();
+        return eingang.Id;
+    }
+
+    private ScanInboxService Eingang(FinanzAppDbContext context)
+        => new(context, Ablage(context), clock);
+
+    /// <summary>Der Prüfschirm legt den Beleg gleich ins gewählte Fach.</summary>
+    /// <remarks>
+    /// Käme das Fach erst danach, landete jeder Beleg zuerst auf der obersten Ebene und
+    /// müsste ein zweites Mal angefasst werden — und was zweimal angefasst werden muss, wird
+    /// beim ersten Mal halb getan.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Pruefschirm_legt_den_Beleg_gleich_ins_Fach()
+    {
+        using var context = database.Context();
+
+        var fach = await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var art = Art(context, "Stromrechnung", DocumentArea.Housing);
+        var eingangId = Wartend(context);
+
+        Assert.True(await Eingang(context).AssignAsync(eingangId, new AssignScanInboxRequest
+        {
+            DocumentTypeId = art,
+            FolderId = fach.Id,
+        }));
+
+        // Ueber die Nummer und nicht ueber den Namen: Der Dienst benennt die Datei beim
+        // Ablegen um, und eine Suche nach dem Einliefernamen faende danach nichts.
+        var belegId = context.ScanInbox.Single(e => e.Id == eingangId).DocumentId;
+        var beleg = context.Documents.Single(d => d.Id == belegId);
+
+        Assert.Equal(DocumentArea.Housing, beleg.Area);
+        Assert.Equal(fach.Id, beleg.FolderId);
+    }
+
+    /// <summary>Ohne Fach bleibt der Beleg unmittelbar im Bereich.</summary>
+    [Fact]
+    public async Task Ohne_Fach_bleibt_der_Beleg_im_Bereich()
+    {
+        using var context = database.Context();
+
+        await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var art = Art(context, "Stromrechnung", DocumentArea.Housing);
+        var eingangId = Wartend(context);
+
+        await Eingang(context).AssignAsync(eingangId, new AssignScanInboxRequest
+        {
+            DocumentTypeId = art,
+        });
+
+        var belegId = context.ScanInbox.Single(e => e.Id == eingangId).DocumentId;
+        Assert.Null(context.Documents.Single(d => d.Id == belegId).FolderId);
+    }
+
+    /// <summary>Ein Fach aus einem fremden Bereich wird abgewiesen.</summary>
+    /// <remarks>
+    /// <para><b>Die Falle, die der Schirm selbst baut.</b> Der Bereich wird nicht gewählt,
+    /// sondern folgt aus der Belegart: beim Ablegen gilt <c>dokument.Area = typ.Area</c>. Wer
+    /// erst ein Fach wählt und dann die Art wechselt, hätte sonst einen Beleg in einem Fach,
+    /// das sein eigener Bereichsfilter nie zeigt — auffindbar nur über die Suche.</para>
+    /// <para>Abgewiesen und nicht still verworfen: Wer ein Fach wählt und keines bekommt,
+    /// erführe es nie. Der Schirm räumt die Wahl bei jedem Artwechsel selbst ab; diese
+    /// Schranke fängt den Fall, dass er es einmal nicht tut.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Fach_aus_einem_fremden_Bereich_wird_abgewiesen()
+    {
+        using var context = database.Context();
+
+        var fach = await Dienst(context).CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var art = Art(context, "Arztrechnung", DocumentArea.Health);
+        var eingangId = Wartend(context);
+
+        var klage = await Assert.ThrowsAsync<RuleViolationException>(
+            () => Eingang(context).AssignAsync(eingangId, new AssignScanInboxRequest
+            {
+                DocumentTypeId = art,
+                FolderId = fach.Id,
+            }));
+
+        Assert.Contains("Bereich", klage.Message);
+
+        // Und der Beleg liegt noch im Eingang: Ein halb abgelegter waere schlimmer als einer,
+        // der liegen bleibt.
+        Assert.Null(context.ScanInbox.Single(e => e.Id == eingangId).FiledAt);
+    }
+
+    /// <summary>Ohne gewählte Art steht kein Bereichsname da.</summary>
+    /// <remarks>
+    /// Ein geratener Name wäre eine Zusage, die niemand eingelöst hat: Der Bereich steht erst
+    /// fest, wenn die Art steht.
+    /// </remarks>
+    [Fact]
+    public void Ohne_gewaehlte_Art_steht_kein_Bereichsname_da()
+    {
+        var arten = new List<DocumentTypeDto>
+        {
+            new() { Id = 7, Name = "Stromrechnung", Area = DocumentArea.Housing },
+        };
+
+        Assert.Equal("Ablage", ScanTriage.Bereichsname(arten, null));
+
+        // Eine Nummer, die es nicht gibt. Bewusst keine, die einer Groesse aus der Ablage
+        // des Nutzers gleicht: Dieses Verzeichnis ist oeffentlich, und eine Zahl, die man
+        // dort wiederfindet, ist eine Auskunft, auch wenn sie hier nichts bedeutet.
+        Assert.Equal("Ablage", ScanTriage.Bereichsname(arten, 31_337));
+        Assert.Equal("Wohnen", ScanTriage.Bereichsname(arten, 7));
+    }
+
+    /// <summary>Der Artwechsel räumt die Fachwahl ab.</summary>
+    /// <remarks>
+    /// <para><b>Am Rumpf der Methode und nicht am Verhalten.</b> Die Wahl ist ein Zustand im
+    /// Schirm; kein Dienst sieht sie, bevor gedrückt wird. Dieselbe Form wie
+    /// <c>DokumentenlisteTests.Jeder_neue_Blick_faengt_oben_an</c>, die so den Deckel der
+    /// Liste prüft.</para>
+    /// <para>Ohne das Abräumen hinge am nächsten Druck ein Fach aus dem alten Bereich. Der
+    /// Dienst wiese es ab — aber erst nach dem Druck, und der Schirm sähe bis dahin aus, als
+    /// wäre alles richtig gewählt.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Artwechsel_raeumt_die_Fachwahl_ab()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanTriage.razor"));
+
+        var anfang = maske.IndexOf(
+            "private async Task TypWaehlenAsync(int id)", StringComparison.Ordinal);
+        Assert.True(anfang >= 0, "TypWaehlenAsync gibt es nicht mehr.");
+
+        var ende = maske.IndexOf("\n    }", anfang, StringComparison.Ordinal);
+        var rumpf = maske[anfang..ende];
+
+        Assert.Contains("fach = null;", rumpf, StringComparison.Ordinal);
+        Assert.Contains("faecher = [];", rumpf, StringComparison.Ordinal);
+
+        // Und die Typzeile geht ueber diese Methode -- sonst raeumte sie nie jemand auf.
+        Assert.Contains("TypWaehlenAsync(type.Id)", maske, StringComparison.Ordinal);
+        Assert.DoesNotContain("@onclick=\"() => typeId = type.Id\"", maske, StringComparison.Ordinal);
+    }
+
     public void Dispose() => database.Dispose();
 }

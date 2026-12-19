@@ -115,11 +115,42 @@
                             @foreach (var type in types)
                             {
                                 <button type="button" class="chip @(typeId == type.Id ? "active" : null)"
-                                        @onclick="() => typeId = type.Id">@type.Name</button>
+                                        @onclick="() => TypWaehlenAsync(type.Id)">@type.Name</button>
                             }
                         </div>
                     }
                 </div>
+
+                @*
+                    Das Fach, in das der Beleg gelegt wird.
+
+                    Gleich hinter der Belegart, denn aus ihr kommt der Bereich: Ohne gewaehlte
+                    Art gibt es keinen Bereich und damit nichts zu waehlen. Darum steht hier
+                    nichts, solange oben nichts steht -- und nichts, wenn der Bereich noch kein
+                    Fach hat. Ein Auswahlfeld, das leer aufgeht, ist schlimmer als keines: Es
+                    verspricht eine Wahl und haelt sie nicht.
+
+                    Vor dem Objekt, weil beides nebeneinander moeglich ist: Ein Beleg darf an
+                    einem Vertrag haengen und trotzdem in einem Fach liegen. Das eine sagt,
+                    worum es geht, das andere, wo es steht.
+                *@
+                @if (faecher.Count > 0)
+                {
+                    <div class="picker">
+                        <span class="label-strong">Fach</span>
+
+                        <select class="input" aria-label="Fach wählen" disabled="@busy"
+                                value="@(fach?.ToString() ?? string.Empty)"
+                                @onchange="OnFachGewaehlt">
+                            <option value="">unmittelbar in @Bereichsname(types, typeId)</option>
+
+                            @foreach (var eintrag in faecher)
+                            {
+                                <option value="@eintrag.Id">@eintrag.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
 
                 <div class="picker">
                     <span class="label-strong">Objekt</span>
@@ -749,6 +780,8 @@
     private IReadOnlyList<DocumentTypeDto> types = [];
 
     private int? typeId;
+    private int? fach;
+    private IReadOnlyList<(int Id, string Name)> faecher = [];
     private ObjectHitDto? picked;
     private IReadOnlyList<ObjectHitDto> hits = [];
     private string term = string.Empty;
@@ -1322,6 +1355,55 @@
     /// Entscheidung, die am nächsten Blatt noch dasteht, ist schlimmer als gar keine — sie
     /// sieht aus, als hätte jemand sie für dieses Blatt getroffen.
     /// </remarks>
+    /// <summary>Wie der Bereich heisst, in den die gewählte Art führt.</summary>
+    /// <remarks>
+    /// Ohne Art kein Bereich: Dann steht hier „Ablage" und nicht etwa der erste Bereich der
+    /// Liste — ein geratener Name wäre eine Zusage, die niemand eingelöst hat.
+    /// </remarks>
+    public static string Bereichsname(IReadOnlyList<DocumentTypeDto> arten, int? typeId)
+        => arten.FirstOrDefault(t => t.Id == typeId) is { } art
+            ? DocumentAreaNames.Label(art.Area)
+            : "Ablage";
+
+    /// <summary>
+    /// Wählt die Belegart — und holt die Fächer des Bereichs, in den sie führt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Art zieht den Bereich nach sich.</b> Beim Ablegen gilt
+    /// <c>dokument.Area = typ.Area</c>; der Bereich wird also nicht gewählt, sondern folgt.
+    /// Wer die Art wechselt, wechselt damit den Bereich — und ein Fach aus dem alten hinge
+    /// an einem Beleg, den sein eigener Bereichsfilter nie zeigt.</para>
+    /// <para>Darum fällt die Fachwahl bei jedem Wechsel. Lieber eine Wahl, die man noch
+    /// einmal trifft, als eine, die stillschweigend etwas anderes bedeutet.</para>
+    /// </remarks>
+    private async Task TypWaehlenAsync(int id)
+    {
+        if (typeId == id) { return; }
+
+        typeId = id;
+        fach = null;
+        faecher = [];
+
+        if (types.FirstOrDefault(t => t.Id == id) is not { } art) { return; }
+
+        try
+        {
+            faecher = DocumentPane.Faecherliste(await Api.GetDocumentFoldersAsync(art.Area));
+        }
+        catch
+        {
+            // Ohne Faecher geht es weiter: Der Beleg landet dann unmittelbar im Bereich,
+            // und das ist genau der Zustand, in dem die ganze Ablage bis heute war.
+            faecher = [];
+        }
+    }
+
+    private void OnFachGewaehlt(ChangeEventArgs e)
+    {
+        var gewaehlt = e.Value?.ToString();
+        fach = string.IsNullOrEmpty(gewaehlt) ? null : int.Parse(gewaehlt);
+    }
+
     private void Reset()
     {
         picked = null;
@@ -1339,6 +1421,12 @@
         feldfehler = null;
         lesefund = null;
         lesefehler = null;
+
+        // Das Fach gehoert zu einem Bereich, und der Bereich zur gewaehlten Art. Bliebe es
+        // stehen, haenge am naechsten Beleg ein Fach aus einem Bereich, den er gar nicht hat
+        // -- der Dienst wiese es ab, und der Schirm saehe aus, als waere alles gewaehlt.
+        fach = null;
+        faecher = [];
 
         CancelObject();
     }
@@ -1812,6 +1900,7 @@
                     DocumentTypeId = type,
                     TargetType = picked?.TargetType,
                     TargetId = picked?.TargetId,
+                    FolderId = fach,
                 });
 
             Toasts.Show(

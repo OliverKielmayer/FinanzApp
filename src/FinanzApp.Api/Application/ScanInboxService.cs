@@ -347,6 +347,24 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
 
         dokument.DocumentTypeId = typ.Id;
         dokument.Area = typ.Area;
+
+        // Das Fach muss im Bereich der gewaehlten Art haengen. Sonst laege der Beleg in einem
+        // Fach, das sein eigener Bereichsfilter nie zeigt -- unerreichbar ausser ueber die
+        // Suche. Still zu verwerfen waere schlimmer: Wer ein Fach waehlt und keines bekommt,
+        // erfuehre es nie.
+        if (request.FolderId is { } fach)
+        {
+            var passt = await db.DocumentFolders
+                .AnyAsync(f => f.Id == fach && f.Area == typ.Area, ct);
+
+            if (!passt)
+            {
+                throw new RuleViolationException(
+                    "Dieses Fach gehört nicht zu dem Bereich, in den die gewählte Belegart führt.");
+            }
+        }
+
+        dokument.FolderId = request.FolderId;
         dokument.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
 
