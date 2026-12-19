@@ -171,7 +171,7 @@ public static class MailboxEndpoints
 
             var (text, ausHtml) = MailText.Read(nachricht);
             var betreff = string.IsNullOrWhiteSpace(nachricht.Subject)
-                ? "(ohne Betreff)"
+                ? MailText.OhneBetreff
                 : nachricht.Subject.Trim();
             var von = Absender(nachricht);
 
@@ -197,6 +197,11 @@ public static class MailboxEndpoints
                         teil.FileName,
                         $"Postfach: „{betreff}“ von {von} ({nachricht.Date:dd.MM.yyyy})",
                         IntakeSource.Mailbox,
+
+                        // Der Betreff als Titel — ausdruecklich weitergereicht und nicht
+                        // aus dem Herkunftssatz darueber gelesen. Ein Filter, der an einer
+                        // Formulierung haengt, zerbricht beim ersten Umformulieren.
+                        titel: MailTitle.Fuer(betreff),
                         ct: ct);
 
                     if (ergebnis.DocumentId is { } nr)
@@ -262,6 +267,7 @@ public static class MailboxEndpoints
     private static uint? Nummer(long wert)
         => wert is > 0 and <= uint.MaxValue ? (uint)wert : null;
 
+    /// <summary>Der Betreff, wenn die Mail keinen traegt.</summary>
     private static string Absender(MimeMessage nachricht)
     {
         if (nachricht.From.Mailboxes.FirstOrDefault() is not { } von)

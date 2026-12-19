@@ -176,7 +176,9 @@ public static class MailboxReader
     private static MailHeadline Kopf(IMessageSummary k) => new(
         k.UniqueId.Id,
         k.Envelope?.MessageId?.Trim() is { Length: > 0 } m ? m : null,
-        string.IsNullOrWhiteSpace(k.Envelope?.Subject) ? "(ohne Betreff)" : k.Envelope.Subject,
+        string.IsNullOrWhiteSpace(k.Envelope?.Subject)
+            ? MailText.OhneBetreff
+            : k.Envelope.Subject,
         Absender(k.Envelope),
         k.Envelope?.Date ?? k.InternalDate ?? DateTimeOffset.MinValue,
         k.Flags?.HasFlag(MessageFlags.Seen) ?? false,

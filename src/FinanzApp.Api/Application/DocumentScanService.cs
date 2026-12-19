@@ -47,7 +47,8 @@ public sealed class DocumentScanService(
     /// </param>
     public async Task<ScanAnalysisDto> AnalyseAsync(
         Stream content, string fileName, IntakeSource via = IntakeSource.None,
-        DocumentArea? bereich = null, CancellationToken ct = default)
+        DocumentArea? bereich = null, string? titel = null,
+        CancellationToken ct = default)
     {
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, ct);
@@ -71,7 +72,7 @@ public sealed class DocumentScanService(
 
         if (art is null)
         {
-            return await UnknownAsync(buffer, fileName, inhalt, via, bereich, ct);
+            return await UnknownAsync(buffer, fileName, inhalt, via, bereich, titel, ct);
         }
 
         var gelesen = extractor.Read(art, inhalt);
@@ -374,7 +375,7 @@ public sealed class DocumentScanService(
     /// </remarks>
     private async Task<ScanAnalysisDto> UnknownAsync(
         MemoryStream buffer, string fileName, PdfContent inhalt, IntakeSource via,
-        DocumentArea? bereich, CancellationToken ct)
+        DocumentArea? bereich, string? titel, CancellationToken ct)
     {
         buffer.Position = 0;
 
@@ -385,7 +386,10 @@ public sealed class DocumentScanService(
 
         var ablage = await documents.UploadAsync(
             buffer, fileName, Schublade(via, vorschlag, bereich),
-            title: null, documentTypeId: null, documentDate: null,
+            // Der Titel, falls der Einliefernde einen besseren weiss als den Dateinamen.
+            // Bei einer uebernommenen Mail ist das ihr Betreff; sonst steht hier null, und
+            // die Ablage setzt den Dateinamen ein wie eh und je.
+            title: titel, documentTypeId: null, documentDate: null,
             contentText: inhalt.PlainText, textSource: inhalt.Source, ct: ct);
 
         // Gerade für den nicht erkannten Zettel: Der Prüfschritt bestimmt die Art aus der Datei

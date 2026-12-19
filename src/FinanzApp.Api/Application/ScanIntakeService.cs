@@ -60,7 +60,7 @@ public sealed class ScanIntakeService(
     public async Task<ScanIntakeResultDto> TakeInAsync(
         Stream content, string fileName, string? source,
         IntakeSource via = IntakeSource.None, DocumentArea? bereich = null,
-        CancellationToken ct = default)
+        string? titel = null, CancellationToken ct = default)
     {
         // Nicht jede eingelieferte Datei ist ein Beleg. Die Vermögensübersicht des Maklers ist
         // eine Tabelle mit einer Zeile je Vertrag; sie durch die Belegerkennung zu schicken
@@ -95,7 +95,7 @@ public sealed class ScanIntakeService(
             return await TakeInStatementAsync(puffer, fileName, auszug, source, via, ct);
         }
 
-        var analyse = await scans.AnalyseAsync(puffer, fileName, via, bereich, ct);
+        var analyse = await scans.AnalyseAsync(puffer, fileName, via, bereich, titel, ct);
         var art = DocumentKindLibrary.All.FirstOrDefault(a => a.Key == analyse.KindKey);
 
         var typ = art is null ? null : await MatchTypeAsync(art, ct);

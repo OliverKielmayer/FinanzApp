@@ -26,6 +26,15 @@ namespace FinanzApp.Mail;
 /// </remarks>
 public static class MailText
 {
+    /// <summary>Wie eine Mail heisst, die keinen Betreff traegt.</summary>
+    /// <remarks>
+    /// An einer Stelle, weil drei Leser daran haengen: die Eingangsliste, die Uebernahme und
+    /// die Titelregel. Stuende das Wort dreimal da, triebe es beim ersten Umformulieren
+    /// auseinander — und die Titelregel setzte den Platzhalter als Titel ein, statt ihn zu
+    /// verwerfen. Siehe <c>MailTitle</c>.
+    /// </remarks>
+    public const string OhneBetreff = "(ohne Betreff)";
+
     /// <summary>Was die Nachricht an lesbarem Text hergibt.</summary>
     /// <returns>
     /// Der Text und die Angabe, ob er aus einer HTML-Fassung gewonnen wurde. Das zweite gehört
