@@ -116,6 +116,37 @@ public static class ActionIcons
                 <path d="m8.5 12.2 2.4 2.4 4.6-4.8"/>
                 """,
 
+            // Vier Ecken mit Lichtstrich: der Sucher eines Scanners. Erst war es ein Blatt
+            // mit einem Strich quer darueber -- klein sah das aus wie ein durchgestrichener
+            // Kasten, also wie ein Verbot.
+            ["einlesen"] = """
+                <path d="M3.5 8.5V6A2.5 2.5 0 0 1 6 3.5h2.5"/>
+                <path d="M15.5 3.5H18A2.5 2.5 0 0 1 20.5 6v2.5"/>
+                <path d="M20.5 15.5V18a2.5 2.5 0 0 1-2.5 2.5h-2.5"/>
+                <path d="M8.5 20.5H6A2.5 2.5 0 0 1 3.5 18v-2.5"/>
+                <path d="M3.5 12h17"/>
+                """,
+
+            // Kreuz im Kreis -- das Gegenstueck zum Haken: nicht erledigt, sondern
+            // beiseitegelegt. Beide im selben Kreis, damit sie als Paar zu lesen sind.
+            ["wegraeumen"] = """
+                <circle cx="12" cy="12" r="8.5"/>
+                <path d="m9.7 9.7 4.6 4.6"/>
+                <path d="m14.3 9.7-4.6 4.6"/>
+                """,
+
+            // Stift: umbenennen.
+            ["umbenennen"] = """
+                <path d="M4.5 19.5v-4l11-11a1.8 1.8 0 0 1 2.55 0l1.45 1.45a1.8 1.8 0 0 1 0 2.55l-11 11h-4z"/>
+                <path d="m14 6 4 4"/>
+                """,
+
+            // Umschlag: die Mail.
+            ["mail"] = """
+                <path d="M4 5.5h16A1.5 1.5 0 0 1 21.5 7v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5z"/>
+                <path d="m3 7 9 6 9-6"/>
+                """,
+
             // Ausrufezeichen im Dreieck: hier stimmt etwas nicht.
             ["achtung"] = """
                 <path d="M12 4.2 2.9 19.3a1 1 0 0 0 .86 1.5h16.48a1 1 0 0 0 .86-1.5L12 4.2z"/>

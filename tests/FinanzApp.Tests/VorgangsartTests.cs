@@ -302,6 +302,13 @@ public sealed class VorgangsartTests : IDisposable
             "@inhalt.From",
             "@mail.From",
             "@(fund.Evidence",
+
+            // Aus dem Umbau auf Zeichen statt Saetze, 20.12.2026. Jeder dieser drei war
+            // vorher ein Satz mit multiline; was blieb, ist die Angabe selbst. Abschneiden
+            // ist hier richtig, denn mehr steht nicht dahinter.
+            "aus der HTML-Fassung",
+            "gekürzt",
+            "nur der Titel wird deiner",
         };
 
         var ordner = Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages");

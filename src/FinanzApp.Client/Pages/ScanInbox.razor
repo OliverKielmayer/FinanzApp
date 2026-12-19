@@ -59,25 +59,22 @@
         @if (sichtbar.Count == 0 && inbox.Items.Count > 0)
         {
             <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="einlesen" /></span>
                 <span class="empty-area-title">Auf diesem Weg kam nichts</span>
-                <span class="empty-area-text">
-                    Es warten Belege, aber keiner davon kam @(Wegtext(weg)). Über „Alle“ stehen
-                    sie wieder alle da.
-                </span>
                 <button type="button" class="btn btn-ghost" @onclick="@(() => weg = null)">Alle zeigen</button>
             </div>
         }
         else if (inbox.Items.Count == 0)
         {
             <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="erledigt" /></span>
                 <span class="empty-area-title">Der Eingang ist leer</span>
-                <span class="empty-area-text">
-                    Alles Eingescannte ist eingeordnet. Neue Belege landen hier, bis Typ und
-                    Objekt feststehen.
-                </span>
                 <AuthorizeView Roles="Owner,Member">
                     <button type="button" class="btn btn-primary"
-                            @onclick="@(() => Navigation.NavigateTo("/scannen"))">Beleg einlesen</button>
+                            @onclick="@(() => Navigation.NavigateTo("/scannen"))">
+                        <ActionIcon Name="einlesen" />
+                        Beleg einlesen
+                    </button>
                 </AuthorizeView>
             </div>
         }
@@ -112,7 +109,8 @@
                 <div class="doc-duplicate">
                     @* Ohne Artikel — siehe ScanTriage: Das Geschlecht steckt im Namen, den der
                        Haushalt selbst vergibt, und „eine Kontoauszug“ ist schlechter als nichts. *@
-                    Dem Text nach: <strong>@geraten</strong>, Ablage unter @item.SuggestedArea.
+                    <ActionIcon Name="lesen" />
+                    <strong>@geraten</strong> · @item.SuggestedArea
                     @if (item.SuggestedTypeExists)
                     {
                         @*
@@ -130,6 +128,7 @@
                         <AuthorizeView Roles="Owner,Member">
                             <button type="button" class="btn btn-secondary" disabled="@busy"
                                     @onclick="@(() => TakeTypeAsync(item, geraten))">
+                                <ActionIcon Name="ablegen" />
                                 Als @geraten einordnen
                             </button>
                         </AuthorizeView>
@@ -165,6 +164,7 @@
                 <div class="doc-actions">
                     <button type="button" class="btn btn-secondary" disabled="@busy"
                             @onclick="@(() => Navigation.NavigateTo($"/scaneingang/{item.Id}"))">
+                        <ActionIcon Name="typ" />
                         Zuordnen
                     </button>
 
@@ -185,6 +185,7 @@
                     {
                         <button type="button" class="btn btn-secondary" disabled="@busy"
                                 @onclick="@(() => Navigation.NavigateTo(pruefen))">
+                            <ActionIcon Name="betrag" />
                             @(item.ValuesLabel ?? "Werte lesen")
                         </button>
                     }
@@ -193,7 +194,10 @@
                     {
                         @* Erkannt heißt: Typ und Objekt stehen schon. Dann fehlt nur das Ja. *@
                         <button type="button" class="btn btn-ghost" disabled="@busy"
-                                @onclick="@(() => AskFileAsync(item))">Wegräumen</button>
+                                @onclick="@(() => AskFileAsync(item))">
+                            <ActionIcon Name="wegraeumen" />
+                            Wegräumen
+                        </button>
                     }
                 </div>
             </AuthorizeView>
@@ -213,9 +217,11 @@
                             @(item.UnconfirmedValues == 1 ? "Angabe" : "Angaben") sind noch nicht
                             übernommen
                         </span>
+                        @* Gekuerzt, nicht gestrichen: Das ist die Folge, nicht die
+                           Erklaerung. Genau hier sind einmal dreizehn Statusreporte
+                           durchgerutscht, und am Vertrag stand hinterher eine Null. *@
                         <span class="notice-text">
-                            Weggeräumt verschwindet der Beleg aus dem Eingang, und seine Werte
-                            bleiben, wo sie sind: in keinem Objekt.
+                            Die Werte bleiben in keinem Objekt.
                         </span>
 
                         <div class="doc-actions">
@@ -223,12 +229,14 @@
                             {
                                 <button type="button" class="btn btn-primary" disabled="@busy"
                                         @onclick="@(() => Navigation.NavigateTo(jetzt))">
+                                    <ActionIcon Name="betrag" />
                                     Werte übernehmen
                                 </button>
                             }
 
                             <button type="button" class="btn btn-secondary" disabled="@busy"
                                     @onclick="@(() => FileAsync(item))">
+                                <ActionIcon Name="wegraeumen" />
                                 Trotzdem wegräumen
                             </button>
                             <button type="button" class="btn btn-ghost" disabled="@busy"

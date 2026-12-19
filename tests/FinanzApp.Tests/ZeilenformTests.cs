@@ -83,8 +83,18 @@ public sealed class ZeilenformTests
     // ── Innen ──────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Was selbst Zeilen erzeugt. <c>AuthorizeView</c> tut das nicht.</summary>
+    /// <remarks>
+    /// <para><b>Zwei Ausnahmen, und beide aus demselben Grund:</b> Sie machen keine eigene
+    /// Fläche auf. <c>AuthorizeView</c> gibt durch, was in ihm steht, und <c>ActionIcon</c>
+    /// zeichnet ein einziges Zeichen in Schriftgröße — <c>1,15 em</c> breit und hoch,
+    /// mitten in der Zeile, die es begleitet.</para>
+    /// <para>Ohne die zweite Ausnahme fiele die Regel bei jedem Knopf, der ein Zeichen
+    /// bekommt, und das sind seit dem 20.12.2026 die meisten. Eine Regel, die überall
+    /// anschlägt, sagt so wenig wie eine, die nirgends anschlägt.</para>
+    /// </remarks>
     private static readonly Regex Hoch = new(
-        @"@foreach\b|<pre\b|<(?!AuthorizeView\b)[A-Z][A-Za-z0-9]*\s", RegexOptions.Compiled);
+        @"@foreach\b|<pre\b|<(?!AuthorizeView\b|ActionIcon\b)[A-Z][A-Za-z0-9]*\s",
+        RegexOptions.Compiled);
 
     private sealed record Block(string Datei, int Zeile, bool Gestapelt, string Rumpf);
 

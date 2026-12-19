@@ -4606,6 +4606,13 @@ button.kpi-value:hover {
 /* Der Dublettenverdacht: eine Bemerkung unter der Zeile, keine zweite Zeile. Zurückgenommen
    gesetzt, denn er hält nichts auf — er bittet um einen Blick. */
 .doc-duplicate {
+  /* Seit dem Umbau auf Zeichen traegt die Zeile ein Sinnbild vor dem Wort. Waagerecht
+     ausgerichtet, damit das Zeichen auf der Schriftlinie sitzt und nicht darueber. */
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+
   padding: 8px 16px 0;
   font-size: 11px;
   line-height: 1.45;
