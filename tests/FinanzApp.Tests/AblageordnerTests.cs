@@ -2,6 +2,7 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Client.Components;
 using FinanzApp.Client.Pages;
 using Microsoft.Extensions.Logging.Abstractions;
 using FinanzApp.Shared.Contracts;
@@ -1055,6 +1056,122 @@ public sealed class AblageordnerTests : IDisposable
         Assert.DoesNotContain("field-drop", Gestalt(anlegen));
         Assert.Contains("btn-secondary", Gestalt(anlegen));
         Assert.Contains("field-drop", Gestalt(wegnehmen));
+    }
+
+    // ── Das Fach am Beleg ─────────────────────────────────────────────────────────────────
+
+    /// <summary>Der Beleg trägt seinen Fachweg mit.</summary>
+    /// <remarks>
+    /// Im Vertrag und nicht am Schirm zusammengesucht: Sonst müsste jede Maske, die den Beleg
+    /// zeigt, die ganze Ordnerliste des Bereichs holen, nur um drei Wörter zu schreiben.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Beleg_traegt_seinen_Fachweg_mit()
+    {
+        using var context = database.Context();
+        var dienst = Dienst(context);
+
+        var oben = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, Name = "Nebenkosten",
+        });
+
+        var unten = await dienst.CreateAsync(new CreateDocumentFolderRequest
+        {
+            Area = DocumentArea.Housing, ParentId = oben.Id, Name = "Strom",
+        });
+
+        var beleg = Beleg(context, DocumentArea.Housing, unten.Id);
+        var frei = Beleg(context, DocumentArea.Housing);
+
+        var ablage = Ablage(context);
+
+        var drin = await ablage.GetAsync(beleg);
+        Assert.Equal(unten.Id, drin!.FolderId);
+        Assert.Equal(["Nebenkosten", "Strom"], drin.FolderPath);
+
+        var draussen = await ablage.GetAsync(frei);
+        Assert.Null(draussen!.FolderId);
+        Assert.Empty(draussen.FolderPath);
+    }
+
+    /// <summary>Am Beleg steht der Bereich immer davor.</summary>
+    /// <remarks>
+    /// „Nebenkosten" allein sagt nicht, in welchem der acht Bereiche es hängt — und denselben
+    /// Namen darf es in jedem geben.
+    /// </remarks>
+    [Fact]
+    public void Am_Beleg_steht_der_Bereich_immer_davor()
+    {
+        DocumentDetailDto Beleg(params string[] weg) => new()
+        {
+            Id = 1, Title = "x", FileName = "x.pdf", RelativePath = "Wohnen/x.pdf",
+            Area = DocumentArea.Housing, Status = DocumentStatus.Active,
+            Tags = [], FileExists = true, Links = [], FolderPath = weg,
+        };
+
+        Assert.Equal("unmittelbar in Wohnen", DocumentPane.Fachname(Beleg()));
+        Assert.Equal("Wohnen › Nebenkosten", DocumentPane.Fachname(Beleg("Nebenkosten")));
+        Assert.Equal(
+            "Wohnen › Nebenkosten › Strom",
+            DocumentPane.Fachname(Beleg("Nebenkosten", "Strom")));
+    }
+
+    /// <summary>Die Auswahlliste nennt jedes Fach mit seinem ganzen Weg.</summary>
+    /// <remarks>
+    /// <para><b>Sonst ist sie nicht zu entscheiden.</b> Derselbe Name darf unter verschiedenen
+    /// Eltern mehrfach vorkommen — genau das ist der Sinn von Unterordnern. Eine flache Liste
+    /// aus zweimal „Strom" zwänge zum Raten.</para>
+    /// <para>Nach dem Weg sortiert, damit Geschwister beieinanderstehen und ein Kind unter
+    /// seinem Elternteil.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Auswahlliste_nennt_jedes_Fach_mit_seinem_Weg()
+    {
+        DocumentFolderDto F(int id, int? eltern, string name) => new()
+        {
+            Id = id, Area = DocumentArea.Housing, ParentId = eltern, Name = name,
+            DocumentCount = 0, HasChildren = false,
+        };
+
+        var liste = DocumentPane.Faecherliste(
+        [
+            F(1, null, "Nebenkosten"),
+            F(2, 1, "Strom"),
+            F(3, null, "Miete"),
+            F(4, 3, "Strom"),
+        ]);
+
+        Assert.Equal(
+            ["Miete", "Miete › Strom", "Nebenkosten", "Nebenkosten › Strom"],
+            liste.Select(x => x.Name));
+
+        // Die beiden gleich benannten Faecher sind auseinanderzuhalten.
+        Assert.Equal([3, 4, 1, 2], liste.Select(x => x.Id));
+    }
+
+    /// <summary>Der Endpunkt zum Einsortieren hat einen Weg auf dem Schirm.</summary>
+    /// <remarks>
+    /// <para><b>Zwei Tage lag er brach.</b> Dienst, Endpunkt und Clientmethode waren gebaut,
+    /// eingecheckt und ausgerollt — und keine Maske rief sie. Ein Fach, in das nie etwas
+    /// gelangt, ist Zierat.</para>
+    /// <para>Die Prüfung sucht den Aufruf im Quelltext der Bildschirme und nicht im Vertrag:
+    /// Genau dort fehlte er.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Weg_ins_Fach_wird_von_einem_Schirm_gerufen()
+    {
+        var bildschirme = Directory.GetFiles("Bildschirme", "*.razor", SearchOption.AllDirectories);
+
+        Assert.True(bildschirme.Length > 20,
+            $"Nur {bildschirme.Length} Bildschirme angesehen — die Suche greift zu kurz.");
+
+        var rufer = bildschirme
+            .Where(d => File.ReadAllText(d).Contains("SetDocumentFolderAsync", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.NotEmpty(rufer);
     }
 
     public void Dispose() => database.Dispose();

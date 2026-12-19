@@ -244,6 +244,61 @@
             Der Zielpfad steht da, bevor jemand drückt. Ein Knopf, der eine Datei bewegt, ohne
             vorher zu sagen wohin, ist eine Zusage ins Blaue.
         *@
+        @*
+            Das Fach in der Ablage.
+
+            Nicht dasselbe wie der Pfad darueber: Der Pfad sagt, wo die Datei auf der Platte
+            liegt, das Fach sagt, wo der Beleg in dieser Anwendung einsortiert ist. Beides
+            auseinanderzuhalten ist der Grund, warum hier "Fach" steht und nicht "Ordner" --
+            "Ordner" ist in diesem Haus schon vergeben, naemlich an den Ordnerdienst, der
+            Dateien vom Scanner holt.
+
+            Die Datei bleibt liegen, wo sie liegt. Ein Fach ist eine Zuordnung und kein Umzug.
+        *@
+        <div class="detail-block">
+            <span class="detail-label">Fach</span>
+            <span class="detail-value">@Fachname(document)</span>
+        </div>
+
+        <AuthorizeView Roles="Owner,Member" Context="fach">
+            @if (filing)
+            {
+                <div class="field-add">
+                    <select class="input" aria-label="Fach wählen" disabled="@busy"
+                            value="@(freshFolder?.ToString() ?? string.Empty)"
+                            @onchange="OnFolderPicked">
+                        <option value="">unmittelbar in @DocumentAreaNames.Label(document.Area)</option>
+
+                        @foreach (var fach in folderChoices)
+                        {
+                            <option value="@fach.Id">@fach.Name</option>
+                        }
+                    </select>
+
+                    <button type="button" class="btn btn-primary" disabled="@busy"
+                            @onclick="SaveFolderAsync">Übernehmen</button>
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            @onclick="() => filing = false">Abbrechen</button>
+                </div>
+
+                @if (folderChoices.Count == 0)
+                {
+                    <p class="triage-hint multiline">
+                        In @DocumentAreaNames.Label(document.Area) gibt es noch kein Fach. Eines
+                        anlegen lässt sich in der Ablage, über dem Suchfeld.
+                    </p>
+                }
+            }
+            else
+            {
+                <div class="doc-actions">
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            title="Ordnet den Beleg einem Fach zu. Die Datei bleibt liegen, wo sie liegt."
+                            @onclick="StartFilingAsync">Fach wählen</button>
+                </div>
+            }
+        </AuthorizeView>
+
         @if (document.RefileTarget is { Length: > 0 } hin)
         {
             <div class="notice">
@@ -541,6 +596,7 @@
         fixing = false;
         confirmingDelete = false;
         editing = false;
+        filing = false;
         term = string.Empty;
         hits = [];
         data = await Api.GetDocumentAsync(Id);
@@ -553,6 +609,98 @@
             types = await Api.GetAssignableDocumentTypesAsync();
         }
     }
+
+    private bool filing;
+    private int? freshFolder;
+    private IReadOnlyList<(int Id, string Name)> folderChoices = [];
+
+    /// <summary>Wo der Beleg in der Ablage einsortiert ist.</summary>
+    /// <remarks>
+    /// Der Bereich steht immer davor, auch wenn ein Fach gewählt ist: „Nebenkosten" allein
+    /// sagt nicht, in welchem der acht Bereiche es hängt — und denselben Namen darf es in
+    /// jedem geben.
+    /// </remarks>
+    public static string Fachname(DocumentDetailDto beleg)
+        => beleg.FolderPath.Count == 0
+            ? $"unmittelbar in {DocumentAreaNames.Label(beleg.Area)}"
+            : $"{DocumentAreaNames.Label(beleg.Area)} › {string.Join(" › ", beleg.FolderPath)}";
+
+    /// <summary>Die Fächer des Bereichs, jedes mit seinem ganzen Weg.</summary>
+    /// <remarks>
+    /// <para><b>Mit dem Weg und nicht nur dem Namen.</b> Eine flache Liste aus „Strom",
+    /// „Strom", „Abrechnungen" wäre nicht zu entscheiden — derselbe Name darf unter
+    /// verschiedenen Eltern mehrfach vorkommen, und genau das ist der Sinn von Unterordnern.</para>
+    /// <para>Nach dem Weg sortiert, damit Geschwister beieinanderstehen und ein Kind unter
+    /// seinem Elternteil.</para>
+    /// </remarks>
+    public static IReadOnlyList<(int Id, string Name)> Faecherliste(
+        IReadOnlyList<DocumentFolderDto> ordner)
+    {
+        var namen = ordner.ToDictionary(f => f.Id, f => f.Name);
+
+        string Weg(DocumentFolderDto fach)
+        {
+            var teile = new List<string> { fach.Name };
+            var oben = fach.ParentId;
+
+            while (oben is { } id && namen.ContainsKey(id) && teile.Count <= 8)
+            {
+                teile.Add(namen[id]);
+                oben = ordner.FirstOrDefault(f => f.Id == id)?.ParentId;
+            }
+
+            teile.Reverse();
+            return string.Join(" › ", teile);
+        }
+
+        return [.. ordner.Select(f => (f.Id, Name: Weg(f))).OrderBy(x => x.Name, StringComparer.CurrentCulture)];
+    }
+
+    private Task StartFilingAsync() => RunAsync(async () =>
+    {
+        if (data is not { } dokument) { return; }
+
+        busy = true;
+        try
+        {
+            folderChoices = Faecherliste(await Api.GetDocumentFoldersAsync(dokument.Area));
+            freshFolder = dokument.FolderId;
+            filing = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    private void OnFolderPicked(ChangeEventArgs e)
+    {
+        var gewaehlt = e.Value?.ToString();
+        freshFolder = string.IsNullOrEmpty(gewaehlt) ? null : int.Parse(gewaehlt);
+    }
+
+    private Task SaveFolderAsync() => RunAsync(async () =>
+    {
+        if (data is not { } dokument) { return; }
+
+        busy = true;
+        try
+        {
+            await Api.SetDocumentFolderAsync(dokument.Id, freshFolder);
+            filing = false;
+
+            // Neu holen und nicht am Schirm nachziehen: Der Weg zum Fach kommt aus dem
+            // Vertrag, und ihn hier zusammenzusetzen waere eine zweite Rechnung derselben
+            // Sache -- die beim naechsten Umbenennen eines Fachs auseinanderliefe.
+            data = await Api.GetDocumentAsync(dokument.Id);
+
+            Toasts.Show(freshFolder is null ? "Aus dem Fach genommen" : "Ins Fach gelegt");
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
 
     private void StartEdit()
     {

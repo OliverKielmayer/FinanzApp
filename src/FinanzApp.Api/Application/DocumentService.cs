@@ -374,6 +374,8 @@ public sealed class DocumentService(
             FileName = document.FileName,
             RelativePath = document.RelativePath,
             RefileTarget = KindFolderTarget(document.ScanKind, document.RelativePath),
+            FolderId = document.FolderId,
+            FolderPath = await FachwegAsync(document.FolderId, ct),
             Extension = document.Extension,
             DocumentTypeId = document.DocumentTypeId,
             TypeName = document.DocumentType?.Name,
@@ -1202,6 +1204,32 @@ public sealed class DocumentService(
     /// Ansicht ueber alle Bereiche zeigte Ordner, die unter verschiedenen Schildern haengen
     /// und zufaellig gleich heissen.
     /// </remarks>
+    /// <summary>Der Weg zu einem Fach, von außen nach innen — ohne den Bereich.</summary>
+    /// <remarks>
+    /// Dieselbe Schranke gegen den Ring wie in <see cref="EbeneAsync"/>: Gäbe es doch einmal
+    /// einen, liefe die Schleife endlos — und eine Anwendung, die hängt, sagt nicht, warum.
+    /// </remarks>
+    private async Task<IReadOnlyList<string>> FachwegAsync(int? folderId, CancellationToken ct)
+    {
+        if (folderId is not { } offen) { return []; }
+
+        var alle = await db.DocumentFolders.AsNoTracking()
+            .Select(f => new { f.Id, f.ParentId, f.Name })
+            .ToDictionaryAsync(f => f.Id, ct);
+
+        var weg = new List<string>();
+        var lauf = alle.GetValueOrDefault(offen);
+
+        while (lauf is not null && weg.Count <= DocumentFolderService.MaximaleTiefe)
+        {
+            weg.Add(lauf.Name);
+            lauf = lauf.ParentId is { } oben ? alle.GetValueOrDefault(oben) : null;
+        }
+
+        weg.Reverse();
+        return weg;
+    }
+
     private async Task<(IReadOnlyList<DocumentFolderDto> Ebene, IReadOnlyList<DocumentFolderDto> Weg)>
         EbeneAsync(DocumentArea? area, int? folderId, bool folderView, CancellationToken ct)
     {

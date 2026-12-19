@@ -109,6 +109,19 @@ public sealed record DocumentDetailDto
     /// </remarks>
     public string? RefileTarget { get; init; }
 
+    /// <summary>In welchem selbst angelegten Fach der Beleg liegt. <c>null</c>: im Bereich selbst.</summary>
+    public int? FolderId { get; init; }
+
+    /// <summary>
+    /// Der Weg zu diesem Fach, von außen nach innen — ohne den Bereich.
+    /// </summary>
+    /// <remarks>
+    /// Steht im Vertrag und wird nicht am Schirm zusammengesucht: Sonst müsste jede Maske, die
+    /// den Beleg zeigt, die ganze Ordnerliste des Bereichs holen, nur um drei Wörter zu
+    /// schreiben. Leer heißt: Der Beleg liegt unmittelbar im Bereich.
+    /// </remarks>
+    public IReadOnlyList<string> FolderPath { get; init; } = [];
+
     public string? Extension { get; init; }
     public int? DocumentTypeId { get; init; }
     public string? TypeName { get; init; }
