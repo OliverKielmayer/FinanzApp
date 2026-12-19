@@ -366,4 +366,18 @@ public sealed record DocumentReadingDto
 public sealed record DocumentReaderStateDto
 {
     public required bool Available { get; init; }
+
+    /// <summary>Welches Modell antwortet — für den Hinweis am Knopf.</summary>
+    public required string Model { get; init; }
+
+    /// <summary>
+    /// Ob der Beleg dabei auf diesem Rechner bleibt.
+    /// </summary>
+    /// <remarks>
+    /// Kommt vom Leser und nicht aus einer Annahme der Maske. Die Warnung „hier verlässt ein
+    /// Blatt das Haus" ist nur richtig, solange sie stimmt; stünde sie fest in der Maske,
+    /// bliebe sie beim lokalen Leser stehen und wäre dann eine Unwahrheit — und zwar eine,
+    /// die vom Knopf abhält.
+    /// </remarks>
+    public required bool Local { get; init; }
 }

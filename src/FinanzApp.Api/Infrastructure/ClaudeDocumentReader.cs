@@ -28,6 +28,9 @@ public sealed class ClaudeDocumentReader(
 
     public string ModelName => options.Model;
 
+    /// <summary>Nein — hier und nur hier verlässt ein Blatt den Rechner.</summary>
+    public bool Local => false;
+
     /// <summary>
     /// Die Frage.
     /// </summary>
@@ -39,25 +42,24 @@ public sealed class ClaudeDocumentReader(
     /// heraussucht, hat beim Heraussuchen etwas vor sich; wer erst die Felder füllt, rät sie
     /// aus dem Gesamteindruck.</para>
     /// </remarks>
-    private const string Frage = """
+    private static readonly string Frage = """
         Dies ist ein Beleg aus einer privaten Ablage — eine Rechnung, ein Schreiben einer
         Behörde, einer Versicherung oder eines Anbieters.
 
         Schreibe zuerst den gesamten sichtbaren Text ab, Zeile für Zeile, so wie er dasteht.
         Lies danach die Felder aus diesem abgeschriebenen Text heraus.
 
-        Was nicht dasteht, bleibt leer. Rate nichts, leite nichts her und rechne nichts aus.
-        Ein leeres Feld ist richtig; ein erfundenes sieht aus wie ein gelesenes.
-
-        Datumsangaben im Format JJJJ-MM-TT. Der Betrag als Zahl mit Punkt als Trennzeichen,
-        ohne Währungszeichen — und nur, wenn das Schreiben wirklich Geld verlangt. Ein
-        aufgeführter Preis ohne Zahlungsaufforderung ist keine Forderung.
-        """;
+        """ + DocumentFactsJson.Felderregeln;
 
     private static readonly JsonSerializerOptions Lesart = new(JsonSerializerDefaults.Web);
 
+    /// <remarks>
+    /// <paramref name="text"/> bleibt ungenutzt: Claude sieht das Blatt selbst an. Einen schon
+    /// vorhandenen Text mitzuschicken hieße, dem Modell die Antwort vorzulegen, die es prüfen
+    /// soll — und bei einem Blatt ohne Textebene gäbe es ihn gar nicht.
+    /// </remarks>
     public async Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, CancellationToken ct = default)
+        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
     {
         if (!Available)
         {
@@ -107,10 +109,10 @@ public sealed class ClaudeDocumentReader(
                 },
                 cancellationToken: frist.Token);
 
-            var text = string.Concat(
+            var geantwortet = string.Concat(
                 antwort.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));
 
-            return text.Length == 0 ? null : Lesen(text);
+            return geantwortet.Length == 0 ? null : Lesen(geantwortet);
         }
         catch (Exception fehler) when (fehler is not OperationCanceledException
                                        || !ct.IsCancellationRequested)
@@ -190,51 +192,6 @@ public sealed class ClaudeDocumentReader(
 
     /// <summary>Die Antwort in Felder — was nicht passt, bleibt leer.</summary>
     private DocumentFacts? Lesen(string json)
-    {
-        try
-        {
-            if (JsonSerializer.Deserialize<Antwort>(json, Lesart) is not { } gelesen)
-            {
-                return null;
-            }
+        => DocumentFactsJson.Lesen(json, options.Model, log);
 
-            return new DocumentFacts
-            {
-                Text = gelesen.Text ?? string.Empty,
-                DocumentDate = Tag(gelesen.Datum),
-                Amount = gelesen.Betrag is > 0m ? gelesen.Betrag : null,
-                DueDate = Tag(gelesen.Faellig),
-                Sender = Wort(gelesen.Absender),
-                Number = Wort(gelesen.Nummer),
-                Kind = Wort(gelesen.Art),
-                Title = Wort(gelesen.Titel),
-                Model = options.Model,
-            };
-        }
-        catch (JsonException)
-        {
-            log.LogWarning("Die Antwort liess sich nicht lesen.");
-            return null;
-        }
-
-        static DateOnly? Tag(string? roh)
-            => DateOnly.TryParse(roh, System.Globalization.CultureInfo.InvariantCulture, out var tag)
-                ? tag
-                : null;
-
-        static string? Wort(string? roh)
-            => string.IsNullOrWhiteSpace(roh) ? null : roh.Trim();
-    }
-
-    private sealed record Antwort
-    {
-        [JsonPropertyName("text")] public string? Text { get; init; }
-        [JsonPropertyName("datum")] public string? Datum { get; init; }
-        [JsonPropertyName("betrag")] public decimal? Betrag { get; init; }
-        [JsonPropertyName("faellig")] public string? Faellig { get; init; }
-        [JsonPropertyName("absender")] public string? Absender { get; init; }
-        [JsonPropertyName("nummer")] public string? Nummer { get; init; }
-        [JsonPropertyName("art")] public string? Art { get; init; }
-        [JsonPropertyName("titel")] public string? Titel { get; init; }
-    }
 }

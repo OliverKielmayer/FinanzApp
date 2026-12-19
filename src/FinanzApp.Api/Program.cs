@@ -211,7 +211,21 @@ var claude = builder.Configuration.GetSection(ClaudeOptions.SectionName)
                  .Get<ClaudeOptions>() ?? new ClaudeOptions();
 builder.Services.AddSingleton(claude);
 
-if (claude.Enabled && claude.ApiKey.Length > 0)
+// Das Lokale zuerst. Wer beides eingerichtet hat, will nicht, dass der Beleg trotzdem
+// hinausgeht — und hätte es andersherum nie bemerkt: Beide Wege liefern dieselbe Art
+// Antwort, und nur die Rechnung des Anbieters verriete, welcher gelaufen ist.
+//
+// Was der lokale Leser nicht kann, ist ein Blatt ohne Textebene. Dafür bleibt der Weg nach
+// draußen — aber als Entscheidung des Nutzers und nicht als stiller Rückfall.
+if (sprachmodell.ReadsDocuments)
+{
+    builder.Services.AddHttpClient<IDocumentReader, OllamaDocumentReader>(client =>
+    {
+        client.BaseAddress = new Uri(sprachmodell.Url);
+        client.Timeout = TimeSpan.FromSeconds(sprachmodell.TimeoutSeconds);
+    });
+}
+else if (claude.Enabled && claude.ApiKey.Length > 0)
 {
     builder.Services.AddSingleton<IDocumentReader, ClaudeDocumentReader>();
 }

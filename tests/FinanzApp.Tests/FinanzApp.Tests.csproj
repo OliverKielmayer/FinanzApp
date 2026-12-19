@@ -37,6 +37,14 @@
          wenn der Test so viele Buchungen stellt, wie sie zulaesst. Eine grosszuegige
          Grenze bestuende jede ertraegliche Pruefung und riesse trotzdem irgendwann. -->
     <Content Include="..\..\src\FinanzApp.Api\Application\PolicyService.cs" Link="Dienste\PolicyService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Der auswaertige Leser. OllamaLeserTests liest an ihm nach, dass er dieselben Felder
+         erfragt wie der lokale - die beiden koennen auseinanderlaufen, ohne dass irgendeine
+         Pruefung daran scheitert, weil jeder fuer sich einwandfrei arbeitet. -->
+    <Content Include="..\..\src\FinanzApp.Api\Infrastructure\ClaudeDocumentReader.cs" Link="Dienste\ClaudeDocumentReader.cs" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Die Einrichtung. OllamaLeserTests liest an ihr nach, dass der lokale Leser vor dem
+         auswaertigen drankommt - am Verhalten liesse sich das nur mit einem laufenden Modell
+         zeigen, und ohne eins saehe die falsche Reihenfolge genauso aus wie die richtige. -->
+    <Content Include="..\..\src\FinanzApp.Api\Program.cs" Link="Dienste\Program.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Application\PurchaseService.cs" Link="Dienste\PurchaseService.cs" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:

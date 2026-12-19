@@ -84,6 +84,10 @@ services:
       # den Rechner, auf dem der Container laeuft - host.docker.internal ist dessen Windows-Seite.
       Sprachmodell__Enabled: "${SPRACHMODELL_AKTIV:-false}"
       Sprachmodell__Url: ${SPRACHMODELL_URL:-http://host.docker.internal:11434}
+      # Der Leseknopf am einzelnen Beleg. Eingeschaltet hat er Vorrang vor Claude, und der
+      # Beleg bleibt damit auf diesem Rechner.
+      Sprachmodell__ReadsDocuments: "${SPRACHMODELL_LIEST_BELEGE:-false}"
+      Sprachmodell__ReaderModel: ${SPRACHMODELL_LESEMODELL:-}
 
     volumes:
       - ${FINANZAPP_DATEN:?FINANZAPP_DATEN fehlt - siehe .env.example}:/daten

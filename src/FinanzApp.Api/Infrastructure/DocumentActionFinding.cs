@@ -52,6 +52,29 @@ public sealed class LanguageModelOptions
     /// Seite drei stehen, etwa in der Schlusszeile eines Bescheids.
     /// </remarks>
     public int MaxCharacters { get; set; } = 20000;
+
+    /// <summary>
+    /// Ob der Leseknopf am Beleg dieses Modell fragt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eigener Schalter, weil es eine eigene Arbeit ist. <see cref="Enabled"/> betrifft
+    /// die Forderungssuche, die über den ganzen Bestand läuft; dies den Knopf an einem
+    /// einzelnen Beleg. Wer das eine will, will nicht zwingend das andere — ein Schalter für
+    /// beides hieße, das Gegenteil mit einzuschalten.</para>
+    /// <para>Ab Werk aus, wie alles hier. Was nicht eingerichtet ist, läuft nicht.</para>
+    /// </remarks>
+    public bool ReadsDocuments { get; set; }
+
+    /// <summary>
+    /// Welches Modell liest. Leer: dasselbe wie oben.
+    /// </summary>
+    /// <remarks>
+    /// Lesen und Suchen sind verschieden schwer. Die Forderungssuche entscheidet zwischen
+    /// vorgelegten Zeilen und kommt mit einem kleinen Modell aus; das Lesen muss acht Felder
+    /// aus einem ganzen Schreiben holen und wird mit einem größeren deutlich besser. Beides
+    /// auf dasselbe Modell festzulegen hieße, eins von beiden schlechter zu machen.
+    /// </remarks>
+    public string ReaderModel { get; set; } = string.Empty;
 }
 
 /// <summary>

@@ -75,7 +75,7 @@ public static class ExtensionEndpoints
         // Ob der Knopf „Mit Claude lesen" erscheint. Ohne Schlüssel erscheint er nicht —
         // ein Knopf, der sicher scheitert, ist schlimmer als keiner.
         api.MapGet("/lesedienst", (DocumentReadingService service)
-            => Results.Ok(new DocumentReaderStateDto { Available = service.Available }));
+            => Results.Ok(service.Zustand));
 
         // Einen einzelnen Beleg lesen lassen. Bewusst je Beleg und ohne Sammellauf: Ein Knopf,
         // der hundert Belege auf einmal hinausschickt, ist etwas anderes als einer, der einen

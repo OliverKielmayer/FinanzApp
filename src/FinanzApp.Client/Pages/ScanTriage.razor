@@ -455,19 +455,20 @@
                 }
 
                 @*
-                    Erscheint nur, wenn ein Zugang eingerichtet ist. Ein Knopf, der sicher
+                    Erscheint nur, wenn ein Leser eingerichtet ist. Ein Knopf, der sicher
                     scheitert, verspricht etwas, was es nicht gibt.
 
-                    Hier verlässt ein Blatt das Haus — als einzige Stelle der Anwendung. Das
-                    steht am Knopf und nicht in einer Meldung hinterher: Wer darauf drückt,
-                    soll es vorher wissen, nicht nachher.
+                    Was am Knopf steht, hängt daran, wer liest. Verlässt das Blatt den Rechner,
+                    steht das dort und nicht in einer Meldung hinterher: Wer darauf drückt, soll
+                    es vorher wissen, nicht nachher. Bleibt es hier, wäre derselbe Satz eine
+                    Unwahrheit — und zwar eine, die vom Knopf abhält.
                 *@
-                @if (lesedienst)
+                @if (leser is { Available: true } wer)
                 {
-                    <button type="button" class="btn btn-ghost" disabled="@(busy || claudeLiest)"
-                            title="Schickt dieses Blatt an Claude. Es verlässt dabei diesen Rechner."
+                    <button type="button" class="btn btn-ghost" disabled="@(busy || liestGerade)"
+                            title="@Lesehinweis(wer)"
                             @onclick="LesenAsync">
-                        @(claudeLiest ? "Claude liest …" : "Mit Claude lesen")
+                        @Leseknopf(wer, liestGerade)
                     </button>
                 }
             </AuthorizeView>
@@ -478,13 +479,13 @@
                 aus wie ein gelesener. Abgelegt wird allein der abgeschriebene Text — den
                 legt diese Anwendung bei jedem anderen Beleg auch selbst ab.
             *@
-            @if (claudeFund is { } fund)
+            @if (lesefund is { } fund)
             {
                 <div class="reading-panel">
                     <div class="reading-head">
                         <strong>Gelesen von @fund.Model</strong>
                         <button type="button" class="btn btn-ghost"
-                                @onclick="@(() => claudeFund = null)">Schließen</button>
+                                @onclick="@(() => lesefund = null)">Schließen</button>
                     </div>
 
                     <dl class="reading-grid">
@@ -760,14 +761,21 @@
     /// </remarks>
     private bool CanAssign => !busy && typeId is not null;
 
-    /// <summary>Ob ein Lesedienst eingerichtet ist.</summary>
-    private bool lesedienst;
+    /// <summary>Wer liest, und ob der Beleg dabei hierbleibt.</summary>
+    private DocumentReaderStateDto? leser;
 
-    /// <summary>Ob Claude gerade liest.</summary>
-    private bool claudeLiest;
+    /// <summary>Ob gerade gelesen wird.</summary>
+    private bool liestGerade;
 
-    /// <summary>Was Claude zuletzt las — ein Vorschlag, nichts Gespeichertes.</summary>
-    private DocumentReadingDto? claudeFund;
+    /// <summary>
+    /// Was der Leser zuletzt fand — ein Vorschlag, nichts Gespeichertes.
+    /// </summary>
+    /// <remarks>
+    /// Heißt eigens nicht „gelesen“: So heißt schon, was die Leseregeln aus einer Rechnung
+    /// holen. Zwei Dinge mit einem Namen sind genau so lange harmlos, bis eins davon an die
+    /// falsche Stelle gerät.
+    /// </remarks>
+    private DocumentReadingDto? lesefund;
 
     /// <summary>Was schiefging, in einem Satz.</summary>
     private string? lesefehler;
@@ -781,42 +789,47 @@
         // Blatt. Scheitert sie, bleibt der Knopf weg — das ist der Zustand ohne Zugang.
         try
         {
-            lesedienst = (await Api.GetDocumentReaderStateAsync()).Available;
+            leser = await Api.GetDocumentReaderStateAsync();
         }
         catch
         {
-            lesedienst = false;
+            leser = null;
         }
 
         Vorbelegen();
     }
 
     /// <summary>
-    /// Schickt dieses eine Blatt an Claude.
+    /// Legt dieses eine Blatt dem Leser vor.
     /// </summary>
     /// <remarks>
     /// Je Beleg und auf Knopfdruck. Es gibt bewusst keinen Sammellauf: Ein Knopf, der
     /// hundert Belege auf einmal hinausschickt, ist etwas anderes als einer, der einen
-    /// schickt — auch wenn beide gleich aussehen.
+    /// schickt — auch wenn beide gleich aussehen. Das gilt auch beim lokalen Leser: Dort
+    /// kostet es kein Geld, aber eine Stunde Rechenzeit und einen Bestand, den niemand
+    /// angesehen hat und der trotzdem gelesen aussieht.
     /// </remarks>
     private async Task LesenAsync()
     {
-        if (Aktueller is not { } beleg || claudeLiest)
+        if (Aktueller is not { } beleg || liestGerade)
         {
             return;
         }
 
-        claudeLiest = true;
-        claudeFund = null;
+        liestGerade = true;
+        lesefund = null;
         lesefehler = null;
 
         try
         {
-            claudeFund = await Api.ReadDocumentAsync(beleg.Id);
+            lesefund = await Api.ReadDocumentAsync(beleg.Id);
 
-            if (claudeFund is null)
+            if (lesefund is null)
             {
-                lesefehler = "Claude hat nichts zurückgegeben. Der Beleg ist unverändert.";
+                lesefehler = leser is { Local: false }
+                    ? "Es kam nichts zurück. Der Beleg ist unverändert."
+                    : "Das Sprachmodell hat nichts zurückgegeben — es läuft vielleicht "
+                      + "nicht. Der Beleg ist unverändert.";
             }
             else
             {
@@ -830,8 +843,34 @@
         }
         finally
         {
-            claudeLiest = false;
+            liestGerade = false;
         }
+    }
+
+    /// <summary>Was am Knopf steht.</summary>
+    /// <remarks>
+    /// Der Modellname gehört nicht hierher, sondern in den Hinweis: Am Knopf steht, was
+    /// geschieht, und „gemma“ oder „claude-opus“ sagt das niemandem. Was dagegen jeder
+    /// versteht, ist, ob das Blatt hierbleibt.
+    /// </remarks>
+    public static string Leseknopf(DocumentReaderStateDto leser, bool laeuft)
+    {
+        if (laeuft)
+        {
+            return "Liest …";
+        }
+
+        return leser.Local ? "Werte vom Sprachmodell lesen" : "Mit Claude lesen";
+    }
+
+    /// <summary>Der Hinweis am Knopf: wer liest, und wo der Beleg dabei liegt.</summary>
+    public static string Lesehinweis(DocumentReaderStateDto leser)
+    {
+        var modell = leser.Model.Length > 0 ? leser.Model : "ein Sprachmodell";
+
+        return leser.Local
+            ? $"Legt dieses Blatt {modell} auf diesem Rechner vor. Es verlässt ihn nicht."
+            : $"Schickt dieses Blatt an {modell}. Es verlässt dabei diesen Rechner.";
     }
 
     /// <summary>

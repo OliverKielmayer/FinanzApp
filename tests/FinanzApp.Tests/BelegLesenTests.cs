@@ -1,3 +1,4 @@
+using FinanzApp.Client.Pages;
 using System.Text.Json;
 
 using FinanzApp.Api.Application;
@@ -326,16 +327,30 @@ public sealed class BelegLesenTests : IDisposable
     // ── Die Maske ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Der Knopf steht nur da, wenn ein Zugang eingerichtet ist.
+    /// Der Knopf steht nur da, wenn ein Leser eingerichtet ist.
     /// </summary>
     [Fact]
     public void Der_Knopf_haengt_am_eingerichteten_Zugang()
     {
         var maske = Bildschirm();
 
-        Assert.Contains("@if (lesedienst)", maske, StringComparison.Ordinal);
-        Assert.Contains("Mit Claude lesen", maske, StringComparison.Ordinal);
+        Assert.Contains("@if (leser is { Available: true } wer)", maske, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Der auswärtige Leser sagt von sich, dass er nicht lokal ist.
+    /// </summary>
+    /// <remarks>
+    /// Daran hängt die Warnung am Knopf. Stünde hier das Falsche, bliebe sie weg, und ein
+    /// Gehaltszettel ginge hinaus, ohne dass vorher jemand gefragt worden wäre.
+    /// </remarks>
+    [Fact]
+    public void Der_auswaertige_Leser_sagt_dass_er_nicht_lokal_ist()
+        => Assert.False(Leser(new ClaudeOptions { Enabled = true, ApiKey = "egal" }).Local);
+
+    /// <summary>Ein Leser, wie ihn der Server meldet.</summary>
+    private static DocumentReaderStateDto Leser(bool hier, string modell = "qwen2.5:7b")
+        => new() { Available = true, Model = modell, Local = hier };
 
     /// <summary>
     /// Am Knopf steht, dass das Blatt den Rechner verlässt.
@@ -347,9 +362,67 @@ public sealed class BelegLesenTests : IDisposable
     [Fact]
     public void Am_Knopf_steht_dass_der_Beleg_hinausgeht()
     {
-        var maske = Bildschirm();
+        var hinweis = ScanTriage.Lesehinweis(Leser(hier: false, "claude-opus-5"));
 
-        Assert.Contains("verlässt dabei diesen Rechner", maske, StringComparison.Ordinal);
+        Assert.Contains("verlässt dabei diesen Rechner", hinweis, StringComparison.Ordinal);
+        Assert.Contains("claude-opus-5", hinweis, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Beim lokalen Leser steht dort das Gegenteil — und das muss es auch.
+    /// </summary>
+    /// <remarks>
+    /// Derselbe Satz wäre hier eine Unwahrheit, und zwar eine, die vom Knopf abhält: Wer
+    /// liest, dass sein Gehaltszettel das Haus verlässt, drückt nicht. Deshalb kommt die
+    /// Angabe vom Leser und nicht aus der Maske.
+    /// </remarks>
+    [Fact]
+    public void Beim_lokalen_Leser_bleibt_der_Beleg_hier()
+    {
+        var hinweis = ScanTriage.Lesehinweis(Leser(hier: true));
+
+        Assert.Contains("verlässt ihn nicht", hinweis, StringComparison.Ordinal);
+        Assert.DoesNotContain("verlässt dabei", hinweis, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Der Modellname steht im Hinweis und nicht am Knopf.
+    /// </summary>
+    /// <remarks>
+    /// „gemma4:12b“ sagt niemandem, was geschieht. Was jeder versteht, ist, ob das Blatt
+    /// hierbleibt — und genau das steht am Knopf.
+    /// </remarks>
+    [Theory]
+    [InlineData(true, "Werte vom Sprachmodell lesen")]
+    [InlineData(false, "Mit Claude lesen")]
+    public void Am_Knopf_steht_was_geschieht_und_kein_Modellname(bool hier, string erwartet)
+    {
+        var knopf = ScanTriage.Leseknopf(Leser(hier, "gemma4:12b"), laeuft: false);
+
+        Assert.Equal(erwartet, knopf);
+        Assert.DoesNotContain("gemma", knopf, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Läuft gerade einer, sagt der Knopf das — und nennt dabei kein Modell.</summary>
+    [Fact]
+    public void Waehrend_des_Lesens_steht_das_am_Knopf()
+    {
+        Assert.Equal("Liest …", ScanTriage.Leseknopf(Leser(hier: true), laeuft: true));
+        Assert.Equal("Liest …", ScanTriage.Leseknopf(Leser(hier: false), laeuft: true));
+    }
+
+    /// <summary>Ohne Modellnamen bleibt der Hinweis ein ganzer Satz.</summary>
+    /// <remarks>
+    /// Der eingebaute Leser meldet einen leeren Namen. Stünde der ungeprüft im Satz, läse
+    /// dort „Legt dieses Blatt  auf diesem Rechner vor" — mit zwei Leerzeichen und ohne Sinn.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Modellnamen_bleibt_der_Hinweis_lesbar()
+    {
+        var hinweis = ScanTriage.Lesehinweis(Leser(hier: true, modell: string.Empty));
+
+        Assert.Contains("ein Sprachmodell", hinweis, StringComparison.Ordinal);
+        Assert.DoesNotContain("  ", hinweis, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -458,8 +531,17 @@ public sealed class BelegLesenTests : IDisposable
 
         public string ModelName => fund.Model;
 
+        public bool Local => false;
+
+        /// <summary>Womit er gefragt wurde — damit prüfbar ist, dass der Text mitgeht.</summary>
+        public string? Bekam { get; private set; }
+
         public Task<DocumentFacts?> ReadAsync(
-            byte[] inhalt, string medientyp, CancellationToken ct = default)
-            => Task.FromResult<DocumentFacts?>(fund);
+            byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+        {
+            Bekam = text;
+
+            return Task.FromResult<DocumentFacts?>(fund);
+        }
     }
 }

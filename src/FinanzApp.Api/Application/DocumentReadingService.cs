@@ -28,6 +28,14 @@ public sealed class DocumentReadingService(
     /// <summary>Ob der Knopf überhaupt erscheinen soll.</summary>
     public bool Available => reader.Available;
 
+    /// <summary>Welches Modell antwortet, und ob der Beleg dabei hierbleibt.</summary>
+    public DocumentReaderStateDto Zustand => new()
+    {
+        Available = reader.Available,
+        Model = reader.ModelName,
+        Local = reader.Local,
+    };
+
     /// <summary>
     /// Was auf diesem Beleg steht — oder <c>null</c>, wenn es nicht geklappt hat.
     /// </summary>
@@ -57,7 +65,11 @@ public sealed class DocumentReadingService(
             inhalt = speicher.ToArray();
         }
 
-        if (await reader.ReadAsync(inhalt, datei.ContentType, ct) is not { } gelesen)
+        // Der schon vorhandene Text geht mit. Wer das Blatt selbst ansieht, lässt ihn liegen;
+        // wer nur Text verarbeitet, hätte ohne ihn nichts zu lesen — und welcher Leser gerade
+        // eingerichtet ist, entscheidet diese Stelle nicht.
+        if (await reader.ReadAsync(inhalt, datei.ContentType, beleg.ContentText, ct)
+                is not { } gelesen)
         {
             return null;
         }

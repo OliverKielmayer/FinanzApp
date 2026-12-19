@@ -1,0 +1,382 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using FinanzApp.Api.Infrastructure;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FinanzApp.Tests;
+
+/// <summary>
+/// Der Leser, der auf diesem Rechner bleibt.
+/// </summary>
+/// <remarks>
+/// Was ein Modell antwortet, prüft hier nichts — das ließe sich nur messen und nicht
+/// behaupten. Geprüft wird, was ihn umgibt: wann er gar nicht erst fragt, was in der Frage
+/// steht, und dass seine Felder dieselben sind wie die des auswärtigen Lesers.
+/// </remarks>
+public class OllamaLeserTests
+{
+    // ── Wann er gar nicht erst fragt ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Blatt ohne Text löst keinen Aufruf aus.
+    /// </summary>
+    /// <remarks>
+    /// Die wichtigste Prüfung hier. Ein Aufruf mit leerem Beleg bekäme eine Antwort — das
+    /// Modell füllt die Felder aus dem Nichts, und das Ergebnis sähe aus wie gelesen. Der
+    /// Horcher schlägt an, wenn überhaupt gefragt wird: „null zurück" allein bewiese nichts,
+    /// denn das kommt auch von einem gescheiterten Aufruf.
+    /// </remarks>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   \t \r\n  ")]
+    public async Task Ohne_Text_geht_keine_Frage_hinaus(string? text)
+    {
+        var horcher = new Horcher();
+
+        var fund = await Leser(horcher).ReadAsync([1, 2, 3], "application/pdf", text);
+
+        Assert.Null(fund);
+        Assert.Equal(0, horcher.Gefragt);
+    }
+
+    /// <summary>Ohne Einrichtung fragt er auch mit Text nicht.</summary>
+    [Fact]
+    public async Task Ohne_Einrichtung_geht_keine_Frage_hinaus()
+    {
+        var horcher = new Horcher();
+
+        var fund = await Leser(horcher, aktiv: false)
+            .ReadAsync([1, 2, 3], "application/pdf", "Rechnung über 10,00 Euro");
+
+        Assert.Null(fund);
+        Assert.Equal(0, horcher.Gefragt);
+    }
+
+    /// <summary>Er sagt von sich, dass der Beleg hierbleibt.</summary>
+    /// <remarks>
+    /// Daran hängt der Satz am Knopf. Stünde hier das Falsche, bekäme der Nutzer die Warnung
+    /// „verlässt diesen Rechner" zu sehen, obwohl nichts hinausgeht — oder, schlimmer, keine
+    /// Warnung, obwohl etwas hinausgeht.
+    /// </remarks>
+    [Fact]
+    public void Der_lokale_Leser_sagt_dass_er_lokal_ist()
+        => Assert.True(Leser(new Horcher()).Local);
+
+    // ── Die Vorlage ───────────────────────────────────────────────────────────────────────
+
+    /// <summary>Ein zu langer Beleg wird auf die Grenze gekürzt.</summary>
+    /// <remarks>
+    /// Die Kürzung steht eigens zum Prüfen da, damit sie sich nachweisen lässt, ohne dass ein
+    /// Aufruf hinausgeht — dieselbe Überlegung wie bei der Schranke des auswärtigen Lesers.
+    /// </remarks>
+    [Fact]
+    public void Ein_zu_langer_Beleg_wird_gekuerzt()
+    {
+        var lang = new string('x', 500);
+
+        Assert.Equal(100, OllamaDocumentReader.Vorlage(lang, 100)!.Length);
+        Assert.Equal(500, OllamaDocumentReader.Vorlage(lang, 900)!.Length);
+        Assert.Equal(500, OllamaDocumentReader.Vorlage(lang)!.Length);
+    }
+
+    /// <summary>Was nur aus Leerraum besteht, ist kein Beleg.</summary>
+    [Fact]
+    public void Leerraum_ist_kein_Beleg()
+    {
+        Assert.Null(OllamaDocumentReader.Vorlage("  \r\n\t "));
+        Assert.Equal("Rechnung", OllamaDocumentReader.Vorlage("  Rechnung \n"));
+    }
+
+    // ── Die Frage ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>In der Frage stehen der Beleg, die Feldregeln und die Feldnamen.</summary>
+    [Fact]
+    public void Die_Frage_traegt_Beleg_Regeln_und_Felder()
+    {
+        var frage = OllamaDocumentReader.Frage("Rechnung Nr. 4711 über 10,00 Euro");
+
+        Assert.Contains("Rechnung Nr. 4711", frage, StringComparison.Ordinal);
+        Assert.Contains(DocumentFactsJson.Felderregeln, frage, StringComparison.Ordinal);
+        Assert.Contains(DocumentFactsJson.Felder, frage, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Die Frage verlangt keine Abschrift.
+    /// </summary>
+    /// <remarks>
+    /// Der auswärtige Leser schreibt zuerst ab, weil er die Seite vor sich hat. Dieser hat
+    /// den Text schon — ihn abschreiben zu lassen hieße, dreihundert Zeilen zu erzeugen, die
+    /// bereits dastehen, und zwar in einer Fassung, die das Modell verändert haben kann.
+    /// </remarks>
+    [Fact]
+    public void Die_Frage_verlangt_keine_Abschrift()
+    {
+        var frage = OllamaDocumentReader.Frage("Beleg");
+
+        Assert.Contains("Schreibe nichts ab", frage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Schreibe zuerst", frage, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ohne eigenes Lesemodell nimmt er das der Forderungssuche.</summary>
+    [Theory]
+    [InlineData("", "qwen2.5:7b")]
+    [InlineData("gemma4:12b", "gemma4:12b")]
+    public void Das_Lesemodell_faellt_zurueck(string lesemodell, string erwartet)
+        => Assert.Equal(erwartet, Leser(new Horcher(), lesemodell: lesemodell).ModelName);
+
+    // ── Die Antwortform, die beide Leser teilen ───────────────────────────────────────────
+
+    /// <summary>Aus einer vollständigen Antwort wird ein vollständiger Befund.</summary>
+    [Fact]
+    public void Eine_vollstaendige_Antwort_wird_vollstaendig_gelesen()
+    {
+        var fund = DocumentFactsJson.Lesen(Antwort(), "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+        Assert.Equal(new DateOnly(2027, 1, 15), fund.DocumentDate);
+        Assert.Equal(44.90m, fund.Amount);
+        Assert.Equal(new DateOnly(2027, 2, 1), fund.DueDate);
+        Assert.Equal("Beispiel Versorgung", fund.Sender);
+        Assert.Equal("480000111222", fund.Number);
+        Assert.Equal("Rechnung", fund.Kind);
+        Assert.Equal("Jahresabrechnung", fund.Title);
+        Assert.Equal("testmodell", fund.Model);
+    }
+
+    /// <summary>
+    /// Eine abgebrochene Antwort ist kein Befund.
+    /// </summary>
+    /// <remarks>
+    /// Ein zu knapp bemessenes Antwortfenster schneidet das JSON mitten durch. Käme dabei ein
+    /// halber Befund heraus, sähe ein Fehllauf aus wie ein Ergebnis — und ein Beleg, der so
+    /// aussieht, wird nie wieder angefasst.
+    /// </remarks>
+    [Theory]
+    [InlineData("{\"betrag\": 44.90, \"absen")]
+    [InlineData("Hier ist das JSON: {}")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Eine_abgebrochene_Antwort_ist_kein_Befund(string? roh)
+        => Assert.Null(DocumentFactsJson.Lesen(roh, "testmodell", NullLogger.Instance));
+
+    /// <summary>Ein Betrag von null ist keine Forderung.</summary>
+    [Fact]
+    public void Ein_Betrag_von_null_ist_keine_Forderung()
+    {
+        var fund = DocumentFactsJson.Lesen(
+            "{\"betrag\": 0}", "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+        Assert.Null(fund.Amount);
+    }
+
+    // ── Der Vertrag zwischen den beiden Lesern ────────────────────────────────────────────
+
+    /// <summary>
+    /// Jedes Feld, das die Frage nennt, kommt beim Auswerten auch an.
+    /// </summary>
+    /// <remarks>
+    /// Hier hängen zwei Dinge zusammen, die nebeneinander stehen: die Liste, die das Modell
+    /// zu sehen bekommt, und die Form, in der die Antwort gelesen wird. Benennt jemand dort
+    /// ein Feld um, arbeiten beide Seiten weiter einwandfrei — nur kommt das Feld nie an.
+    /// Diese Prüfung baut die Antwort aus der Liste und sieht nach, ob etwas fehlt.
+    /// </remarks>
+    [Fact]
+    public void Jedes_erfragte_Feld_kommt_beim_Auswerten_an()
+    {
+        var namen = Feldnamen();
+
+        Assert.Equal(8, namen.Count);
+
+        // Eine Antwort, die genau die erfragten Felder trägt.
+        var antwort = "{" + string.Join(",", namen.Select(n => $"\"{n}\": {Beispiel(n)}")) + "}";
+
+        var fund = DocumentFactsJson.Lesen(antwort, "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+
+        var leer = new List<string>();
+
+        if (fund.DocumentDate is null) { leer.Add("datum"); }
+        if (fund.Amount is null) { leer.Add("betrag"); }
+        if (fund.DueDate is null) { leer.Add("faellig"); }
+        if (fund.Sender is null) { leer.Add("absender"); }
+        if (fund.Number is null) { leer.Add("nummer"); }
+        if (fund.Kind is null) { leer.Add("art"); }
+        if (fund.Title is null) { leer.Add("titel"); }
+        if (fund.Text.Length == 0) { leer.Add("text"); }
+
+        Assert.Empty(leer);
+    }
+
+    /// <summary>
+    /// Der auswärtige Leser erfragt dieselben Felder.
+    /// </summary>
+    /// <remarks>
+    /// Er erzwingt seine Antwortform über ein Schema statt über eine Liste im Fragetext —
+    /// derselbe Vertrag, anderer Weg. Läuft das Schema von der Liste weg, liefert er Felder,
+    /// die niemand liest, und beide Seiten bleiben dabei grün.
+    /// </remarks>
+    [Fact]
+    public void Der_auswaertige_Leser_erfragt_dieselben_Felder()
+    {
+        var quelle = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Dienste", "ClaudeDocumentReader.cs"));
+
+        var fehlen = Feldnamen()
+            .Where(n => !quelle.Contains($"\"{n}\"", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Empty(fehlen);
+    }
+
+    /// <summary>
+    /// Der lokale Leser kommt vor dem auswärtigen dran.
+    /// </summary>
+    /// <remarks>
+    /// <para>Wer beides eingerichtet hat, will nicht, dass der Beleg trotzdem hinausgeht.
+    /// Andersherum fiele es nie auf: Beide liefern dieselbe Art Antwort, und nur die Rechnung
+    /// des Anbieters verriete am Monatsende, welcher gelaufen ist.</para>
+    /// <para>Am Ablauf geprüft ginge das nur mit einem laufenden Modell — und ohne eins sähe
+    /// die falsche Reihenfolge genauso aus wie die richtige, weil beide dasselbe liefern:
+    /// nichts.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_lokale_Leser_kommt_zuerst()
+    {
+        var quelle = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Dienste", "Program.cs"));
+
+        var lokal = quelle.IndexOf("sprachmodell.ReadsDocuments", StringComparison.Ordinal);
+        var auswaerts = quelle.IndexOf(
+            "builder.Services.AddSingleton<IDocumentReader, ClaudeDocumentReader>()",
+            StringComparison.Ordinal);
+
+        Assert.True(lokal > 0, "Der lokale Leser wird gar nicht eingerichtet.");
+        Assert.True(auswaerts > 0, "Der auswärtige Leser wird gar nicht eingerichtet.");
+        Assert.True(lokal < auswaerts, "Der auswärtige Leser kommt zuerst dran.");
+    }
+
+    // ── Was wirklich hinausgeht ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Die Frage geht ohne Überlegen hinaus.
+    /// </summary>
+    /// <remarks>
+    /// <para>Am 19.12.2026 an einem erfundenen Beleg gemessen: dasselbe Modell, dieselbe
+    /// Frage, dieselben Werte — über zwei Minuten mit Überlegen, zwölf Sekunden ohne. Vor
+    /// einem Knopf, an dem jemand wartet, ist das der Unterschied zwischen benutzbar und
+    /// nicht.</para>
+    /// <para>Geprüft wird hier, was auf dem Draht steht, und nicht, was im Quelltext: Ein
+    /// Feld, das falsch heißt, wird von der Gegenseite stillschweigend übergangen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_Frage_geht_ohne_Ueberlegen_hinaus()
+    {
+        var horcher = new Horcher();
+
+        await Leser(horcher).ReadAsync([1], "application/pdf", "Rechnung über 10,00 Euro");
+
+        Assert.Equal(1, horcher.Gefragt);
+        Assert.Contains("\"think\":false", horcher.Draht, StringComparison.Ordinal);
+        Assert.Contains("\"format\":\"json\"", horcher.Draht, StringComparison.Ordinal);
+        Assert.Contains("\"temperature\":0", horcher.Draht, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Die Antwort hat genug Platz, auch wenn das Modell erst überlegt.
+    /// </summary>
+    /// <remarks>
+    /// Bis zum 19.12.2026 standen hier vierhundert Token. Ein überlegendes Modell verbrauchte
+    /// sie vollständig fürs Überlegen und gab danach eine leere Antwort zurück — neunundneunzig
+    /// Sekunden, und das Ergebnis sah aus wie „der Beleg gibt nichts her".
+    /// </remarks>
+    [Fact]
+    public async Task Die_Antwort_hat_genug_Platz()
+    {
+        var horcher = new Horcher();
+
+        await Leser(horcher).ReadAsync([1], "application/pdf", "Rechnung über 10,00 Euro");
+
+        var platz = int.Parse(
+            Regex.Match(horcher.Draht, "\"num_predict\":(\\d+)").Groups[1].Value);
+
+        Assert.True(platz >= 1000, $"Nur {platz} Token Platz — ein überlegendes Modell "
+                                   + "verbraucht die fürs Überlegen.");
+    }
+
+    /// <summary>
+    /// Die Regeln sagen, welcher Betrag gemeint ist.
+    /// </summary>
+    /// <remarks>
+    /// Am 19.12.2026 gemessen und daraufhin ergänzt: Ohne diesen Satz las ein Modell an einer
+    /// Jahresabrechnung den Rechnungsbetrag statt der Nachzahlung — das Zehnfache, und zwar
+    /// eine Zahl, die genauso dasteht wie die richtige. Mit dem Satz las dasselbe Modell alle
+    /// sieben Werte richtig.
+    /// </remarks>
+    [Fact]
+    public void Die_Regeln_sagen_welcher_Betrag_gemeint_ist()
+    {
+        Assert.Contains("Nachzahlung", DocumentFactsJson.Felderregeln, StringComparison.Ordinal);
+        Assert.Contains(
+            "nach Abzug", DocumentFactsJson.Felderregeln, StringComparison.Ordinal);
+    }
+
+    // ── Gerüst ────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Die Feldnamen, so wie sie in der Frage stehen.</summary>
+    private static List<string> Feldnamen()
+        => Regex.Matches(DocumentFactsJson.Felder, "\"([a-z]+)\"")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+
+    /// <summary>Ein Beispielwert, der zum Feld passt.</summary>
+    private static string Beispiel(string feld) => feld switch
+    {
+        "datum" or "faellig" => "\"2027-01-15\"",
+        "betrag" => "44.90",
+        _ => $"\"Wert fuer {feld}\"",
+    };
+
+    private static string Antwort() => """
+        {
+          "text": "Jahresabrechnung ...",
+          "datum": "2027-01-15",
+          "betrag": 44.90,
+          "faellig": "2027-02-01",
+          "absender": "Beispiel Versorgung",
+          "nummer": "480000111222",
+          "art": "Rechnung",
+          "titel": "Jahresabrechnung"
+        }
+        """;
+
+    private static OllamaDocumentReader Leser(
+        Horcher horcher, bool aktiv = true, string lesemodell = "")
+        => new(
+            new HttpClient(horcher) { BaseAddress = new Uri("http://localhost:11434") },
+            new LanguageModelOptions
+            {
+                ReadsDocuments = aktiv, Model = "qwen2.5:7b", ReaderModel = lesemodell,
+            },
+            NullLogger<OllamaDocumentReader>.Instance);
+
+    /// <summary>Zählt, ob überhaupt gefragt wurde — und antwortet nie etwas Brauchbares.</summary>
+    private sealed class Horcher : HttpMessageHandler
+    {
+        public int Gefragt { get; private set; }
+
+        /// <summary>Was zuletzt hinausging — Wort für Wort, wie es auf dem Draht stand.</summary>
+        public string Draht { get; private set; } = string.Empty;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Gefragt++;
+            Draht = request.Content?.ReadAsStringAsync(cancellationToken).Result ?? string.Empty;
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        }
+    }
+}

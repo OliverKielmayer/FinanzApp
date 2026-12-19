@@ -1,0 +1,189 @@
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+
+namespace FinanzApp.Api.Infrastructure;
+
+/// <summary>
+/// Liest die Werte eines Belegs aus seinem Text — auf diesem Rechner.
+/// </summary>
+/// <remarks>
+/// <para><b>Der Unterschied zu Claude ist nicht das Modell, sondern das Blatt.</b> Claude
+/// bekommt die Seite und schreibt sie ab; dieser Leser bekommt den Text, der schon vorliegt,
+/// und sucht nur noch die Werte heraus. Das kostet die Fähigkeit, ein Foto zu lesen — und
+/// spart, dass irgendetwas den Rechner verlässt.</para>
+/// <para><b>Ohne Text liest er nicht.</b> Ein Blatt ohne Textebene ist für ihn leer, und er
+/// sagt das, statt aus dem Dateinamen zu raten. Für solche Belege bleibt die Texterkennung
+/// oder der Weg nach draußen; welcher das ist, entscheidet der Mensch und nicht dieser
+/// Quelltext.</para>
+/// </remarks>
+public sealed class OllamaDocumentReader(
+    HttpClient client, LanguageModelOptions options, ILogger<OllamaDocumentReader> log)
+    : IDocumentReader
+{
+    public bool Available => options.ReadsDocuments;
+
+    public string ModelName => options.ReaderModel.Length > 0 ? options.ReaderModel : options.Model;
+
+    /// <summary>Ja — darum gibt es ihn.</summary>
+    public bool Local => true;
+
+    /// <summary>
+    /// Wie viele Token die Antwort haben darf.
+    /// </summary>
+    /// <remarks>
+    /// <para>Acht Felder brauchen keine zweitausend Token. Diese Grenze ist eine Obergrenze
+    /// und kein Ziel: Ein Modell, das fertig ist, hört von selbst auf, und für die kurzen
+    /// kostet der hohe Wert nichts.</para>
+    /// <para><b>Die vierhundert, die hier bis zum 19.12.2026 standen, reichten nicht.</b>
+    /// Manche Modelle denken erst und antworten dann, und das Denken zählt mit. An einem
+    /// erfundenen Beleg gemessen: Ein zwölf Milliarden schweres Modell verbrauchte die
+    /// vierhundert vollständig fürs Überlegen und gab danach eine leere Antwort zurück —
+    /// neunundneunzig Sekunden für nichts. Das sah aus wie „der Beleg gibt nichts her".</para>
+    /// </remarks>
+    private const int Antwortlaenge = 2000;
+
+    /// <inheritdoc />
+    public async Task<DocumentFacts?> ReadAsync(
+        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+    {
+        if (!Available)
+        {
+            return null;
+        }
+
+        if (Vorlage(text, options.MaxCharacters) is not { } beleg)
+        {
+            log.LogInformation(
+                "Beleg ohne Text — {Modell} hat nichts zu lesen.", ModelName);
+
+            return null;
+        }
+
+        try
+        {
+            var antwort = await client.PostAsJsonAsync(
+                "/api/generate",
+                new OllamaRequest
+                {
+                    Model = ModelName,
+                    Prompt = Frage(beleg),
+                    Format = "json",
+                    Stream = false,
+                    Think = false,
+                    Options = new OllamaSettings { Temperature = 0, NumPredict = Antwortlaenge },
+                },
+                ct);
+
+            if (!antwort.IsSuccessStatusCode)
+            {
+                log.LogWarning(
+                    "Sprachmodell {Modell} antwortete mit {Code}. Der Beleg bleibt ungelesen.",
+                    ModelName, (int)antwort.StatusCode);
+
+                return null;
+            }
+
+            var inhalte = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(ct);
+
+            return DocumentFactsJson.Lesen(inhalte?.Response, ModelName, log);
+        }
+        catch (Exception fehler) when (fehler is HttpRequestException or TaskCanceledException)
+        {
+            // Kein laufendes Ollama, kein offener Port, zu lange gewartet. Alle drei heißen
+            // dasselbe: Diesen Beleg hat niemand gelesen. Dieselbe Trennung wie bei der
+            // Forderungssuche, und aus demselben Grund — siehe dort.
+            log.LogWarning(
+                "Sprachmodell unter {Adresse} nicht erreichbar ({Grund}). Der Beleg bleibt "
+                + "ungelesen.",
+                options.Url, fehler.Message);
+
+            return null;
+        }
+    }
+
+    /// <summary>Der Text, auf so viel gekürzt, wie das Modell ansehen soll.</summary>
+    /// <remarks>
+    /// Die Kürzung steht eigens hier, damit sie prüfbar ist, ohne dass ein Aufruf hinausgeht —
+    /// dieselbe Überlegung wie bei Claudes Schranke. Ein Beleg kann weit über die Grenze
+    /// hinausgehen: ein Kontoauszug über ein ganzes Jahr etwa.
+    /// </remarks>
+    public static string? Vorlage(string? text, int grenze = 0)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var sauber = text.Trim();
+
+        return grenze > 0 && sauber.Length > grenze ? sauber[..grenze] : sauber;
+    }
+
+    /// <summary>Die Frage — dieselben Feldregeln wie draußen, anderer Anfang.</summary>
+    public static string Frage(string beleg) => $"""
+        Dies ist der Text eines Belegs aus einer privaten Ablage — eine Rechnung, ein Schreiben
+        einer Behörde, einer Versicherung oder eines Anbieters.
+
+        Suche die Felder aus diesem Text heraus. Schreibe nichts ab: Das Feld "text" bleibt
+        leer, der Text liegt ja bereits vor.
+
+        {DocumentFactsJson.Felderregeln}
+
+        Antworte mit einem JSON-Objekt und sonst nichts. Die Felder:
+        {DocumentFactsJson.Felder}
+
+        Der Beleg:
+        ---
+        {beleg}
+        ---
+        """;
+
+    private sealed class OllamaRequest
+    {
+        [JsonPropertyName("model")]
+        public required string Model { get; init; }
+
+        [JsonPropertyName("prompt")]
+        public required string Prompt { get; init; }
+
+        [JsonPropertyName("format")]
+        public required string Format { get; init; }
+
+        [JsonPropertyName("stream")]
+        public required bool Stream { get; init; }
+
+        /// <summary>
+        /// Ob das Modell vor der Antwort überlegen soll.
+        /// </summary>
+        /// <remarks>
+        /// <para>Nein — hier nicht. Die acht Felder stehen im Text; sie zu finden braucht kein
+        /// Überlegen, sondern Hinsehen.</para>
+        /// <para>Am 19.12.2026 an einem erfundenen Beleg gemessen: Ein zwölf Milliarden
+        /// schweres Modell brauchte mit Überlegen über zwei Minuten und ohne zwölf Sekunden —
+        /// bei Wort für Wort denselben Werten. Für einen Knopf, vor dem jemand wartet, ist
+        /// das der Unterschied zwischen benutzbar und nicht.</para>
+        /// <para>Modelle, die gar nicht überlegen, stört das Feld nicht: nachgemessen, gleiche
+        /// Zeit und gleiche Antwort.</para>
+        /// </remarks>
+        [JsonPropertyName("think")]
+        public required bool Think { get; init; }
+
+        [JsonPropertyName("options")]
+        public required OllamaSettings Options { get; init; }
+    }
+
+    private sealed class OllamaSettings
+    {
+        [JsonPropertyName("temperature")]
+        public required double Temperature { get; init; }
+
+        [JsonPropertyName("num_predict")]
+        public required int NumPredict { get; init; }
+    }
+
+    private sealed class OllamaResponse
+    {
+        [JsonPropertyName("response")]
+        public string? Response { get; init; }
+    }
+}

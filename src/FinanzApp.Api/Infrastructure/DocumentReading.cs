@@ -1,3 +1,8 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+
 namespace FinanzApp.Api.Infrastructure;
 
 /// <summary>
@@ -111,6 +116,16 @@ public interface IDocumentReader
     string ModelName { get; }
 
     /// <summary>
+    /// Ob der Beleg dabei auf diesem Rechner bleibt.
+    /// </summary>
+    /// <remarks>
+    /// Gehört an die Schnittstelle und nicht an die Anzeige: Ob ein Blatt das Haus verlässt,
+    /// weiss nur der, der es verschickt. Stünde es an der Anzeige, hinge die Warnung an einer
+    /// Annahme — und bliebe stehen, wenn der Leser wechselt.
+    /// </remarks>
+    bool Local { get; }
+
+    /// <summary>
     /// Was auf diesem Blatt steht — oder <c>null</c>, wenn niemand geantwortet hat.
     /// </summary>
     /// <remarks>
@@ -118,7 +133,13 @@ public interface IDocumentReader
     /// Dieselbe Trennung wie bei der Forderungssuche, und aus demselben Grund: Ein Fehllauf,
     /// der aussieht wie ein Befund, wird nie wieder angefasst.
     /// </remarks>
-    Task<DocumentFacts?> ReadAsync(byte[] inhalt, string medientyp, CancellationToken ct = default);
+    /// <param name="text">
+    /// Was aus dem Beleg schon an Text vorliegt, falls überhaupt. Ein Leser, der das Blatt
+    /// selbst ansieht, braucht ihn nicht; einer, der nur Text verarbeitet, hat ohne ihn nichts
+    /// zu lesen.
+    /// </param>
+    Task<DocumentFacts?> ReadAsync(
+        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default);
 }
 
 /// <summary>Liest nichts und sagt das auch. Der eingebaute Stand ohne Zugang.</summary>
@@ -128,7 +149,121 @@ public sealed class NoDocumentReader : IDocumentReader
 
     public string ModelName => string.Empty;
 
+    /// <summary>Nichts geht hinaus, weil nichts geht.</summary>
+    public bool Local => true;
+
     public Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, CancellationToken ct = default)
+        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
         => Task.FromResult<DocumentFacts?>(null);
+}
+
+/// <summary>
+/// Die Form, in der beide Leser antworten.
+/// </summary>
+/// <remarks>
+/// <para>Zwei Leser, eine Antwortform. Stünde das Auswerten zweimal da, liefe es auseinander:
+/// Jemand benennt ein Feld um, der eine Leser folgt, der andere nicht — und auffallen würde es
+/// nur bei dem, den gerade jemand benutzt.</para>
+/// <para>Die Fragen selbst sind verschieden, und das muss so sein: Wer das Blatt vor sich hat,
+/// schreibt zuerst ab; wer nur Text bekommt, sucht gleich heraus. Gleich bleiben muss, was in
+/// welchem Feld zu stehen hat — und genau das steht hier.</para>
+/// </remarks>
+public static class DocumentFactsJson
+{
+    /// <summary>Die Regeln, die für jedes Feld gelten — wortgleich für beide Leser.</summary>
+    public const string Felderregeln = """
+        Was nicht dasteht, bleibt leer. Rate nichts, leite nichts her und rechne nichts aus.
+        Ein leeres Feld ist richtig; ein erfundenes sieht aus wie ein gelesenes.
+
+        Datumsangaben im Format JJJJ-MM-TT. Der Betrag als Zahl mit Punkt als Trennzeichen,
+        ohne Währungszeichen — und nur, wenn das Schreiben wirklich Geld verlangt. Ein
+        aufgeführter Preis ohne Zahlungsaufforderung ist keine Forderung.
+
+        Der Betrag ist, was unterm Strich noch zu zahlen ist — nach Abzug dessen, was schon
+        geleistet wurde. Steht am Ende eine Nachzahlung, ein Restbetrag oder ein offener
+        Betrag, dann ist das der Betrag und nicht die größere Summe darüber.
+        """;
+
+    /// <summary>
+    /// Wie die Felder heißen und was in jedes gehört.
+    /// </summary>
+    /// <remarks>
+    /// Für einen Leser, der die Form nicht erzwingen kann, sondern sie erfragen muss. Steht
+    /// hier und nicht dort, weil sonst die Namen zweimal dastünden: Benennt jemand ein Feld
+    /// um, folgt der eine Leser und der andere nicht — und auffallen würde es nur bei dem,
+    /// den gerade jemand benutzt.
+    /// </remarks>
+    public const string Felder = """
+        "datum" — das Datum des Schreibens
+        "betrag" — der geforderte Betrag als Zahl
+        "faellig" — bis wann gezahlt werden soll
+        "absender" — wer schreibt
+        "nummer" — Rechnungs-, Vertrags- oder Kundennummer, so wie sie dasteht
+        "art" — was für ein Schreiben es ist, in einem Wort
+        "titel" — ein Vorschlag für die Überschrift des Belegs
+        "text" — bleibt leer
+        """;
+
+    private static readonly JsonSerializerOptions Lesart = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Die Antwort als Befund — oder <c>null</c>, wenn sie sich nicht lesen lässt.</summary>
+    public static DocumentFacts? Lesen(string? json, string modell, ILogger log)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (JsonSerializer.Deserialize<Antwort>(json, Lesart) is not { } gelesen)
+            {
+                return null;
+            }
+
+            return new DocumentFacts
+            {
+                Text = gelesen.Text ?? string.Empty,
+                DocumentDate = Tag(gelesen.Datum),
+                Amount = gelesen.Betrag is > 0m ? gelesen.Betrag : null,
+                DueDate = Tag(gelesen.Faellig),
+                Sender = Wort(gelesen.Absender),
+                Number = Wort(gelesen.Nummer),
+                Kind = Wort(gelesen.Art),
+                Title = Wort(gelesen.Titel),
+                Model = modell,
+            };
+        }
+        catch (JsonException)
+        {
+            log.LogWarning("Die Antwort von {Modell} liess sich nicht lesen.", modell);
+
+            return null;
+        }
+
+        static DateOnly? Tag(string? roh)
+            => DateOnly.TryParse(roh, CultureInfo.InvariantCulture, out var tag) ? tag : null;
+
+        static string? Wort(string? roh)
+            => string.IsNullOrWhiteSpace(roh) ? null : roh.Trim();
+    }
+
+    private sealed record Antwort
+    {
+        [JsonPropertyName("text")] public string? Text { get; init; }
+
+        [JsonPropertyName("datum")] public string? Datum { get; init; }
+
+        [JsonPropertyName("betrag")] public decimal? Betrag { get; init; }
+
+        [JsonPropertyName("faellig")] public string? Faellig { get; init; }
+
+        [JsonPropertyName("absender")] public string? Absender { get; init; }
+
+        [JsonPropertyName("nummer")] public string? Nummer { get; init; }
+
+        [JsonPropertyName("art")] public string? Art { get; init; }
+
+        [JsonPropertyName("titel")] public string? Titel { get; init; }
+    }
 }
