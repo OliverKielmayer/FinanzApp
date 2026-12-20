@@ -1824,15 +1824,53 @@ button.kpi-value:hover {
   .pointer-only {
     display: none;
   }
+}
 
-  /* Faellt der Kameraabschnitt weg, schliesst das Feld darueber die Maske ab und
-     traegt deren staerkere Schlusslinie. Zwei Klassen und nicht eine: .picker steht
-     weiter unten im Blatt und setzt border-bottom als Kurzform, was die Breite
-     zuruecksetzt. Bei gleicher Staerke gewinnt die spaetere Regel -- hier gewinnt
-     die staerkere. */
-  .picker.photo-picker {
-    border-bottom-width: 2px;
-  }
+/* Beleg erfassen: eine Flaeche statt eines Systemknopfes.
+
+   Der Dateiwaehler des Browsers bringt sein eigenes Aussehen mit, und keine Zeile
+   Stil aendert daran etwas. Er liegt darum unsichtbar in dieser Flaeche, und die
+   Flaeche ist sein Etikett -- ein Tipp irgendwo darauf oeffnet ihn.
+
+   Der gestrichelte Rand und der Zeiger sagen, dass man sie antippen kann; das
+   Zeichen sagt, was dann kommt. Ein Satz steht nicht dabei. */
+.capture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 180px;
+  margin: var(--space-4) 16px;
+  padding: var(--space-8) var(--space-6);
+  border: 1px dashed var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-raised);
+  color: var(--color-neutral-700);
+  cursor: pointer;
+}
+
+.capture:hover {
+  border-color: var(--color-neutral-400);
+  color: var(--color-text);
+}
+
+/* Der Rahmen liegt auf der Flaeche: Der Waehler darin ist unsichtbar und koennte
+   ihn nicht zeigen, ist aber das, was die Tastatur anspringt. */
+.capture:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.capture .actionicon {
+  width: 42px;
+  height: 42px;
+}
+
+.capture-word {
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  font-size: 15px;
 }
 
 .picker {

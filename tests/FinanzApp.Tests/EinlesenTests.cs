@@ -74,7 +74,8 @@ public class EinlesenTests
     [Theory]
     [InlineData("touch-only")]
     [InlineData("pointer-only")]
-    [InlineData("photo-picker")]
+    [InlineData("capture")]
+    [InlineData("capture-word")]
     public void Jede_benutzte_Klasse_hat_eine_Regel(string klasse)
     {
         var male = System.Text.RegularExpressions.Regex.Matches(

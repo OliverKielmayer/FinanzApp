@@ -26,14 +26,27 @@
 
 @if (step == Step.Capture)
 {
-    <div class="picker photo-picker">
-        <span class="label-strong"><span class="pointer-only">Datei</span><span class="touch-only">Foto</span></span>
-        <div class="note-field">
-            @* capture="environment" öffnet auf dem Handy direkt die Kamera-App des Geräts. *@
-            <InputFile class="input" accept=".pdf,image/*" capture="environment"
-                       OnChange="OnFileSelected" aria-label="Beleg auswählen" />
-        </div>
-    </div>
+    @*
+        Die Flaeche ist der Waehler. Er liegt unsichtbar darin und sie ist seine Beschriftung,
+        also oeffnet ein Tipp irgendwo darauf den Waehler -- und der Tastaturrahmen liegt auf
+        der Flaeche, weil der Waehler selbst keinen zeigen kann.
+
+        Vorher stand hier der nackte Systemknopf des Browsers. Am Telefon war er das einzige
+        Bedienelement des ganzen Schritts und zugleich das einzige, das nicht aussah, als
+        gehoere es zu dieser Anwendung.
+
+        Zwei Zeichen, eines je Geraet: Wegen capture="environment" fuehrt derselbe Waehler am
+        Telefon in die Kamera-App und am Rechner in den Dateiwaehler. Ein Kamerazeichen am
+        Rechner waere also falsch -- und stuende dort zweimal auf demselben Schirm, weil der
+        Kameraabschnitt darunter nur am Rechner steht.
+    *@
+    <label class="capture">
+        <InputFile class="visually-hidden" accept=".pdf,image/*" capture="environment"
+                   OnChange="OnFileSelected" aria-label="Beleg auswählen" />
+        <span class="pointer-only"><ActionIcon Name="beleg" /></span>
+        <span class="touch-only"><ActionIcon Name="kamera" /></span>
+        <span class="capture-word"><span class="pointer-only">Datei</span><span class="touch-only">Foto</span></span>
+    </label>
 
     @*
         Am Rechner führt dasselbe Dateifeld nur in den Dateiwähler — eine Webcam ist darüber
