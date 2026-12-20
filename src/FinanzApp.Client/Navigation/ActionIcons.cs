@@ -192,6 +192,31 @@ public static class ActionIcons
                 <circle cx="12" cy="13.6" r="3.3"/>
                 """,
 
+            // Eine Linie, die sich teilt: aus einer Buchung werden mehrere.
+            // Zwei Entwuerfe sind vorher durchgefallen. Mit Punkten an den Enden schloss sich
+            // der Umriss bei sechzehn Pixeln zu einem C. Ohne Pfeilspitzen blieb ein
+            // Kleiner-als-Zeichen. Ein geteilter Geldschein waere dem Betrag zu nah gewesen.
+            ["splitten"] = """
+                <path d="M3 12h5"/>
+                <path d="M8 12c3.4 0 3-5 6.4-5H19"/>
+                <path d="M8 12c3.4 0 3 5 6.4 5H19"/>
+                <path d="m16.6 4.6 2.4 2.4-2.4 2.4"/>
+                <path d="m16.6 14.6 2.4 2.4-2.4 2.4"/>
+                """,
+
+            // Geliehen wie die drei darunter: Dasselbe Haus, dieselbe Sache, eine Zeichnung.
+            ["kalender"] = NavIcons.Alle["/kalender"],
+            ["haus"] = NavIcons.Alle["/wohnen"],
+            ["fahrzeug"] = NavIcons.Alle["/fahrzeuge"],
+            ["anschaffung"] = NavIcons.Alle["/anschaffungen"],
+
+            // Balken auf einer Grundlinie: eine gemessene Zahl. In der Seitenleiste heisst das
+            // Auswertungen, und das ist dieselbe Sache -- eine Zahl, die man danebenlegt.
+            // Hier stand zuerst der Wuerfel von "Alle Objekte". Der war schlicht falsch: Ein
+            // Objekt ist keine Kennzahl, und im selben Haus darf ein Zeichen nicht zweierlei
+            // heissen. Gesehen hat das erst der Blick auf den fertigen Schirm.
+            ["kennzahl"] = NavIcons.Alle["/auswertungen"],
+
             // Derselbe Pfeil wie in der Seitenleiste bei Importvorschau. Aus demselben Grund
             // geliehen wie der Schild darunter.
             ["auszug"] = NavIcons.Alle["/import"],

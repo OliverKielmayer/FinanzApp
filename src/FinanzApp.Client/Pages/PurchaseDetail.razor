@@ -96,10 +96,8 @@
         @if (purchase.Documents.Count == 0)
         {
             <div class="empty-area">
-                <span class="empty-area-text">
-                    Kein Beleg hinterlegt. Ein Lieferschein oder eine Rechnung wird im
-                    Scaneingang zugeordnet — oder am Dokument selbst angehängt.
-                </span>
+                <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+                <span class="empty-area-title">Kein Beleg hinterlegt</span>
             </div>
         }
 

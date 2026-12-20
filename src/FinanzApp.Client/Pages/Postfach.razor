@@ -39,9 +39,8 @@
     else if (konten.Count == 0)
     {
         <div class="empty-area">
-            <span class="empty-area-text">
-                Noch kein Postfach hinterlegt. Trage eines ein, dann steht der Eingang hier.
-            </span>
+            <span class="empty-area-icon"><ActionIcon Name="mail" /></span>
+            <span class="empty-area-title">Noch kein Postfach</span>
             <button type="button" class="btn btn-secondary"
                     @onclick="ToggleVerwalten">Konto eintragen</button>
         </div>
@@ -51,7 +50,8 @@
         @if (post.Items.Count == 0)
         {
             <div class="empty-area">
-                <span class="empty-area-text">In diesem Ordner liegt nichts.</span>
+                <span class="empty-area-icon"><ActionIcon Name="fach" /></span>
+                <span class="empty-area-title">Ordner leer</span>
             </div>
         }
 
@@ -233,6 +233,7 @@
             geführt: Wer hier strandet, muss von hier aus weiterkommen.
         *@
         <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="achtung" /></span>
             <span class="empty-area-title">Der Eingang ließ sich nicht holen</span>
             <span class="empty-area-text">@(eingangFehler ?? "Woran es lag, ist nicht bekannt.")</span>
             <div class="empty-area-actions">

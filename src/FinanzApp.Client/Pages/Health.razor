@@ -8,12 +8,11 @@
     @if (bills.Count == 0)
     {
         <div class="empty-area">
-            <span class="empty-area-text">
-                Noch keine Arztrechnung erfasst. Der Weg beginnt beim Scannen des Belegs.
-            </span>
+            <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+            <span class="empty-area-title">Noch keine Arztrechnung</span>
             <AuthorizeView Roles="Owner,Member">
                 <button type="button" class="btn btn-primary"
-                        @onclick="@(() => Navigation.NavigateTo("/gesundheit/scannen"))">Beleg scannen</button>
+                        @onclick="@(() => Navigation.NavigateTo("/gesundheit/scannen"))"><ActionIcon Name="einlesen" /> Beleg scannen</button>
             </AuthorizeView>
         </div>
     }
@@ -43,7 +42,7 @@
         <AuthorizeView Roles="Owner,Member">
             <div class="actions">
                 <button type="button" class="btn btn-primary"
-                        @onclick="@(() => Navigation.NavigateTo("/gesundheit/scannen"))">Beleg scannen</button>
+                        @onclick="@(() => Navigation.NavigateTo("/gesundheit/scannen"))"><ActionIcon Name="einlesen" /> Beleg scannen</button>
             </div>
         </AuthorizeView>
 

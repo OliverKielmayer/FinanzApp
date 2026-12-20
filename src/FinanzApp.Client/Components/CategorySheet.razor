@@ -99,15 +99,15 @@
                     @if (confirmingDelete)
                     {
                         <button type="button" class="btn btn-primary delete-confirm"
-                                @onclick="OnDelete">Wirklich löschen?</button>
+                                @onclick="OnDelete"><ActionIcon Name="loeschen" /> Wirklich löschen?</button>
                     }
                     else
                     {
                         <button type="button" class="btn btn-secondary"
-                                @onclick="@(() => confirmingDelete = true)">Löschen</button>
+                                @onclick="@(() => confirmingDelete = true)"><ActionIcon Name="loeschen" /> Löschen</button>
                     }
 
-                    <button type="button" class="btn btn-ghost" @onclick="OnSplit">Splitten</button>
+                    <button type="button" class="btn btn-ghost" @onclick="OnSplit"><ActionIcon Name="splitten" /> Splitten</button>
                 }
             </Authorized>
             <NotAuthorized>

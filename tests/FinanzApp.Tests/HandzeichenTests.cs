@@ -218,6 +218,49 @@ public sealed class HandzeichenTests
         Assert.True(male >= 1, $".{klasse} steht nirgends als Regel im Stilblatt.");
     }
 
+    /// <summary>
+    /// Jede leere Flaeche traegt ein Zeichen und einen Titel, und keinen Absatz.
+    /// </summary>
+    /// <remarks>
+    /// Eine leere Flaeche ist der einzige Ort im Haus, den niemand beim Nachmessen sieht:
+    /// Solange Bestand da ist, rendert sie nicht. Zweiundzwanzig von ihnen trugen deshalb
+    /// jahrelang einen Absatz, ohne dass es jemandem auffiel -- gefunden wurden sie erst
+    /// beim Durchzaehlen des Quelltextes, nicht am Bildschirm.
+    ///
+    /// Darum steht die Form hier und nicht nur in der Gewohnheit: Zeichen, Titel, fertig.
+    /// Ein Resttext darf bleiben, wo er einen Fehler nennt oder sagt, woher eine Zahl
+    /// kaeme -- aber nie allein.
+    /// </remarks>
+    [Fact]
+    public void Jede_leere_Flaeche_traegt_Zeichen_und_Titel()
+    {
+        var bloecke = new List<(string Datei, string Block)>();
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var inhalt = File.ReadAllText(datei);
+            foreach (System.Text.RegularExpressions.Match treffer in
+                     System.Text.RegularExpressions.Regex.Matches(
+                         inhalt,
+                         "<div class=\"empty-area\">.*?</div>",
+                         System.Text.RegularExpressions.RegexOptions.Singleline))
+            {
+                bloecke.Add((Path.GetFileName(datei), treffer.Value));
+            }
+        }
+
+        Assert.True(bloecke.Count >= 30, $"Nur {bloecke.Count} leere Flaechen gefunden — der Griff greift nicht mehr.");
+
+        var nackt = bloecke
+            .Where(b => !b.Block.Contains("empty-area-icon", StringComparison.Ordinal)
+                     || !b.Block.Contains("empty-area-title", StringComparison.Ordinal))
+            .Select(b => b.Datei)
+            .ToList();
+
+        Assert.True(nackt.Count == 0,
+            "Leere Flaeche ohne Zeichen oder Titel in: " + string.Join(", ", nackt));
+    }
+
     /// <summary>Das Bauteil holt die Zeichnung aus dem Satz und erfindet sie nicht.</summary>
     [Fact]
     public void Das_Bauteil_holt_die_Zeichnung_aus_dem_Satz()

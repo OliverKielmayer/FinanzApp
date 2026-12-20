@@ -127,7 +127,8 @@
     @if (desTages.Count == 0)
     {
         <div class="empty-area">
-            <span class="empty-area-text">An diesem Tag steht nichts an.</span>
+            <span class="empty-area-icon"><ActionIcon Name="kalender" /></span>
+            <span class="empty-area-title">Nichts an diesem Tag</span>
             <AuthorizeView Roles="Owner,Member">
                 <button type="button" class="btn btn-secondary" disabled="@anlegen"
                         @onclick="() => anlegen = true">Termin eintragen</button>

@@ -133,11 +133,9 @@
         @if (contract.Facts.Count == 0)
         {
             <div class="empty-area">
-                <span class="empty-area-text">
-                    Noch keine Kennzahl. Grundpreis und Arbeitspreis eines Stromvertrags,
-                    Datenvolumen eines Mobilfunkvertrags — was man beim nächsten Angebot
-                    danebenlegen will.
-                </span>
+                <span class="empty-area-icon"><ActionIcon Name="kennzahl" /></span>
+                <span class="empty-area-title">Noch keine Kennzahl</span>
+                <span class="empty-area-text">Grundpreis · Arbeitspreis · Datenvolumen</span>
             </div>
         }
 
@@ -159,7 +157,7 @@
                         </div>
                         <div class="actions">
                             <button type="button" class="btn btn-danger" disabled="@busy"
-                                    @onclick="() => DeleteFactAsync(fact.Id)">Entfernen</button>
+                                    @onclick="() => DeleteFactAsync(fact.Id)"><ActionIcon Name="loeschen" /> Entfernen</button>
                             <button type="button" class="btn btn-secondary"
                                     @onclick="KeepFact">Behalten</button>
                         </div>
@@ -169,7 +167,7 @@
                         <div class="actions">
                             @if (fact.DocumentId is { } beleg)
                             {
-                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")">Beleg</a>
+                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")"><ActionIcon Name="beleg" /> Beleg</a>
                             }
                             <button type="button" class="btn btn-secondary"
                                     @onclick="() => AskDeleteFact(fact.Id)">Entfernen</button>
@@ -278,7 +276,7 @@
             {
                 <div class="actions">
                     <button type="button" class="btn btn-secondary"
-                            @onclick="StartCapture">Kennzahl eintragen</button>
+                            @onclick="StartCapture"><ActionIcon Name="anlegen" /> Kennzahl eintragen</button>
                 </div>
             }
         </AuthorizeView>
@@ -291,7 +289,8 @@
         @if (contract.Invoices.Count == 0)
         {
             <div class="empty-area">
-                <span class="empty-area-text">Zu diesem Vertrag liegt noch keine Rechnung vor.</span>
+                <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+                <span class="empty-area-title">Keine Rechnung</span>
             </div>
         }
 

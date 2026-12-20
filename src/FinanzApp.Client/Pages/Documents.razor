@@ -191,7 +191,8 @@
     @if (documents.Count == 0)
     {
         <div class="empty-area">
-            <span class="empty-area-text">@EmptyText</span>
+            <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+            <span class="empty-area-title">@EmptyText</span>
             <AuthorizeView Roles="Owner,Member">
                 <button type="button" class="btn btn-secondary"
                         @onclick="@(() => Navigation.NavigateTo("/scannen"))">Beleg einlesen</button>
@@ -308,7 +309,8 @@
     {
         @* Ab Tablet steht die Spalte immer da — leer wäre sie eine unerklärte Fläche. *@
         <div class="empty-area">
-            <span class="empty-area-text">Ein Dokument wählen, um es hier zu sehen.</span>
+            <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+            <span class="empty-area-title">Kein Dokument gewählt</span>
         </div>
     }
 </div>

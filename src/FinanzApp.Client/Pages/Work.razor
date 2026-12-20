@@ -213,22 +213,22 @@
                         <div class="actions">
                             @if (zeile.DocumentId is { } beleg)
                             {
-                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")">Beleg öffnen</a>
+                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")"><ActionIcon Name="beleg" /> Beleg öffnen</a>
                             }
                             else
                             {
-                                <a class="btn btn-secondary" href="/scaneingang">Beleg scannen</a>
+                                <a class="btn btn-secondary" href="/scaneingang"><ActionIcon Name="einlesen" /> Beleg scannen</a>
                             }
 
                             @if (zeile.TransactionId is null)
                             {
                                 <button type="button" class="btn btn-primary" disabled="@busy"
-                                        @onclick="() => LoadCandidatesAsync(id)">Zahlung zuordnen</button>
+                                        @onclick="() => LoadCandidatesAsync(id)"><ActionIcon Name="objekt" /> Zahlung zuordnen</button>
                             }
                             else
                             {
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
-                                        @onclick="() => DetachAsync(id)">Zuordnung lösen</button>
+                                        @onclick="() => DetachAsync(id)"><ActionIcon Name="wegraeumen" /> Zuordnung lösen</button>
                             }
 
                             @*
@@ -258,7 +258,7 @@
                                     <button type="button" class="btn btn-primary delete-confirm"
                                             disabled="@busy"
                                             @onclick="() => DeleteAsync(id, null)">
-                                        Löschen bestätigen
+                                        <ActionIcon Name="loeschen" /> Löschen bestätigen
                                     </button>
 
                                     @*
@@ -315,11 +315,9 @@
                                 @* Ehrlich statt hilfsbereit: lieber keine Auswahl als eine
                                    Buchung, die nur zufällig in der Nähe liegt. *@
                                 <div class="empty-area">
-                                    <span class="empty-area-text">
-                                        Keine passende Gutschrift gefunden. Gesucht wird eine
-                                        Gutschrift auf einem sichtbaren Konto, deren Betrag
-                                        höchstens 15 % vom Auszahlungsbetrag abweicht.
-                                    </span>
+                                    <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                                    <span class="empty-area-title">Keine passende Gutschrift</span>
+                                    <span class="empty-area-text">Sichtbares Konto · höchstens 15 % Abweichung</span>
                                 </div>
                             }
                         }
@@ -390,12 +388,12 @@
 
                         <div class="actions">
                             <button type="button" class="btn btn-primary" disabled="@busy"
-                                    @onclick="SaveAsync">Abrechnung erfassen</button>
+                                    @onclick="SaveAsync"><ActionIcon Name="anlegen" /> Abrechnung erfassen</button>
                             <button type="button" class="btn btn-secondary" disabled="@busy"
                                     @onclick="CancelCapture">Abbrechen</button>
                             <button type="button" class="btn btn-secondary" disabled="@busy"
                                     @onclick="@(() => Navigation.NavigateTo("/scannen"))">
-                                stattdessen scannen
+                                <ActionIcon Name="einlesen" /> stattdessen scannen
                             </button>
                         </div>
                     </div>
@@ -456,11 +454,6 @@
                 <span class="meta">öffnen →</span>
             </span>
         </a>
-
-        <div class="tx-totals-note">
-            Lohnabrechnungen liefern die Einnahmenseite der Auswertungen. Die Zahlung bleibt die
-            Buchung — hier wird nur darauf verwiesen.
-        </div>
 
         <div class="spacer"></div>
     }
