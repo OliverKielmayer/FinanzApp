@@ -23,11 +23,8 @@
             ist. Sonst sähe sie aus wie ein Fehler.
         *@
         <div class="tx-detail-empty">
+            <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
             <span class="empty-area-title">Keine Buchung gewählt</span>
-            <span class="empty-area-text">
-                Eine Zeile der Liste anwählen — hier stehen dann Verwendungszweck, Gegenseite und
-                die Felder des Auszugs.
-            </span>
         </div>
     }
     else
@@ -95,8 +92,7 @@
                 @if (buchung.Kind == TransactionKind.Transfer)
                 {
                     <p class="tx-detail-note">
-                        Als Umbuchung markiert. Umbuchungen zählen weder als Einnahme noch als
-                        Ausgabe und tragen deshalb keine Kategorie.
+                        Umbuchung · weder Einnahme noch Ausgabe, keine Kategorie
                     </p>
 
                     <label class="tx-detail-option">
@@ -184,7 +180,7 @@
                 {
                     <button type="button" class="btn btn-secondary tx-detail-action"
                             @onclick="() => OnCreatePurchase.InvokeAsync(buchung.Id)">
-                        Als Anschaffung erfassen
+                        <ActionIcon Name="anlegen" />Als Anschaffung erfassen
                     </button>
                 }
 
@@ -202,7 +198,7 @@
                 else
                 {
                     <button type="button" class="btn btn-ghost tx-detail-action"
-                            @onclick="@(() => confirmingDelete = true)">Löschen</button>
+                            @onclick="@(() => confirmingDelete = true)"><ActionIcon Name="loeschen" />Löschen</button>
                 }
             </div>
         </AuthorizeView>

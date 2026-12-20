@@ -192,6 +192,10 @@ public static class ActionIcons
                 <circle cx="12" cy="13.6" r="3.3"/>
                 """,
 
+            // Derselbe Pfeil wie in der Seitenleiste bei Importvorschau. Aus demselben Grund
+            // geliehen wie der Schild darunter.
+            ["auszug"] = NavIcons.Alle["/import"],
+
             // Derselbe Schild wie in der Seitenleiste bei Absicherung. Bewusst geliehen und
             // nicht abgeschrieben: Zwei Schilde waeren zwei Zeichnungen, die auseinanderlaufen.
             ["versicherung"] = NavIcons.Alle["/absicherung"],

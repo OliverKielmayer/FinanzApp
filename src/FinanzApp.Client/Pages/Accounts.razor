@@ -494,10 +494,7 @@
                         @accounts.Count @(accounts.Count == 1 ? "Konto" : "Konten") zusammen
                     </span>
                     <span class="acct-sheet-balance num">@State.Euro(AccountTotal)</span>
-                    <span class="meta">
-                        Ein Konto wählen, um seinen Stand je Tag zu sehen — über mehrere Konten
-                        hinweg gibt es keinen.
-                    </span>
+                    <span class="meta">Kein Tagesverlauf über mehrere Konten</span>
                 </div>
             }
 
@@ -529,9 +526,8 @@
             @if (list.Totals.TransferCount > 0)
             {
                 <div class="tx-totals-note">
-                    @list.Totals.TransferCount @(list.Totals.TransferCount == 1 ? "Umbuchung zählt" : "Umbuchungen zählen")
-                    weder als Einnahme noch als Ausgabe
-                    (@Signed(list.Totals.TransferAmount)).
+                    @list.Totals.TransferCount @(list.Totals.TransferCount == 1 ? "Umbuchung" : "Umbuchungen")
+                    · weder Einnahme noch Ausgabe (@Signed(list.Totals.TransferAmount))
                 </div>
             }
 

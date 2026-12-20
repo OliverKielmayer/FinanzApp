@@ -1922,13 +1922,18 @@ button.kpi-value:hover {
 }
 
 /* Das Zeichen ueber einer leeren Flaeche. Gross, grau, und allein -- darunter steht das
-   Wort, das sagt, worum es geht. */
-.empty-area-icon {
+   Wort, das sagt, worum es geht.
+
+   Die Ablegeflaeche des Imports teilt sich die Regel: Sie ist zwar keine leere Liste,
+   sieht aber genauso aus und soll es auch. Eine Groesse und nicht zwei. */
+.empty-area-icon,
+.dropzone-sign {
   display: block;
   color: var(--color-neutral-400);
 }
 
-.empty-area-icon .actionicon {
+.empty-area-icon .actionicon,
+.dropzone-sign .actionicon {
   width: 36px;
   height: 36px;
 }

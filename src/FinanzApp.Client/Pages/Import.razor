@@ -33,11 +33,9 @@
                                    accept=".xml,.camt,.zip,text/xml,application/xml,application/zip"
                                    OnChange="OnFileSelected" aria-label="Kontoauszug auswählen" />
 
+                        <span class="dropzone-sign"><ActionIcon Name="auszug" /></span>
                         <span class="kicker">Kontoauszug einlesen</span>
-                        <span class="create-help">
-                            camt.052 oder camt.053 hierher ziehen oder anklicken — einzeln oder
-                            als ZIP mit den Tagesauszügen darin.
-                        </span>
+                        <span class="create-help">camt.052 · camt.053 · ZIP</span>
 
                         @if (problem is { Length: > 0 })
                         {

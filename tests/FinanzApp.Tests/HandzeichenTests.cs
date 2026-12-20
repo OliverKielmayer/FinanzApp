@@ -186,6 +186,38 @@ public sealed class HandzeichenTests
         Assert.Contains("order: -1", block, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Jede Klasse, die ein Handzeichen traegt, hat auch eine Regel im Stilblatt.
+    /// </summary>
+    /// <remarks>
+    /// Ein Zeichen ohne Groessenregel ist 1,15em gross -- so gross wie der Text daneben.
+    /// Auf einer leeren Flaeche oder in einer Ablegeflaeche soll es gross sein, und das
+    /// steht nur im Stilblatt. Wird dort umbenannt, bleibt das Zeichen stehen und
+    /// schrumpft still: nichts bricht, nichts meldet sich, es sieht nur falsch aus.
+    ///
+    /// Gesucht wird wie in den Einleseproben eine Zeile, die den Namen traegt und mit
+    /// <c>{</c> oder <c>,</c> endet -- also ein Selektor und kein Kommentar.
+    /// </remarks>
+    [Theory]
+    [InlineData("actionicon")]
+    [InlineData("with-icon")]
+    [InlineData("state-line")]
+    [InlineData("empty-area-icon")]
+    [InlineData("empty-area-title")]
+    [InlineData("dropzone-sign")]
+    public void Jede_Traegerklasse_hat_eine_Regel(string klasse)
+    {
+        var stilblatt = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Stilblaetter", "app.css"));
+
+        var male = System.Text.RegularExpressions.Regex.Matches(
+            stilblatt,
+            $@"(?m)^[^/\n]*\.{System.Text.RegularExpressions.Regex.Escape(klasse)}(?![-\w])[^\n]*[{{,]\s*$")
+            .Count;
+
+        Assert.True(male >= 1, $".{klasse} steht nirgends als Regel im Stilblatt.");
+    }
+
     /// <summary>Das Bauteil holt die Zeichnung aus dem Satz und erfindet sie nicht.</summary>
     [Fact]
     public void Das_Bauteil_holt_die_Zeichnung_aus_dem_Satz()
