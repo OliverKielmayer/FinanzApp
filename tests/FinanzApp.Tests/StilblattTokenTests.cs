@@ -386,6 +386,62 @@ public sealed class StilblattTokenTests
             + Environment.NewLine + string.Join(Environment.NewLine, stumm));
     }
 
+    [Fact]
+    public void Kein_Block_mit_Seitenrand_bleibt_ohne_Hoechstbreite()
+    {
+        // Die obersten Bloecke einer Seite bekommen ihren Abstand zum Rand ueber
+        // `margin: … 10px`. Traegt so ein Block zugleich `width: 100%` — und das tun
+        // `.tap` und jede Zeilenart —, dann belegt er `100% + 20px` und schiebt die
+        // Seite waagrecht. `box-sizing: border-box` faengt das nicht ab: Es rechnet
+        // den Rahmen in die Breite, den Rand aber nie.
+        //
+        // Beim Hinsehen faellt das nicht auf; zehn Bildpunkte sieht niemand. Sichtbar
+        // wird es erst, wenn der Browser zu einem Element weiter unten rollt und dabei
+        // auch waagrecht nachschiebt — dann verschwinden die ersten Zeichen jeder
+        // Zeile unter der Seitenspalte. Gemessen bei 1024 Bildpunkten: dreizehn von
+        // sechsundzwanzig Schirmen.
+        //
+        // Geprueft wird in beide Richtungen. Ein Rand ohne Deckel laeuft hinaus; ein
+        // Deckel ohne Rand macht den Block zwanzig Bildpunkte zu schmal. Beides
+        // entsteht, sobald jemand eine Regel aendert und die andere vergisst.
+        var brauchtDeckel = new Dictionary<string, string>(StringComparer.Ordinal);
+        var hatDeckel = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (_, selektor, koerper) in AlleObersteRegeln())
+        {
+            var ziele = ZieleUnterAppContent(selektor);
+            if (ziele.Count == 0) { continue; }
+
+            var (links, rechts) = SeitenRand(koerper);
+            if (!IstOhneWirkung(links) || !IstOhneWirkung(rechts))
+            {
+                foreach (var ziel in ziele) { brauchtDeckel[ziel] = $"{links} / {rechts}"; }
+            }
+
+            if (Regex.IsMatch(koerper, @"(^|[;\s])max-width\s*:"))
+            {
+                foreach (var ziel in ziele) { hatDeckel.Add(ziel); }
+            }
+        }
+
+        Assert.True(brauchtDeckel.Count >= 15,
+            $"Nur {brauchtDeckel.Count} Bloecke mit Seitenrand gefunden — der Griff greift nicht mehr.");
+
+        var ohne = brauchtDeckel.Where(p => !hatDeckel.Contains(p.Key))
+            .Select(p => $"  .app-content > {p.Key}  (Rand {p.Value})")
+            .OrderBy(z => z, StringComparer.Ordinal).ToList();
+        Assert.True(ohne.Count == 0,
+            "Seitenrand ohne Hoechstbreite — der Block belegt 100% samt Rand und schiebt die Seite waagrecht:"
+            + Environment.NewLine + string.Join(Environment.NewLine, ohne));
+
+        var zuviel = hatDeckel.Where(z => !brauchtDeckel.ContainsKey(z))
+            .Select(z => $"  .app-content > {z}")
+            .OrderBy(z => z, StringComparer.Ordinal).ToList();
+        Assert.True(zuviel.Count == 0,
+            "Hoechstbreite ohne Seitenrand — der Block stuende zwanzig Bildpunkte zu schmal da:"
+            + Environment.NewLine + string.Join(Environment.NewLine, zuviel));
+    }
+
     /// <summary>Jede Klasse an einem Element — fest geschrieben wie bedingt vergeben.</summary>
     /// <remarks>
     /// <para>Ein Razor-Attribut darf Anfuehrungszeichen enthalten:
@@ -431,6 +487,114 @@ public sealed class StilblattTokenTests
 
     /// <summary>Ein <c>@@(…)</c> samt einer Ebene innerer Klammern.</summary>
     private static readonly Regex Ausdruck = new(@"@\([^()]*(?:\([^()]*\)[^()]*)*\)", RegexOptions.Compiled);
+
+    /// <summary>Was in einem Selektor hinter <c>.app-content &gt;</c> steht, mit
+    /// <c>:is(…)</c> ausgefaltet.</summary>
+    /// <remarks>Aus <c>.app-content &gt; :is(.tap, .kpi)</c> werden <c>.tap</c> und <c>.kpi</c>,
+    /// aus <c>.app-content &gt; .list-head + :is(.feed, .quick-grid)</c> entsprechend
+    /// <c>.list-head + .feed</c> und <c>.list-head + .quick-grid</c>. Nur so stehen die Regel,
+    /// die den Rand gibt, und die, die ihn deckelt, als dieselben Namen nebeneinander —
+    /// die eine schreibt sie einzeln, die andere in einer Liste.</remarks>
+    private static IReadOnlyList<string> ZieleUnterAppContent(string selektor)
+    {
+        var raus = new List<string>();
+
+        foreach (var teil in KommaTeilen(selektor))
+        {
+            var m = Regex.Match(teil, @"^\.app-content\s*>\s*(.+)$", RegexOptions.Singleline);
+            if (!m.Success) { continue; }
+
+            var offen = new Stack<string>();
+            offen.Push(m.Groups[1].Value);
+
+            while (offen.Count > 0)
+            {
+                var rest = offen.Pop();
+                var ist = Regex.Match(rest, @":is\(([^()]*)\)");
+                if (ist.Success)
+                {
+                    foreach (var stueck in KommaTeilen(ist.Groups[1].Value))
+                    {
+                        offen.Push(rest[..ist.Index] + stueck + rest[(ist.Index + ist.Length)..]);
+                    }
+                }
+                else
+                {
+                    raus.Add(Regex.Replace(rest.Trim(), @"\s+", " "));
+                }
+            }
+        }
+
+        return raus;
+    }
+
+    /// <summary>Nach Kommas teilen, aber nicht innerhalb von Klammern.</summary>
+    /// <remarks><c>:is(.a, .b)</c> ist ein Stueck, keine zwei. Ein naives Teilen an jedem
+    /// Komma zerrisse die Liste und liesse <c>:is(.a</c> als Selektor uebrig — der auf nichts
+    /// passt, also lautlos nichts findet.</remarks>
+    private static IReadOnlyList<string> KommaTeilen(string s)
+    {
+        var teile = new List<string>();
+        var tiefe = 0;
+        var start = 0;
+
+        for (var i = 0; i < s.Length; i++)
+        {
+            if (s[i] is '(' or '[') { tiefe++; }
+            else if (s[i] is ')' or ']') { tiefe--; }
+            else if (s[i] == ',' && tiefe == 0)
+            {
+                teile.Add(s[start..i].Trim());
+                start = i + 1;
+            }
+        }
+
+        teile.Add(s[start..].Trim());
+        return teile.Where(t => t.Length > 0).ToList();
+    }
+
+    /// <summary>Der linke und rechte Rand einer Regel, wie ihre Deklarationen ihn
+    /// der Reihe nach setzen.</summary>
+    /// <remarks>Die Kurzform <c>margin</c> setzt immer beide Seiten mit: ein Wert gilt rundum,
+    /// zwei und drei geben die Seiten im zweiten an, vier in zweitem und viertem. Danach darf
+    /// <c>margin-left</c> oder <c>margin-right</c> noch einmal eingreifen.</remarks>
+    private static (string Links, string Rechts) SeitenRand(string koerper)
+    {
+        var links = "0";
+        var rechts = "0";
+
+        foreach (var dekl in koerper.Split(';'))
+        {
+            var dp = dekl.IndexOf(':');
+            if (dp < 0) { continue; }
+
+            var name = dekl[..dp].Trim().ToLowerInvariant();
+            var werte = dekl[(dp + 1)..].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (werte.Length == 0) { continue; }
+
+            switch (name)
+            {
+                case "margin":
+                    if (werte.Length <= 3) { links = rechts = werte.Length == 1 ? werte[0] : werte[1]; }
+                    else { rechts = werte[1]; links = werte[3]; }
+                    break;
+                case "margin-left": links = werte[0]; break;
+                case "margin-right": rechts = werte[0]; break;
+                case "margin-inline":
+                    links = werte[0];
+                    rechts = werte.Length > 1 ? werte[1] : werte[0];
+                    break;
+            }
+        }
+
+        return (links, rechts);
+    }
+
+    /// <summary>Ein Rand, der nichts wegnimmt.</summary>
+    /// <remarks><c>auto</c> zaehlt dazu: Es verteilt den Platz, der da ist, und schiebt nie
+    /// hinaus.</remarks>
+    private static bool IstOhneWirkung(string wert)
+        => wert is "0" or "0px" or "0rem" or "0em" or "auto";
 
     private static IEnumerable<(string Blatt, string Selektor, string Koerper)> AlleObersteRegeln()
     {

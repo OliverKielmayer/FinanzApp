@@ -2715,10 +2715,17 @@ button.kpi-value:hover {
 
      Die eigene Hoehe ist noetig, damit die Spalten weiter unten ueberhaupt eine erben
      koennen — ein Prozentsatz von nichts ist nichts. Und stretch statt start, weil
-     start sie sonst doch wieder auf ihren Inhalt schrumpfte. */
+     start sie sonst doch wieder auf ihren Inhalt schrumpfte.
+
+     `minmax(0, 1fr)` und nicht `1fr`: Ein blosses `1fr` ist in Wahrheit
+     `minmax(auto, 1fr)`, und dieses `auto` ist die Mindestbreite des Inhalts. Die
+     Liste gab sie nicht auf — gemessen 530 Bildpunkte, wo 484 zu verteilen waren —
+     und schob die Vorschauspalte sechsundvierzig Bildpunkte aus dem Bild. Dass die
+     Namen jetzt frueher kuerzen, kostet nichts: Sie kuerzen ohnehin mit drei
+     Punkten. Dieselbe Form benutzt `.ledger` weiter unten, aus demselben Grund. */
   .doc-split {
     display: grid;
-    grid-template-columns: 1fr 300px;
+    grid-template-columns: minmax(0, 1fr) 300px;
     height: 100%;
     align-items: stretch;
   }
@@ -2832,8 +2839,9 @@ button.kpi-value:hover {
     grid-template-columns: repeat(4, 1fr);
   }
 
+  /* minmax(0, …) aus demselben Grund wie in der Regel fuer schmalere Schirme. */
   .doc-split {
-    grid-template-columns: 1fr 380px;
+    grid-template-columns: minmax(0, 1fr) 380px;
   }
 
 
@@ -7886,6 +7894,40 @@ button.repeat-value:disabled {
   border-radius: var(--radius-lg);
   margin: 6px 10px;
   overflow: hidden;
+}
+
+
+/* ── Der Rand darf nicht hinausschieben ─────────────────────────────────── */
+
+/* Die Regeln oben geben jedem dieser Bloecke zehn Bildpunkte links und rechts.
+   Traegt der Block selbst `width: 100%` — und das tun `.tap` und jede Zeilenart —
+   dann belegt er `100% + 20px`. `box-sizing: border-box` schuetzt davor nicht: Es
+   rechnet den Rahmen in die Breite, den Rand aber nie.
+
+   Gemessen bei 1024 Bildpunkten: dreizehn von sechsundzwanzig Schirmen rollten
+   seitlich, am Postfach und an der Arbeitsseite ueber zwanzig Zeilen hinweg.
+   Sichtbar wird es erst beim Rollen zu einem Element weiter unten — der Browser
+   schiebt dann auch waagrecht nach, und die ersten Zeichen verschwinden unter der
+   Seitenspalte. Am Ladestrom fehlte so das „D“ von „Der Zeitraum wird wieder
+   offen“; die Zeile endete bei 231 Bildpunkten, die Spalte bei 240.
+
+   Zehn Bildpunkte faellt beim Hinsehen niemandem auf. Gefunden hat es der
+   Vergleich von `scrollWidth` und `clientWidth` am `main`.
+
+   `max-width` und nicht `width`: Ein Block, der schmaler sein will, bleibt
+   schmaler. Und `:is()` statt `:where()`, damit die Regel dieselbe Spezifitaet
+   traegt wie die Raender, die sie begrenzt — mit `:where()` koennte eine spaetere
+   Breitenangabe sie lautlos aushebeln.
+
+   Die drei Listenformen in der zweiten Zeile stehen mit ihrem Nachbarn da: Rand
+   bekommen sie nur hinter einer `.list-head`. Ohne sie haben sie keinen, und eine
+   Hoechstbreite machte sie dann zwanzig Bildpunkte zu schmal. */
+.app-content > :is(.tap, .section, .kpi, .balance, .chart-balance,
+                   .budget-summary, .steps, .chain, .tax-section,
+                   .report-hero, .report-split, .obj-table,
+                   .openwork-wrap, .list-head, .start-tiles, [class*="-row"]),
+.app-content > .list-head + :is(.asset-grid, .quick-grid, .feed) {
+  max-width: calc(100% - 20px);
 }
 
 
