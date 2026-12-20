@@ -839,8 +839,12 @@
     /// Was die nächste Abrechnung umfassen würde — oder warum keine möglich ist.
     /// </summary>
     /// <remarks>
-    /// Der Satz steht über der Schaltfläche und nicht hinter ihr. Wer erst nach dem Drücken
-    /// erfährt, dass nichts abzurechnen ist, hat einen Knopf gedrückt, der nichts tut.
+    /// <para>Der Satz steht über der Schaltfläche und nicht hinter ihr. Wer erst nach dem
+    /// Drücken erfährt, dass nichts abzurechnen ist, hat einen Knopf gedrückt, der nichts
+    /// tut.</para>
+    /// <para>Ohne Beschriftung: Darunter steht der Knopf „Abrechnung erstellen", der schon
+    /// sagt, wovon die Zeile handelt. Ein Zeitraum mit Menge und Betrag ist als Vorschau
+    /// erkennbar; steht dort stattdessen ein Hindernis, erkennt man auch das am Satz.</para>
     /// </remarks>
     private string Naechste(ChargingOverviewDto strom)
     {
@@ -851,7 +855,7 @@
             return naechste.Obstacle ?? "Zurzeit nichts abzurechnen";
         }
 
-        return $"Nächste Abrechnung: {GermanFormat.Date(naechste.FromOn!.Value)} bis "
+        return $"{GermanFormat.Date(naechste.FromOn!.Value)} bis "
                + $"{GermanFormat.Date(naechste.ToOn!.Value)} · {Kwh(naechste.Kwh!.Value)} · "
                + State.Euro(naechste.Amount!.Value);
     }
