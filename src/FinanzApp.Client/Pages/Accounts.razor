@@ -721,8 +721,7 @@
                         @if (confirmingBatchDelete)
                         {
                             <button type="button" class="btn btn-danger" @onclick="DeleteBatchAsync">
-                                <ActionIcon Name="loeschen" />@selected.Count @(selected.Count == 1 ? "Buchung wird" : "Buchungen werden")
-                                gelöscht — erneut tippen
+                                <ActionIcon Name="loeschen" />Wirklich löschen · @selected.Count @(selected.Count == 1 ? "Buchung" : "Buchungen")
                             </button>
                         }
                         else

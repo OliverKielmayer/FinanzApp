@@ -448,6 +448,65 @@ public sealed class HandzeichenTests
         return gefunden;
     }
 
+    /// <summary>
+    /// Der Bestätigungsschritt heißt überall „Wirklich“ plus das Verb der Anwendung.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis zum 20.12.2026 sagten die achtzehn Knöpfe mit <c>btn-danger</c> fünf
+    /// verschiedene Dinge: „Wirklich löschen“, „Wirklich löschen?“, „Löschen bestätigen“,
+    /// „Wirklich entfernen“ und „Buchung wird gelöscht — erneut tippen“. Gleiche Handlung,
+    /// seit demselben Tag auch gleiches Aussehen — und trotzdem fünf Wortlaute.</para>
+    /// <para><b>Warum nicht „erneut tippen“.</b> Dass ein zweiter Tipp nötig ist, sagt schon
+    /// der Knopf: Er hat sich unter dem Finger verändert, vom leisen <c>btn-ghost</c> zum
+    /// kräftig umrandeten mit Papierkorb. Der Satz daneben erklärt die Maske, und Erklärung
+    /// fliegt raus. Was bleibt, ist die Folge — und die steckt im Verb.</para>
+    /// <para><b>Das Verb ist nicht frei gewählt.</b> Es ist dasselbe, das die Anwendung
+    /// danach selbst sagt: Wo die Rückmeldung „Kennzahl entfernt“ lautet, heißt der Knopf
+    /// „Wirklich entfernen“, nicht „Wirklich löschen“ — auch wenn dahinter ein
+    /// <c>Delete…Async</c> steht.</para>
+    /// <para>Geprüft wird nur, was ein Bestätigungsschritt ist, also ein Knopf mit einem
+    /// dieser Verben. Die beiden Überweisungsknöpfe tragen dieselbe Klasse und sind keiner;
+    /// sie heißen weiter „Auftrag erteilen“.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Bestaetigungsschritt_heisst_ueberall_gleich()
+    {
+        string[] verben = ["löschen", "entfernen", "zurücknehmen"];
+        var falsch = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match m in Regex.Matches(text, @"<button[^>]*?\bbtn-danger\b.*?</button>", RegexOptions.Singleline))
+            {
+                // Nur der sichtbare Text: Zeichen, Attribute und Lambda-Pfeile fliegen raus.
+                var sichtbar = m.Value[Oeffner(m.Value).Length..];
+                sichtbar = Regex.Replace(sichtbar, "<[^>]*>", " ");
+                sichtbar = Regex.Replace(sichtbar, @"\s+", " ").Trim();
+
+                if (!verben.Any(v => sichtbar.Contains(v, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                gesehen++;
+
+                if (!sichtbar.StartsWith("Wirklich ", StringComparison.Ordinal))
+                {
+                    falsch.Add($"  {Path.GetFileName(datei)}: \"{sichtbar}\"");
+                }
+            }
+        }
+
+        Assert.True(gesehen >= 12, $"Nur {gesehen} Bestaetigungsschritte gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(falsch.Count == 0,
+            "Ein Bestaetigungsschritt faengt mit \"Wirklich \" an, dann das Verb der Anwendung:"
+            + Environment.NewLine + string.Join(Environment.NewLine, falsch));
+    }
+
     /// <summary>Der öffnende Teil eines Elements, bis zu seiner spitzen Klammer.</summary>
     /// <remarks>
     /// Nicht bis zum ersten <c>&gt;</c>: In Razor steht in jedem zweiten Knopf ein

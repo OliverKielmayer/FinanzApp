@@ -710,6 +710,11 @@ textarea.input { min-height: 90px; resize: vertical; }
 
    Die Textfarbe traegt beide Modi von selbst; es kommt kein Merkmal dazu, das jemand im
    Dunkeln nachziehen muesste. */
+/* Der Wortlaut gehoert dazu: „Wirklich" plus das Verb, das die Anwendung danach selbst
+   benutzt -- loeschen, entfernen, zuruecknehmen. Nicht „Loeschen bestaetigen", nicht
+   „... wird geloescht - erneut tippen": dass ein zweiter Tipp noetig ist, sagt schon der
+   Knopf, der sich unter dem Finger veraendert hat. Die beiden Ueberweisungsknoepfe tragen
+   dieselbe Klasse und sind kein Bestaetigungsschritt; fuer sie gilt die Form nicht. */
 .btn-danger { border-width: 2px; border-color: var(--color-text); }
 .btn-danger:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
 .btn-danger:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
