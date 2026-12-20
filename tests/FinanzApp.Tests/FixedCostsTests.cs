@@ -138,7 +138,11 @@ public sealed class FixedCostsTests : IDisposable
 
         Assert.Equal(250m, fix.MonthlyFixed);
         Assert.Equal(-150m, fix.MonthlyFree);
-        Assert.Contains("stammen aus den Verträgen, nicht aus dem Kontoauszug", fix.Note);
+        // Geprueft wird die Aussage, nicht ihr Wortlaut: Der Satz hiess bis zum 20.12.2026
+        // „sie stammen aus den Vertraegen, nicht aus dem Kontoauszug". Die Behauptung ist
+        // dieselbe geblieben, der Satz nur kuerzer.
+        Assert.Contains("gebunden übersteigt gebucht", fix.Note);
+        Assert.Contains("nicht aus dem Auszug", fix.Note);
     }
 
     [Fact]

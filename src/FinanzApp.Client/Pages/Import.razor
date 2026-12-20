@@ -230,21 +230,23 @@
                         @*
                             Der häufigste Wiederholungsfall. Leere Blöcke zu zeigen wäre die
                             schlechtere Auskunft — hier steht, warum nichts dasteht.
+
+                            Die Zählzeile bleibt: Sie sagt nicht, wie der Schirm gebaut ist,
+                            sondern was in der Datei stand. Ohne sie liest sich die Fläche, als
+                            wäre die Datei leer gewesen.
                         *@
-                        <div class="import-nothing">
-                            <span class="label-strong">Nichts Neues in dieser Datei</span>
-                            <span class="create-help">
+                        <div class="empty-area">
+                            <span class="empty-area-icon"><ActionIcon Name="einlesen" /></span>
+                            <span class="empty-area-title">Nichts Neues in dieser Datei</span>
+                            <span class="empty-area-text">
                                 @preview.RecordCount @(preview.RecordCount == 1 ? "Satz" : "Sätze")
-                                erkannt, keiner neu.
+                                erkannt, keiner neu · einzeln zuschaltbar unter „Alle Zeilen“
                             </span>
-                            <div class="doc-actions">
+                            <div class="empty-area-actions">
                                 <button type="button" class="btn btn-secondary" @onclick="Cancel">
-                                    Andere Datei wählen
+                                    <ActionIcon Name="einlesen" />Andere Datei wählen
                                 </button>
                             </div>
-                            <span class="create-help">
-                                Einzelne Sätze lassen sich unter „Alle Zeilen“ trotzdem zuschalten.
-                            </span>
                         </div>
                     }
 

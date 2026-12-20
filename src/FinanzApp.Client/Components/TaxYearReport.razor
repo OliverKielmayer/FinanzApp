@@ -43,7 +43,9 @@
                 disabled="@Busy" @onclick="() => OnPickYear.InvokeAsync(gewaehlt)">@jahr</button>
     }
 
-    <button type="button" class="link-action" @onclick="OnPrint">Blatt drucken</button>
+    <button type="button" class="link-action with-icon" @onclick="OnPrint">
+        <ActionIcon Name="drucken" />Blatt drucken
+    </button>
 </div>
 
 @*
@@ -146,10 +148,7 @@
 
 @if (Data.Sections.Count == 0)
 {
-    <EmptyState Title="@($"Für {Data.Year} ist nichts erfasst")"
-                Text="@("Der Bericht leitet ab, was da ist: Beiträge aus Verträgen, Eigenanteile aus "
-                        + "PKV-Vorgängen, Handwerkerleistungen und Werbungskosten aus Buchungen "
-                        + "steuerlich eingeordneter Kategorien. Fehlt beides, bleibt er leer.")" />
+    <EmptyState Icon="kennzahl" Title="@($"Für {Data.Year} ist nichts erfasst")" />
 }
 
 @foreach (var abschnitt in Data.Sections)
@@ -202,10 +201,8 @@
             </div>
         }
 
-        <span class="meta">
-            Zählt erst mit, sobald ein Betrag erfasst ist — eine Zeile über 0 € ist keine
-            Steuerposition.
-        </span>
+        @* Bleibt: Eine Zeile, die dasteht und nicht zaehlt, sieht sonst wie ein Fehler aus. *@
+        <span class="meta">Zählt erst mit einem Betrag · 0 € ist keine Steuerposition</span>
     </div>
 }
 
@@ -222,10 +219,14 @@
 </div>
 
 <div class="tax-block last">
+    @*
+        Der Satz, der am wenigsten gekuerzt werden darf: Er haelt jemanden davon ab, die Summe
+        oben fuer eine Erstattung zu halten. Das ist keine Erlaeuterung des Bildschirms,
+        sondern die Folge aus dem, was die Anwendung nicht weiss.
+    *@
     <span class="meta">
-        Eine Sammlung von Kandidaten mit Belegbezug, keine Steuerberechnung. Was tatsächlich
-        abzugsfähig ist, hängt von Höchstbeträgen, zumutbarer Belastung und deinem Einkommen
-        ab — die kennt die Anwendung nicht.
+        Kandidaten mit Beleg, keine Steuerberechnung · Höchstbeträge, zumutbare Belastung
+        und Einkommen kennt die Anwendung nicht
     </span>
 
 </div>
@@ -262,18 +263,17 @@
                         }
                         else
                         {
-                            <button type="button" class="btn-link" disabled="@speichert"
-                                    @onclick="() => AnfordernAsync(position)">Vorgang anlegen</button>
+                            <button type="button" class="section-link with-icon" disabled="@speichert"
+                                    @onclick="() => AnfordernAsync(position)">
+                                <ActionIcon Name="vorgang" />Vorgang anlegen
+                            </button>
                         }
                     </AuthorizeView>
                 </span>
             </div>
         }
 
-        <span class="meta">
-            Ein Vorgang erscheint unter Vorgängen und lässt sich dort abhaken. Hängt der
-            Beleg erst einmal an der Sache, fällt die Zeile hier von selbst heraus.
-        </span>
+        <span class="meta">Mit dem Beleg an der Sache fällt die Zeile hier heraus</span>
     </div>
 }
 

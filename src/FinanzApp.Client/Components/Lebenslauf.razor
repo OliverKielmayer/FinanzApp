@@ -138,8 +138,8 @@
             }
 
             <AuthorizeView Roles="Owner,Member" Context="loeschen">
-                <button type="button" class="btn-link" disabled="@busy"
-                        @onclick="() => LoeschenAsync(zeile)">Entfernen</button>
+                <button type="button" class="section-link with-icon" disabled="@busy"
+                        @onclick="() => LoeschenAsync(zeile)"><ActionIcon Name="loeschen" />Entfernen</button>
             </AuthorizeView>
         </span>
     </div>

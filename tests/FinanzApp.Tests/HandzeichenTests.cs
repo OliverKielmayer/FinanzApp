@@ -250,7 +250,7 @@ public sealed class HandzeichenTests
             }
         }
 
-        Assert.True(bloecke.Count >= 30, $"Nur {bloecke.Count} leere Flaechen gefunden — der Griff greift nicht mehr.");
+        Assert.True(bloecke.Count >= 50, $"Nur {bloecke.Count} leere Flaechen gefunden — der Griff greift nicht mehr.");
 
         var nackt = bloecke
             .Where(b => !b.Block.Contains("empty-area-icon", StringComparison.Ordinal)
@@ -260,6 +260,53 @@ public sealed class HandzeichenTests
 
         Assert.True(nackt.Count == 0,
             "Leere Flaeche ohne Zeichen oder Titel in: " + string.Join(", ", nackt));
+    }
+
+    /// <summary>In diesem Haus heisst eine leere Flaeche an jeder Stelle gleich.</summary>
+    /// <remarks>
+    /// <para>Die Probe darueber war ein halbes Jahr lang gruen und uebersah trotzdem
+    /// fuenfundzwanzig Flaechen mit Absatz: Sie suchte nach <c>empty-area</c>, und daneben
+    /// hiess dieselbe Sache <c>import-nothing</c>, <c>empty-state</c> und
+    /// <c>tx-detail-empty</c>. Drei Namen, die kein Griff der Welt mitgefunden haette, weil
+    /// niemand wusste, dass es sie gibt.</para>
+    /// <para>Gegen diesen Fehler hilft keine laengere Liste, sondern nur die Sperre: Hier
+    /// steht nicht, was eine leere Flaeche ist, sondern was sie nicht mehr heissen darf. Der
+    /// naechste Name faellt damit beim Hinschreiben auf und nicht ein halbes Jahr spaeter.
+    /// Geprueft werden Schirme und Stilblatt, denn eine Regel ohne Traeger ist die Einladung,
+    /// den Namen wieder zu benutzen.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("import-nothing")]
+    [InlineData("empty-state")]
+    [InlineData("tx-detail-empty")]
+    public void Eine_leere_Flaeche_heisst_ueberall_gleich(string abgeschafft)
+    {
+        var traeger = new List<string>();
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            if (File.ReadAllText(datei).Contains(abgeschafft, StringComparison.Ordinal))
+            {
+                traeger.Add(Path.GetFileName(datei));
+            }
+        }
+
+        Assert.True(traeger.Count == 0,
+            $"„{abgeschafft}“ ist abgeschafft — eine leere Flaeche heisst „empty-area“. Steht noch in: "
+            + string.Join(", ", traeger));
+
+        // Im Stilblatt zaehlt nur die Regel, nicht der Kommentar, der die Abschaffung erklaert.
+        var stil = File.ReadAllLines(
+            Path.Combine(AppContext.BaseDirectory, "Stilblaetter", "app.css"));
+
+        var regeln = stil
+            .Select(z => z.Trim())
+            .Where(z => z.StartsWith(".", StringComparison.Ordinal))
+            .Where(z => z.Contains(abgeschafft, StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(regeln.Count == 0,
+            $"Im Stilblatt steht noch eine Regel fuer „{abgeschafft}“: " + string.Join(" / ", regeln));
     }
 
     /// <summary>Das Bauteil holt die Zeichnung aus dem Satz und erfindet sie nicht.</summary>

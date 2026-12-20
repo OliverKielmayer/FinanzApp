@@ -41,7 +41,11 @@
         {
             @if (filter is { } leer && Total(bestand) > 0)
             {
-                <EmptyState Title="@($"Kein Objekt in „{Label(bestand, leer)}“")"
+                @* Der Satz bleibt: Er sagt nicht, wie der Schirm gebaut ist, sondern dass
+                               anderswo Bestand liegt — ohne ihn sähe die Fläche aus wie ein
+                               leeres Haus. *@
+                            <EmptyState Icon="objekt"
+                            Title="@($"Kein Objekt in „{Label(bestand, leer)}“")"
                             Text="@($"Andere Klassen sind gefüllt — im Bestand stehen {Total(bestand)} Objekte.")"
                             ActionRoute="@CreateRoute(leer)"
                             ActionLabel="@($"{Label(bestand, leer)} anlegen")"
@@ -49,10 +53,7 @@
             }
             else
             {
-                <EmptyState Title="Noch kein Objekt erfasst"
-                            Text="Hier stehen später Konten, Depot, Verträge, Immobilien,
-                                  Fahrzeuge und Darlehen — jedes mit seinem Wert oder seinen
-                                  Jahreskosten."
+                <EmptyState Icon="objekt" Title="Noch kein Objekt erfasst"
                             ActionRoute="/neu"
                             ActionLabel="Objekt oder Vertrag anlegen" />
             }

@@ -510,20 +510,17 @@ public sealed class ReportService(
 
     private static string Bound(decimal fix, decimal basis)
     {
-        const string kern = "Gebunden heißt: erst nach Ablauf der Kündigungsfrist veränderbar. "
-                            + "Die Fristen stammen aus den Verträgen.";
+        const string kern = "Gebunden = erst nach der Kündigungsfrist veränderbar · "
+                            + "Fristen aus den Verträgen";
 
         if (basis <= 0m)
         {
-            return kern + " Im Zeitraum sind keine Ausgaben gebucht — es gibt nichts, wogegen "
-                   + "sich der Anteil rechnen ließe.";
+            return kern + " · keine Ausgaben gebucht, kein Anteil zu rechnen";
         }
 
         return fix <= basis
             ? kern
-            : kern + " Die gebundenen Beträge übersteigen die gebuchten Ausgaben des Zeitraums: "
-              + "sie stammen aus den Verträgen, nicht aus dem Kontoauszug, und nicht jeder "
-              + "Vertrag wurde in diesem Zeitraum abgebucht.";
+            : kern + " · gebunden übersteigt gebucht: aus Verträgen, nicht aus dem Auszug";
     }
 
     // ── Haushaltskonto ─────────────────────────────────────────────────────────────────────
@@ -1478,8 +1475,8 @@ public sealed class ReportService(
     {
         if (!fenster.HasComparison)
         {
-            return $"Für {fenster.ComparisonLabel} liegen keine Buchungen vor — "
-                   + "ohne Vergleichszeitraum kein Trend.";
+            return $"Keine Buchungen für {fenster.ComparisonLabel} · "
+                   + "ohne Vergleichszeitraum kein Trend";
         }
 
         if (rising.Count == 0)

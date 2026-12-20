@@ -203,18 +203,16 @@ public sealed class PensionGrowthService(FinanzAppDbContext db)
     {
         var gemessen = zeilen.Count(z => z.Measured is not null);
 
-        var kern = "Der Zuwachs ist gemessen: zwei Statusberichte, zwei Stände. Der Beitrag steht "
-                   + "in zwei Spalten — hochgerechnet aus dem heutigen Monatsbeitrag, und gemessen "
-                   + "aus den Buchungen, wo sie den Zeitraum abdecken.";
+        var kern = "Zuwachs gemessen aus zwei Statusberichten · Beitrag hochgerechnet "
+                   + "und gemessen";
 
         if (gemessen > 0)
         {
-            return kern + $" {gemessen} von {zeilen.Count} Verträgen tragen beide Zahlen.";
+            return kern + $" · {gemessen} von {zeilen.Count} tragen beide";
         }
 
         return ersteBuchung is { } erste
-            ? kern + $" Kein Vertrag trägt beide: Die Buchungen beginnen am {GermanFormat.Date(erste)}, "
-                   + "und die Berichtspaare liegen davor. Ältere Kontoauszüge einzulesen schließt die Lücke."
-            : kern + " Gemessene Beiträge gibt es nicht, solange keine Buchungen vorliegen.";
+            ? kern + $" · keiner trägt beide: Buchungen erst ab {GermanFormat.Date(erste)}"
+            : kern + " · gemessen erst mit Buchungen";
     }
 }

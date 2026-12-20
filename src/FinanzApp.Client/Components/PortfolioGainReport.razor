@@ -43,9 +43,9 @@
 
 @if (Data.Positions.Count == 0)
 {
-    <div class="import-nothing">
-        <span class="label-strong">Keine Positionen in diesem Depot</span>
-        <span class="create-help">Ohne Positionen gibt es weder Einstand noch Wert.</span>
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="depot" /></span>
+        <span class="empty-area-title">Keine Positionen in diesem Depot</span>
     </div>
 }
 
@@ -67,9 +67,9 @@
     </div>
 }
 
+@* Bleibt: Was die Zahl nicht enthaelt, gehoert zur Zahl. *@
 <div class="tx-totals-note">
-    Unrealisiert, ohne Steuern und Gebühren. Realisierte Gewinne erscheinen erst mit den
-    Wertpapiertransaktionen.
+    Unrealisiert · ohne Steuern und Gebühren
 </div>
 
 @code {

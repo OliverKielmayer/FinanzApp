@@ -65,10 +65,22 @@
 
         @if (portfolio.Positions.Count == 0)
         {
-            <EmptyState Title="Keine Position im Depot"
-                        Text="Positionen entstehen aus den ausgeführten Orders. Die Orderdatei
-                              des Brokers einlesen — dann stehen Stück, Einstand und Wert hier."
-                        ActionLabel="Zu den Transaktionen" />
+            @*
+                Nicht das Bauteil, sondern die Fläche von Hand: Der Ausweg führt auf einen
+                Reiter dieser Seite und nicht auf eine Adresse, und nur „ActionRoute" kennt
+                das Bauteil. Hier stand deshalb ein „ActionLabel" ohne Ziel — eine
+                Beschriftung für einen Knopf, den niemand je zu sehen bekam.
+            *@
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="depot" /></span>
+                <span class="empty-area-title">Keine Position im Depot</span>
+                <div class="empty-area-actions">
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="() => PickAsync(DepotTab.Trades)">
+                        <ActionIcon Name="einlesen" />Zu den Ausführungen
+                    </button>
+                </div>
+            </div>
         }
 
         @if (band is { } zustand)
@@ -136,12 +148,9 @@
         @* Kein Depot im Haushalt ist kein Fehler. Bis hierher meldete die Seite „Keine
            Verbindung zum Server“: der Endpunkt antwortet mit 404, und der Client machte
            daraus eine Aussage über das Netz. *@
-        <div class="import-nothing">
-            <span class="label-strong">Kein Depot erfasst</span>
-            <span class="create-help">
-                Mit einem Depot zeigt dieser Bereich Wert, Gewinn und Verlust je Position und
-                die Entwicklung über die Zeit.
-            </span>
+        <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="depot" /></span>
+            <span class="empty-area-title">Kein Depot erfasst</span>
         </div>
 
         <AddRow Route="/neu/depot" Label="Depot anlegen" />

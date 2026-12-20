@@ -14,13 +14,10 @@
 
 @if (Data.AccountId is null)
 {
-    <div class="import-nothing">
-        <span class="label-strong">Kein Gemeinschaftskonto</span>
-        <span class="create-help">
-            Dieser Bericht zeigt ein Konto, auf das mehrere einzahlen. Ein Konto wird dazu, wenn
-            seine Freigabe auf „Gemeinschaftskonto“ steht und die Beteiligten dort eingetragen
-            sind — das steht am Konto, nicht hier.
-        </span>
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="konto" /></span>
+        <span class="empty-area-title">Kein Gemeinschaftskonto</span>
+        <span class="empty-area-text">Wird am Konto eingestellt · <a href="/konten">Konten</a></span>
     </div>
 }
 else
@@ -71,15 +68,10 @@ else
             fast nie, dass niemand gezahlt hat — es heißt, dass noch nicht gepflegt ist, wessen
             Beitrag die Zuflüsse sind. Der Satz sagt, wo man es einträgt.
         *@
-        <div class="import-nothing">
-            <span class="label-strong">Noch keinem Beitrag zugeordnet</span>
-            <span class="create-help">
-                Im Zeitraum ist kein Zufluss einer Person zugeordnet. Zugeordnet wird über die
-                Kategorie — an einer Einnahmekategorie lässt sich eintragen, wessen Beitrag ihre
-                Zuflüsse sind (<a href="/kategorien">Kategorien</a>). Danach tragen die
-                Kategorieregeln es an jede künftige Buchung weiter. Einzelne Zahlungen lassen
-                sich auch an der Buchung selbst als Einlage einer Person markieren.
-            </span>
+        <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="objekt" /></span>
+            <span class="empty-area-title">Noch keinem Beitrag zugeordnet</span>
+            <span class="empty-area-text">Zugeordnet wird an der Einnahmekategorie · <a href="/kategorien">Kategorien</a></span>
         </div>
     }
     else
@@ -114,10 +106,9 @@ else
         *@
         <div class="tx-totals-note">
             <b>Noch nicht zugeordnet:</b> @Data.UnassignedInflowCount
-            @(Data.UnassignedInflowCount == 1 ? "Zufluss" : "Zuflüsse")
-            über zusammen <span class="num">@State.Euro(Data.UnassignedInflow)</span>. Sie
-            stecken in keinem der Anteile oben. Darunter sind auch Zuflüsse, die keine Beiträge
-            sind — eine Erstattung oder eine Gutschrift gehört niemandem als Einbringung.
+            @(Data.UnassignedInflowCount == 1 ? "Zufluss" : "Zuflüsse") ·
+            <span class="num">@State.Euro(Data.UnassignedInflow)</span> ·
+            in keinem Anteil oben
         </div>
     }
 
@@ -130,9 +121,9 @@ else
 
     @if (Data.Spending.Count == 0)
     {
-        <div class="import-nothing">
-            <span class="label-strong">Kein Abfluss im Zeitraum</span>
-            <span class="create-help">Von diesem Konto ist im gewählten Zeitraum nichts abgegangen.</span>
+        <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+            <span class="empty-area-title">Kein Abfluss im Zeitraum</span>
         </div>
     }
 
@@ -157,11 +148,9 @@ else
             Zeitraum nicht fällig war, steht hier und fehlt dort — beides ist richtig.
         *@
         <div class="tx-totals-note">
-            <b>Gebunden:</b> @Data.FixedCount @(Data.FixedCount == 1 ? "Posten" : "Posten")
-            dieses Kontos weisen zusammen
-            <span class="num">@State.Euro(Data.MonthlyFixed)</span> je Monat aus — aus
-            Verträgen, Policen und Darlehen, nicht aus dem Kontoauszug. Was tatsächlich abging,
-            steht oben.
+            <b>Gebunden:</b> @Data.FixedCount Posten ·
+            <span class="num">@State.Euro(Data.MonthlyFixed)</span> je Monat ·
+            aus Verträgen, Policen und Darlehen
         </div>
     }
 
@@ -169,9 +158,9 @@ else
     {
         <div class="tx-totals-note">
             <b>Ohne Kategorie:</b> @Data.UncategorisedCount
-            @(Data.UncategorisedCount == 1 ? "Buchung" : "Buchungen")
-            über zusammen <span class="num">@State.Euro(Data.UncategorisedAmount)</span>. Sie
-            stehen oben unter „Ohne Kategorie“ und fehlen in jeder Kategoriezeile ·
+            @(Data.UncategorisedCount == 1 ? "Buchung" : "Buchungen") ·
+            <span class="num">@State.Euro(Data.UncategorisedAmount)</span> ·
+            fehlen in jeder Kategoriezeile ·
             <a href="/konten?offen=true">zuordnen</a>
         </div>
     }

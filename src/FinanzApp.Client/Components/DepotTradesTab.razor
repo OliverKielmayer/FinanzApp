@@ -60,10 +60,7 @@
     {
         @if (trades.Head.ExecutionCount == 0)
         {
-            <EmptyState Title="Keine Ausführung erfasst"
-                        Text="Aus den ausgeführten Orders entstehen Stück, Einstand und der
-                              Depotwert. Solange keine da sind, rechnet das Depot mit dem, was
-                              von Hand gepflegt ist." />
+            <EmptyState Icon="depot" Title="Keine Ausführung erfasst" />
         }
         else
         {

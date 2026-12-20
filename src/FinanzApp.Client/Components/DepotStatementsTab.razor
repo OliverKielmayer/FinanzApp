@@ -166,10 +166,7 @@
 
         @if (aufstellungen.Statements.Count == 0)
         {
-            <EmptyState Title="Keine Aufstellung erfasst"
-                        Text="Der Bestandsnachweis der Bank belegt, was das Depot zum
-                              Quartalsstichtag wirklich enthielt. Ohne ihn bleibt der Depotwert
-                              eine Rechnung aus den eigenen Ausführungen." />
+            <EmptyState Icon="auszug" Title="Keine Aufstellung erfasst" />
         }
 
         @foreach (var satz in aufstellungen.Statements)

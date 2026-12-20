@@ -41,12 +41,9 @@
 
 @if (Data.Rows.Count == 0)
 {
-    <div class="import-nothing">
-        <span class="label-strong">Kein Vorsorgevertrag erfasst</span>
-        <span class="create-help">
-            Dieser Bericht lebt von Statusberichten: zwei Stände je Vertrag, und daraus der
-            Zuwachs. Unter <em>Vorsorge &amp; Kapital</em> werden sie erfasst oder eingelesen.
-        </span>
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="vorsorge" /></span>
+        <span class="empty-area-title">Kein Vorsorgevertrag erfasst</span>
     </div>
 }
 

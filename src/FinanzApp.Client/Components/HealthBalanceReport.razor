@@ -92,9 +92,7 @@
 
 @if (Data.Providers.Count == 0)
 {
-    <EmptyState Title="Keine Rechnung in diesem Jahr"
-                Text="Erfasste Arztrechnungen erscheinen hier mit Eigenanteil, Anspruch und
-                      dem, was tatsächlich erstattet wurde." />
+    <EmptyState Icon="beleg" Title="Keine Rechnung in diesem Jahr" />
 }
 
 @foreach (var erbringer in Data.Providers)
@@ -168,15 +166,18 @@
 }
 else
 {
+    @* Bleibt als Folge: Wer die beiden Zahlen hier sucht, soll wissen, wo sie sind. *@
     <div class="tx-totals-note">
-        Beitrag und Steuerbrücke stehen im Jahresblick: beides sind Jahresgrößen, und ein
-        Jahresbeitrag neben Eigenanteilen mehrerer Jahre ergäbe keine Summe.
+        Beitrag und Steuerbrücke nur im Jahresblick · Jahresgrößen
     </div>
 }
 
+@*
+    Bleibt: Die Zeile sagt, welche der beiden Zahlen in der Summe steckt. Wer sie nicht liest,
+    haelt die Rechnungssumme fuer die Ausgabe und findet seine Zahl nirgends wieder.
+*@
 <div class="tx-totals-note">
-    Als Gesundheitsausgabe zählt der Eigenanteil, nicht die Rechnungssumme — erstattete Beträge
-    sind kein Aufwand. Diese Regel gilt auch im Dashboard, im Kostentrend und in der Liquidität.
+    Gezählt wird der Eigenanteil, nicht die Rechnungssumme · überall gleich
 </div>
 
 @code {

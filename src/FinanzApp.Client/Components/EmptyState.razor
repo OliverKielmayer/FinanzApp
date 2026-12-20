@@ -1,22 +1,35 @@
 @*
-    Leerzustand — v5-Handoff, Abschnitt 7.
+    Leerzustand — dieselbe Form wie jede andere leere Fläche im Haus: Zeichen, Titel, fertig.
 
-    Nie eine leere Fläche: Überschrift, ein Satz zur Ursache, eine Aktion. Der Handoff
-    unterscheidet zwei Fälle, weil sie verschiedene Auswege haben — „noch nichts erfasst“
-    führt zum Anlegen, „nichts in dieser Auswahl“ zum Aufheben des Filters. Wer im zweiten Fall
-    nur „Anlegen“ anbietet, schickt den Benutzer etwas erfassen, das er längst hat.
+    Hier stand bis zum 20.12.2026 eine eigene Gestalt mit eigener Klasse und einem Pflichtsatz
+    darunter. Das war einmal eine Vorgabe („nie eine leere Fläche: Überschrift, ein Satz zur
+    Ursache, eine Aktion"), und sie hat sich überlebt: Sieben Bildschirme trugen deshalb einen
+    Absatz, obwohl vierunddreißig andere längst mit einem Zeichen auskamen. Der Satz war
+    Pflicht, also schrieb ihn jeder — auch wo es nichts zu sagen gab.
+
+    Jetzt ist er freiwillig und meint etwas anderes: Er nennt einen Fehler oder eine Folge,
+    nicht die Bauweise des Berichts.
+
+    Zwei Auswege bleiben unterschieden, weil sie es sind: „noch nichts erfasst" führt zum
+    Anlegen, „nichts in dieser Auswahl" zum Aufheben des Filters. Wer im zweiten Fall nur
+    „Anlegen" anbietet, schickt jemanden etwas erfassen, das er längst hat.
 *@
 
-<div class="empty-state">
-    <span class="label-strong">@Title</span>
-    <span class="create-help">@Text</span>
+<div class="empty-area">
+    <span class="empty-area-icon"><ActionIcon Name="@Icon" /></span>
+    <span class="empty-area-title">@Title</span>
+
+    @if (Text is { Length: > 0 })
+    {
+        <span class="empty-area-text">@Text</span>
+    }
 
     @if (ActionRoute is { Length: > 0 } || OnClearFilter.HasDelegate)
     {
-        <div class="actions">
+        <div class="empty-area-actions">
             @if (ActionRoute is { Length: > 0 } ziel)
             {
-                <a class="btn btn-primary" href="@ziel">@ActionLabel</a>
+                <a class="btn btn-primary" href="@ziel"><ActionIcon Name="anlegen" />@ActionLabel</a>
             }
 
             @if (OnClearFilter.HasDelegate)
@@ -30,10 +43,19 @@
 </div>
 
 @code {
+    /// <summary>Der Name der Zeichnung — dasselbe Verzeichnis wie überall sonst.</summary>
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
-    /// <summary>Ein Satz zur Ursache — oder dazu, was hier erscheinen wird.</summary>
-    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    /// <summary>
+    /// Ein Fehler oder eine Folge — nie eine Erläuterung dessen, was der Bildschirm tut.
+    /// </summary>
+    /// <remarks>
+    /// Freiwillig, und das ist der Unterschied zu früher: Solange er Pflicht war, stand unter
+    /// jeder leeren Fläche ein Satz, auch unter denen, deren Titel schon alles sagte.
+    /// </remarks>
+    [Parameter] public string? Text { get; set; }
 
     [Parameter] public string? ActionRoute { get; set; }
 

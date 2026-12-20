@@ -33,12 +33,9 @@
 
 @if (Data.Rows.Count == 0)
 {
-    <div class="import-nothing">
-        <span class="label-strong">Keine gebundenen Kosten erfasst</span>
-        <span class="create-help">
-            Darlehen, Verträge und Policen speisen diesen Bericht — bislang steht keines davon
-            im Bestand.
-        </span>
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+        <span class="empty-area-title">Keine gebundenen Kosten erfasst</span>
     </div>
 }
 
@@ -91,11 +88,9 @@
 @if (nachKonto && Data.Accounts.Any(k => k.AccountId is null))
 {
     @* Was unter „Ohne Konto“ steht, ist keine Auskunft über ein Konto, sondern die
-       Stelle, an der die Auskunft fehlt. Der Satz sagt, wo man sie einträgt. *@
+       Stelle, an der die Auskunft fehlt. Der Rest sagt, wo man sie einträgt. *@
     <div class="tx-totals-note">
-        „Ohne Konto“ heißt: Am Posten steht nicht, wovon er abgeht — nicht, dass er von
-        keinem Konto abginge. Eintragen lässt es sich am Vertrag, an der Police und am
-        Darlehen.
+        „Ohne Konto“ heißt: nicht eingetragen · am Vertrag, an der Police, am Darlehen
     </div>
 }
 

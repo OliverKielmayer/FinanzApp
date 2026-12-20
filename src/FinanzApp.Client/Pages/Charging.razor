@@ -73,12 +73,9 @@
 
         @if (strom.Readings.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Noch nichts abgelesen</span>
-                <span class="create-help">
-                    Die erste Ablesung ist der Anfang der Reihe. Einen Verbrauch hat sie noch
-                    nicht — dafür braucht es eine zweite.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="kennzahl" /></span>
+                <span class="empty-area-title">Noch nichts abgelesen</span>
             </div>
         }
 
@@ -310,13 +307,9 @@
 
         @if (strom.Statements.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Noch nichts abgerechnet</span>
-                <span class="create-help">
-                    Eine Abrechnung schreibt fest, was sie gerechnet hat — der Arbeitgeber bekommt
-                    ein Blatt mit einer Summe, und ein später vereinbarter Satz ändert sie nicht
-                    mehr.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+                <span class="empty-area-title">Noch nichts abgerechnet</span>
             </div>
         }
 
@@ -511,12 +504,10 @@
 
         @if (strom.Rates.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Kein Satz vereinbart</span>
-                <span class="create-help">
-                    Ohne Satz bleibt der Betrag offen. Geraten wird keiner — ein unterstellter
-                    Satz sähe aus wie ein vereinbarter.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                <span class="empty-area-title">Kein Satz vereinbart</span>
+                <span class="empty-area-text">Ohne Satz bleibt der Betrag offen — geraten wird keiner.</span>
             </div>
         }
 

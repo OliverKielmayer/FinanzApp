@@ -99,12 +99,9 @@
 
 @if (Data.Items.Count == 0)
 {
-    <div class="import-nothing">
-        <span class="label-strong">Keine Kostenposten am Objekt</span>
-        <span class="create-help">
-            Der Bericht liest Darlehen, die objektbezogenen Verträge des Objekts, Gebäude- und
-            Hausratversicherung und die Rücklage. Bislang steht keines davon im Bestand.
-        </span>
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="haus" /></span>
+        <span class="empty-area-title">Keine Kostenposten am Objekt</span>
     </div>
 }
 
@@ -144,8 +141,9 @@
 
 @if (Data.SharePercentSum != 100 && Data.Items.Count > 0)
 {
+    @* Bleibt: Wer hundert erwartet und @Data.SharePercentSum liest, haelt die Spalte fuer falsch. *@
     <div class="tx-totals-note">
-        Anteile je Posten gerundet — die Spalte summiert deshalb auf @Data.SharePercentSum %.
+        Anteile gerundet · Spalte summiert auf @Data.SharePercentSum %
     </div>
 }
 
@@ -158,9 +156,9 @@
 
 @if (Data.Excluded.Count == 0)
 {
-    <div class="tx-totals-note">
-        Im laufenden Jahr ist nichts gebucht, was außerhalb des Objekts liegt — entweder ist
-        alles objektbezogen gekennzeichnet, oder es fehlen die Buchungen.
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="haus" /></span>
+        <span class="empty-area-title">Nichts außerhalb des Objekts gebucht</span>
     </div>
 }
 else
@@ -173,11 +171,15 @@ else
         </div>
     }
 
+    @*
+        Die Zahl bleibt, der Grund dahinter geht. Dass Lebensmittel nicht ins Haus gehoeren,
+        sieht man an der Liste darueber; dass jede €/m²-Zahl sonst falsch waere, ist die
+        Begruendung der Regel und nicht ihre Folge. Stehen bleibt, wo man sie aendert --
+        das ist ein Weg, keine Erlaeuterung.
+    *@
     <div class="tx-totals-note">
-        @Ausschlusszeile() Sie gehören zur Lebenshaltung und zählen nicht in die Objektkosten —
-        sonst wäre jede €/m²-Zahl falsch, weil Lebensmittel vom selben Konto abgehen. Das
-        Kennzeichen sitzt an der <em>Kategorie</em>: eine gemischte Kategorie steht ganz auf
-        einer Seite, und wer sie trennen will, teilt sie im Bestand.
+        @Ausschlusszeile() · zählt zur Lebenshaltung ·
+        Kennzeichen an der <a href="/kategorien">Kategorie</a>
     </div>
 }
 
@@ -268,11 +270,14 @@ else
         </div>
     }
 
+    @*
+        Beides bleibt, beides sind Folgen: Was die Anwendung mit dem Stand tut (naemlich
+        nichts), und in welcher Reihenfolge er beim Verkauf zu verrechnen ist. Die zweite
+        Zeile ist kein Hinweis auf die Maske, sondern auf einen Rechenfehler, der Geld kostet.
+    *@
     <div class="tx-totals-note">
-        Beim Verkauf zählt die Reihenfolge: erst den Erlös nach Eigentumsanteil teilen, dann den
-        Ausgleich daraus verrechnen. Umgekehrt käme ein anderes Ergebnis heraus. Die Anwendung
-        führt den Stand als zinsfreie Forderung im Vermögen — sie mahnt ihn nicht an und treibt
-        ihn nicht ein.
+        Zinsfreie Forderung · wird nicht angemahnt ·
+        beim Verkauf erst den Erlös teilen, dann verrechnen
     </div>
 }
 else
@@ -281,9 +286,10 @@ else
         <span class="label-strong">Wer trägt was</span>
     </div>
 
-    <div class="tx-totals-note">
-        Am Objekt sind keine Anteile gepflegt — dann gehört es dem Haushalt als Ganzem, und es
-        gibt niemanden, gegen den sich etwas ausgleichen ließe.
+    <div class="empty-area">
+        <span class="empty-area-icon"><ActionIcon Name="haus" /></span>
+        <span class="empty-area-title">Keine Anteile gepflegt</span>
+        <span class="empty-area-text">Gehört dem Haushalt als Ganzem.</span>
     </div>
 }
 
@@ -380,12 +386,11 @@ else
     /// selben Block ohne diesen Satz waren im Entwurf der häufigste Widerspruch.
     /// </remarks>
     private string Ratezeile(PropertyLoanSplitDto darlehen)
-        => $"Rate {State.Euro0(darlehen.YearInstalment)}/Jahr = "
-           + $"{State.Euro0(darlehen.MonthlyInstalment)}/Monat: Zins "
-           + $"{State.Euro0(darlehen.YearInterest)} sind Kosten, Tilgung "
-           + $"{State.Euro0(darlehen.YearPrincipal)} ({State.Euro0(darlehen.MonthlyPrincipal)}/Monat) "
-           + $"baut Vermögen auf — nur {darlehen.InterestPercent} % der Rate sind Aufwand. "
-           + $"Die Anteil-Spalte bezieht sich dagegen auf die {State.Euro0(Data.YearTotal)} Objektkosten.";
+        => $"Rate {State.Euro0(darlehen.YearInstalment)}/Jahr · "
+           + $"{State.Euro0(darlehen.MonthlyInstalment)}/Monat · Zins "
+           + $"{State.Euro0(darlehen.YearInterest)} ist Aufwand ({darlehen.InterestPercent} %) · Tilgung "
+           + $"{State.Euro0(darlehen.YearPrincipal)} baut Vermögen auf · Anteile gegen "
+           + $"{State.Euro0(Data.YearTotal)} Objektkosten";
 
     /// <summary>
     /// Objektkosten gegen Kontoabfluss.
@@ -396,14 +401,13 @@ else
     /// </remarks>
     private string Abflusszeile()
     {
-        var satz = $"Objektkosten ≠ Kontoabfluss: vom Gemeinschaftskonto gehen im "
-                   + $"{GermanFormat.MonthName(Data.OutflowMonth.Month)} {State.Euro0(Data.Outflow ?? 0m)} ab — "
-                   + $"{State.Euro0(Data.OutflowPropertyRelated ?? 0m)} objektbezogen plus "
-                   + $"{State.Euro0(Data.OutflowOther ?? 0m)} übrige gemeinsame.";
+        var satz = $"Objektkosten ≠ Abfluss · {GermanFormat.MonthName(Data.OutflowMonth.Month)} "
+                   + $"{State.Euro0(Data.Outflow ?? 0m)} vom Gemeinschaftskonto · "
+                   + $"{State.Euro0(Data.OutflowPropertyRelated ?? 0m)} objektbezogen · "
+                   + $"{State.Euro0(Data.OutflowOther ?? 0m)} übrige gemeinsame";
 
         return Data.MonthlyReserve is { } ruecklage && ruecklage > 0m
-            ? satz + $" Die {State.Euro0(ruecklage)} Rücklage zählt zu den Objektkosten, "
-                   + "verlässt das Konto aber nicht."
+            ? satz + $" · Rücklage {State.Euro0(ruecklage)} zählt mit, geht aber nicht ab"
             : satz;
     }
 
@@ -411,9 +415,10 @@ else
     {
         var summe = State.Euro0(Data.Excluded.Sum(a => a.YearAmount));
 
+        // Ohne Schlusspunkt: Die Zeile geht mit einem Mittelpunkt weiter.
         return Data.ExcludedMore == 0
-            ? $"{summe} in diesem Jahr."
-            : $"{summe} in diesem Jahr, dazu {Data.ExcludedMore} weitere Kategorien.";
+            ? $"{summe} in diesem Jahr"
+            : $"{summe} in diesem Jahr · {Data.ExcludedMore} weitere Kategorien";
     }
 
     /// <summary>Die Breite im Balken kommt aus dem Eingebrachten.</summary>
@@ -446,8 +451,7 @@ else
         var anteile = string.Join(" / ", beteiligung.Participants.Select(
             p => GermanFormat.Percent(p.Percent, p.Percent % 1 == 0 ? 0 : 2)));
 
-        return $"Der Balken zeigt das Eingebrachte ({eingebracht}), nicht den Eigentumsanteil — "
-               + $"der ist {anteile}.";
+        return $"Eingebracht {eingebracht} · Eigentumsanteil {anteile}";
     }
 
     /// <summary>Wer wem etwas schuldet — oder niemand.</summary>
@@ -463,7 +467,7 @@ else
 
         if (forderung is null || forderung.Settlement <= 0m)
         {
-            return "Alle haben im Verhältnis ihrer Anteile eingebracht — kein Ausgleich offen.";
+            return "Kein Ausgleich offen · eingebracht im Verhältnis der Anteile";
         }
 
         var schuldner = beteiligung.Participants
@@ -482,8 +486,7 @@ else
     {
         var gesamt = beteiligung.Participants.Sum(p => p.Contributed);
 
-        return $"Eingebracht zusammen {State.Euro0(gesamt)}, verteilt nach Eigentumsanteil — "
-               + "die Differenz zum eigenen Anteil ist der Stand. Kachel oben, Tabellenzeile und "
-               + "dieser Satz sind eine abgeleitete Größe.";
+        return $"Eingebracht zusammen {State.Euro0(gesamt)} · verteilt nach Eigentumsanteil · "
+               + "Differenz zum eigenen Anteil";
     }
 }

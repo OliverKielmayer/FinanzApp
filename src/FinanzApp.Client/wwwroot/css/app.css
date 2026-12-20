@@ -1554,13 +1554,6 @@ button.kpi-value:hover {
   border-bottom: 1px solid var(--color-text);
 }
 
-.tx-detail-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 24px 16px;
-}
-
 .tx-detail-title {
   padding: 4px 16px 0;
   font-family: var(--font-heading);
@@ -2236,14 +2229,12 @@ button.kpi-value:hover {
   gap: 8px;
 }
 
-.import-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-divider);
-}
+/*
+  Hier stand eine zweite Regel fuer „.import-row", mit display:flex. Sie hat nie gewirkt:
+  Weiter unten steht dieselbe Klasse noch einmal mit display:grid, und bei gleicher Staerke
+  gilt die spaetere. Wer sie las, hielt die Importzeile fuer eine Flex-Zeile und suchte den
+  Fehler anderswo.
+*/
 
 .import-label {
   font-size: 14px;
@@ -3048,19 +3039,15 @@ button.kpi-value:hover {
   }
 }
 
-/* Leerzustand: nie eine leere Flaeche, sondern Ueberschrift, Ursache, Ausweg. */
-.empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 32px 16px;
-  border-bottom: 1px solid var(--color-divider);
-}
+/*
+  Hier standen bis zum 20.12.2026 „.empty-state“ und weiter unten „.import-nothing“ —
+  zwei weitere Gestalten fuer dieselbe Sache, neben „.empty-area“. Fuenfundzwanzig leere
+  Flaechen trugen deshalb noch einen Absatz, als vierunddreissig laengst mit einem Zeichen
+  auskamen: Der Griff, der sie haette finden sollen, suchte nach einem der drei Namen.
 
-.empty-state .actions {
-  margin-top: 8px;
-}
+  Beide sind fort. Eine leere Flaeche heisst in diesem Haus „.empty-area“, und eine Probe
+  sorgt dafuer, dass es dabei bleibt.
+*/
 
 /* Fehlerblock: ueber der Liste, im Akzentmuster. Die Warnung gehoert vor die Zahlen, ueber die
    sie etwas sagt, und die Wiederholaktion nicht hinter siebenundzwanzig Zeilen. */
@@ -3954,18 +3941,6 @@ button.kpi-value:hover {
   flex-direction: column;
   gap: 10px;
   padding: 0 16px 12px;
-}
-
-/* „Nichts Neues in dieser Datei“ - der haeufigste Wiederholungsfall. Leere Bloecke
-   waeren die schlechtere Auskunft. */
-.import-nothing {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 12px 16px;
-  padding: 12px 14px;
-  background: var(--color-accent-100);
-  border-left: 2px solid var(--color-accent);
 }
 
 /* Ablageflaeche fuer die Auszugsdatei.
@@ -5767,7 +5742,14 @@ button.kpi-value:hover {
 
 /* Das Verwerfen-Kreuz sitzt in derselben Kapsel, aber abgesetzt: sonst trifft man es
    beim Auswaehlen mit. */
+/*
+  Seit das getippte Kreuz eine Zeichnung ist, muss der Knopf sie halten koennen: Eine
+  Zeichnung in einem Knopf, der nicht flex ist, sitzt auf der Schriftlinie und haengt um die
+  Unterlaenge zu tief.
+*/
 .report-view-drop {
+  display: flex;
+  align-items: center;
   padding: 4px 7px;
   border-left: 1px solid var(--color-divider);
   color: var(--color-neutral-600);
@@ -7025,7 +7007,17 @@ button.repeat-value:disabled {
   border-bottom: 1px solid var(--color-divider);
 }
 
-.report-line {
+/*
+  Die gezeichnete Linie des Verlaufs. Sie hiess bis zum 20.12.2026 „report-line" — genau wie
+  die Zeile mit Knoepfen oben in den Auswertungen, und weil sie weiter unten im Blatt steht,
+  galt ihre Regel auch dort: Zwei Knopfzeilen standen seither als Bloecke von 72 Pixeln Hoehe,
+  ohne Abstand zwischen ihren Knoepfen, mit viel Luft darueber und darunter.
+
+  Aufgefallen ist es erst, als die Knoepfe Zeichen bekamen und am Bildschirm nachgemessen
+  wurde, warum zwischen Wort und Zeichen nur drei Pixel standen statt der acht, die in der
+  Regel stehen. Gemessen wurde eine Regel, die gar nicht galt.
+*/
+.history-line {
   display: block;
   width: 100%;
   height: 72px;
@@ -7707,7 +7699,6 @@ button.repeat-value:disabled {
 .notice,
 .stale-note,
 .state-error,
-.import-nothing,
 .quote-empty,
 .proposal,
 .work-match,

@@ -120,12 +120,12 @@
 
         <span class="stack" style="align-items:flex-end">
             <AuthorizeView Roles="Owner,Member" Context="aendern">
-                <button type="button" class="btn-link"
-                        @onclick="() => Bearbeiten(anlage)">Ändern</button>
+                <button type="button" class="section-link with-icon"
+                        @onclick="() => Bearbeiten(anlage)"><ActionIcon Name="umbenennen" />Ändern</button>
             </AuthorizeView>
-            <button type="button" class="btn-link"
+            <button type="button" class="section-link with-icon"
                     @onclick="() => Aufklappen(anlage.Id)">
-                @(offen == anlage.Id ? "Lebenslauf zu" : "Lebenslauf")
+                <ActionIcon Name="verlauf" />@(offen == anlage.Id ? "Lebenslauf zu" : "Lebenslauf")
             </button>
         </span>
     </div>

@@ -235,6 +235,30 @@ public static class ActionIcons
             // nicht abgeschrieben: Zwei Schilde waeren zwei Zeichnungen, die auseinanderlaufen.
             ["versicherung"] = NavIcons.Alle["/absicherung"],
 
+            // Die fuenf darunter aus demselben Grund geliehen, und alle fuer leere Flaechen:
+            // Wo kein Konto, kein Depot, kein Darlehen, keine Stelle und kein Vorsorgevertrag
+            // steht, soll dasselbe Zeichen stehen wie im Bereich daneben. Vorher trugen diese
+            // Flaechen den Geldschein -- fuer ein Depot und ein Darlehen nicht falsch, aber
+            // auch nicht gesagt, und fuer das Gemeinschaftskonto stand der Importpfeil da.
+            ["konto"] = NavIcons.Alle["/konten"],
+            ["depot"] = NavIcons.Alle["/depot"],
+            ["darlehen"] = NavIcons.Alle["/darlehen"],
+            ["arbeit"] = NavIcons.Alle["/arbeit"],
+            ["vorsorge"] = NavIcons.Alle["/vorsorge"],
+
+            // Drucker: Blatt oben, Gehaeuse, Blatt unten. Die drei Stufen sind der ganze
+            // Grund, warum er bei sechzehn Pixeln traegt -- ein Entwurf ohne das obere Blatt
+            // las sich als Koffer, einer ohne das untere als Bildschirm auf einem Fuss, und
+            // einer mit zu schmalem oberem Blatt als Kreuz.
+            //
+            // Gegen die Nachbarn gehalten, bevor er blieb: Archivkasten, Eingangsschale,
+            // Pfeil in die Schale, Haengemappe und Blatt. Keiner kommt ihm nah.
+            ["drucken"] = """
+                <path d="M7 9V3h10v6"/>
+                <path d="M7 19H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/>
+                <path d="M7 15h10v6H7z"/>
+                """,
+
             // Ausrufezeichen im Dreieck: hier stimmt etwas nicht.
             ["achtung"] = """
                 <path d="M12 4.2 2.9 19.3a1 1 0 0 0 .86 1.5h16.48a1 1 0 0 0 .86-1.5L12 4.2z"/>

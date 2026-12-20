@@ -63,12 +63,9 @@
 
         @if (arbeit.Employments.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Nichts erfasst</span>
-                <span class="create-help">
-                    Ohne Arbeitsverhältnis gibt es keine Abrechnungen — und den Auswertungen
-                    fehlt die Einnahmenseite.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="arbeit" /></span>
+                <span class="empty-area-title">Kein Arbeitsverhältnis erfasst</span>
             </div>
         }
 
@@ -128,11 +125,9 @@
 
         @if (arbeit.Payslips.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Keine Abrechnung erfasst</span>
-                <span class="create-help">
-                    Erfasste Abrechnungen lassen sich mit der Gehaltsbuchung verknüpfen.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+                <span class="empty-area-title">Keine Abrechnung erfasst</span>
             </div>
         }
 

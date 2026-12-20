@@ -75,8 +75,12 @@
             @* Ein echter Link mit Dateiinhalt, kein Knopf: der Browser laedt ihn
                herunter, ohne dass dafür JavaScript nötig wäre. Und weil die Datei aus
                denselben Daten entsteht wie die Anzeige, kann sie nicht davon abweichen. *@
-            <a class="section-link" href="@CsvHref" download="@CsvName">CSV</a>
-            <button type="button" class="section-link" @onclick="PrintAsync">PDF</button>
+            <a class="section-link with-icon" href="@CsvHref" download="@CsvName">
+                <ActionIcon Name="herunterladen" />CSV
+            </a>
+            <button type="button" class="section-link with-icon" @onclick="PrintAsync">
+                <ActionIcon Name="drucken" />PDF
+            </button>
         </div>
 
         @if (views.Count > 0)
@@ -93,7 +97,11 @@
                         <button type="button" class="report-view-drop" disabled="@busy"
                                 title="@($"„{ansicht.Name}“ verwerfen")"
                                 aria-label="@($"„{ansicht.Name}“ verwerfen")"
-                                @onclick="() => DeleteViewAsync(wahl)">×</button>
+                                @onclick="() => DeleteViewAsync(wahl)">
+                            @* Hier stand ein getipptes Kreuz. Ein Zeichen fuer eine Handlung
+                               wird in diesem Haus gezeichnet, nicht geschrieben. *@
+                            <ActionIcon Name="loeschen" />
+                        </button>
                     </span>
                 }
             </div>
@@ -166,12 +174,9 @@
         }
         else
         {
-            <div class="import-nothing">
-                <span class="label-strong">Keine Immobilie erfasst</span>
-                <span class="create-help">
-                    Ohne Objekt gibt es keine Objektkosten und keine Beteiligung — und nichts,
-                    wovon sich ein Ausgleich ableiten ließe.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="haus" /></span>
+                <span class="empty-area-title">Keine Immobilie erfasst</span>
             </div>
         }
 
@@ -185,12 +190,9 @@
         }
         else
         {
-            <div class="import-nothing">
-                <span class="label-strong">Kein Depot erfasst</span>
-                <span class="create-help">
-                    Ohne Depot gibt es weder Einstand noch Wert — und nichts, wovon sich ein
-                    Gewinn ableiten ließe.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="depot" /></span>
+                <span class="empty-area-title">Kein Depot erfasst</span>
             </div>
         }
 
@@ -235,11 +237,10 @@
 
         @if (bericht.Rows.Count == 0)
         {
-            <div class="import-nothing">
-                <span class="label-strong">Keine Ausgaben mit Kategorie in diesem Zeitraum</span>
-                <span class="create-help">
-                    Ein anderer Zeitraum zeigt vielleicht mehr — oder es fehlen noch Zuordnungen.
-                </span>
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                <span class="empty-area-title">Keine Ausgaben mit Kategorie in diesem Zeitraum</span>
+                <span class="empty-area-text">Oder es fehlen noch Zuordnungen.</span>
             </div>
         }
 
@@ -1069,8 +1070,15 @@
     private static string SparkLabel(CostTrendRowDto zeile)
         => $"Verlauf {zeile.Name} über 24 Monate";
 
+    /// <summary>Woher die Summe kommt und was nicht darin steckt.</summary>
+    /// <remarks>
+    /// Bleibt stehen, und zwar als Herkunft einer Zahl, nicht als Erläuterung des
+    /// Bildschirms: Wer sein Gehalt in einer Ausgabenauswertung sucht, findet es nie, und
+    /// wer zwei Konten freigegeben hat und drei besitzt, rechnet sonst gegen die falsche
+    /// Grundmenge.
+    /// </remarks>
     private static string Note(CostTrendDto bericht)
-        => $"Gerechnet über {bericht.Range.VisibleAccountCount} "
+        => $"Über {bericht.Range.VisibleAccountCount} "
            + (bericht.Range.VisibleAccountCount == 1 ? "freigegebenes Konto" : "freigegebene Konten")
-           + ". Umbuchungen zählen nicht mit; Einnahmen stehen in keiner Ausgabenauswertung.";
+           + " · ohne Umbuchungen · ohne Einnahmen";
 }
