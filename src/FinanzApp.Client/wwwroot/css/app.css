@@ -562,6 +562,12 @@ body {
   color: var(--color-accent-700);
 }
 
+/* Der grosse Wert, auf den es ankommt — der Eigenanteil im Gesundheitsbericht.
+   Auch er trug „accent" ohne Regel und stand in der Schriftfarbe da. */
+.hero-value.accent {
+  color: var(--color-accent);
+}
+
 .hero-deltas {
   display: flex;
   gap: 16px;
@@ -4196,6 +4202,17 @@ button.kpi-value:hover {
   color: var(--color-neutral-600);
 }
 
+/* Ein Hinweis, der warnt.
+
+   „accent" wirkt in diesem Haus nur, wo es eine Regel fuer seine Paarung gibt —
+   .meta.accent, .kpi-value.accent und vier weitere. Fuer .create-help gab es keine,
+   und so blieb die Warnung beim Eintippen eines Zaehlerstands („unter dem Stand vom
+   … · ein Zaehler zaehlt aufwaerts") genau so grau wie der harmlose Hinweis
+   darueber. Dasselbe am Arbeitsschirm, wo ein geschaetztes Netto sich meldet. */
+.create-help.accent {
+  color: var(--color-accent);
+}
+
 .chip-hint {
   margin-left: 6px;
   font-size: 10px;
@@ -5340,6 +5357,11 @@ button.kpi-value:hover {
 
 .detail-value {
   font-size: 14px;
+}
+
+/* Ein Wert, auf den es ankommt — der erreichte Jahresdeckel etwa. Stumm wie oben. */
+.detail-value.accent {
+  color: var(--color-accent);
 }
 
 /* ── Auswertungen (Abschnitt 10b) ──────────────────────────────────────────────── */

@@ -325,6 +325,113 @@ public sealed class StilblattTokenTests
     }
 
     /// <summary>Alle obersten Regeln beider Blaetter, in der Ladereihenfolge der Seite.</summary>
+    [Fact]
+    public void Keine_Zustandsklasse_bleibt_stumm()
+    {
+        // „accent“ wirkt nicht fuer sich: Eine Regel `.accent` gibt es nicht, nur Paarungen
+        // wie `.meta.accent`. Wer die Klasse an eine Grundklasse haengt, fuer die keine
+        // Paarung besteht, schreibt eine Hervorhebung hin, die nichts tut — und merkt es
+        // nie, weil nichts bricht und nichts rot wird. So stand die Warnung beim Eintippen
+        // eines Zaehlerstands in demselben Grau wie der harmlose Hinweis darueber.
+        var paare = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (_, selektor, _) in AlleObersteRegeln())
+        {
+            foreach (var teil in selektor.Split(','))
+            {
+                var letzte = teil.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+                if (letzte is null) { continue; }
+
+                var klassen = letzte.Split('.', StringSplitOptions.RemoveEmptyEntries);
+                if (!klassen.Contains("accent", StringComparer.Ordinal)) { continue; }
+
+                foreach (var k in klassen)
+                {
+                    if (!string.Equals(k, "accent", StringComparison.Ordinal)) { paare.Add(k); }
+                }
+            }
+        }
+
+        var wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme");
+        var stumm = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match m in Regex.Matches(text, "class=\""))
+            {
+                var klassen = KlassenAn(text, m.Index + m.Length);
+                if (!klassen.Contains("accent", StringComparer.Ordinal)) { continue; }
+
+                gesehen++;
+
+                var grund = klassen.Where(k => !string.Equals(k, "accent", StringComparison.Ordinal)).ToList();
+                if (grund.Any(paare.Contains))
+                {
+                    continue;
+                }
+
+                var zeile = text[..m.Index].Count(c => c == '\n') + 1;
+                stumm.Add($"  {Path.GetFileName(datei)}:{zeile}  .{string.Join('.', grund)}.accent");
+            }
+        }
+
+        Assert.True(paare.Count >= 8, $"Nur {paare.Count} Paarungen im Stilblatt — der Griff greift nicht mehr.");
+        Assert.True(gesehen >= 25, $"Nur {gesehen} Stellen mit „accent“ gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(stumm.Count == 0,
+            "„accent“ ohne Regel fuer diese Paarung — die Hervorhebung bleibt aus:"
+            + Environment.NewLine + string.Join(Environment.NewLine, stumm));
+    }
+
+    /// <summary>Jede Klasse an einem Element — fest geschrieben wie bedingt vergeben.</summary>
+    /// <remarks>
+    /// <para>Ein Razor-Attribut darf Anfuehrungszeichen enthalten:
+    /// <c>class="meta @@(warnt ? "accent" : null)"</c>. Wer den Wert mit
+    /// <c>class="([^"]*)"</c> liest, bekommt davon nur <c>meta @@(warnt ?</c> — und uebersieht
+    /// damit ausgerechnet die Klassen, die einen Zustand anzeigen, denn die werden fast immer
+    /// bedingt vergeben. Darum wird hier bis zu dem Anfuehrungszeichen gelesen, das ausserhalb
+    /// jeder Klammer steht.</para>
+    /// <para>Zurueckgegeben werden beide Arten: die festen Namen und jede Zeichenkette, die in
+    /// einem Ausdruck steht. Ein Ausdruck vergibt die eine oder die andere — welche, entscheidet
+    /// sich erst am Schirm, und ein Stilblatt muss fuer beide eine Regel haben.</para>
+    /// </remarks>
+    private static IReadOnlyList<string> KlassenAn(string text, int abHier)
+    {
+        var tiefe = 0;
+        var ende = text.Length;
+
+        for (var i = abHier; i < text.Length; i++)
+        {
+            if (text[i] == '(') { tiefe++; }
+            else if (text[i] == ')') { tiefe--; }
+            else if (text[i] == '"' && tiefe == 0) { ende = i; break; }
+        }
+
+        var wert = text[abHier..ende];
+        var namen = new List<string>();
+
+        foreach (var stueck in Ausdruck.Replace(wert, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!stueck.StartsWith('@')) { namen.Add(stueck); }
+        }
+
+        foreach (Match a in Ausdruck.Matches(wert))
+        {
+            foreach (Match s in Regex.Matches(a.Value, "\"([^\"]*)\""))
+            {
+                namen.AddRange(s.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            }
+        }
+
+        return namen;
+    }
+
+    /// <summary>Ein <c>@@(…)</c> samt einer Ebene innerer Klammern.</summary>
+    private static readonly Regex Ausdruck = new(@"@\([^()]*(?:\([^()]*\)[^()]*)*\)", RegexOptions.Compiled);
+
     private static IEnumerable<(string Blatt, string Selektor, string Koerper)> AlleObersteRegeln()
     {
         foreach (var blatt in Blaetter)
