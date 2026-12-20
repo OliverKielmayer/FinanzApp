@@ -690,3 +690,27 @@ textarea.input { min-height: 90px; resize: vertical; }
 .btn-primary { border-color: var(--color-accent); }
 .btn-ghost { border-color: transparent; }
 
+/* Der Knopf, hinter dem es kein Zurueck gibt: Auftrag erteilen, wirklich loeschen,
+   Abrechnung zuruecknehmen.
+
+   Bis zum 20.12.2026 gab es zu `btn-danger` gar keine Regel. Sechs Knoepfe trugen die
+   Klasse, und alle sechs sahen aus wie der `btn-secondary` daneben -- am Schirm gemessen
+   Zeichen fuer Zeichen dasselbe: durchsichtiger Grund, dieselbe Schriftfarbe, derselbe
+   haarfeine Rand. Auf dem Rechnungsschirm stand "Auftrag erteilen" neben "Abbrechen", und
+   nichts an den beiden war zu unterscheiden.
+
+   Hier steht kein neuer Farbton. Das Haus hat genau einen Akzent, und ein Warnrot
+   einzufuehren hiesse, ein Gegenstueck fuer den Dunkelmodus und einen Kontrastnachweis
+   mitzuliefern; den Akzent zu nehmen hiesse, Loeschen wie die Hauptaktion aussehen zu
+   lassen. Stattdessen wird nur der Rand kraeftig: doppelte Staerke und die volle
+   Textfarbe statt des sechzehnprozentigen Trennstrichs.
+
+   `box-sizing: border-box` gilt hier fuer alles, also kostet der zweite Pixel keine Hoehe
+   -- der Knopf bleibt in seiner Reihe genau so gross wie die Nachbarn.
+
+   Die Textfarbe traegt beide Modi von selbst; es kommt kein Merkmal dazu, das jemand im
+   Dunkeln nachziehen muesste. */
+.btn-danger { border-width: 2px; border-color: var(--color-text); }
+.btn-danger:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.btn-danger:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
+

@@ -180,6 +180,81 @@ public sealed class StilblattTokenTests
             "Eine spaetere Regel verdeckt eine fruehere: " + string.Join(" | ", doppelt));
     }
 
+    /// <summary>
+    /// Jede benutzte <c>btn-</c>-Spielart hat auch eine Regel.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine Spielart ohne Regel ist keine Spielart.</b> Der Knopf traegt die Klasse,
+    /// sieht aber aus wie der nackte <c>btn</c> daneben -- kein Fehler, keine Meldung, nur
+    /// zwei Knoepfe, die gleich aussehen und Verschiedenes tun.</para>
+    /// <para>Am 20.12.2026 traf das zwei Klassen. <c>btn-link</c> hatte in keinem der beiden
+    /// Blaetter eine Regel; vier Knoepfe standen dadurch als nackte Systemknoepfe mitten unter
+    /// Textlinks. <c>btn-danger</c> ebenso: Auf dem Rechnungsschirm stand „Auftrag erteilen“
+    /// neben „Abbrechen“, und am Schirm gemessen war an den beiden nichts zu unterscheiden --
+    /// gleicher Grund, gleiche Schriftfarbe, gleicher Rand.</para>
+    /// <para>Geprueft wird nur diese eine Richtung. Eine Regel ohne Benutzer ist Ballast und
+    /// taeuscht niemanden; ein Benutzer ohne Regel taeuscht jeden.</para>
+    /// <para><b>Was sie nicht sieht:</b> eine Regel, die zwar dasteht, aber nichts anderes sagt
+    /// als der nackte <c>btn</c> -- so wie <c>btn-secondary</c>, dessen einzige Zeile genau den
+    /// Rand setzt, den die Grundregel ohnehin gibt. Das zu pruefen hiesse, Kurz- gegen
+    /// Langschreibweise aufzuloesen, und es wuerde eine Entscheidung rot machen, die so
+    /// gewollt ist.</para>
+    /// <para>Beim Eichen ist die erste Mutation durchgerutscht, weil sie nur die Grundzeile
+    /// wegnahm: <c>:hover</c> und <c>:active</c> blieben stehen, und damit gab es die Regel
+    /// weiterhin. Nicht die Pruefung war zu schwach, die Mutation war es.</para>
+    /// </remarks>
+    [Fact]
+    public void Jede_benutzte_Knopfart_hat_eine_Regel()
+    {
+        var mitRegel = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (_, selektor, _) in AlleObersteRegeln())
+        {
+            foreach (Match m in Regex.Matches(selektor, @"\.(btn-[a-z0-9-]+)"))
+            {
+                mitRegel.Add(m.Groups[1].Value);
+            }
+        }
+
+        var wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme");
+        var ohne = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match m in Regex.Matches(text, "class=\"([^\"]*)\""))
+            {
+                foreach (var klasse in m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (!klasse.StartsWith("btn-", StringComparison.Ordinal)) { continue; }
+
+                    gesehen++;
+                    if (mitRegel.Contains(klasse))
+                    {
+                        continue;
+                    }
+
+                    if (!ohne.TryGetValue(klasse, out var wo))
+                    {
+                        ohne[klasse] = wo = new SortedSet<string>(StringComparer.Ordinal);
+                    }
+
+                    wo.Add(Path.GetFileName(datei));
+                }
+            }
+        }
+
+        Assert.True(mitRegel.Count >= 5, $"Nur {mitRegel.Count} Knopfregeln gelesen — der Griff greift nicht mehr.");
+        Assert.True(gesehen >= 100, $"Nur {gesehen} Knopfklassen gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(ohne.Count == 0,
+            "Diese Knopfarten haben keine Regel und sehen aus wie der nackte Knopf:"
+            + Environment.NewLine
+            + string.Join(Environment.NewLine, ohne.Select(e => $"  .{e.Key} in {string.Join(", ", e.Value)}")));
+    }
+
     /// <summary>Alle obersten Regeln beider Blaetter, in der Ladereihenfolge der Seite.</summary>
     private static IEnumerable<(string Blatt, string Selektor, string Koerper)> AlleObersteRegeln()
     {
