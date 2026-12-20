@@ -104,12 +104,12 @@
                                     : $"{luecke.Count} Buchungen zählen nicht mit")
                             </span>
                             <span class="state-error-text">
-                                @($"Sie kamen nach dem Kontrollpunkt vom "
-                                  + $"{GermanFormat.Date(luecke.CheckpointAsOf)} herein, tragen "
-                                  + $"aber ältere Buchungstage — zusammen ")@Signed(luecke.Amount)@(
-                                  ". In dem festgestellten Stand steckten sie nicht, und die "
-                                  + "Rechnung lässt sie trotzdem heraus. Nehmen Sie den "
-                                  + "Kontrollpunkt zurück oder setzen Sie ihn neu.")
+                                @($"Hereingekommen nach dem Kontrollpunkt vom "
+                                  + $"{GermanFormat.Date(luecke.CheckpointAsOf)}, aber mit "
+                                  + $"älterem Buchungstag — zusammen ")@Signed(luecke.Amount)@(
+                                  ". Im festgestellten Stand steckten sie nicht, die Rechnung "
+                                  + "lässt sie trotzdem heraus. Kontrollpunkt zurücknehmen "
+                                  + "oder neu setzen.")
                             </span>
                         </div>
                     }
@@ -188,10 +188,9 @@
                         <section class="acct-bank">
                             <span class="label-muted">Stand abgleichen</span>
 
-                            <span class="meta">
-                                @("Tragen Sie ein, was laut Auszug oder Online-Banking an diesem "
-                                  + "Tag auf dem Konto war. Die Anwendung rechnet ab da vorwärts; "
-                                  + "Buchungen bis zu diesem Tag stecken schon in der Zahl.")
+                            <span class="meta with-icon-flow">
+                                <ActionIcon Name="konto" />Stand laut Auszug · ab da rechnet
+                                die App vorwärts · was bis dahin gebucht ist, steckt drin
                             </span>
 
                             @*
@@ -205,12 +204,10 @@
                             *@
                             @if (reconcileAsOf >= DateOnly.FromDateTime(DateTime.Today))
                             {
-                                <span class="meta accent">
-                                    @("Ein heute abgelesener Stand ist ein Zwischenstand: Was "
-                                      + "die Bank im Lauf des Tages noch bucht, steckt weder "
-                                      + "in ihm noch wird es dazugerechnet. Belastbarer ist "
-                                      + "der Schlusssaldo eines vergangenen Tages — oder der "
-                                      + "Auszug selbst, der ihn mitbringt.")
+                                <span class="meta accent with-icon-flow">
+                                    <ActionIcon Name="achtung" />Heute ist ein Zwischenstand ·
+                                    was die Bank noch bucht, fällt heraus · belastbar ist der
+                                    Schluss eines vergangenen Tages
                                 </span>
                             }
 
@@ -335,12 +332,10 @@
                                            max="@HeuteIso" @bind="bankFrom"
                                            disabled="@bankBusy" />
                                 </div>
-                                <span class="meta">
-                                    Leer heisst: die letzten neunzig Tage. Weiter zurück zu
-                                    fragen kostet nichts — was schon gebucht ist, steht in der
-                                    Vorschau abgewählt. Wie weit eine Bank zurückgeht, bestimmt
-                                    allerdings sie: Was sie nicht mehr vorhält, kommt als leere
-                                    Antwort und nicht als Fehler.
+                                <span class="meta with-icon-flow">
+                                    <ActionIcon Name="frist" />Leer sind neunzig Tage · weiter
+                                    zurück kostet nichts, Gebuchtes steht abgewählt · was die
+                                    Bank nicht mehr vorhält, kommt leer und nicht als Fehler
                                 </span>
 
                                 <label class="label-muted" for="bank-pin">
@@ -351,10 +346,13 @@
                                        placeholder="Bank-PIN"
                                        @bind="bankPin" @bind:event="oninput"
                                        @onkeydown="BankPinKey" disabled="@bankBusy" />
-                                <span class="meta">
-                                    Die PIN wird nicht gespeichert und bei jedem Abruf neu
-                                    gefragt. Der Abruf ändert nichts am Konto — er endet in
-                                    der Vorschau.
+                                <span class="meta with-icon-flow">
+                                    <ActionIcon Name="schluessel" />Wird nicht gespeichert, bei
+                                    jedem Abruf neu · hier keine TAN
+                                </span>
+                                <span class="meta with-icon-flow">
+                                    <ActionIcon Name="vorschau" />Ändert nichts am Konto ·
+                                    endet in der Vorschau
                                 </span>
 
                                 @*
@@ -363,10 +361,9 @@
                                     der Abruf steht so lange still. Wer das nicht weiß, hält
                                     die wartende Seite für hängengeblieben und bricht ab.
                                 *@
-                                <span class="meta">
-                                    Verlangt Ihre Bank eine Freigabe, erscheint sie in
-                                    <em>ihrer</em> App. Der Abruf wartet bis zu drei Minuten
-                                    darauf. Eine TAN wird hier nie eingetippt.
+                                <span class="meta with-icon-flow">
+                                    <ActionIcon Name="frist" />Freigabe in der App deiner Bank ·
+                                    der Abruf wartet bis zu drei Minuten darauf
                                 </span>
 
                                 @* Eine Frage an die Bank, und sie beantwortet beides: Der
@@ -458,10 +455,9 @@
                                                value="@transferPin"
                                                @oninput="e => transferPin = e.Value?.ToString() ?? string.Empty" />
                                         <span class="meta">
-                                            Sie geht an die Bank und wird nirgends
-                                            gespeichert. Freigegeben wird in der App
-                                            deiner Bank — eine TAN wird hier nie
-                                            eingetippt.
+                                            Geht an die Bank, wird nicht gespeichert ·
+                                            freigegeben wird in der App deiner Bank ·
+                                            hier keine TAN
                                         </span>
                                     </div>
 
@@ -474,7 +470,7 @@
                                         <button type="button" class="btn btn-danger"
                                                 disabled="@transferBusy"
                                                 @onclick="() => RunTransfer(konto)">
-                                            @(transferBusy ? "Bank wird gefragt …" : "Auftrag erteilen")
+                                            <ActionIcon Name="betrag" />@(transferBusy ? "Bank wird gefragt …" : "Auftrag erteilen")
                                         </button>
                                         <button type="button" class="btn btn-secondary"
                                                 disabled="@transferBusy"
@@ -572,8 +568,8 @@
                 @if (gemeinschaft.Contributors.Count == 0)
                 {
                     <div class="tx-totals-note">
-                        Noch niemand zahlt hier ein. Soll und Fälligkeitstag stehen unter
-                        <a href="/benutzer">Benutzer</a>, bei den Kontofreigaben.
+                        Noch niemand zahlt hier ein · Soll und Fälligkeitstag unter
+                        <a href="/benutzer">Benutzer</a>, bei den Kontofreigaben
                     </div>
                 }
 
@@ -593,8 +589,8 @@
                 }
 
                 <div class="tx-totals-note">
-                    Einlagen zählen in die Beteiligungsrechnung — nicht in Einnahmen, Sparquote oder
-                    Liquidität. Die App vergleicht Soll und Eingang; sie mahnt nicht.
+                    Einlagen zählen in die Beteiligungsrechnung · nicht in Einnahmen,
+                    Sparquote oder Liquidität
                     @Jahreszeile(gemeinschaft)
                 </div>
             }

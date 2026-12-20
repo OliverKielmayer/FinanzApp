@@ -507,6 +507,142 @@ public sealed class HandzeichenTests
             + Environment.NewLine + string.Join(Environment.NewLine, falsch));
     }
 
+    [Fact]
+    public void Ein_Zeichen_vor_langem_Text_haengt_nicht_zwischen_den_Zeilen()
+    {
+        // „with-icon" ist ein Flexkasten mit align-items: center. Bei einer Zeile sitzt das
+        // Zeichen damit genau vor dem Wort — und einzeilig war dort lange auch alles, lauter
+        // kurze Beschriftungen. Bricht der Text aber um, rutscht das Zeichen in die Mitte des
+        // Absatzes und steht neben dem Text statt vor ihm. Gemessen am Abgleichblock bei
+        // 375 Pixeln: Text ab 2 Pixel Oberkante, Zeichen ab 10,7.
+        //
+        // Für Text, der umbrechen kann, gibt es „with-icon-flow": das Zeichen bleibt inline
+        // und sitzt auf der ersten Zeile. Diese Prüfung hält die beiden auseinander.
+        const int Schwelle = 50;
+
+        string[] tags = ["span", "button", "div", "p", "label", "a"];
+        var falsch = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (var tag in tags)
+            {
+                foreach (Match m in Regex.Matches(text, $@"<{tag}(?![a-zA-Z])", RegexOptions.IgnoreCase))
+                {
+                    // Höchstens 600 Zeichen: So lang wird kein Öffner, auch nicht mit Lambda.
+                    var oef = Oeffner(text[m.Index..Math.Min(text.Length, m.Index + 600)]);
+                    if (oef.EndsWith("/>", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var klasse = Regex.Match(oef, @"class=""([^""]*)""");
+                    if (!klasse.Success
+                        || !klasse.Groups[1].Value
+                            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                            .Contains("with-icon", StringComparer.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var inhalt = InhaltVon(text, m.Index + oef.Length, tag);
+                    if (!inhalt.Contains("<ActionIcon", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    gesehen++;
+
+                    var sichtbar = Regex.Replace(inhalt, "<[^>]*>", " ");
+                    sichtbar = WasGerendertWird(sichtbar);
+                    sichtbar = Regex.Replace(sichtbar, @"\s+", " ").Trim();
+
+                    if (sichtbar.Length > Schwelle)
+                    {
+                        falsch.Add($"  {Path.GetFileName(datei)}: {sichtbar.Length} Zeichen — "
+                            + $"\"{sichtbar[..Math.Min(55, sichtbar.Length)]}…\"");
+                    }
+                }
+            }
+        }
+
+        Assert.True(gesehen >= 15, $"Nur {gesehen} Beschriftungen mit Zeichen gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(falsch.Count == 0,
+            "Zu lang fuer \"with-icon\" — das Zeichen haengt beim Umbruch zwischen den Zeilen. "
+            + "Fuer Fliesstext gibt es \"with-icon-flow\":"
+            + Environment.NewLine + string.Join(Environment.NewLine, falsch));
+    }
+
+    /// <summary>Der Inhalt eines Elements — gezählt über die Tag-Balance.</summary>
+    /// <remarks>
+    /// Nicht bis zum ersten <c>&lt;/span&gt;</c>: Wo ein Element ein gleichnamiges enthält,
+    /// endete die naive Suche beim inneren und maß einen zu kurzen Text — eine Unterschätzung,
+    /// die einen Fehler durchrutschen ließe.
+    /// </remarks>
+    private static string InhaltVon(string text, int abHier, string tag)
+    {
+        var auf = new Regex($@"<{tag}(?![a-zA-Z])", RegexOptions.IgnoreCase);
+        var zu = new Regex($@"</{tag}\s*>", RegexOptions.IgnoreCase);
+        var tiefe = 1;
+        var i = abHier;
+
+        while (i < text.Length && tiefe > 0)
+        {
+            var a = auf.Match(text, i);
+            var z = zu.Match(text, i);
+            if (!z.Success)
+            {
+                return text[abHier..];
+            }
+
+            if (a.Success && a.Index < z.Index)
+            {
+                var oef = Oeffner(text[a.Index..Math.Min(text.Length, a.Index + 600)]);
+                if (!oef.EndsWith("/>", StringComparison.Ordinal))
+                {
+                    tiefe++;
+                }
+
+                i = a.Index + oef.Length;
+            }
+            else
+            {
+                tiefe--;
+                if (tiefe == 0)
+                {
+                    return text[abHier..z.Index];
+                }
+
+                i = z.Index + z.Length;
+            }
+        }
+
+        return text[abHier..];
+    }
+
+    /// <summary>Was ein Razor-Ausdruck am Schirm hinterlässt, nicht sein Quelltext.</summary>
+    /// <remarks>
+    /// <c>@(offen ? "Lebenslauf zu" : "Lebenslauf")</c> sind 41 Zeichen Quelltext und 13 am
+    /// Schirm. Ohne diese Umrechnung hätte die Prüfung die längste Beschriftung des Hauses
+    /// für einen Fließtext gehalten. Steht keine Zeichenkette im Ausdruck, zählt er als ein
+    /// kurzer Wert — eine Zahl, ein Name.
+    /// </remarks>
+    private static string WasGerendertWird(string roh)
+    {
+        return Regex.Replace(roh, @"@\(?[\w\.]*\([^)]*\)[^)]*\)|@\([^)]*\)|@[\w\.]+", treffer =>
+        {
+            var texte = Regex.Matches(treffer.Value, "\"([^\"]*)\"")
+                .Select(t => t.Groups[1].Value)
+                .ToList();
+
+            return texte.Count > 0 ? texte.MaxBy(t => t.Length)! : "X";
+        });
+    }
+
     /// <summary>Der öffnende Teil eines Elements, bis zu seiner spitzen Klammer.</summary>
     /// <remarks>
     /// Nicht bis zum ersten <c>&gt;</c>: In Razor steht in jedem zweiten Knopf ein

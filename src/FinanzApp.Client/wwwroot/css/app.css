@@ -1940,6 +1940,20 @@ button.kpi-value:hover {
   gap: 6px;
 }
 
+/* Ein Fliesstext mit Zeichen davor — fuer Text, der umbrechen kann.
+
+   Nicht `with-icon`: das ist ein Flexkasten mit `align-items: center`. Bei einer
+   Zeile stimmt das, und einzeilig war dort bis heute auch alles — lauter kurze
+   Knopfbeschriftungen. Bei zwei Zeilen haengt das Zeichen zwischen ihnen statt vor
+   dem ersten Wort. Gemessen am Abgleichblock bei 375 Pixeln: Text ab 2 Pixel
+   Oberkante, Zeichen ab 10,7 — es schwebte neben dem Absatz.
+
+   Inline wie beim Knopf darunter, und damit sitzt es auf der ersten Zeile. */
+.with-icon-flow > .actionicon {
+  margin-right: 6px;
+  vertical-align: -0.2em;
+}
+
 /* Ein Knopf, der ein Zeichen vor seinem Wort traegt. */
 .btn > .actionicon {
   margin-right: 6px;
