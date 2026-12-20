@@ -26,14 +26,6 @@
 
 @if (step == Step.Capture)
 {
-    <div class="detail-block">
-        <span class="detail-label">Beleg</span>
-        <span class="detail-value">
-            Statusreport oder Quartalsaufstellung als PDF. Die Datei wird abgelegt und gelesen;
-            übernommen wird erst, was Sie bestätigen.
-        </span>
-    </div>
-
     <div class="picker photo-picker">
         <span class="label-strong"><span class="pointer-only">Datei</span><span class="touch-only">Foto</span></span>
         <div class="note-field">
@@ -59,7 +51,7 @@
         else
         {
             <button type="button" class="btn btn-secondary" @onclick="@(() => camera = true)">
-                Mit der Kamera aufnehmen
+                <ActionIcon Name="kamera" />Mit der Kamera aufnehmen
             </button>
         }
     </div>
@@ -84,8 +76,7 @@ else if (step == Step.Analysis)
                 @(fileName is { Length: > 0 } name ? name + " wird gelesen …" : "Der Beleg wird gelesen …")
             </span>
             <span class="state-text">
-                Läuft seit @Dauer. Die Texterkennung geht Seite für Seite vor — bei einem Scan
-                mit vielen Seiten dauert das Minuten. Bitte nicht neu laden: Das beginnt von vorn.
+                Läuft seit @Dauer · Bitte nicht neu laden — das beginnt von vorn
             </span>
         </div>
     }
@@ -115,7 +106,7 @@ else if (step == Step.Analysis)
             <div class="actions">
                 <button type="button" class="btn btn-secondary"
                         @onclick="@(() => Navigation.NavigateTo($"/dokumente/{analysis.DocumentId}"))">
-                    Zum Dokument
+                    <ActionIcon Name="beleg" />Zum Dokument
                 </button>
                 <button type="button" class="btn btn-secondary" @onclick="Restart">Nächster</button>
             </div>
@@ -147,13 +138,12 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
         <div class="notice">
             <span class="notice-title">Vorschlag: @geraten</span>
             <span class="notice-text">
-                Aus dem Text geschlossen, nicht gelesen — Ablage unter @vorschlag.SuggestedArea,
-                Typ @vorschlag.SuggestedType.
+                <ActionIcon Name="lesen" /> @vorschlag.SuggestedArea · @vorschlag.SuggestedType
                 @if (vorschlag.SuggestedHits.Count > 0)
                 {
-                    <text>Ausschlag gaben: @string.Join(", ", vorschlag.SuggestedHits).</text>
+                    <text>· @string.Join(", ", vorschlag.SuggestedHits)</text>
                 }
-                Die Datei liegt vorerst unter Sonstiges; zugeordnet wird sie im Scaneingang.
+                — vorerst unter Sonstiges
             </span>
         </div>
     }
@@ -258,23 +248,15 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
     <div class="actions">
         <button type="button" class="btn btn-primary" disabled="@(busy || vorschlag.Blocker is not null)"
                 @onclick="ConfirmAsync">
-            @(vorschlag.ReplacesNote is null ? "Übernehmen" : "Übernehmen und ersetzen")
+            <ActionIcon Name="ablegen" />@(vorschlag.ReplacesNote is null ? "Übernehmen" : "Übernehmen und ersetzen")
         </button>
         <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Values)">
-            Werte prüfen (@vorschlag.Fields.Count)
+            <ActionIcon Name="betrag" />Werte prüfen (@vorschlag.Fields.Count)
         </button>
     </div>
 }
 else if (step == Step.Values && analysis is { } geprueft)
 {
-    <div class="detail-block">
-        <span class="detail-label">Gelesene Werte</span>
-        <span class="detail-value">
-            Wert, Herkunft, antippen zum Korrigieren. Was hier steht, wird übernommen — auch
-            eine Zahl, die Sie selbst eintragen; sie steht dann mit „von Hand eingetragen“ da.
-        </span>
-    </div>
-
     @*
         Die Rechenprobe — Abschnitt 15.6. Sie steht vor der Übernahme und nicht im Protokoll:
         die Zuordnung hängt an Abschnitt und Beschriftung, und die Probe fängt ab, was dabei
@@ -466,7 +448,7 @@ else if (step == Step.Values && analysis is { } geprueft)
                 <button type="button" class="btn btn-secondary" disabled="@busy"
                         @onclick="ReplaceAndCorrectAsync"
                         title="Ersetzt und vermerkt dabei am Beleg, dass dieser hier den bisherigen korrigiert.">
-                    Ersetzen · korrigiert den bisherigen
+                    Ersetzen und korrigieren
                 </button>
             }
 
@@ -477,7 +459,7 @@ else if (step == Step.Values && analysis is { } geprueft)
         {
             <button type="button" class="btn btn-primary" disabled="@(busy || geprueft.Blocker is not null)"
                     @onclick="ConfirmAsync">
-                @(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
+                <ActionIcon Name="betrag" />@(geprueft.ReplacesNote is null ? "Werte übernehmen" : "Werte übernehmen und ersetzen")
             </button>
         }
         @*
@@ -510,7 +492,7 @@ else if (step == Step.Values && analysis is { } geprueft)
         {
             <a class="btn btn-secondary" href="@Nachschau(geprueft.KindKey, nochmal)"
                title="Schickt die abgelegte Datei noch einmal durch die Texterkennung. Bei einem Scan mit vielen Seiten dauert das Minuten.">
-                Noch einmal einlesen
+                <ActionIcon Name="einlesen" />Noch einmal einlesen
             </a>
         }
     </div>

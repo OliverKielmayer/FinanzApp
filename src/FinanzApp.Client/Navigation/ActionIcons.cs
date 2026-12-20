@@ -147,6 +147,26 @@ public static class ActionIcons
                 <path d="m3 7 9 6 9-6"/>
                 """,
 
+            // Pfeil in die Schale: die Datei kommt auf dieses Geraet.
+            ["herunterladen"] = """
+                <path d="M12 3.6v10.8"/>
+                <path d="m7.6 10 4.4 4.4L16.4 10"/>
+                <path d="M3.9 16.4v2.3a1.8 1.8 0 0 0 1.8 1.8h12.6a1.8 1.8 0 0 0 1.8-1.8v-2.3"/>
+                """,
+
+            // Auge: ansehen, ohne etwas zu aendern.
+            ["vorschau"] = """
+                <path d="M2.2 12S5.8 5.8 12 5.8 21.8 12 21.8 12 18.2 18.2 12 18.2 2.2 12 2.2 12z"/>
+                <circle cx="12" cy="12" r="2.9"/>
+                """,
+
+            // Gehaeuse mit Sucherbuckel und Linse: aufnehmen.
+            ["kamera"] = """
+                <path d="M3.8 7.6h16.4A1.8 1.8 0 0 1 22 9.4v8.8a1.8 1.8 0 0 1-1.8 1.8H3.8A1.8 1.8 0 0 1 2 18.2V9.4a1.8 1.8 0 0 1 1.8-1.8z"/>
+                <path d="M8.6 7.6 10 5.1a1 1 0 0 1 .87-.5h2.26a1 1 0 0 1 .87.5l1.4 2.5"/>
+                <circle cx="12" cy="13.6" r="3.3"/>
+                """,
+
             // Ausrufezeichen im Dreieck: hier stimmt etwas nicht.
             ["achtung"] = """
                 <path d="M12 4.2 2.9 19.3a1 1 0 0 0 .86 1.5h16.48a1 1 0 0 0 .86-1.5L12 4.2z"/>

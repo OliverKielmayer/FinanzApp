@@ -64,7 +64,7 @@
                 <AuthorizeView Roles="Owner,Member" Context="posten">
                     <div class="doc-actions">
                         <a class="btn btn-primary" href="@($"/neu/invoice?beleg={document.Id}")">
-                            Als offenen Posten erfassen
+                            <ActionIcon Name="vorgang" />Als offenen Posten erfassen
                         </a>
                     </div>
                 </AuthorizeView>
@@ -92,8 +92,7 @@
                     @(document.UnconfirmedValues == 1 ? "Angabe" : "Angaben") noch nicht übernommen
                 </span>
                 <span class="notice-text">
-                    Der Beleg ist abgelegt, seine Werte stehen aber in keinem Objekt. Der
-                    Prüfschritt zeigt sie und trägt sie ein.
+                    Die Werte stehen in keinem Objekt.
                 </span>
 
                 @if (document.ValuesHref is { Length: > 0 } pruefen)
@@ -125,7 +124,7 @@
                 <a class="btn btn-primary" href="@DocumentPreview.FileUrl(document.Id)"
                    target="_blank" rel="noopener">In neuem Fenster öffnen</a>
                 <a class="btn btn-secondary" href="@DocumentPreview.DownloadUrl(document.Id)">
-                    Herunterladen
+                    <ActionIcon Name="herunterladen" />Herunterladen
                 </a>
 
                 @* Nur wo es etwas aufzuklappen gibt: Über einer Dateiart, die der Browser
@@ -134,7 +133,7 @@
                 {
                     <button type="button" class="btn btn-secondary"
                             @onclick="@(() => previewOpen = !previewOpen)">
-                        @(previewOpen ? "Vorschau ausblenden" : "Vorschau anzeigen")
+                        <ActionIcon Name="vorschau" />@(previewOpen ? "Vorschau ausblenden" : "Vorschau anzeigen")
                     </button>
                 }
 
@@ -150,7 +149,7 @@
                     <AuthorizeView Roles="Owner,Member" Context="einlesen">
                         <a class="btn btn-secondary" href="@MitRueckweg(nochmal)"
                            title="Liest die abgelegte Datei mit den Leseregeln von heute. Übernommen wird dabei nichts.">
-                            Noch einmal einlesen
+                            <ActionIcon Name="einlesen" />Noch einmal einlesen
                         </a>
                     </AuthorizeView>
                 }
@@ -283,9 +282,9 @@
 
                 @if (folderChoices.Count == 0)
                 {
-                    <p class="triage-hint multiline">
-                        In @DocumentAreaNames.Label(document.Area) gibt es noch kein Fach. Eines
-                        anlegen lässt sich in der Ablage, über dem Suchfeld.
+                    <p class="state-line">
+                        <ActionIcon Name="fach" />
+                        <span>Kein Fach in @DocumentAreaNames.Label(document.Area) · anzulegen in der Ablage</span>
                     </p>
                 }
             }
@@ -294,7 +293,7 @@
                 <div class="doc-actions">
                     <button type="button" class="btn btn-secondary" disabled="@busy"
                             title="Ordnet den Beleg einem Fach zu. Die Datei bleibt liegen, wo sie liegt."
-                            @onclick="StartFilingAsync">Fach wählen</button>
+                            @onclick="StartFilingAsync"><ActionIcon Name="fach" />Fach wählen</button>
                 </div>
             }
         </AuthorizeView>
@@ -310,7 +309,7 @@
                 <div class="doc-actions">
                     <button type="button" class="btn btn-secondary" disabled="@busy"
                             title="Verschiebt die Datei dorthin. Der Eintrag bleibt derselbe — Verknüpfungen, Schlagworte und gelesener Text hängen an der Nummer, nicht am Pfad."
-                            @onclick="RefileAsync">Neu ablegen</button>
+                            @onclick="RefileAsync"><ActionIcon Name="ablegen" />Neu ablegen</button>
                 </div>
             </AuthorizeView>
         }
@@ -372,7 +371,7 @@
             {
                 <div class="doc-actions">
                     <button type="button" class="btn btn-secondary" disabled="@busy"
-                            @onclick="StartEdit">Angaben ändern</button>
+                            @onclick="StartEdit"><ActionIcon Name="umbenennen" />Angaben ändern</button>
                 </div>
             }
         </AuthorizeView>
@@ -423,10 +422,8 @@
         @if (document.Links.Count == 0)
         {
             <div class="empty-area">
-                <span class="empty-area-text">
-                    Noch mit nichts verknüpft. Manche Post hängt an nichts und wird es nie —
-                    ein Lieferschein etwa. Gibt es das Objekt, lässt es sich hier anhängen.
-                </span>
+                <span class="empty-area-icon"><ActionIcon Name="objekt" /></span>
+                <span class="empty-area-title">Mit nichts verknüpft</span>
             </div>
         }
 
@@ -518,7 +515,7 @@
                 {
                     <div class="doc-actions">
                         <button type="button" class="btn btn-secondary" disabled="@busy"
-                                @onclick="@(() => confirmingDelete = true)">Dokument löschen</button>
+                                @onclick="@(() => confirmingDelete = true)"><ActionIcon Name="loeschen" />Dokument löschen</button>
                     </div>
                 }
             </div>
