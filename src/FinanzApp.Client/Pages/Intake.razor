@@ -50,10 +50,9 @@
         <div class="notice">
             <span class="notice-title">Schon einmal da gewesen</span>
             <span class="notice-text">
-                Ein Beleg mit derselben Ablage liegt bereits im Bestand. Es kann eine berichtigte
-                Fassung sein — das entscheidet kein Dienst.
+                Kann eine berichtigte Fassung sein — das entscheidet kein Dienst.
             </span>
-            <a class="section-link" href="@($"/dokumente/{vorhanden}")">Den vorhandenen ansehen</a>
+            <a class="section-link with-icon" href="@($"/dokumente/{vorhanden}")"><ActionIcon Name="vorschau" />Den vorhandenen ansehen</a>
         </div>
     }
 
@@ -62,22 +61,22 @@
         {
             <button type="button" class="btn btn-primary"
                     @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">
-                Im Scaneingang zuordnen
+                <ActionIcon Name="eingang" />Im Scaneingang zuordnen
             </button>
         }
-        <button type="button" class="btn btn-secondary" @onclick="Reset">Noch einen einlesen</button>
+        <button type="button" class="btn btn-secondary" @onclick="Reset"><ActionIcon Name="einlesen" />Noch einen einlesen</button>
     </div>
 
     <div class="spacer"></div>
 }
 else
 {
-    <div class="import-panel blueprint">
+    @if (laeuft)
+    {
+        <div class="import-panel blueprint">
 
-        <span class="kicker">Beleg einlesen</span>
+            <span class="kicker">Beleg einlesen</span>
 
-        @if (laeuft)
-        {
             @* Kein Spinner, sondern die Kette — man sieht, wo es steht. *@
             <div class="chain">
                 @foreach (var (name, fertigSchritt) in Schritte)
@@ -88,26 +87,33 @@ else
                     </div>
                 }
             </div>
-        }
-        else
-        {
-            <span class="create-help">
-                Statusreport, Kontoauszug, Vermögensübersicht, Rechnung, irgendein Schreiben —
-                einerlei. Die Anwendung sieht selbst nach, was es ist, legt es ab und stellt es in
-                den Scaneingang. Was sie nicht erkennt, bekommt einen Vorschlag und wartet auf Sie.
-            </span>
+        </div>
+    }
+    else
+    {
+        @*
+            Dieselbe Ablegeflaeche wie beim Kontoauszug: ein Zeichen, ein Wort und die
+            Dateiarten. Hier standen zwei Absaetze, die erklaerten, was die Anwendung mit
+            dem Beleg macht — das sieht man, sobald man einen hineinlegt.
 
-            <div class="note-field">
-                <InputFile class="input" accept=".pdf,.xml,.csv,.xlsx,image/*" OnChange="OnPicked" />
-            </div>
+            Die Flaeche ist erst waehrend der Auswahl da. Laeuft das Einlesen, liegt kein
+            Dateifeld mehr ueber dem Feld, und ein Klick kann den Lauf nicht stoeren.
+        *@
+        <div class="import-panel blueprint dropzone @(ziehend ? "over" : null)"
+             @ondragenter="() => ziehend = true"
+             @ondragleave="() => ziehend = false"
+             @ondrop="() => ziehend = false">
 
-            <span class="create-help">
-                Der Beleg landet im Dokumentordner; die Anwendung merkt sich nur den Pfad.
-                Derselbe Weg wie der überwachte Ordner — wer einen Scanner hat, legt die Datei
-                gleich dort hinein und braucht diese Seite nicht.
-            </span>
-        }
-    </div>
+            @* Liegt unsichtbar über der ganzen Fläche: derselbe Weg nimmt den Klick
+               und die fallengelassene Datei. *@
+            <InputFile class="dropzone-input" accept=".pdf,.xml,.csv,.xlsx,image/*"
+                       OnChange="OnPicked" aria-label="Beleg auswählen" />
+
+            <span class="dropzone-sign"><ActionIcon Name="einlesen" /></span>
+            <span class="kicker">Beleg einlesen</span>
+            <span class="create-help">PDF · Bild · XML · CSV · XLSX</span>
+        </div>
+    }
 
     @if (fehler is { Length: > 0 })
     {
@@ -125,6 +131,10 @@ else
     private bool laeuft;
     private int schritt;
     private string? fehler;
+
+    /// <summary>Haengt gerade eine Datei über der Ablegefläche.</summary>
+    /// <remarks>Nur eine Rückmeldung. Angenommen wird die Datei vom Dateifeld.</remarks>
+    private bool ziehend;
 
     /// <summary>
     /// Die sichtbare Kette. Sie sagt, welcher Schritt dran wäre — mehr weiß der Client nicht.

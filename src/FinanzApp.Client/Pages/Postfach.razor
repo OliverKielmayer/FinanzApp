@@ -14,7 +14,14 @@
     {
         <button type="button" class="chip @(aktiv == konto.Id && !verwalten ? "active" : null)"
                 @onclick="() => WechselnAsync(konto.Id)">
-            @konto.Label@(konto.LastError is { Length: > 0 } ? " ⚠" : null)
+            @if (konto.LastError is { Length: > 0 })
+            {
+                <span class="with-icon"><ActionIcon Name="achtung" />@konto.Label</span>
+            }
+            else
+            {
+                @konto.Label
+            }
         </button>
     }
 
@@ -42,7 +49,7 @@
             <span class="empty-area-icon"><ActionIcon Name="mail" /></span>
             <span class="empty-area-title">Noch kein Postfach</span>
             <button type="button" class="btn btn-secondary"
-                    @onclick="ToggleVerwalten">Konto eintragen</button>
+                    @onclick="ToggleVerwalten"><ActionIcon Name="anlegen" />Konto eintragen</button>
         </div>
     }
     else if (eingang is { } post)
@@ -72,15 +79,25 @@
                 </button>
 
                 <AuthorizeView Roles="Owner,Member" Context="uebernehmen">
-                    <button type="button" class="btn btn-ghost" disabled="@busy"
-                            title="@(mail.Attachments > 0
-                                       ? "Die Anhänge in den Beleg-Eingang legen. Dort wird entschieden, ob daraus ein Vorgang wird. Die Nachricht bleibt liegen."
-                                       : "Aus dieser Mail einen Vorgang machen. Sie bringt keinen Anhang mit, den man erst ansehen müsste. Die Nachricht bleibt liegen.")"
-                            @onclick="() => UebernehmenAsync(mail)">@(mail.Attachments > 0 ? "In den Eingang" : "Als Vorgang")</button>
+                    @*
+                        Nur das Zeichen; das Wort steht im title und im aria-label. Diese drei
+                        Handlungen stehen in jeder Zeile der Liste, und ausgeschrieben
+                        beschrifteten sie mehr Flaeche als die Mail, auf die sie sich beziehen.
+                        Was die Handlung nach sich zieht, bleibt im title stehen -- dass die
+                        Nachricht liegenbleibt, ist keine Erklaerung, sondern eine Folge.
+                    *@
+                    <button type="button" class="btn btn-ghost btn-sign" disabled="@busy"
+                            title="@Uebernahme(mail)" aria-label="@Uebernahme(mail)"
+                            @onclick="() => UebernehmenAsync(mail)">
+                        <ActionIcon Name="@(mail.Attachments > 0 ? "eingang" : "vorgang")" />
+                    </button>
 
-                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                    <button type="button" class="btn btn-ghost btn-sign" disabled="@busy"
                             title="In einen anderen Ordner des Postfachs legen"
-                            @onclick="() => OrdnerAsync(mail)">Verschieben</button>
+                            aria-label="In einen anderen Ordner des Postfachs legen"
+                            @onclick="() => OrdnerAsync(mail)">
+                        <ActionIcon Name="fach" />
+                    </button>
 
                     @*
                         Zweistufig, und zwar hier und nicht beim Übernehmen: Übernehmen legt
@@ -90,17 +107,26 @@
                     *@
                     @if (wegwerfen == mail.Uid)
                     {
+                        @*
+                            Der zweite Schritt bleibt beschriftet: Wer das Zeichen gedrueckt
+                            hat, soll lesen, was er bestaetigt. Das Zeichen steht trotzdem
+                            daneben, sonst zeigte die Rueckfrage nicht mehr auf den Knopf,
+                            der sie ausgeloest hat.
+                        *@
                         <button type="button" class="btn btn-ghost" disabled="@busy"
                                 @onclick="() => wegwerfen = null">Doch nicht</button>
                         <button type="button" class="btn btn-ghost" disabled="@busy"
                                 title="In den Papierkorb des Postfachs"
-                                @onclick="() => PapierkorbAsync(mail)">Wirklich</button>
+                                @onclick="() => PapierkorbAsync(mail)"><ActionIcon Name="loeschen" />Wirklich</button>
                     }
                     else
                     {
-                        <button type="button" class="btn btn-ghost" disabled="@busy"
+                        <button type="button" class="btn btn-ghost btn-sign" disabled="@busy"
                                 title="In den Papierkorb des Postfachs legen"
-                                @onclick="() => Wegwerfen(mail)">Papierkorb</button>
+                                aria-label="In den Papierkorb des Postfachs legen"
+                                @onclick="() => Wegwerfen(mail)">
+                            <ActionIcon Name="loeschen" />
+                        </button>
                     }
                 </AuthorizeView>
             </div>
@@ -195,8 +221,7 @@
                             @if (inhalt.FromHtml)
                             {
                                 <span class="work-match-why multiline">
-                                    Aus der HTML-Fassung gewonnen — Tabellen und Einrückungen
-                                    sind dabei verlorengegangen.
+                                    Aus der HTML-Fassung · Tabellen und Einrückungen fehlen
                                 </span>
                             }
 
@@ -238,7 +263,7 @@
             <span class="empty-area-text">@(eingangFehler ?? "Woran es lag, ist nicht bekannt.")</span>
             <div class="empty-area-actions">
                 <button type="button" class="btn btn-secondary" disabled="@busy"
-                        @onclick="ReloadAsync">Noch einmal versuchen</button>
+                        @onclick="ReloadAsync"><ActionIcon Name="nochmal" />Noch einmal versuchen</button>
                 <button type="button" class="btn btn-ghost" disabled="@busy"
                         @onclick="ToggleVerwalten">Konto nachsehen</button>
             </div>
@@ -567,4 +592,15 @@
 
     private static string Gekuerzt(string text)
         => text.Length <= MailLimit ? text : text[..MailLimit] + " …";
+
+    /// <summary>Was der Übernahmeknopf tut — und was er nicht tut.</summary>
+    /// <remarks>
+    /// Steht im <c>title</c> und im <c>aria-label</c>, weil der Knopf nur ein Zeichen trägt.
+    /// Der zweite Teil ist keine Erläuterung, sondern eine Folge: Die Mail bleibt im
+    /// Postfach liegen, und wer das nicht weiß, drückt den Knopf nicht.
+    /// </remarks>
+    private static string Uebernahme(MailHeadlineDto mail)
+        => mail.Attachments > 0
+            ? "In den Beleg-Eingang legen — die Nachricht bleibt liegen"
+            : "Vorgang daraus machen — die Nachricht bleibt liegen";
 }

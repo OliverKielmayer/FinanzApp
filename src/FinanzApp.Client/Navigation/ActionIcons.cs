@@ -204,6 +204,16 @@ public static class ActionIcons
                 <path d="m16.6 14.6 2.4 2.4-2.4 2.4"/>
                 """,
 
+            // Ein offener Ring mit einem Pfeilkopf oben: noch einmal.
+            // Der Kopf steht ausserhalb des Rings, und nur deshalb traegt das Zeichen.
+            // Vier Entwuerfe mit dem Kopf auf dem Ring sind vorher durchgefallen: bei
+            // sechzehn Pixeln verschmolz er mit der Linie, und uebrig blieb ein blosser
+            // Ring, eine Tortengrafik oder ein G.
+            ["nochmal"] = """
+                <path d="M20 12a8 8 0 1 1-8-8"/>
+                <path d="M12 1 15.5 4 12 7"/>
+                """,
+
             // Geliehen wie die drei darunter: Dasselbe Haus, dieselbe Sache, eine Zeichnung.
             ["kalender"] = NavIcons.Alle["/kalender"],
             ["haus"] = NavIcons.Alle["/wohnen"],

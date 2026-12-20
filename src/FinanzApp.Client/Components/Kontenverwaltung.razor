@@ -23,7 +23,7 @@
 
         <button type="button" class="btn btn-ghost" disabled="@busy"
                 title="Nachsehen, ob Verbindung und Anmeldung stehen"
-                @onclick="() => ProbeAsync(konto)">Prüfen</button>
+                @onclick="() => ProbeAsync(konto)"><ActionIcon Name="nochmal" />Prüfen</button>
     </div>
 
     @*
@@ -35,10 +35,13 @@
     {
         <div class="work-match">
             <span class="work-match-text">
+                <div class="state-line">
+                    <ActionIcon Name="achtung" />
+                    <span>Wartet auf berichtigte Zugangsdaten</span>
+                </div>
                 <span class="work-match-why multiline">
-                    Wartet auf berichtigte Zugangsdaten. Von selbst wird nicht wieder
-                    angefragt — wiederholte Fehlanmeldungen bringen den Anbieter dazu, den
-                    Zugang ganz zu sperren. „Prüfen“ versucht es trotzdem.
+                    Von selbst wird nicht wieder angefragt — zu viele Fehlversuche sperren
+                    den Zugang ganz.
                 </span>
             </span>
         </div>
@@ -104,9 +107,13 @@
             <input id="pf-kennwort" class="input" type="password" autocomplete="new-password"
                    value="@entwurf.Secret"
                    @oninput="e => entwurf.Secret = e.Value?.ToString() ?? string.Empty" />
-            <span class="work-match-why multiline">
-                Nimm ein eigenes Kennwort für Anwendungen, kein Hauptkennwort. Die meisten
-                Anbieter geben eines dafür aus; es lässt sich einzeln widerrufen.
+            @*
+                Bleibt stehen, und zwar als Folge: Wer hier sein Hauptkennwort eintippt,
+                gibt es aus der Hand. Nur der Satz dahinter, der erklaert, warum es die
+                Anbieter so machen, ist weg.
+            *@
+            <span class="work-match-why">
+                Ein eigenes Kennwort für Anwendungen, nicht das Hauptkennwort.
             </span>
         </div>
 
@@ -139,13 +146,22 @@
                 *@
                 <button type="button" class="btn btn-ghost" disabled="@busy"
                         @onclick="() => loeschen = loeschen == id ? null : id">
-                    @(loeschen == id ? "Doch nicht" : "Wegnehmen")
+                    @if (loeschen == id)
+                    {
+                        @* Kein Eimer an der Ruecknahme: Sie nimmt nichts weg. *@
+                        <text>Doch nicht</text>
+                    }
+                    else
+                    {
+                        <ActionIcon Name="loeschen" />
+                        <text>Wegnehmen</text>
+                    }
                 </button>
 
                 @if (loeschen == id)
                 {
                     <button type="button" class="btn btn-ghost" disabled="@busy"
-                            @onclick="() => LoeschenAsync(id)">Wirklich wegnehmen</button>
+                            @onclick="() => LoeschenAsync(id)"><ActionIcon Name="loeschen" />Wirklich wegnehmen</button>
                 }
             }
         </div>
@@ -155,7 +171,7 @@ else
 {
     <div class="actions">
         <button type="button" class="btn btn-secondary" disabled="@busy"
-                @onclick="Neu">Konto eintragen</button>
+                @onclick="Neu"><ActionIcon Name="anlegen" />Konto eintragen</button>
     </div>
 }
 

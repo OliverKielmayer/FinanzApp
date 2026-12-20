@@ -4368,6 +4368,34 @@ button.kpi-value:hover {
   padding: 6px 12px;
 }
 
+/*
+  Ein Knopf, der nichts als sein Zeichen traegt -- fuer eine Handlung, die in jeder Zeile
+  derselben Liste wiederkehrt. Das Wort steht dann im title und im aria-label, nicht auf
+  dem Schirm.
+
+  Quadratisch, damit eine Reihe davon ein Raster ergibt und keine Zeile mit Luecken.
+  Gemessen am 20.12.2026 im Postfach bei 375 Pixeln Schirmbreite: Drei beschriftete Knoepfe
+  nahmen 208 von 343 Pixeln und drueckten den Betreff auf eine zweite Zeile; drei
+  Zeichenknoepfe nehmen 108 und lassen ihn auf der ersten. Das ist dieselbe Enge, die
+  weiter unten den Umbruch am Telefon erzwingt -- hier an der Wurzel statt am Umbruch.
+
+  Zweimal benannt, weil „.work-row > .btn" darueber dieselbe Staerke hat: ohne die zweite
+  Zeile gaelte von dort die Polsterung weiter, und das Quadrat waere keins.
+*/
+.btn-sign,
+.work-row > .btn-sign {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+/* Hebt den Abstand auf, den ein Zeichen vor einem Wort braucht: hier steht keins. */
+.btn-sign > .actionicon {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
 /* Nimmt den Platz, den die Knoepfe uebrig lassen, und darf dabei schrumpfen. Ohne
    min-width: 0 faellt ein flex-Kind nie unter die Breite seines laengsten Wortes -- der
    Knopf daneben gibt dann nicht nach, und die Zeile laeuft ueber den Rand hinaus. */
@@ -4396,15 +4424,25 @@ button.kpi-value:hover {
   Knopf (work-open), der Kalender in einen Bereich (work-main). Der Kalender fällt heute nicht
   unter die Regel; stünde dort je ein zweiter Knopf, soll sie greifen, ohne dass jemand erst
   diese Stelle wiederfinden muss.
+
+  Nachgemessen am 20.12.2026, als die Postfachzeile auf Zeichenknoepfe umgestellt wurde:
+  Drei davon nehmen 108 Pixel statt 208 -- und damit kehrt sich das Ergebnis um. Acht Zeilen
+  wurden mit dem Umbruch zusammen 1085 Pixel hoch, ohne ihn 951; jede einzelne war ohne
+  Umbruch kuerzer, die erste 86 statt 134. Dem Text bleiben dann 197 Pixel, und der Betreff
+  bricht darin ohnehin um.
+
+  Darum greift die Regel nur noch, wo die Knoepfe ihre Worte tragen. Das steht als
+  „:not(:has(> .btn-sign))" in der Bedingung selbst und nicht als Gegenregel darunter: Eine
+  Regel soll sagen, wann sie gilt, und nicht, wann sie zuruecktritt.
 */
 @media (max-width: 767px) {
-  .work-row:has(> .btn ~ .btn) {
+  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) {
     flex-wrap: wrap;
     justify-content: flex-end;
   }
 
-  .work-row:has(> .btn ~ .btn) > .work-open,
-  .work-row:has(> .btn ~ .btn) > .work-main {
+  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) > .work-open,
+  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) > .work-main {
     flex-basis: 100%;
   }
 }

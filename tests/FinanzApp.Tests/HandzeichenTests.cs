@@ -205,6 +205,7 @@ public sealed class HandzeichenTests
     [InlineData("empty-area-icon")]
     [InlineData("empty-area-title")]
     [InlineData("dropzone-sign")]
+    [InlineData("btn-sign")]
     public void Jede_Traegerklasse_hat_eine_Regel(string klasse)
     {
         var stilblatt = File.ReadAllText(
@@ -270,5 +271,70 @@ public sealed class HandzeichenTests
 
         Assert.Contains("ActionIcons.Fuer(Name)", teil, StringComparison.Ordinal);
         Assert.Contains("aria-hidden=\"true\"", teil, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ein Knopf, der nichts als ein Zeichen trägt, sagt seinen Namen anderswo.
+    /// </summary>
+    /// <remarks>
+    /// <para>Seit die Postfachzeilen ihre Worte abgelegt haben, steht in manchem Knopf
+    /// nichts als eine Zeichnung. Wer sie nicht deutet, hat keinen zweiten Anhalt — und
+    /// ein Vorleser liest dort „Schaltfläche“ und sonst nichts. Das Zeichen selbst ist
+    /// mit <c>aria-hidden</c> stumm gestellt, es kann also nicht einspringen.</para>
+    /// <para>Der Mindestfang ist Absicht. Ohne ihn würde ein Muster, das nichts mehr
+    /// findet, als „alles in Ordnung“ durchgehen — derselbe Fehlschluss, der bei den
+    /// leeren Flächen schon einmal drohte.</para>
+    /// </remarks>
+    [Fact]
+    public void Jeder_Zeichenknopf_sagt_seinen_Namen()
+    {
+        var gefunden = 0;
+        var stumm = new List<string>();
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var inhalt = File.ReadAllText(datei);
+
+            foreach (Match treffer in Regex.Matches(inhalt, "<button\\b.*?</button>", RegexOptions.Singleline))
+            {
+                var kopf = Oeffner(treffer.Value);
+
+                if (!kopf.Contains("btn-sign", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                gefunden++;
+
+                if (!kopf.Contains("aria-label", StringComparison.Ordinal))
+                {
+                    stumm.Add(Path.GetFileName(datei));
+                }
+            }
+        }
+
+        Assert.True(gefunden >= 3, $"Nur {gefunden} Zeichenknöpfe gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(stumm.Count == 0,
+            "Zeichenknopf ohne aria-label in: " + string.Join(", ", stumm));
+    }
+
+    /// <summary>Der öffnende Teil eines Elements, bis zu seiner spitzen Klammer.</summary>
+    /// <remarks>
+    /// Nicht bis zum ersten <c>&gt;</c>: In Razor steht in jedem zweiten Knopf ein
+    /// <c>() =&gt;</c>, und davor bricht die naive Suche ab. Gezählt wird darum nur eine
+    /// spitze Klammer, der kein Gleichheitszeichen vorausgeht.
+    /// </remarks>
+    private static string Oeffner(string element)
+    {
+        for (var i = 1; i < element.Length; i++)
+        {
+            if (element[i] == '>' && element[i - 1] != '=')
+            {
+                return element[..(i + 1)];
+            }
+        }
+
+        return element;
     }
 }

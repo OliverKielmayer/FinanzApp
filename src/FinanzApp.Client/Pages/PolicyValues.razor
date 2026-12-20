@@ -16,21 +16,25 @@
 
 @if (DocumentId is null)
 {
-    <div class="detail-block">
-        <span class="detail-label">Vermögensübersicht</span>
-        <span class="detail-value">
-            Die Datei mit einer Zeile je Vertrag — die monatliche Übersicht des Maklers oder die
-            umgewandelte Historie. Sie wird abgelegt und gelesen; übernommen wird erst, was Sie
-            bestätigen.
-        </span>
-    </div>
+    @*
+        Dieselbe Ablegeflaeche wie beim Beleg und beim Kontoauszug. Hier stand ein Absatz,
+        der die Datei beschrieb, und darunter ein nacktes Dateifeld. Vom Absatz bleibt, was
+        eine Folge ist: was hineingehoert, und dass noch nichts uebernommen wird.
+    *@
+    <div class="import-panel blueprint dropzone @(ziehend ? "over" : null)"
+         @ondragenter="() => ziehend = true"
+         @ondragleave="() => ziehend = false"
+         @ondrop="() => ziehend = false">
 
-    <div class="picker last">
-        <span class="label-strong">Datei</span>
-        <div class="note-field">
-            <InputFile class="input" accept=".csv,text/csv"
-                       OnChange="OnFileSelected" aria-label="Vermögensübersicht auswählen" />
-        </div>
+        @* Liegt unsichtbar über der ganzen Fläche: derselbe Weg nimmt den Klick
+           und die fallengelassene Datei. *@
+        <InputFile class="dropzone-input" accept=".csv,text/csv"
+                   OnChange="OnFileSelected" aria-label="Vermögensübersicht auswählen" />
+
+        <span class="dropzone-sign"><ActionIcon Name="einlesen" /></span>
+        <span class="kicker">Vermögensübersicht</span>
+        <span class="create-help">CSV · eine Zeile je Vertrag</span>
+        <span class="create-help">Übernommen wird erst, was Sie bestätigen</span>
     </div>
 
     @if (uploading)
@@ -40,14 +44,13 @@
         </div>
     }
 
-    <div class="detail-block">
-        <span class="detail-label">Wiederkehrend</span>
-        <span class="detail-value">
-            Liegt der Ordnerdienst auf einem überwachten Ordner, genügt es, die Datei dort
-            abzulegen. Sie kommt dann von selbst herein und wartet im
-            <a href="/scaneingang">Scaneingang</a> auf diesen Schirm.
+    <p class="state-line">
+        <ActionIcon Name="eingang" />
+        <span>
+            Über den überwachten Ordner · wartet im
+            <a href="/scaneingang">Scaneingang</a>
         </span>
-    </div>
+    </p>
 }
 else
 {
@@ -75,11 +78,11 @@ else
             <div class="actions">
                 <button type="button" class="btn btn-primary"
                         @onclick="@(() => Navigation.NavigateTo("/vorsorge"))">
-                    Zur Vorsorge
+                    <ActionIcon Name="versicherung" />Zur Vorsorge
                 </button>
                 <button type="button" class="btn btn-secondary"
                         @onclick="@(() => Navigation.NavigateTo("/vorsorge/werte"))">
-                    Nächste Datei
+                    <ActionIcon Name="einlesen" />Nächste Datei
                 </button>
             </div>
         }
@@ -222,6 +225,10 @@ else
     private string fileName = string.Empty;
     private bool uploading;
     private bool busy;
+
+    /// <summary>Haengt gerade eine Datei über der Ablegefläche.</summary>
+    /// <remarks>Nur eine Rückmeldung. Angenommen wird die Datei vom Dateifeld.</remarks>
+    private bool ziehend;
 
     protected override async Task LoadAsync()
     {
