@@ -1933,7 +1933,9 @@ button.kpi-value:hover {
   height: 36px;
 }
 
-.label-strong.with-icon {
+/* Eine Beschriftung oder ein Wert mit einem Zeichen davor. Stand erst nur an der
+   Beschriftung; seit auch Werte eines tragen, gilt sie fuer beide. */
+.with-icon {
   display: inline-flex;
   align-items: center;
   gap: 6px;

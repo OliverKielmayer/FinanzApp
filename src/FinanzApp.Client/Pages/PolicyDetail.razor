@@ -77,9 +77,8 @@
 
             <div class="detail-block">
                 <span class="detail-label">Zählt zum Vermögen</span>
-                <span class="detail-value">
-                    Ja — der Vertrag hat einen erreichten Wert. Er steht im Bruttovermögen
-                    mit dem Stand seines Stichtags, nicht mit einem Tageswert.
+                <span class="detail-value with-icon">
+                    <ActionIcon Name="erledigt" />Ja · Stand des Stichtags, kein Tageswert
                 </span>
             </div>
         }
@@ -119,7 +118,9 @@
             {
                 <div class="detail-block">
                     <span class="detail-label">Kündigung</span>
-                    <span class="detail-value">Kein Vertragsende hinterlegt — daraus lässt sich keine Frist ableiten.</span>
+                    <span class="detail-value with-icon">
+                        <ActionIcon Name="frist" />Ohne Vertragsende — keine Frist
+                    </span>
                 </div>
             }
 
@@ -166,9 +167,8 @@
 
             <div class="detail-block">
                 <span class="detail-label">Zählt zum Vermögen</span>
-                <span class="detail-value">
-                    Nein — der Vertrag leistet im Schadensfall. Ein Beitrag ist kein Guthaben,
-                    deshalb erscheint hier nie ein Wert.
+                <span class="detail-value with-icon">
+                    <ActionIcon Name="wegraeumen" />Nein · leistet im Schadensfall
                 </span>
             </div>
         }
@@ -198,9 +198,8 @@
             @if (stand.BillCount == 0)
             {
                 <div class="empty-area">
-                    <span class="empty-area-text">
-                        In diesem Jahr ist noch keine Arztrechnung erfasst.
-                    </span>
+                    <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                    <span class="empty-area-title">Keine Arztrechnung dieses Jahr</span>
                     <a class="btn btn-secondary" href="/gesundheit">Zu den Arztrechnungen</a>
                 </div>
             }
@@ -253,10 +252,8 @@
 
                     <div class="tx-totals-note">
                         @(stand.CapReached
-                            ? "Der Jahresdeckel ist erreicht: Weitere Rechnungen ohne "
-                              + "Zahnbehandlung tragen keinen Eigenanteil mehr."
-                            : "Gezählt werden nur Rechnungen ohne Zahnbehandlung — Zahn hat "
-                              + "seinen eigenen Satz und zählt nicht gegen den Deckel.")
+                            ? "Deckel erreicht — kein Eigenanteil mehr"
+                            : "Ohne Zahnbehandlung — Zahn zählt nicht gegen den Deckel")
                     </div>
                 }
 
@@ -296,17 +293,14 @@
                 }
 
                 <span class="meta">
-                    Die Anwendung schreibt den Wert bis zum nächsten Bericht unverändert fort —
-                    er wird nicht verzinst und nicht geschätzt.
+                    Fortgeschrieben bis zum nächsten Bericht · nicht geschätzt
                 </span>
 
                 @* Der Ausschluss gilt nur, wo es einen Statusreport gibt, der ihn ausweist. *@
                 @if (PolicyValueNaming.MentionsUnguaranteed(policy.Kind))
                 {
                     <span class="meta">
-                        Nicht enthalten: Bewertungsreserven und Schlussüberschüsse — der Bericht
-                        weist sie als nicht garantiert aus, deshalb zählen sie in keiner
-                        Vermögenssumme.
+                        Ohne Bewertungsreserven und Schlussüberschüsse — nicht garantiert
                     </span>
                 }
             </div>
@@ -349,8 +343,7 @@
         else if (policy.Reports.Count == 1)
         {
             <div class="tx-totals-note">
-                Ein @(PolicyValueNaming.ReportLabel(policy.Kind)) gespeichert — für einen Verlauf
-                braucht es einen zweiten. Der nächste wird beim Einlesen automatisch angehängt.
+                Ein @(PolicyValueNaming.ReportLabel(policy.Kind)) — ein Verlauf braucht zwei
             </div>
         }
 
@@ -428,7 +421,7 @@
                     <span class="meta">@Folge(policy, bericht)</span>
                     <span class="rule-actions">
                         <button type="button" class="btn btn-primary delete-confirm" disabled="@busy"
-                                @onclick="() => RemoveAsync(bericht.Id)">Wirklich entfernen</button>
+                                @onclick="() => RemoveAsync(bericht.Id)"><ActionIcon Name="loeschen" />Wirklich entfernen</button>
                         <button type="button" class="btn btn-secondary" disabled="@busy"
                                 @onclick="@(() => loeschen = null)">Behalten</button>
                     </span>
@@ -455,12 +448,9 @@
             @if (policy.Documents.Count == 0)
             {
                 <div class="empty-area">
-                    <span class="empty-area-text">
-                        Kein Dokument hinterlegt. Police, Nachträge und
-                        @PolicyValueNaming.ReportPlural(policy.Kind) gehören an den Vertrag —
-                        eingelesen werden sie über den Belegweg.
-                    </span>
-                    <a class="btn btn-secondary" href="/scannen">Beleg hinzufügen</a>
+                    <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
+                    <span class="empty-area-title">Kein Dokument hinterlegt</span>
+                    <a class="btn btn-secondary" href="/scannen"><ActionIcon Name="einlesen" />Beleg hinzufügen</a>
                 </div>
             }
 
@@ -495,9 +485,7 @@
             @if (policy.Documents.Count > 0)
             {
                 <div class="tx-totals-note">
-                    <a href="/scannen">Beleg hinzufügen</a> — ein eingelesener
-                    @(PolicyValueNaming.ReportLabel(policy.Kind)) hängt sich an diesen Vertrag und
-                    trägt seinen Stand in den Verlauf ein.
+                    <a class="btn btn-secondary" href="/scannen"><ActionIcon Name="einlesen" />Beleg hinzufügen</a>
                 </div>
             }
         }
@@ -519,13 +507,11 @@
                     ließe den Nutzer raten, ob die Buchung fehlt oder die Suche nichts taugt.
                 *@
                 <div class="empty-area">
-                    <span class="empty-area-text">
+                    <span class="empty-area-icon"><ActionIcon Name="objekt" /></span>
+                    <span class="empty-area-title">
                         @(policy.PolicyNumber is { Length: > 0 } nummer
-                            ? $"Keine Buchung nennt die Vertragsnummer {nummer}. Zugeordnet wird "
-                              + "ausschließlich darüber — ein Treffer über den Anbieternamen wäre bei "
-                              + "mehreren Verträgen desselben Hauses falsch."
-                            : "Ohne erfasste Vertragsnummer lässt sich keine Buchung zuordnen. "
-                              + "Zugeordnet wird ausschließlich über die Nummer im Verwendungszweck.")
+                            ? $"Keine Buchung nennt {nummer}"
+                            : "Ohne Vertragsnummer keine Zuordnung")
                     </span>
                     <a class="btn btn-secondary" href="/konten">In Buchungen suchen</a>
                 </div>
@@ -780,23 +766,19 @@
     {
         if (policy.Premium <= 0m)
         {
-            return "Im Vertrag ist kein Beitrag erfasst — der gebuchte Betrag lässt sich mit "
-                   + "nichts vergleichen. Die Zuordnung selbst steht: sie geht über die "
-                   + "Vertragsnummer im Verwendungszweck.";
+            return "Kein Beitrag erfasst — nichts zu vergleichen";
         }
 
         var abweichend = policy.Payments.Count(z => Matches(policy, z) == false);
 
         if (abweichend == 0)
         {
-            return $"Jede zugeordnete Buchung entspricht dem Beitrag von {State.Euro(policy.Premium)} "
-                   + $"{IntervalLabel(policy.PremiumInterval).ToLowerInvariant()}.";
+            return $"Jede Buchung entspricht {State.Euro(policy.Premium)} "
+                   + $"{IntervalLabel(policy.PremiumInterval).ToLowerInvariant()}";
         }
 
-        return $"{abweichend} {(abweichend == 1 ? "Buchung weicht" : "Buchungen weichen")} vom "
-               + $"hinterlegten Beitrag von {State.Euro(policy.Premium)} ab. Die Zuordnung stimmt "
-               + "trotzdem — sie geht über die Vertragsnummer. Abweichend ist der Betrag: "
-               + "entweder ist der Beitrag im Vertrag veraltet oder die Buchung enthält mehr als ihn.";
+        return $"{abweichend} {(abweichend == 1 ? "Buchung weicht" : "Buchungen weichen")} von "
+               + $"{State.Euro(policy.Premium)} ab — die Zuordnung stimmt trotzdem";
     }
 
     private static string IntervalLabel(PremiumInterval interval) => interval switch
