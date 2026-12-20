@@ -96,9 +96,7 @@
                 }
 
                 <div class="tx-totals-note">
-                    Eigentumsanteil, eingebrachtes Eigenkapital und laufende Einlagen sind drei
-                    verschiedene Größen. Der Ausgleich kommt aus den letzten beiden und wird nicht
-                    verzinst — die Anwendung führt ihn, sie treibt ihn nicht ein.
+                    Aus Eigenkapital und Einlagen · nicht verzinst
                 </div>
             </section>
         }
@@ -209,14 +207,16 @@
             @*
                 Ein ehrlicher Leerzustand: Er sagt, wonach gesucht wurde. Eine Buchung trägt
                 kein Objekt — wer das nicht weiß, hält die leere Liste für einen Fehler.
+
+                Wonach gesucht wird, stand bis hierher auf dem Schirm: nach den Nummern der
+                Verträge des Objekts, nach dem Anbieternamen — aber nur, wo er unter den
+                Verträgen eindeutig ist —, nach der Gebäude- und Hausratversicherung und nach
+                der Darlehensrate. Es steht jetzt hier, weil es die Herleitung ist und nicht
+                der Zustand.
             *@
             <div class="empty-area">
-                <span class="empty-area-text">
-                    @("Keine Buchung liess sich diesem Objekt zuordnen. Gesucht wird nach den "
-                      + "Nummern seiner Verträge, nach dem Anbieternamen — aber nur, wo er "
-                      + "unter den Verträgen eindeutig ist —, nach der Gebäude- und "
-                      + "Hausratversicherung und nach der Darlehensrate.")
-                </span>
+                <span class="empty-area-icon"><ActionIcon Name="objekt" /></span>
+                <span class="empty-area-title">Keine Buchung zugeordnet</span>
                 <a class="btn btn-secondary" href="/konten">In Buchungen suchen</a>
             </div>
         }

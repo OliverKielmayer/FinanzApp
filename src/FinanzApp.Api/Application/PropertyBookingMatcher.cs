@@ -138,7 +138,7 @@ public sealed class PropertyBookingMatcher(FinanzAppDbContext db)
             }
 
             return Math.Abs(buchung.Amount) == darlehen.Installment
-                ? $"Darlehen {darlehen.Name} — Betrag entspricht der Rate, sonst nichts"
+                ? $"Rate {darlehen.Name} — nur der Betrag"
                 : null;
         }
     }

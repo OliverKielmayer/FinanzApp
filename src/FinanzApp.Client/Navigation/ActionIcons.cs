@@ -147,6 +147,31 @@ public static class ActionIcons
                 <path d="m3 7 9 6 9-6"/>
                 """,
 
+            // Ein Plus: hier entsteht etwas Neues.
+            ["anlegen"] = """
+                <path d="M12 5.2v13.6"/>
+                <path d="M5.2 12h13.6"/>
+                """,
+
+            // Schraubenschluessel: die Anlage, also das am Haus, was gewartet wird.
+            //
+            // Hier stand zuerst ein Zahnrad. Bei sechzehn Pixeln blieben von den Zaehnen acht
+            // Striche um einen Punkt, und das liest sich als Sonne, nicht als Anlage. Der
+            // Schluessel traegt dieselbe Aussage und uebersteht die Groesse.
+            ["anlage"] = """
+                <path d="M14.8 6.2a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/>
+                """,
+
+            // Liste mit Marken: der Lebenslauf, also die Eintraege dazu.
+            ["verlauf"] = """
+                <path d="M4 6.6h2.2"/>
+                <path d="M4 12h2.2"/>
+                <path d="M4 17.4h2.2"/>
+                <path d="M9.4 6.6H20"/>
+                <path d="M9.4 12H20"/>
+                <path d="M9.4 17.4H20"/>
+                """,
+
             // Pfeil in die Schale: die Datei kommt auf dieses Geraet.
             ["herunterladen"] = """
                 <path d="M12 3.6v10.8"/>
@@ -166,6 +191,10 @@ public static class ActionIcons
                 <path d="M8.6 7.6 10 5.1a1 1 0 0 1 .87-.5h2.26a1 1 0 0 1 .87.5l1.4 2.5"/>
                 <circle cx="12" cy="13.6" r="3.3"/>
                 """,
+
+            // Derselbe Schild wie in der Seitenleiste bei Absicherung. Bewusst geliehen und
+            // nicht abgeschrieben: Zwei Schilde waeren zwei Zeichnungen, die auseinanderlaufen.
+            ["versicherung"] = NavIcons.Alle["/absicherung"],
 
             // Ausrufezeichen im Dreieck: hier stimmt etwas nicht.
             ["achtung"] = """

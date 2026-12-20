@@ -61,10 +61,8 @@
                 <span class="meta num">@Basis(vorteil)</span>
 
                 <span class="meta">
-                    Im Jahr @State.Euro(vorteil.PerYear) — so steht er in den Kosten oben. Der
-                    Betrag wird nicht überwiesen, er erhöht das zu versteuernde Einkommen. Was
-                    davon im Netto fehlt, hängt vom persönlichen Steuersatz ab und steht
-                    deshalb hier nicht als Zahl.
+                    Im Jahr @State.Euro(vorteil.PerYear) · nicht überwiesen, erhöht das
+                    zu versteuernde Einkommen
                 </span>
 
                 @* Ohne Entfernung entsteht der Zuschlag gar nicht. Das zu verschweigen hieße,
@@ -115,13 +113,11 @@
         else
         {
             <div class="empty-area">
-                <span class="empty-area-text">
-                    Keine Versicherung verknüpft. Sie wird unter Absicherung geführt und hier nur
-                    verwiesen — angelegt wird sie dort.
-                </span>
+                <span class="empty-area-icon"><ActionIcon Name="versicherung" /></span>
+                <span class="empty-area-title">Keine Versicherung verknüpft</span>
                 <AuthorizeView Roles="Owner,Member">
                     <button type="button" class="btn btn-secondary"
-                            @onclick="@(() => Navigation.NavigateTo("/neu/protection"))">Versicherung anlegen</button>
+                            @onclick="@(() => Navigation.NavigateTo("/neu/protection"))"><ActionIcon Name="anlegen" />Versicherung anlegen</button>
                 </AuthorizeView>
             </div>
         }
@@ -171,12 +167,11 @@
     {
         var satz = vorteil.TaxableSharePercent;
         var gemindert = satz < 100m
-            ? $", davon {GermanFormat.Percent(satz, 0)} als {(satz == 25m ? "Elektro" : "Hybrid")}"
+            ? $" · {GermanFormat.Percent(satz, 0)} {(satz == 25m ? "Elektro" : "Hybrid")}"
             : string.Empty;
 
-        return $"Bruttolistenpreis {State.Euro0(vorteil.GrossListPrice)}, "
-               + $"abgerundet auf volle hundert Euro{gemindert} — Bemessung "
-               + $"{State.Euro0(vorteil.Basis)}.";
+        return $"Listenpreis {State.Euro0(vorteil.GrossListPrice)} abgerundet{gemindert} "
+               + $"· Bemessung {State.Euro0(vorteil.Basis)}";
     }
 
     private static string Describe(VehicleDetailDto vehicle)

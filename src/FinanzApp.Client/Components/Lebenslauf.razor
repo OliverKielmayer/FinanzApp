@@ -32,10 +32,11 @@
 @if (zeilen.Count == 0 && !erfassen)
 {
     <div class="empty-area">
-        <span class="empty-area-text">@LeerText</span>
+        <span class="empty-area-icon"><ActionIcon Name="verlauf" /></span>
+        <span class="empty-area-title">@LeerText</span>
         <AuthorizeView Roles="Owner,Member">
             <button type="button" class="btn btn-secondary"
-                    @onclick="Umschalten">Eintrag anlegen</button>
+                    @onclick="Umschalten"><ActionIcon Name="anlegen" />Eintrag anlegen</button>
         </AuthorizeView>
     </div>
 }
@@ -228,15 +229,9 @@
 
     private string LeerText => TargetType switch
     {
-        LinkTargetType.Vehicle =>
-            "Noch kein Eintrag. Hier stehen Inspektion, Hauptuntersuchung und Reparaturen — "
-            + "mit Kilometerstand, Kosten und der nächsten Frist.",
-        LinkTargetType.Property =>
-            "Noch kein Eintrag. Hier steht, was am Gebäude selbst getan wurde — Dach, Fassade, "
-            + "Fenster.",
-        _ =>
-            "Noch kein Eintrag. Hier stehen Wartungen, Reparaturen und Prüfungen dieser Anlage "
-            + "— mit Datum, Firma und der nächsten Frist.",
+        LinkTargetType.Vehicle => "Noch kein Eintrag · Inspektion, Hauptuntersuchung, Reparatur",
+        LinkTargetType.Property => "Noch kein Eintrag · Dach, Fassade, Fenster",
+        _ => "Noch kein Eintrag · Wartung, Reparatur, Prüfung",
     };
 
     private string Hinweis => neu.NextDue is null

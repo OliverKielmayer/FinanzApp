@@ -16,13 +16,11 @@
 @if (anlagen.Count == 0 && !erfassen)
 {
     <div class="empty-area">
-        <span class="empty-area-text">
-            @("Noch keine Anlage. Heizung, Photovoltaik, Zisterne, Elektrik — was fest zum Haus "
-              + "gehört und gewartet wird. Jede trägt ihren eigenen Lebenslauf.")
-        </span>
+        <span class="empty-area-icon"><ActionIcon Name="anlage" /></span>
+        <span class="empty-area-title">Noch keine Anlage · Heizung, Photovoltaik, Zisterne</span>
         <AuthorizeView Roles="Owner,Member">
             <button type="button" class="btn btn-secondary"
-                    @onclick="Umschalten">Anlage anlegen</button>
+                    @onclick="Umschalten"><ActionIcon Name="anlegen" />Anlage anlegen</button>
         </AuthorizeView>
     </div>
 }

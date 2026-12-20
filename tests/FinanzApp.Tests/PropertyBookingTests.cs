@@ -232,9 +232,7 @@ public sealed class PropertyBookingTests : IDisposable
 
         var zeile = Assert.Single(await BuchungenAsync());
 
-        Assert.Equal(
-            "Darlehen Immo Darlehen — Betrag entspricht der Rate, sonst nichts",
-            zeile.MatchReason);
+        Assert.Equal("Rate Immo Darlehen — nur der Betrag", zeile.MatchReason);
     }
 
     [Fact]
