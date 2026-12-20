@@ -430,7 +430,7 @@ public sealed class ChargingService(FinanzAppDbContext db, IClock clock)
             return new ChargingNextStatementDto
             {
                 Possible = false,
-                Obstacle = $"Für den Zeitraum bis zum {Tag(luecke)} ist kein Satz vereinbart.",
+                Obstacle = $"Kein Satz für den Zeitraum bis zum {Tag(luecke)}",
                 FromOn = naechste.Von.ReadOn,
                 ToOn = naechste.Bis.ReadOn,
                 Kwh = naechste.Kwh,
@@ -447,21 +447,26 @@ public sealed class ChargingService(FinanzAppDbContext db, IClock clock)
         };
     }
 
-    /// <summary>Warum sich gerade nichts abrechnen lässt, in einem Satz.</summary>
+    /// <summary>Warum sich gerade nichts abrechnen lässt, in wenigen Worten.</summary>
+    /// <remarks>
+    /// Der Text steht im Leerkasten unter „Noch nichts abgerechnet" — und dieselbe Zeile
+    /// wird als Meldung geworfen, wenn jemand trotzdem abrechnet. Darum ohne Satzpunkt, wie
+    /// die Zeile daneben: <c>ChargingTests.Die_Vorschau_nennt_das_Hindernis</c> prüft das.
+    /// </remarks>
     private static string Hindernis(
         List<ChargingReading> staende, List<ChargingStatementDto> abrechnungen)
     {
         if (staende.Count == 0)
         {
-            return "Noch keine Ablesung erfasst.";
+            return "Noch keine Ablesung";
         }
 
         if (staende.Count == 1 && abrechnungen.Count == 0)
         {
-            return "Erst die zweite Ablesung ergibt einen Zeitraum.";
+            return "Erst eine zweite Ablesung ergibt einen Zeitraum";
         }
 
-        return "Seit der letzten Abrechnung ist nichts dazugekommen.";
+        return "Seit der letzten Abrechnung nichts dazugekommen";
     }
 
     /// <summary>

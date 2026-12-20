@@ -683,17 +683,45 @@ public sealed class ChargingTests : IDisposable
         Assert.Equal(vorschau.Amount, abrechnung.Amount);
     }
 
-    /// <summary>Die Vorschau sagt auch, warum gerade nichts geht.</summary>
+    /// <summary>Die Vorschau sagt auch, warum gerade nichts geht — in jeder der vier Lagen.</summary>
+    /// <remarks>
+    /// Sie prüfte lange nur die ersten beiden. Beim Kürzen der Gründe auf die Hausform fiel
+    /// genau einer davon rot aus und hielt eine Verschlechterung auf; die beiden anderen hätte
+    /// niemand bemerkt. Darum hier alle vier, jede Lage wirklich hergestellt.
+    /// </remarks>
     [Fact]
     public async Task Die_Vorschau_nennt_das_Hindernis()
     {
         var id = Arbeitsverhaeltnis();
 
-        Assert.Contains("keine Ablesung", (await StandAsync(id)).Next.Obstacle);
+        // Noch gar nichts.
+        var ohne = (await StandAsync(id)).Next.Obstacle;
+        Assert.Contains("keine Ablesung", ohne);
 
+        // Eine Ablesung ergibt noch keinen Zeitraum.
         await AblesenAsync(new DateOnly(2026, 9, 30), 1000.000m, id);
+        var eine = (await StandAsync(id)).Next.Obstacle;
+        Assert.Contains("zweite Ablesung", eine);
 
-        Assert.Contains("zweite Ablesung", (await StandAsync(id)).Next.Obstacle);
+        // Zwei Ablesungen: Der Zeitraum steht, nur rechnen lässt er sich ohne Satz nicht.
+        await AblesenAsync(new DateOnly(2026, 10, 31), 1100.000m, id);
+        var ohneSatz = (await StandAsync(id)).Next.Obstacle;
+        Assert.Contains("Kein Satz", ohneSatz);
+
+        // Abgerechnet, und seither ist nichts dazugekommen.
+        await SatzAsync(new DateOnly(2026, 1, 1), 0.2000m, id);
+        await AbrechnenAsync(id);
+        var nichts = (await StandAsync(id)).Next.Obstacle;
+        Assert.Contains("nichts dazugekommen", nichts);
+
+        // Alle vier sind Zustandszeilen und keine Sätze — kein Punkt am Ende. Sie stehen
+        // im Leerkasten neben „Noch nichts abgerechnet", wo die Nachbarzeile es ebenso hält.
+        foreach (var grund in new[] { ohne, eine, ohneSatz, nichts })
+        {
+            Assert.False(
+                grund!.EndsWith('.'),
+                $"Ein Grund endet auf einen Punkt: \"{grund}\"");
+        }
     }
 
     /// <summary>

@@ -266,7 +266,7 @@
 
                     @{ var vorschau = Vorschau(strom); }
                     <span class="create-help @(vorschau?.Warnt == true ? "accent" : null)">
-                        @(vorschau?.Text ?? "Die erste Ablesung einer Reihe hat noch keinen Verbrauch.")
+                        @(vorschau?.Text ?? "Erste Ablesung · noch kein Verbrauch")
                     </span>
 
                     @if (problem is { Length: > 0 })
@@ -302,9 +302,21 @@
 
         @if (strom.Statements.Count == 0)
         {
+            @*
+                Der Grund steht im Kasten und nicht darunter. Er stand bisher weiter unten
+                in derselben Zeile, die sonst die Vorschau auf die naechste Abrechnung
+                traegt — und wenn es nichts abzurechnen gibt, fehlt dort auch der Knopf,
+                zu dem die Zeile gehoert. Der Satz stand dann allein am Rand, waehrend
+                zwei Bloecke tiefer „Kein Satz vereinbart" seinen Grund sauber im Kasten
+                trug. Zwei Leerzustaende untereinander, zwei Formen.
+            *@
             <div class="empty-area">
                 <span class="empty-area-icon"><ActionIcon Name="beleg" /></span>
                 <span class="empty-area-title">Noch nichts abgerechnet</span>
+                @if (!strom.Next.Possible)
+                {
+                    <span class="empty-area-text">@Naechste(strom)</span>
+                }
             </div>
         }
 
@@ -483,7 +495,19 @@
         }
 
         <AuthorizeView Roles="Owner,Member" Context="neueabrechnung">
-            <div class="tx-totals-note">@Naechste(strom)</div>
+            @*
+                Die Vorschau steht ueber dem Knopf, nicht hinter ihm: Wer erst nach dem
+                Druecken erfaehrt, was hinausginge, hat blind gedrueckt.
+
+                Die Bedingung schliesst nur einen Fall aus, und zwar den, in dem der
+                Leerkasten oben den Grund schon traegt. Sonst stuende er zweimal da — und
+                wo gar nichts abzurechnen ist, fehlt auch der Knopf, zu dem die Zeile
+                gehoert; sie stand dann allein am Rand.
+            *@
+            @if (strom.Next.Possible || strom.Statements.Count > 0)
+            {
+                <div class="tx-totals-note">@Naechste(strom)</div>
+            }
 
             @if (strom.Next.Possible)
             {
@@ -751,19 +775,19 @@
 
         if (davor is { } vorher && stand < vorher.MeterKwh)
         {
-            return ($"Das liegt unter dem Stand vom {GermanFormat.Date(vorher.ReadOn)} "
-                    + $"({Kwh(vorher.MeterKwh)}). Ein Zähler zählt aufwärts.", true);
+            return ($"Unter dem Stand vom {GermanFormat.Date(vorher.ReadOn)} "
+                    + $"· {Kwh(vorher.MeterKwh)} · ein Zähler zählt aufwärts", true);
         }
 
         if (danach is { } nachher && stand > nachher.MeterKwh)
         {
-            return ($"Das liegt über dem Stand vom {GermanFormat.Date(nachher.ReadOn)} "
-                    + $"({Kwh(nachher.MeterKwh)}), der später abgelesen wurde.", true);
+            return ($"Über dem Stand vom {GermanFormat.Date(nachher.ReadOn)} "
+                    + $"· {Kwh(nachher.MeterKwh)} · der wurde später abgelesen", true);
         }
 
         return davor is { } basis
-            ? ($"Das wären {Kwh(stand - basis.MeterKwh)} seit dem "
-               + $"{GermanFormat.Date(basis.ReadOn)}.", false)
+            ? ($"{Kwh(stand - basis.MeterKwh)} seit dem "
+               + $"{GermanFormat.Date(basis.ReadOn)}", false)
             : null;
     }
 
@@ -824,7 +848,7 @@
 
         if (!naechste.Possible)
         {
-            return naechste.Obstacle ?? "Zurzeit lässt sich nichts abrechnen.";
+            return naechste.Obstacle ?? "Zurzeit nichts abzurechnen";
         }
 
         return $"Nächste Abrechnung: {GermanFormat.Date(naechste.FromOn!.Value)} bis "
