@@ -532,7 +532,8 @@ body {
   justify-content: flex-start;
 }
 
-.actions .btn-primary {
+.actions .btn-primary,
+.actions .btn-danger {
   flex: 1;
 }
 
@@ -4117,15 +4118,13 @@ button.kpi-value:hover {
   color: var(--color-neutral-700);
 }
 
-/* Der zweite Tipp ist die Bestätigung. Kein Systemdialog — der reißt aus dem Zusammenhang. */
-.delete-confirm {
-  background: var(--color-accent-700);
-  border-color: var(--color-accent-700);
-}
+/* Der zweite Tipp ist die Bestätigung. Kein Systemdialog — der reißt aus dem Zusammenhang.
 
-.delete-confirm:hover {
-  background: var(--color-accent-800);
-}
+   Bis zum 20.12.2026 stand hier `delete-confirm`: ein zweiter Dialekt für denselben Knopf,
+   violett gefüllt, auf zwölf Schirmen. Daneben gab es `btn-danger` auf sechs. „Wirklich
+   löschen" sah damit in der Fahrzeugliste anders aus als beim Ladestrom, obwohl beides
+   dasselbe tut. Jetzt tragen alle achtzehn `btn-danger`, und die Regel dazu steht in
+   industry.css bei den übrigen Knopfarten. */
 
 .create-hint {
   padding: 12px 16px;

@@ -237,7 +237,7 @@
                         <div class="actions">
                             @if (pending == id)
                             {
-                                <button type="button" class="btn btn-primary delete-confirm"
+                                <button type="button" class="btn btn-danger"
                                         disabled="@busy" @onclick="() => DeleteAsync(id)">
                                     <ActionIcon Name="loeschen" />Wirklich löschen
                                 </button>

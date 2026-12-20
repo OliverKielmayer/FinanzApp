@@ -147,8 +147,8 @@
                     @if (pending == id)
                     {
                         <span class="rule-actions">
-                            <button type="button" class="btn btn-primary delete-confirm" disabled="@busy"
-                                    @onclick="() => DeleteAsync(id)">Wirklich löschen</button>
+                            <button type="button" class="btn btn-danger" disabled="@busy"
+                                    @onclick="() => DeleteAsync(id)"><ActionIcon Name="loeschen" />Wirklich löschen</button>
                             <button type="button" class="btn btn-secondary" disabled="@busy"
                                     @onclick="@(() => pending = null)">Behalten</button>
                         </span>

@@ -420,7 +420,7 @@
                 <div class="report-values">
                     <span class="meta">@Folge(policy, bericht)</span>
                     <span class="rule-actions">
-                        <button type="button" class="btn btn-primary delete-confirm" disabled="@busy"
+                        <button type="button" class="btn btn-danger" disabled="@busy"
                                 @onclick="() => RemoveAsync(bericht.Id)"><ActionIcon Name="loeschen" />Wirklich entfernen</button>
                         <button type="button" class="btn btn-secondary" disabled="@busy"
                                 @onclick="@(() => loeschen = null)">Behalten</button>

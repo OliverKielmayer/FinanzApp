@@ -191,8 +191,8 @@
                 *@
                 @if (confirmingDelete)
                 {
-                    <button type="button" class="btn btn-primary delete-confirm" @onclick="DeleteAsync">
-                        Buchung wird gelöscht — erneut tippen
+                    <button type="button" class="btn btn-danger" @onclick="DeleteAsync">
+                        <ActionIcon Name="loeschen" />Buchung wird gelöscht — erneut tippen
                     </button>
                 }
                 else

@@ -146,8 +146,8 @@ else
                 @if (confirmingDelete)
                 {
                     <div class="doc-actions">
-                        <button type="button" class="btn btn-primary delete-confirm" disabled="@saving"
-                                @onclick="DeleteAsync">Löschen bestätigen</button>
+                        <button type="button" class="btn btn-danger" disabled="@saving"
+                                @onclick="DeleteAsync"><ActionIcon Name="loeschen" />Löschen bestätigen</button>
                         <button type="button" class="btn btn-secondary" disabled="@saving"
                                 @onclick="@(() => confirmingDelete = false)">Behalten</button>
                     </div>

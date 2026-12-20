@@ -120,9 +120,9 @@
             <div class="actions">
                 @if (confirmingDelete)
                 {
-                    <button type="button" class="btn btn-primary delete-confirm" disabled="@busy"
+                    <button type="button" class="btn btn-danger" disabled="@busy"
                             @onclick="DeleteAsync">
-                        Rechnung wird gelöscht — erneut tippen
+                        <ActionIcon Name="loeschen" />Rechnung wird gelöscht — erneut tippen
                     </button>
                 }
                 else

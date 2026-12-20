@@ -255,6 +255,75 @@ public sealed class StilblattTokenTests
             + string.Join(Environment.NewLine, ohne.Select(e => $"  .{e.Key} in {string.Join(", ", e.Value)}")));
     }
 
+    /// <summary>
+    /// Ein Knopf nimmt seine Farbe allein aus seiner <c>btn-</c>-Spielart.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>So entsteht ein zweiter Dialekt.</b> Nicht dadurch, dass jemand eine neue
+    /// Knopfart erfindet -- das faellt auf -, sondern dadurch, dass er einer vorhandenen eine
+    /// zweite Klasse danebensetzt, die sie umfaerbt. Der Knopf heisst dann weiter
+    /// <c>btn-primary</c> und sieht doch anders aus als jeder andere <c>btn-primary</c>.</para>
+    /// <para>Genau das war bis zum 20.12.2026 der Fall. Zwoelf Loeschknoepfe trugen
+    /// <c>btn btn-primary delete-confirm</c>, und <c>delete-confirm</c> setzte Flaeche und
+    /// Randfarbe neu. Sechs weitere trugen <c>btn-danger</c>. „Wirklich loeschen“ sah dadurch
+    /// auf zwei Schirmen verschieden aus, obwohl beide dasselbe tun.</para>
+    /// <para>Gemessen, bevor diese Pruefung geschrieben wurde: 110 Klassen faerben irgendetwas,
+    /// 319 Elemente tragen <c>btn</c> -- und keines von ihnen holt sich seine Farbe woanders
+    /// her. Die Pruefung war in dem Augenblick gruen, in dem der zweite Dialekt verschwand.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Knopf_holt_seine_Farbe_nur_aus_seiner_Spielart()
+    {
+        var faerbt = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var (_, selektor, koerper) in AlleObersteRegeln())
+        {
+            if (!Regex.IsMatch(koerper, @"\bbackground(-color)?\s*:|\bborder-color\s*:"))
+            {
+                continue;
+            }
+
+            foreach (var teil in selektor.Split(','))
+            {
+                var m = Regex.Match(teil.Trim(), @"^\.([a-z][a-z0-9-]*)$");
+                if (m.Success) { faerbt.Add(m.Groups[1].Value); }
+            }
+        }
+
+        var wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme");
+        var fremd = new List<string>();
+        var knoepfe = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match m in Regex.Matches(text, "class=\"([^\"]*)\""))
+            {
+                var klassen = m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (!klassen.Contains("btn")) { continue; }
+
+                knoepfe++;
+
+                var schuldige = klassen
+                    .Where(k => !k.StartsWith("btn", StringComparison.Ordinal) && faerbt.Contains(k))
+                    .ToList();
+
+                if (schuldige.Count > 0)
+                {
+                    fremd.Add($"  {Path.GetFileName(datei)}: \"{m.Groups[1].Value}\" — faerbt ueber {string.Join(", ", schuldige)}");
+                }
+            }
+        }
+
+        Assert.True(faerbt.Count >= 50, $"Nur {faerbt.Count} faerbende Klassen gelesen — der Griff greift nicht mehr.");
+        Assert.True(knoepfe >= 200, $"Nur {knoepfe} Knoepfe gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(fremd.Count == 0,
+            "Diese Knoepfe holen ihre Farbe nicht aus ihrer Spielart — das ist ein zweiter Dialekt:"
+            + Environment.NewLine + string.Join(Environment.NewLine, fremd));
+    }
+
     /// <summary>Alle obersten Regeln beider Blaetter, in der Ladereihenfolge der Seite.</summary>
     private static IEnumerable<(string Blatt, string Selektor, string Koerper)> AlleObersteRegeln()
     {
