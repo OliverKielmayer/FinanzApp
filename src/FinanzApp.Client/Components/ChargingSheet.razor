@@ -10,6 +10,11 @@
     Gedruckt wird über den Browser, wie beim Steuerjahr-Bericht: Das Druck-Stylesheet blendet
     alles außer dem Blatt aus, und „In PDF sichern“ steht in jedem Druckdialog. Eine
     PDF-Bibliothek dafür ins Haus zu holen wäre eine Abhängigkeit für etwas, das schon da ist.
+
+    Die Saetze auf dem Blatt bleiben lang und bleiben ganze Saetze. Die Regel vom 20.12.2026 --
+    Erklaerung raus, Zustand als Zeichen -- gilt fuer Schirme, die der Nutzer bedient. Dieses
+    Blatt bedient niemand: Es geht an die Lohnbuchhaltung und muss dort allein stehen. Ein
+    Mittelpunkt statt eines Satzes spart dem Leser nichts, der das Papier zum ersten Mal sieht.
 *@
 
 <div class="print-backdrop" @onclick="Close"></div>
@@ -20,7 +25,7 @@
             <span class="label-accent">Abrechnung @Year</span>
             <span class="meta">@Rows.Count @(Rows.Count == 1 ? "Zeitraum" : "Zeiträume") · @GermanFormat.Euro(Total)</span>
         </span>
-        <button type="button" class="btn btn-primary" @onclick="PrintAsync">Drucken</button>
+        <button type="button" class="btn btn-primary" @onclick="PrintAsync"><ActionIcon Name="drucken" />Drucken</button>
         <button type="button" class="btn btn-secondary" @onclick="Close">Schließen</button>
     </div>
 

@@ -259,7 +259,25 @@ public static class ActionIcons
                 <path d="M7 15h10v6H7z"/>
                 """,
 
-            // Ausrufezeichen im Dreieck: hier stimmt etwas nicht.
+            // Schluessel: der Rettungsschluessel der Zwei-Faktor-Anmeldung.
+            //
+            // Schraeg, und das ist der ganze Grund, warum er traegt. Vier waagerechte
+            // Entwuerfe sind vorher durchgefallen: Ring links, Schaft nach rechts -- bei
+            // sechzehn Pixeln schmilzt der Bart in den Schaft, und uebrig bleibt eine Lupe.
+            // Ein senkrechter las sich als Luftballon, und einer mit Punkt im Ring als
+            // Zielscheibe.
+            //
+            // Gegen die Nachbarn gehalten, bevor er blieb: nochmal, erledigt, wegraeumen
+            // und vorschau. Alle vier bauen auf einem liegenden Ring auf -- die Schraege
+            // ist das Einzige im ganzen Satz, das sonst nirgends vorkommt.
+            ["schluessel"] = """
+                <circle cx="7.5" cy="16.5" r="3.6"/>
+                <path d="m10 14 8.5-8.5"/>
+                <path d="m15 9 2.4 2.4"/>
+                <path d="m17.6 6.4 2.4 2.4"/>
+                """,
+
+            // Dreieck mit Ausrufezeichen
             ["achtung"] = """
                 <path d="M12 4.2 2.9 19.3a1 1 0 0 0 .86 1.5h16.48a1 1 0 0 0 .86-1.5L12 4.2z"/>
                 <path d="M12 10v4"/>

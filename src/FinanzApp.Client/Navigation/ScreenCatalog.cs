@@ -187,6 +187,13 @@ public static class ScreenCatalog
         new("/dokumenttypen", "Ordnung", "Dokumenttypen", IsDetail: true),
         new("/kategorieregeln", "Ordnung", "Kategorieregeln", IsDetail: true),
         new("/benutzer", "Konto", "Benutzer & Anmeldung", IsDetail: true),
+
+        // Beide standen bis zum 20.12.2026 nicht im Katalog. Resolve faellt dann auf den
+        // ersten Eintrag zurueck -- und der ganze Sicherheitsschirm trug den Kopf der
+        // Uebersicht: „Heute / Uebersicht", ueber der Zwei-Faktor-Anmeldung.
+        new("/sicherheit", "Konto", "Sicherheit", IsDetail: true),
+        new("/einlesen", "Erfassen", "Beleg einlesen", IsDetail: true, RequiresWrite: true),
+        new("/nicht-gefunden", "Hinweis", "Nicht gefunden", IsDetail: true),
         new("/freigaben", "Konto", "Freigaben", IsDetail: true),
         new("/protokoll", "Konto", "Protokoll", IsDetail: true),
 

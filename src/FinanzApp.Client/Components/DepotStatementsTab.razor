@@ -16,14 +16,21 @@
     <div class="stack">
         <span class="label-strong">Quartalsaufstellung erfassen</span>
         <span class="create-help">
-            Bestandsnachweis der Bank zum Quartalsstichtag. Die Werte werden abgetippt und dann
-            gegen die importierten Ausführungen geprüft.
+            Bestandsnachweis der Bank · wird gegen die Ausführungen geprüft
         </span>
     </div>
 
     <AuthorizeView Roles="Owner,Member">
         <button type="button" class="btn btn-primary" disabled="@busy" @onclick="ToggleForm">
-            @(capturing ? "Abbrechen" : "Erfassen")
+            @if (capturing)
+            {
+                <text>Abbrechen</text>
+            }
+            else
+            {
+                <ActionIcon Name="anlegen" />
+                <text>Erfassen</text>
+            }
         </button>
     </AuthorizeView>
 </div>
@@ -36,9 +43,8 @@
             <label for="as-stichtag">Stichtag</label>
             <input id="as-stichtag" class="input" type="date" value="@fresh.AsOf"
                    @oninput="e => fresh.AsOf = e.Value?.ToString() ?? string.Empty" />
-            <span class="create-help">
-                Der Tag, zu dem der Bestand ausgewiesen ist — nicht das Datum des Schreibens.
-            </span>
+            @* Das Feld darunter heisst „Erstellt am". Ohne diesen Hinweis tauschen die zwei. *@
+            <span class="create-help">Nicht das Datum des Schreibens</span>
         </div>
 
         <div class="field">
@@ -87,7 +93,7 @@
 
         <button type="button" class="holding-add" @onclick="AddPosition">
             <span>Weitere Position</span>
-            <span class="holding-add-mark" aria-hidden="true">+</span>
+            <span class="holding-add-mark"><ActionIcon Name="anlegen" /></span>
         </button>
 
         @if (problem is { Length: > 0 })
@@ -151,10 +157,9 @@
                    melden, dass etwas nicht stimmt. *@
                 <span class="meta">
                     @(abgleich.Matches
-                        ? "Die Stückzahlen stimmen — der ausgewiesene Depotwert ist belegt."
-                        : "Die Stückzahlen weichen ab. Meist fehlen Käufe aus einer nicht "
-                          + "importierten Orderdatei; solange das offen ist, steht auch der "
-                          + "Depotwert unter Vorbehalt.")
+                        ? "Stückzahlen stimmen · Depotwert belegt"
+                        : "Stückzahlen weichen ab · meist fehlen Käufe aus einer nicht "
+                          + "importierten Orderdatei · Depotwert unter Vorbehalt")
                 </span>
             </div>
         }
@@ -234,7 +239,7 @@
                             {
                                 <button type="button" class="btn btn-primary delete-confirm"
                                         disabled="@busy" @onclick="() => DeleteAsync(id)">
-                                    Wirklich löschen
+                                    <ActionIcon Name="loeschen" />Wirklich löschen
                                 </button>
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
                                         @onclick="@(() => pending = null)">Behalten</button>
@@ -242,7 +247,7 @@
                             else
                             {
                                 <button type="button" class="btn btn-secondary"
-                                        @onclick="@(() => pending = id)">Löschen</button>
+                                        @onclick="@(() => pending = id)"><ActionIcon Name="loeschen" />Löschen</button>
                             }
                         </div>
                     </AuthorizeView>
@@ -250,10 +255,13 @@
             }
         }
 
+        @*
+            Warum je Wertpapier verglichen wird -- Stueckzahlen verschiedener Papiere zu
+            addieren ergaebe eine Zahl ohne Bedeutung --, stand hier als Satz. Das ist die
+            Begruendung der Rechnung und gehoert hierher.
+        *@
         <div class="tx-totals-note">
-            Der Abgleich rechnet die importierten Ausführungen bis zum Stichtag zusammen und
-            stellt sie dem ausgewiesenen Bestand gegenüber. Verglichen wird je Wertpapier —
-            Stückzahlen verschiedener Papiere zu addieren ergäbe eine Zahl ohne Bedeutung.
+            Ausführungen bis zum Stichtag gegen den ausgewiesenen Bestand · je Wertpapier
         </div>
     }
 </AsyncView>

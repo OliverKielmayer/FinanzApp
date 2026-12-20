@@ -6010,7 +6010,14 @@ button.kpi-value:hover {
   background: var(--color-hover);
 }
 
+/* Seit dem 20.12.2026 steht hier eine Zeichnung statt eines getippten Pluszeichens.
+   Die Schriftgroesse bleibt: Das Zeichen misst sich in em und waechst mit ihr. Flex muss
+   dazu, sonst setzt die Zeile die Zeichnung auf die Grundlinie und laesst darunter die
+   Unterlaenge frei -- der Fehler, der die Knopfzeile der Auswertungen drei Pixel
+   verrutschen liess. */
 .holding-add-mark {
+  display: flex;
+  align-items: center;
   font-size: 18px;
 }
 

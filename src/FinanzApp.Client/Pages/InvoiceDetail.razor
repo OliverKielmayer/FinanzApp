@@ -159,12 +159,12 @@
 
                 <div class="actions">
                     <button type="button" class="btn btn-primary" disabled="@busy" @onclick="LoadCandidatesAsync">
-                        Buchung zuordnen
+                        <ActionIcon Name="betrag" />Buchung zuordnen
                     </button>
                     <button type="button" class="btn btn-secondary" disabled="@busy"
-                            @onclick="@(() => PayAsync(null))">Als bezahlt markieren</button>
+                            @onclick="@(() => PayAsync(null))"><ActionIcon Name="erledigt" />Als bezahlt markieren</button>
                     <button type="button" class="btn btn-secondary" disabled="@busy"
-                            @onclick="StartTransferAsync">Überweisen</button>
+                            @onclick="StartTransferAsync"><ActionIcon Name="betrag" />Überweisen</button>
                 </div>
             }
 
@@ -180,10 +180,9 @@
                     @if (entwurf.AlreadyOrdered)
                     {
                         <div class="create-problem">
-                            <span>
-                                Für diesen Posten ist schon ein Auftrag erteilt worden. Ein zweiter
-                                ginge zusätzlich hinaus — sieh erst im Kontoauszug nach.
-                            </span>
+                            <span class="with-icon"><ActionIcon Name="achtung" />Für diesen Posten
+                            ist schon ein Auftrag erteilt · ein zweiter ginge zusätzlich hinaus
+                            · erst im Kontoauszug nachsehen</span>
                         </div>
                     }
 
@@ -210,9 +209,13 @@
                         <input id="ue-iban" class="input" value="@fresh.Iban"
                                placeholder="DE.. .... .... .... .... .."
                                @oninput="e => fresh.Iban = e.Value?.ToString() ?? string.Empty" />
+                        @*
+                            Der wichtigste Satz dieses Schirms: Er sagt, wogegen die Anwendung
+                            nicht schuetzt. Was die Pruefziffer kann, stand davor und ist die
+                            Erklaerung; was sie nicht kann, ist die Folge und bleibt.
+                        *@
                         <span class="create-help">
-                            Die Prüfziffer wird geprüft — sie fängt zwei vertauschte Ziffern ab. Ob
-                            das Konto dem Empfänger gehört, weiß sie nicht.
+                            Prüfziffer geprüft · ob das Konto dem Empfänger gehört, weiß sie nicht
                         </span>
                     </div>
 
@@ -237,9 +240,8 @@
                     @if (entwurf.IbanSuggestions.Count == 0)
                     {
                         <span class="create-help">
-                            Kein Vorschlag: An diesen Empfänger wurde noch nie überwiesen, und im
-                            Beleg steht keine IBAN mit aufgehender Prüfziffer. Dann hilft nur
-                            abtippen — und zweimal hinsehen.
+                            Kein Vorschlag · nie an diesen Empfänger überwiesen, keine IBAN im
+                            Beleg · abtippen und zweimal hinsehen
                         </span>
                     }
 
@@ -261,8 +263,8 @@
                                value="@fresh.Pin"
                                @oninput="e => fresh.Pin = e.Value?.ToString() ?? string.Empty" />
                         <span class="create-help">
-                            Sie geht an die Bank und wird nirgends gespeichert. Freigegeben wird
-                            danach in der App deiner Bank — hier wird keine TAN eingetippt.
+                            Geht an die Bank, wird nicht gespeichert · freigegeben wird in der App
+                            deiner Bank · hier keine TAN
                         </span>
                     </div>
 
@@ -273,7 +275,7 @@
 
                     <div class="actions">
                         <button type="button" class="btn btn-danger" disabled="@busy"
-                                @onclick="SubmitTransferAsync">Auftrag erteilen</button>
+                                @onclick="SubmitTransferAsync"><ActionIcon Name="betrag" />Auftrag erteilen</button>
                         <button type="button" class="btn btn-secondary"
                                 @onclick="CancelTransfer">Abbrechen</button>
                     </div>

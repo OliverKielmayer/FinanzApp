@@ -58,10 +58,10 @@
         @if (strom.PeriodsWithoutRate > 0)
         {
             <div class="tx-totals-note">
-                @strom.PeriodsWithoutRate
-                @(strom.PeriodsWithoutRate == 1 ? "Zeitraum hat" : "Zeiträume haben")
-                keinen vereinbarten Satz — @(strom.PeriodsWithoutRate == 1 ? "er fehlt" : "sie fehlen")
-                in der Erstattung oben. Trag den Satz unten ein, dann rechnet sie vollständig.
+                <span class="with-icon"><ActionIcon Name="achtung" />@strom.PeriodsWithoutRate
+                @(strom.PeriodsWithoutRate == 1 ? "Zeitraum ohne Satz" : "Zeiträume ohne Satz")
+                · @(strom.PeriodsWithoutRate == 1 ? "fehlt" : "fehlen") in der Erstattung oben
+                · Satz unten eintragen</span>
             </div>
         }
 
@@ -92,8 +92,7 @@
                     @if (zeile.RateChangedInPeriod)
                     {
                         <span class="meta accent">
-                            Im Zeitraum hat ein neuer Satz begonnen — gerechnet wird mit dem vom
-                            Ablesetag.
+                            Neuer Satz im Zeitraum · gerechnet mit dem vom Ablesetag
                         </span>
                     }
                 </span>
@@ -168,7 +167,7 @@
                         <div class="actions">
                             @if (zeile.DocumentId is { } beleg)
                             {
-                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")">Foto öffnen</a>
+                                <a class="btn btn-secondary" href="@($"/dokumente/{beleg}")"><ActionIcon Name="vorschau" />Foto öffnen</a>
                             }
 
                             @*
@@ -179,23 +178,22 @@
                             @if (deleting == id)
                             {
                                 <button type="button" class="btn btn-danger" disabled="@busy"
-                                        @onclick="() => DeleteAsync(id)">Wirklich löschen</button>
+                                        @onclick="() => DeleteAsync(id)"><ActionIcon Name="loeschen" />Wirklich löschen</button>
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
                                         @onclick="KeepReading">Behalten</button>
                             }
                             else
                             {
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
-                                        @onclick="() => deleting = id">Ablesung löschen</button>
+                                        @onclick="() => deleting = id"><ActionIcon Name="loeschen" />Ablesung löschen</button>
                             }
                         </div>
 
                         @if (deleting == id)
                         {
                             <span class="create-help">
-                                Der Zeitraum davor und der danach wachsen zusammen. Der Verbrauch
-                                über das Ganze bleibt derselbe — er stand nie irgendwo
-                                geschrieben.
+                                Zeitraum davor und danach wachsen zusammen · der Verbrauch über
+                                das Ganze bleibt derselbe
                             </span>
                         }
                     </AuthorizeView>
@@ -221,10 +219,7 @@
                         <input id="ls-stand" class="input" inputmode="decimal" value="@fresh.Meter"
                                placeholder="wie auf dem Display"
                                @oninput="e => fresh.Meter = e.Value?.ToString() ?? string.Empty" />
-                        <span class="create-help">
-                            Der Stand, nicht der Verbrauch. Was seit der letzten Ablesung geladen
-                            wurde, rechnet die App.
-                        </span>
+                        <span class="create-help">Der Stand, nicht der Verbrauch</span>
                     </div>
 
                     @if (vehicles is { Count: > 0 })
@@ -281,7 +276,7 @@
 
                     <div class="actions">
                         <button type="button" class="btn btn-primary" disabled="@busy"
-                                @onclick="SaveReadingAsync">Ablesung erfassen</button>
+                                @onclick="SaveReadingAsync"><ActionIcon Name="kennzahl" />Ablesung erfassen</button>
                         <button type="button" class="btn btn-secondary" disabled="@busy"
                                 @onclick="CancelCapture">Abbrechen</button>
                     </div>
@@ -291,7 +286,7 @@
             {
                 <div class="actions">
                     <button type="button" class="btn btn-primary" @onclick="StartCapture">
-                        Ablesung erfassen
+                        <ActionIcon Name="kennzahl" />Ablesung erfassen
                     </button>
                 </div>
             }
@@ -387,30 +382,30 @@
                     <AuthorizeView Roles="Owner,Member" Context="blattzeile">
                         <div class="actions">
                             <button type="button" class="btn btn-secondary" disabled="@busy"
-                                    @onclick="() => ShowSheet(blatt)">Blatt ansehen</button>
+                                    @onclick="() => ShowSheet(blatt)"><ActionIcon Name="vorschau" />Blatt ansehen</button>
 
                             @if (blatt.Status == ChargingStatementStatus.Recorded)
                             {
                                 <button type="button" class="btn btn-primary" disabled="@busy"
                                         @onclick="() => AdvanceAsync(nummer, ChargingStatementStatus.Submitted)">
-                                    eingereicht
+                                    <ActionIcon Name="erledigt" />eingereicht
                                 </button>
                             }
 
                             @if (blatt.Status == ChargingStatementStatus.Submitted)
                             {
                                 <button type="button" class="btn btn-primary" disabled="@busy"
-                                        @onclick="() => LoadCandidatesAsync(nummer)">Zahlung zuordnen</button>
+                                        @onclick="() => LoadCandidatesAsync(nummer)"><ActionIcon Name="betrag" />Zahlung zuordnen</button>
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
                                         @onclick="() => AdvanceAsync(nummer, ChargingStatementStatus.Paid)">
-                                    ohne Buchung erstattet
+                                    <ActionIcon Name="erledigt" />ohne Buchung erstattet
                                 </button>
                             }
 
                             @if (blatt.Status == ChargingStatementStatus.Paid)
                             {
                                 <button type="button" class="btn btn-secondary" disabled="@busy"
-                                        @onclick="() => DetachAsync(nummer)">Zuordnung lösen</button>
+                                        @onclick="() => DetachAsync(nummer)"><ActionIcon Name="wegraeumen" />Zuordnung lösen</button>
                             }
 
                             @*
@@ -425,7 +420,7 @@
                                 {
                                     <button type="button" class="btn btn-danger" disabled="@busy"
                                             @onclick="() => DeleteStatementAsync(nummer)">
-                                        Wirklich zurücknehmen
+                                        <ActionIcon Name="nochmal" />Wirklich zurücknehmen
                                     </button>
                                     <button type="button" class="btn btn-secondary" disabled="@busy"
                                             @onclick="KeepStatement">Behalten</button>
@@ -434,7 +429,7 @@
                                 {
                                     <button type="button" class="btn btn-secondary" disabled="@busy"
                                             @onclick="() => deletingStatement = nummer">
-                                        Abrechnung zurücknehmen
+                                        <ActionIcon Name="nochmal" />Abrechnung zurücknehmen
                                     </button>
                                 }
                             }
@@ -443,9 +438,8 @@
                         @if (deletingStatement == nummer)
                         {
                             <span class="create-help">
-                                Der Zeitraum wird wieder offen und kann neu abgerechnet werden.
-                                Liegt das Blatt schon beim Arbeitgeber, muss das zweite es
-                                ersetzen.
+                                Der Zeitraum wird wieder offen · liegt das Blatt beim
+                                Arbeitgeber, muss das zweite es ersetzen
                             </span>
                         }
 
@@ -454,11 +448,13 @@
                         {
                             @if (treffer.Count == 0)
                             {
-                                <span class="create-help">
-                                    Keine Buchung gefunden, die passen könnte. Eine Erstattung über
-                                    die Gehaltsabrechnung erscheint gar nicht als eigener Eingang —
-                                    dann hilft „ohne Buchung erstattet“.
-                                </span>
+                                <div class="empty-area">
+                                    <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                                    <span class="empty-area-title">Keine passende Buchung</span>
+                                    <span class="empty-area-text">Über die Gehaltsabrechnung
+                                    erscheint sie nicht als eigener Eingang · dann hilft
+                                    „ohne Buchung erstattet“</span>
+                                </div>
                             }
 
                             @foreach (var vorschlag in treffer)
@@ -493,7 +489,7 @@
             {
                 <div class="actions">
                     <button type="button" class="btn btn-primary" disabled="@busy"
-                            @onclick="CreateStatementAsync">Abrechnung erstellen</button>
+                            @onclick="CreateStatementAsync"><ActionIcon Name="beleg" />Abrechnung erstellen</button>
                 </div>
             }
         </AuthorizeView>
@@ -507,7 +503,7 @@
             <div class="empty-area">
                 <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
                 <span class="empty-area-title">Kein Satz vereinbart</span>
-                <span class="empty-area-text">Ohne Satz bleibt der Betrag offen — geraten wird keiner.</span>
+                <span class="empty-area-text">Ohne Satz bleibt der Betrag offen · geraten wird keiner</span>
             </div>
         }
 
@@ -534,12 +530,12 @@
                         @if (deletingRate == satznummer)
                         {
                             <button type="button" class="btn btn-danger" disabled="@busy"
-                                    @onclick="() => DeleteRateAsync(satznummer)">Wirklich</button>
+                                    @onclick="() => DeleteRateAsync(satznummer)"><ActionIcon Name="loeschen" />Wirklich</button>
                         }
                         else
                         {
                             <button type="button" class="btn btn-secondary" disabled="@busy"
-                                    @onclick="() => deletingRate = satznummer">entfernen</button>
+                                    @onclick="() => deletingRate = satznummer"><ActionIcon Name="loeschen" />entfernen</button>
                         }
                     </span>
                 </AuthorizeView>
@@ -555,10 +551,12 @@
                         <label for="ls-ab">Gültig ab</label>
                         <input id="ls-ab" class="input" type="date" value="@rate.ValidFrom"
                                @oninput="e => rate.ValidFrom = e.Value?.ToString() ?? string.Empty" />
-                        <span class="create-help">
-                            Der Satz gilt bis zum Tag vor dem nächsten. Ein Bis-Datum gibt es
-                            nicht — zwei Felder, die dasselbe sagen, laufen auseinander.
-                        </span>
+                        @*
+                            Warum es kein Bis-Datum gibt, stand hier als Satz: zwei Felder, die
+                            dasselbe sagen, laufen auseinander. Das ist die Begruendung der
+                            Bauweise und gehoert hierher, nicht auf den Schirm.
+                        *@
+                        <span class="create-help">Gilt bis zum Tag vor dem nächsten</span>
                     </div>
 
                     <div class="field">
@@ -582,7 +580,7 @@
 
                     <div class="actions">
                         <button type="button" class="btn btn-primary" disabled="@busy"
-                                @onclick="SaveRateAsync">Satz eintragen</button>
+                                @onclick="SaveRateAsync"><ActionIcon Name="betrag" />Satz eintragen</button>
                         <button type="button" class="btn btn-secondary" disabled="@busy"
                                 @onclick="CancelRate">Abbrechen</button>
                     </div>
@@ -592,7 +590,7 @@
             {
                 <div class="actions">
                     <button type="button" class="btn btn-secondary" @onclick="StartRate">
-                        Satz eintragen
+                        <ActionIcon Name="betrag" />Satz eintragen
                     </button>
                 </div>
             }

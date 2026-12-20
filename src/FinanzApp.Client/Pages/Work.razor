@@ -100,7 +100,7 @@
             <button type="button" class="holding-add"
                     @onclick="@(() => Navigation.NavigateTo("/neu/employment"))">
                 <span>Arbeitsverhältnis anlegen</span>
-                <span class="holding-add-mark" aria-hidden="true">+</span>
+                <span class="holding-add-mark"><ActionIcon Name="anlegen" /></span>
             </button>
         </AuthorizeView>
 
@@ -397,7 +397,7 @@
                 {
                     <button type="button" class="holding-add" @onclick="StartCapture">
                         <span>Lohnabrechnung erfassen</span>
-                        <span class="holding-add-mark" aria-hidden="true">+</span>
+                        <span class="holding-add-mark"><ActionIcon Name="anlegen" /></span>
                     </button>
                 }
             }

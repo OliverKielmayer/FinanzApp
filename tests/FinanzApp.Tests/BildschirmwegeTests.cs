@@ -363,6 +363,54 @@ public sealed class BildschirmwegeTests : IDisposable
         await context.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Jeder Schirm im Rahmen steht im Katalog — sonst traegt er den Kopf eines anderen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Fehler ist still.</b> <c>Resolve</c> faellt auf <c>All[0]</c> zurueck, wenn
+    /// es den Weg nicht kennt. Dann steht ueber dem Schirm der Kicker und der Titel der
+    /// Uebersicht, und niemand merkt es, ausser er sieht hin: Der Sicherheitsschirm trug bis
+    /// zum 20.12.2026 „Heute / Uebersicht“ ueber der Zwei-Faktor-Anmeldung.</para>
+    /// <para>Ausgenommen sind nur die Schirme vor der Anmeldung: Sie tragen
+    /// <c>@layout AuthLayout</c> und stehen gar nicht im Rahmen.</para>
+    /// </remarks>
+    [Fact]
+    public void Jeder_Schirm_im_Rahmen_steht_im_Katalog()
+    {
+        var wurzel = Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages");
+        var ohne = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(datei);
+
+            // Vor der Anmeldung gibt es keinen Rahmen und keinen Kopf.
+            if (text.Contains("@layout AuthLayout", StringComparison.Ordinal)) { continue; }
+
+            foreach (Match m in Regex.Matches(text, "(?m)^@page\\s+\"([^\"]+)\""))
+            {
+                gesehen++;
+
+                // Platzhalter durch eine Zahl ersetzen: Detailwege loest der Katalog
+                // ueber den laengsten passenden Praefix auf.
+                var weg = Regex.Replace(m.Groups[1].Value, "\\{[^}]*\\}", "1");
+
+                if (ReferenceEquals(ScreenCatalog.Resolve(weg), ScreenCatalog.All[0])
+                    && !string.Equals(weg, ScreenCatalog.All[0].Route, StringComparison.OrdinalIgnoreCase))
+                {
+                    ohne.Add($"{Path.GetFileName(datei)}: {m.Groups[1].Value}");
+                }
+            }
+        }
+
+        Assert.True(gesehen >= 40, $"Nur {gesehen} Wege gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(ohne.Count == 0,
+            "Diese Schirme fallen auf den Kopf der Uebersicht zurueck:"
+            + Environment.NewLine + string.Join(Environment.NewLine, ohne));
+    }
+
     public void Dispose()
     {
         database.Dispose();

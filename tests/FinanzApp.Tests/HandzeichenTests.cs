@@ -366,6 +366,88 @@ public sealed class HandzeichenTests
             "Zeichenknopf ohne aria-label in: " + string.Join(", ", stumm));
     }
 
+    /// <summary>
+    /// <c>with-icon</c> steht nie neben einer Klasse, die selbst eine Gestalt setzt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Fehler ist unsichtbar und faellt nur beim Nachmessen auf.</b>
+    /// <c>with-icon</c> ist <c>inline-flex</c> und richtet die Zeichnung mittig zum Wort.
+    /// Traegt dasselbe Element noch eine Klasse mit eigenem <c>display</c>, gewinnt die, die
+    /// im Stilblatt spaeter steht — gleiche Spezifitaet, letzte Regel zaehlt. Dann faellt die
+    /// Zeichnung auf die Grundlinie und laesst darunter die Unterlaenge frei.</para>
+    /// <para>Genau so war es bei <c>report-view-drop</c>: gemessen wurden drei Pixel statt
+    /// der acht, die in der Regel standen. Das Haus loest es verschachtelt — aussen der
+    /// Block, innen ein <c>&lt;span class="with-icon"&gt;</c>.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Zeichen_steht_nie_neben_einer_zweiten_Gestalt()
+    {
+        var gestalt = GestaltKlassen();
+        Assert.True(gestalt.Count >= 100,
+            $"Nur {gestalt.Count} Gestaltklassen gelesen — der Griff greift nicht mehr.");
+
+        var streit = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = File.ReadAllText(datei);
+
+            foreach (Match m in Regex.Matches(text, "class=\"([^\"]*\\bwith-icon\\b[^\"]*)\""))
+            {
+                gesehen++;
+
+                // Was Razor erst zur Laufzeit einsetzt, laesst sich hier nicht pruefen.
+                var andere = m.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                    .Where(k => k != "with-icon" && !k.Contains('@', StringComparison.Ordinal));
+
+                foreach (var k in andere.Where(gestalt.ContainsKey))
+                {
+                    streit.Add($"{Path.GetFileName(datei)}: with-icon neben .{k} ({gestalt[k]})");
+                }
+            }
+        }
+
+        Assert.True(gesehen >= 20, $"Nur {gesehen} Zeichenzeilen gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(streit.Count == 0,
+            "Zwei Gestalten an einem Element — die Zeichnung sitzt dann auf der Grundlinie:"
+            + Environment.NewLine + string.Join(Environment.NewLine, streit));
+    }
+
+    /// <summary>Jede einfache Klasse, die in einem der beiden Blaetter <c>display</c> setzt.</summary>
+    /// <remarks>
+    /// Gelesen wird in der Ladereihenfolge der Seite, damit der Wert der ist, der am Schirm
+    /// gilt. Nur oberste Regeln: Was in <c>@media</c> steht, gilt nicht immer.
+    /// </remarks>
+    private static IReadOnlyDictionary<string, string> GestaltKlassen()
+    {
+        var gefunden = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var blatt in new[] { "industry.css", "app.css" })
+        {
+            var pfad = Path.Combine(AppContext.BaseDirectory, "Stilblaetter", blatt);
+            var text = Regex.Replace(File.ReadAllText(pfad), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match regel in Regex.Matches(text, @"(?m)^([^@{}\n][^{}\n]*)\{([^{}]*)\}"))
+            {
+                var wert = Regex.Match(regel.Groups[2].Value, @"(?m)^\s*display\s*:\s*([^;]+);");
+                if (!wert.Success) { continue; }
+
+                foreach (var teil in regel.Groups[1].Value.Split(','))
+                {
+                    var sel = teil.Trim();
+                    if (Regex.IsMatch(sel, "^\\.[a-z0-9-]+$"))
+                    {
+                        gefunden[sel[1..]] = wert.Groups[1].Value.Trim();
+                    }
+                }
+            }
+        }
+
+        return gefunden;
+    }
+
     /// <summary>Der öffnende Teil eines Elements, bis zu seiner spitzen Klammer.</summary>
     /// <remarks>
     /// Nicht bis zum ersten <c>&gt;</c>: In Razor steht in jedem zweiten Knopf ein

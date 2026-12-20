@@ -14,11 +14,17 @@
 {
     <div class="blueprint">
 
-        <h2 class="block-title">Diese Schlüssel jetzt aufschreiben</h2>
+        <h2 class="block-title">
+            <span class="with-icon"><ActionIcon Name="schluessel" />Diese Schlüssel jetzt aufschreiben</span>
+        </h2>
 
+        @*
+            Was hier wegfiel: dass in der Datenbank nur der Fingerabdruck steht. Richtig, aber
+            eine Erklaerung der Bauweise. Was bleibt, ist die Folge fuer den Leser -- einmal
+            statt des Telefons, und danach nie wieder zu sehen.
+        *@
         <p class="create-help">
-            Jeder von ihnen ersetzt einmalig das Telefon. Sie werden nie wieder angezeigt — in
-            der Datenbank steht nur ihr Fingerabdruck, nicht der Schlüssel selbst.
+            Einmal statt des Telefons · danach nie wieder zu sehen
         </p>
 
         <div class="schluesselsatz num">
@@ -41,19 +47,21 @@ else if (Auth.User is { TwoFactorEnabled: true })
 
         <h2 class="block-title">Zwei-Faktor-Anmeldung ist an</h2>
 
-        <p class="create-help">
-            Die Anmeldung verlangt nach dem Kennwort einen Code aus Ihrer Authenticator-App.
-            @if (remaining > 0)
-            {
-                <text>Noch @remaining Rettungsschlüssel sind ungebraucht.</text>
-            }
-            else
-            {
-                <text><b>Alle Rettungsschlüssel sind verbraucht.</b> Ohne Telefon kommen Sie
-                nicht mehr hinein — am besten jetzt ab- und wieder einschalten, das erzeugt
-                einen neuen Satz.</text>
-            }
-        </p>
+        @if (remaining > 0)
+        {
+            <p class="create-help">
+                <span class="with-icon"><ActionIcon Name="schluessel" />@remaining Rettungsschlüssel ungebraucht</span>
+            </p>
+        }
+        else
+        {
+            @* Fehler und Folge bleiben: Ohne Schluessel und ohne Telefon macht niemand auf. *@
+            <div class="create-problem">
+                <span class="with-icon"><ActionIcon Name="achtung" />Alle Rettungsschlüssel
+                verbraucht · ohne Telefon kein Zugang · ab- und wieder einschalten gibt
+                einen neuen Satz</span>
+            </div>
+        }
 
         <div class="field">
             <label for="aus-code">Zum Abschalten: aktueller Code</label>
@@ -63,8 +71,7 @@ else if (Auth.User is { TwoFactorEnabled: true })
         </div>
 
         <p class="create-help">
-            Auch hier geht ein Rettungsschlüssel. Ohne Code lässt sich der Schutz nicht
-            entfernen — sonst genügte eine übernommene Sitzung dafür.
+            Ein Rettungsschlüssel geht auch · ohne Code bleibt der Schutz
         </p>
 
         <div class="stack">
@@ -82,17 +89,16 @@ else if (setup is { } laufend)
         <h2 class="block-title">Schritt 1: In die App übernehmen</h2>
 
         <p class="create-help">
-            Tragen Sie diesen Schlüssel in Ihre Authenticator-App ein — Aegis, 1Password,
-            Google Authenticator oder eine andere. Alles rechnet danach ohne Netz.
+            Aegis, 1Password, Google Authenticator oder eine andere
         </p>
 
         <p class="schluessel num">@laufend.Readable</p>
 
         <h2 class="block-title">Schritt 2: Bestätigen</h2>
 
+        @* Die Folge des Abbrechens bleibt stehen: Sie ist der Grund, ueberhaupt anzufangen. *@
         <p class="create-help">
-            Erst der erste richtige Code schaltet scharf. Bis dahin ändert sich an Ihrer
-            Anmeldung nichts — wer hier abbricht, sperrt sich nicht aus.
+            Erst der richtige Code schaltet scharf · wer abbricht, sperrt sich nicht aus
         </p>
 
         <div class="field">
@@ -116,21 +122,23 @@ else
 
         <h2 class="block-title">Zwei-Faktor-Anmeldung</h2>
 
+        @*
+            Zwei Saetze, zwei Folgen -- was der Schutz bringt und was er kostet. Weggefallen
+            ist nur, wie ein Einmalkennwort rechnet; das aendert fuer den Leser nichts.
+        *@
         <p class="create-help">
-            Heute genügt Ihr Kennwort für den vollen Zugriff auf Konten, Verträge und Belege.
-            Mit dem zweiten Faktor kommt ein Code aus Ihrem Telefon dazu, der alle dreißig
-            Sekunden wechselt — ein erratenes oder abgefangenes Kennwort reicht dann nicht mehr.
+            Heute genügt das Kennwort für Konten, Verträge und Belege · mit zweitem Faktor
+            reicht ein gestohlenes nicht mehr
         </p>
 
         <p class="create-help">
-            Beim Einschalten entstehen Rettungsschlüssel zum Ausdrucken. Ohne sie wäre ein
-            verlorenes Telefon das Ende des Zugangs: Es gibt niemanden, der Ihnen aufmachen
-            kann.
+            <span class="with-icon"><ActionIcon Name="schluessel" />Rettungsschlüssel zum
+            Ausdrucken · ohne sie ist ein verlorenes Telefon das Ende des Zugangs</span>
         </p>
 
         <div class="stack">
             <button type="button" class="btn btn-primary" disabled="@busy"
-                    @onclick="EinrichtenAsync">Einrichten</button>
+                    @onclick="EinrichtenAsync"><ActionIcon Name="schluessel" />Einrichten</button>
         </div>
     </div>
 }

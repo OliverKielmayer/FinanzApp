@@ -94,7 +94,7 @@
            Klasse, in der sie es tun könnte — dann öffnet das Erfassen-Sheet. *@
         <button type="button" class="holding-add" @onclick="AddAsync">
             <span>@AddLabel(bestand)</span>
-            <span class="holding-add-mark" aria-hidden="true">+</span>
+            <span class="holding-add-mark"><ActionIcon Name="anlegen" /></span>
         </button>
 
         <div class="tx-totals-note">@Footnote(bestand.Head)</div>
