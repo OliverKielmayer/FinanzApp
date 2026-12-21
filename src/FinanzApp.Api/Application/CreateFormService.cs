@@ -809,6 +809,7 @@ public sealed class CreateFormService(
                     ["bereich"] = x.Area.ToString(),
                     ["costGroup"] = x.CostGroup,
                     ["notice"] = x.NoticePeriodWeeks == 0 ? null : x.NoticePeriodWeeks.ToString(),
+                    ["noticeTo"] = Iso(x.NoticeToDate),
                     ["startsOn"] = Iso(x.StartsOn),
                     ["endsOn"] = Iso(x.EndsOn),
                 };
@@ -1140,6 +1141,7 @@ public sealed class CreateFormService(
         contract.PropertyRelated = objektbezogen;
         contract.CostGroup = Value(values, "costGroup")?.Trim();
         contract.NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0;
+        contract.NoticeToDate = ParseDate(Value(values, "noticeTo"));
         contract.StartsOn = beginn;
         contract.EndsOn = ende;
 
@@ -2066,7 +2068,16 @@ public sealed class CreateFormService(
                           + "gepflegt ist."),
                 Text("costGroup", "Kostenart", required: false,
                     placeholder: "z. B. Wohnen, Streaming, Mobilfunk"),
-                Number("notice", "Kündigungsfrist in Wochen", required: false),
+                Number("notice", "Kündigungsfrist in Wochen", required: false,
+                    help: "Wirkt nur zusammen mit dem Tag darunter: Aus beiden entsteht der "
+                          + "letzte Tag, an dem noch gekündigt werden kann."),
+
+                // Der Kündigungstag hatte Leser und keinen Schreiber: Er kam allein aus den
+                // Startdaten herein, und was dort nicht stand, war nicht nachzutragen. Damit
+                // war auch die Frist darüber wirkungslos - sie wird von diesem Tag
+                // zurückgerechnet, und ohne ihn gibt es nichts, wovon.
+                Date("noticeTo", "Kündigung möglich zum", required: false,
+                    help: "Der Tag, zu dem der Vertrag endet, wenn rechtzeitig gekündigt wird."),
 
                 // Beide Daten standen bisher in keiner Maske. Der Beginn kam nur beim
                 // Übernehmen eines Vertragsschreibens herein, das Ende von nirgends — es war
@@ -2122,6 +2133,7 @@ public sealed class CreateFormService(
             PropertyRelated = objektbezogen,
             CostGroup = Value(values, "costGroup")?.Trim(),
             NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0,
+            NoticeToDate = ParseDate(Value(values, "noticeTo")),
             StartsOn = beginn,
             EndsOn = ende,
         };
