@@ -198,8 +198,23 @@ public static class ScreenCatalog
         new("/protokoll", "Konto", "Protokoll", IsDetail: true),
 
         new("/gesundheit/scannen", "Erfassen", "Beleg scannen", IsDetail: true, RequiresWrite: true),
-        new("/vorsorge/werte", "Vorsorge", "Vermögensübersicht", IsDetail: true, RequiresWrite: true,
-            DetailTitle: "Vermögensübersicht"),
+        // Der einzige Titel im Haus mit einem Wort ueber fuenfzehn Zeichen — der
+        // naechstlaengste hat elf. Auf einem 375 Punkte breiten Schirm bleiben neben
+        // „Zurueck", „Suche" und dem Verbergen-Knopf 169 Punkte; das Wort braucht 172.
+        // Es brach daraufhin nach dem vorletzten Buchstaben um, und auf der zweiten
+        // Zeile stand ein einzelnes „t".
+        //
+        // Das \u00AD ist ein weicher Trennstrich: unsichtbar, solange das Wort passt,
+        // und sonst die Stelle, an der getrennt wird — mit Bindestrich. Die Angabe
+        // „hyphens: auto" steht im Blatt, aber dieser Browser traegt keine deutschen
+        // Trennmuster: mit und ohne sie ist das Wort gleich hoch. Ein Trennstrich im
+        // Wort wirkt dagegen ueberall.
+        //
+        // Nur hier, nicht im Browser-Reiter: dort bricht nichts. Die Suche der App geht
+        // ueber Objekte, Dokumente und Buchungen, nicht ueber Schirmtitel — ein
+        // zerschnittenes Wort kann ihr also nicht entgehen.
+        new("/vorsorge/werte", "Vorsorge", "Vermögens\u00ADübersicht", IsDetail: true, RequiresWrite: true,
+            DetailTitle: "Vermögens\u00ADübersicht"),
         new("/police", "Vertrag", "Vertrag", IsDetail: true, DetailTitle: "Vertrag"),
         new("/neu", "Neu", "Anlegen", IsDetail: true, RequiresWrite: true, DetailTitle: "Anlegen"),
         new("/bearbeiten", "Bearbeiten", "Bearbeiten", IsDetail: true, RequiresWrite: true,

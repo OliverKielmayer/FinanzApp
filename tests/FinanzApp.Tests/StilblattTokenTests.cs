@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace FinanzApp.Tests;
@@ -443,6 +444,79 @@ public sealed class StilblattTokenTests
     }
 
     [Fact]
+    public void Der_PKV_Beleg_steht_erst_zweispaltig_wenn_die_Spalte_ihn_traegt()
+    {
+        // Die linke Spalte des PKV-Vorgangs traegt drei Geldspalten nebeneinander. Ein
+        // Rasterfeld wird nie schmaler als sein kuerzestes Wort, und „Rechnung“,
+        // „Erstattung“, „Eigenanteil“ brauchen zusammen rund 286 Punkte. Stand die
+        // Zweispaltigkeit frueher, nahm sich das Raster die 286 trotzdem und schob die
+        // letzte Spalte in den Nachbarn — bei 768 Punkten um 66, bei 820 um 45. Dort
+        // stand dann „EIGENANTEI“ und mitten darin „VERLAUF“.
+        //
+        // Keine Ueberlaufmessung schlaegt bei so etwas an: Die Seite steht still, nichts
+        // rollt, nichts ragt ueber den Rand. Nur der Nachbar wird ueberschrieben. Diese
+        // Pruefung rechnet daher nach, statt zu messen.
+        const string Blatt = "app.css";
+
+        // Die 286 sind gemessen, nicht gerechnet: Sie haengen an Schriftschnitt und
+        // Laufweite der drei Beschriftungen. Wird eine laenger, gilt die Zahl nicht mehr —
+        // dann faellt es hier auf, weil die Grenze dann zu klein ist.
+        const int Beschriftungen = 286;
+
+        var zwei = RegelnMitUntergrenze(Blatt)
+            .Where(r => r.Selektor == ".scan-split"
+                && Regex.IsMatch(r.Koerper, @"display\s*:\s*grid"))
+            .ToList();
+
+        Assert.True(zwei.Count == 1,
+            $"Genau ein Block darf .scan-split zweispaltig machen, gefunden: {zwei.Count}. "
+            + "Bei mehreren entscheidet die Reihenfolge im Blatt, und die sieht man keiner "
+            + "einzelnen Regel an.");
+
+        var grenze = zwei[0].Grenze;
+        var angabe = Spaltenangabe(zwei[0].Koerper);
+        Assert.False(string.IsNullOrEmpty(angabe),
+            "Der zweispaltige Block nennt keine Spalten — dann teilt er nichts auf.");
+
+        var anteile = Anteile(angabe);
+        Assert.True(anteile.Count == 2,
+            $"Erwartet werden zwei Spaltenanteile, gelesen wurden {anteile.Count} aus \"{angabe}\". "
+            + "Ohne sie ist die Rechnung unten gegenstandslos.");
+
+        var anteilLinks = anteile[0] / anteile.Sum();
+        Assert.True(anteilLinks > 0.1 && anteilLinks < 0.9,
+            $"Der Anteil der linken Spalte ist {anteilLinks:0.###} — das liest sich wie ein "
+            + "Messfehler, nicht wie eine Aufteilung.");
+
+        var leiste = RegelnMitUntergrenze(Blatt)
+            .Where(r => r.Selektor == ".sidenav" && r.Grenze <= grenze)
+            .Select(r => Regex.Match(r.Koerper, @"width\s*:\s*(\d+)px"))
+            .Where(m => m.Success)
+            .Select(m => int.Parse(m.Groups[1].Value))
+            .DefaultIfEmpty(0)
+            .Max();
+
+        Assert.True(leiste > 0,
+            "Die Breite der Seitenleiste wurde nicht gefunden. Ohne sie rechnet das Folgende "
+            + "mit null und bestaetigt jede Grenze.");
+
+        var noetig = leiste + (Beschriftungen / anteilLinks);
+
+        Assert.True(grenze >= noetig,
+            $"Die Zweispaltigkeit beginnt bei {grenze} Punkten, traegt aber erst ab "
+            + $"{noetig:0} — Seitenleiste {leiste} plus {Beschriftungen} geteilt durch "
+            + $"{anteilLinks:0.###}. Dazwischen schiebt die dritte Geldspalte sich ueber "
+            + "den Verlauf daneben.");
+
+        // Selbstprobe des Messgriffs: Er muss ein Verhaeltnis auch dann lesen, wenn die
+        // erste Spalte in einem minmax steckt — sonst findet er bei der echten Angabe
+        // nichts und schweigt aus dem falschen Grund.
+        Assert.Equal(2, Anteile("minmax(220px, 1fr) 1.4fr").Count);
+        Assert.Equal(1.0, Anteile("minmax(220px, 1fr) 1.4fr")[0], 3);
+        Assert.Equal(1.4, Anteile("minmax(220px, 1fr) 1.4fr")[1], 3);
+    }
+
+    [Fact]
     public void Der_Sitzungsknopf_ist_auf_breiten_Schirmen_kein_Streifen()
     {
         // Zwei Angaben, die auf einem Handyschirm zusammen richtig sind: Der zweitrangige
@@ -876,6 +950,20 @@ public sealed class StilblattTokenTests
     /// Fall nichts. Eine Untergrenze in `minmax(120px, …)` zaehlt dagegen voll — genau das
     /// ist der Platz, den so eine Spalte nicht hergibt.
     /// </summary>
+    /// <summary>
+    /// Die fr-Anteile einer Spaltenangabe, der Reihe nach. Ein minmax zaehlt mit seiner
+    /// Obergrenze — die entscheidet, wie der uebrige Platz verteilt wird.
+    /// </summary>
+    private static List<double> Anteile(string angabe)
+    {
+        var ohne = Regex.Replace(angabe, @"minmax\(\s*[^,]+,\s*([^)]+)\)", "$1");
+        return Regex.Matches(ohne, @"([\d.]*)fr\b")
+            .Select(m => m.Groups[1].Value.Length == 0
+                ? 1.0
+                : double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture))
+            .ToList();
+    }
+
     private static int FesteBreite(string angabe)
     {
         var summe = 0;

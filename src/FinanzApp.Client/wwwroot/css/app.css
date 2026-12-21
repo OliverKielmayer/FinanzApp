@@ -2849,16 +2849,7 @@ button.kpi-value:hover {
     scrollbar-width: thin;
   }
 
-  /* Zweispaltig: Beleg links, Inhalt rechts (Handoff v4, Abschnitt 2). */
-  .scan-split {
-    display: grid;
-    grid-template-columns: minmax(220px, 1fr) 1.4fr;
-    align-items: start;
-  }
-
-  .scan-split > .scan-source {
-    border-right: 1px solid var(--color-text);
-  }
+  /* .scan-split zog von hier in den Block ab 940 um — Begründung dort. */
 
   /* Der Tageskopf trägt ab hier dieselbe rechte Kante wie die Beträge darunter. */
   .tx-day-head {
@@ -2877,6 +2868,53 @@ button.kpi-value:hover {
 
   .chart-balance > .balance {
     border-left: 1px solid var(--color-text);
+  }
+}
+
+/* Zweispaltig: Beleg links, Inhalt rechts (Handoff v4, Abschnitt 2).
+
+   Diese Aufteilung stand bis zum 21.12.2026 schon ab 768 Punkten, und zwischen 768
+   und etwa 927 lief sie über. Die linke Spalte trägt im PKV-Vorgang drei Geldspalten
+   nebeneinander — Rechnung, Erstattung, Eigenanteil. Die drei Beschriftungen brauchen
+   zusammen rund 286 Punkte, und unter diese Breite kann das Raster nicht: ein
+   Rasterfeld wird nie schmaler als sein kürzestes Wort.
+
+   Die Untergrenze von 220 half dagegen nicht, sie war genau das Gegenteil. Das Raster
+   nahm sich die 286 trotzdem und schob die letzte Spalte in den Nachbarn: bei 768
+   Punkten ragte sie 66 Punkte hinein, bei 820 noch 45. Dort stand dann „EIGENANTEI“
+   und mitten darin „VERLAUF“, und der Eigenanteil selbst lag unter einem Häkchen.
+   Keine Überlaufmessung schlug an — die Seite stand still, nichts rollte, nichts
+   ragte über den Rand. Zu sehen war es nur.
+
+   Die Grenze ist gerechnet, nicht geraten: Die linke Spalte ist 1fr von 1fr + 1.4fr,
+   also 5/12 der Inhaltsbreite. Für 286 Punkte braucht es 687 Punkte Inhalt, dazu die
+   240 der Seitenleiste — 927. Die 940 geben dreizehn Punkte Luft. Gemessen stimmt die
+   Rechnung aufs Pixel: bei 768 sind es 220, bei 820 242, bei 1024 327.
+
+   Darunter steht alles untereinander, über die volle Breite. Das ist nicht der
+   schlechtere Zustand: Dort bricht keine Verlaufszeile um, und der Dateiname des
+   Belegs steht ganz da statt abgeschnitten. */
+@media (min-width: 940px) {
+  .scan-split {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) 1.4fr;
+    align-items: start;
+  }
+
+  .scan-split > .scan-source {
+    border-right: 1px solid var(--color-text);
+  }
+
+  /* Der eine Punkt nach rechts: Er schiebt die Tabelle unter die Trennlinie der
+     Spalte daneben, damit dort nicht zwei Striche nebeneinanderstehen.
+
+     Er stand bis zum 21.12.2026 in der Grundregel und galt damit auch, wo es gar
+     keine Spalte daneben gibt. Auf einem Handyschirm reichte die Tabelle deshalb
+     einen Punkt ueber den Rand hinaus, und die ganze Seite liess sich seitwaerts
+     schieben — wegen eines einzigen Punktes, der eine Linie treffen sollte, die
+     dort nicht steht. */
+  .bill-split {
+    margin-right: -1px;
   }
 }
 
@@ -5197,7 +5235,6 @@ button.kpi-value:hover {
 .bill-split {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  margin-right: -1px;
   border-top: 1px solid var(--color-text);
   border-bottom: 1px solid var(--color-text);
 }
