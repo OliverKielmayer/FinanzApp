@@ -442,6 +442,67 @@ public sealed class StilblattTokenTests
             + Environment.NewLine + string.Join(Environment.NewLine, zuviel));
     }
 
+    [Fact]
+    public void Die_Summenzeile_steht_auf_schmalen_Schirmen_untereinander()
+    {
+        // Drei Geldbetraege nebeneinander brauchen Breite, die ein Handyschirm nicht hat.
+        // Gemessen bei 375 Bildpunkten: Die drei Spalten wollten elf Bildpunkte mehr, als
+        // da waren. Elf sieht niemand — bis der Browser zu etwas weiter unten rollt und
+        // dabei waagrecht nachschiebt. Dann rutscht die Seite nach links aus dem Bild, und
+        // von jeder Zeile fehlt vorne ein Stueck.
+        //
+        // Gleich breite Spalten allein reichen nicht. Der Saldo traegt ein Vorzeichen mehr
+        // als die beiden Zahlen ueber ihm und drueckte sich bei gleicher Spaltenbreite aus
+        // seiner eigenen Polsterung heraus: Die Messung waere gruen, der Schirm trotzdem
+        // falsch. Erst untereinander hat jede Summe die volle Breite.
+        //
+        // Geprueft wird die Paarung, nicht eine einzelne Zahl. Oben stehen die Summen
+        // nebeneinander, ein Block mit Obergrenze nimmt das fuer schmale Schirme zurueck.
+        // Wer eine der beiden aendert und die andere vergisst, faellt hier auf.
+        //
+        // Warum nur diese Klasse und keine Regel fuers ganze Haus: Ein Verbot von blossem
+        // `1fr` traefe sechsundzwanzig der dreissig mehrspaltigen Angaben in diesem Blatt,
+        // die allermeisten davon zu Recht harmlos — zwei gleich breite Kacheln mit kurzem
+        // Text kommen damit gut aus. Eine Pruefung, die fast jede Zeile trifft, sagt nichts
+        // mehr. Eng ist hier richtig.
+        const string Blatt = "app.css";
+
+        var obenSpalten = Spaltenangabe(Rumpf(Blatt, ".tx-totals"));
+        Assert.True(SpaltenZahl(obenSpalten) >= 3,
+            $"Die Summen stehen oben nicht mehr nebeneinander ({obenSpalten}). Dann ist der "
+            + "Block fuer schmale Schirme ohne Wirkung und gehoert mit weg.");
+
+        Assert.True(obenSpalten.Replace(" ", string.Empty).Contains("minmax(0,"),
+            $"Die Spalten der Summenzeile sind nicht gedeckelt ({obenSpalten}). Ein blosses "
+            + "`1fr` ist in Wahrheit `minmax(auto, 1fr)`: Die Spalten geben die Breite ihres "
+            + "Inhalts nicht auf und schieben die Seite hinaus, sobald es eng wird. Eng wird "
+            + "es ab 768 Bildpunkten, wo die Seitenspalte 240 davon nimmt.");
+
+        var schmal = RegelnMitObergrenze(Blatt).ToList();
+
+        var summen = schmal.Where(r => r.Selektor == ".tx-totals").ToList();
+        Assert.True(summen.Count > 0,
+            "Kein Block mit Obergrenze stellt .tx-totals um. Auf einem Handyschirm stuenden "
+            + "die drei Betraege wieder nebeneinander und schoeben die Seite hinaus.");
+        Assert.True(summen.Any(r => SpaltenZahl(Spaltenangabe(r.Koerper)) == 1),
+            "Der Block fuer schmale Schirme stellt die Summen nicht auf eine Spalte: "
+            + string.Join(" | ", summen.Select(r => Spaltenangabe(r.Koerper))));
+
+        var kachel = schmal.Where(r => r.Selektor == ".tx-total").ToList();
+        Assert.True(kachel.Any(r => Regex.IsMatch(r.Koerper, @"flex-direction\s*:\s*row\b")),
+            "Untereinander, aber jede Summe weiter als Saeule: Beschriftung ueber Betrag, in "
+            + "voller Breite. Das sind drei fast leere Zeilen statt drei knappen. Dieselbe "
+            + "Umstellung macht weiter unten die Regel fuer .ledger-account.");
+
+        var trenner = schmal.Where(r => r.Selektor == ".tx-total + .tx-total").ToList();
+        Assert.True(trenner.Any(r => Regex.IsMatch(r.Koerper, @"border-top\s*:\s*1px")),
+            "Die Trennlinie steht noch an der linken Kante. Untereinander gehoert sie nach "
+            + "oben, sonst stehen drei Striche im Nichts und zwischen den Summen keiner.");
+        Assert.True(trenner.Any(r => Regex.IsMatch(r.Koerper, @"border-left\s*:\s*0\b")),
+            "Die linke Trennlinie der oberen Regel wird nicht zurueckgenommen — sie laeuft "
+            + "dann als senkrechter Strich durch die untereinander stehenden Summen.");
+    }
+
     /// <summary>Jede Klasse an einem Element — fest geschrieben wie bedingt vergeben.</summary>
     /// <remarks>
     /// <para>Ein Razor-Attribut darf Anfuehrungszeichen enthalten:
@@ -487,6 +548,60 @@ public sealed class StilblattTokenTests
 
     /// <summary>Ein <c>@@(…)</c> samt einer Ebene innerer Klammern.</summary>
     private static readonly Regex Ausdruck = new(@"@\([^()]*(?:\([^()]*\)[^()]*)*\)", RegexOptions.Compiled);
+
+    /// <summary>Der Wert von <c>grid-template-columns</c> in einem Regelrumpf, auf einfache
+    /// Leerzeichen gebracht; leer, wenn die Regel nichts darueber sagt.</summary>
+    private static string Spaltenangabe(string koerper)
+    {
+        var m = Regex.Match(koerper, @"grid-template-columns\s*:\s*([^;}]+)");
+        return m.Success ? Regex.Replace(m.Groups[1].Value.Trim(), @"\s+", " ") : string.Empty;
+    }
+
+    /// <summary>Wie viele Spalten eine Angabe beschreibt.</summary>
+    /// <remarks>
+    /// <c>repeat(N, …)</c> zaehlt als N. Sonst wird gezaehlt, was durch Leerzeichen getrennt
+    /// dasteht — wobei <c>minmax(…)</c> und <c>repeat(…)</c> als ein Stueck gelten, denn die
+    /// Leerzeichen in ihren Klammern trennen keine Spalten.
+    /// </remarks>
+    private static int SpaltenZahl(string angabe)
+    {
+        if (string.IsNullOrWhiteSpace(angabe)) { return 0; }
+
+        var wiederholt = Regex.Match(angabe, @"^repeat\(\s*(\d+)\s*,");
+        if (wiederholt.Success) { return int.Parse(wiederholt.Groups[1].Value); }
+
+        return Regex.Matches(angabe, @"minmax\([^)]*\)|repeat\([^)]*\)|\S+").Count;
+    }
+
+    /// <summary>Selektor und Rumpf jeder Regel, die in einem Block mit Breitenobergrenze
+    /// steht.</summary>
+    /// <remarks>
+    /// Gemeint ist jedes <c>@@media</c>, dessen Bedingung ein <c>max-width</c> enthaelt — auch
+    /// zusammen mit einer Untergrenze. Das Gegenstueck zu <see cref="ObersteRegeln"/>, das nur
+    /// liest, was ausserhalb aller solchen Bloecke steht.
+    /// </remarks>
+    private static IEnumerable<(string Selektor, string Koerper)> RegelnMitObergrenze(string blatt)
+    {
+        var text = Regex.Replace(Lies(blatt), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+
+        foreach (Match kopf in Regex.Matches(text, @"@media[^{]*max-width[^{]*\{"))
+        {
+            var auf = kopf.Index + kopf.Length - 1;
+            var tiefe = 1;
+            var k = auf + 1;
+            while (k < text.Length && tiefe > 0)
+            {
+                if (text[k] == '{') { tiefe++; }
+                else if (text[k] == '}') { tiefe--; }
+                k++;
+            }
+
+            foreach (Match regel in Regex.Matches(text[(auf + 1)..(k - 1)], @"([^{}]+)\{([^{}]*)\}"))
+            {
+                yield return (regel.Groups[1].Value.Trim(), regel.Groups[2].Value);
+            }
+        }
+    }
 
     /// <summary>Was in einem Selektor hinter <c>.app-content &gt;</c> steht, mit
     /// <c>:is(…)</c> ausgefaltet.</summary>

@@ -1123,7 +1123,18 @@ button.kpi-value:hover {
 /* Summen des sichtbaren Ausschnitts. */
 .tx-totals {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+
+  /* `minmax(0, …)` und nicht `1fr` allein: Ein bloßes `1fr` ist in Wahrheit
+     `minmax(auto, 1fr)`, und dieses `auto` ist die Mindestbreite des Inhalts. Drei
+     Beträge geben sie nicht auf — sie schieben lieber die Seite waagrecht hinaus.
+     Mit der Null dürfen die Spalten schrumpfen und bleiben dabei gleich breit, was
+     ohne sie nicht stimmt: Der längste Betrag bekäme sonst die breiteste Spalte.
+
+     Ab 768 Bildpunkten kommt die Seitenspalte mit ihren 240 dazu, der Inhalt hat
+     dann weniger Platz als ein Bildpunkt darunter. Gleich breite Spalten tragen
+     das; auf einem Handyschirm reichen auch sie nicht, und die Summen stehen
+     untereinander — siehe den Block gleich unten. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--color-text);
 }
 
@@ -1149,6 +1160,43 @@ button.kpi-value:hover {
   font-size: 11px;
   color: var(--color-neutral-600);
   border-bottom: 1px solid var(--color-divider);
+}
+
+/* Drei Beträge nebeneinander brauchen Breite, die ein Handyschirm nicht hat.
+   Gemessen bei 375 Bildpunkten: Die drei Spalten wollten elf Bildpunkte mehr, als
+   da waren. Elf sieht niemand — bis der Browser zu etwas weiter unten rollt und
+   dabei waagrecht nachschiebt. Dann rutscht die ganze Seite nach links aus dem
+   Bild, und von jeder Zeile fehlt vorne ein Stück.
+
+   Gleich breite Spalten allein reichen hier nicht. Der Saldo trägt ein Vorzeichen
+   mehr als die beiden Zahlen über ihm; bei gleicher Spaltenbreite drückte er sich
+   aus seiner eigenen Polsterung heraus und klebte am Rand. Die Seite stünde dann
+   still und sähe trotzdem falsch aus — die Messung wäre grün, das Auge nicht.
+
+   Untereinander hat jede Summe die volle Breite. Die Beträge stehen rechtsbündig
+   auf einer Linie und sind damit sogar besser zu vergleichen als nebeneinander.
+
+   Dieselbe Entscheidung aus demselben Grund trifft weiter unten die Regel für
+   `.ledger-account` ab 1200 Bildpunkten. Dort ist es nicht der Schirm, sondern die
+   schmale Kontenspalte, die die Breite nicht hat. Wer eine der beiden ändert,
+   sehe auch nach der anderen. */
+@media (max-width: 767px) {
+  .tx-totals {
+    grid-template-columns: 1fr;
+  }
+
+  .tx-total {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px;
+  }
+
+  .tx-total + .tx-total {
+    border-left: 0;
+    border-top: 1px solid var(--color-divider);
+  }
 }
 
 /* Leiste über der Tabelle, sobald etwas gewählt ist. */
@@ -2888,7 +2936,11 @@ button.kpi-value:hover {
   }
 
   /* Drei Beträge nebeneinander brauchen Breite, die diese Spalte nicht hat: in
-     230 Pixeln liefe der Saldo in die Liste hinein. Untereinander passen sie. */
+     230 Pixeln liefe der Saldo in die Liste hinein. Untereinander passen sie.
+
+     Dieselbe Umstellung steht weiter oben noch einmal, für Schirme unter 768
+     Bildpunkten. Dort ist es der Schirm, der die Breite nicht hat; hier die
+     Spalte. Wer eine der beiden ändert, sehe auch nach der anderen. */
   .ledger-account .tx-totals {
     grid-template-columns: 1fr;
   }
