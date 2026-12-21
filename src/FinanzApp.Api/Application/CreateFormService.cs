@@ -808,7 +808,7 @@ public sealed class CreateFormService(
                     ["objekt"] = x.PropertyRelated ? FlagOn : FlagOff,
                     ["bereich"] = x.Area.ToString(),
                     ["costGroup"] = x.CostGroup,
-                    ["notice"] = x.NoticePeriodWeeks == 0 ? null : x.NoticePeriodWeeks.ToString(),
+                    ["notice"] = x.NoticePeriodMonths == 0 ? null : x.NoticePeriodMonths.ToString(),
                     ["noticeTo"] = Iso(x.NoticeToDate),
                     ["startsOn"] = Iso(x.StartsOn),
                     ["endsOn"] = Iso(x.EndsOn),
@@ -1140,7 +1140,7 @@ public sealed class CreateFormService(
         contract.PropertyId = ParseInt(Value(values, "property"));
         contract.PropertyRelated = objektbezogen;
         contract.CostGroup = Value(values, "costGroup")?.Trim();
-        contract.NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0;
+        contract.NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0;
         contract.NoticeToDate = ParseDate(Value(values, "noticeTo"));
         contract.StartsOn = beginn;
         contract.EndsOn = ende;
@@ -2068,7 +2068,7 @@ public sealed class CreateFormService(
                           + "gepflegt ist."),
                 Text("costGroup", "Kostenart", required: false,
                     placeholder: "z. B. Wohnen, Streaming, Mobilfunk"),
-                Number("notice", "Kündigungsfrist in Wochen", required: false,
+                Number("notice", "Kündigungsfrist in Monaten", required: false,
                     help: "Wirkt nur zusammen mit dem Tag darunter: Aus beiden entsteht der "
                           + "letzte Tag, an dem noch gekündigt werden kann."),
 
@@ -2132,7 +2132,7 @@ public sealed class CreateFormService(
             PropertyId = ParseInt(Value(values, "property")),
             PropertyRelated = objektbezogen,
             CostGroup = Value(values, "costGroup")?.Trim(),
-            NoticePeriodWeeks = ParseInt(Value(values, "notice")) ?? 0,
+            NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0,
             NoticeToDate = ParseDate(Value(values, "noticeTo")),
             StartsOn = beginn,
             EndsOn = ende,

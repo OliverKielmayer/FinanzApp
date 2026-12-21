@@ -488,14 +488,14 @@ public static class ExtensionSeedData
         // Das Kennzeichen „objektbezogen“ (Handoff 3.4) ist nicht die Zuordnung zum Objekt: der
         // Internetanschluss hängt am Haus und zieht doch mit den Leuten um. Er ist der eine Fall,
         // an dem der Unterschied im Bestand zu sehen ist.
-        (string Name, string Provider, string? Number, decimal Monthly, int NoticeWeeks,
+        (string Name, string Provider, string? Number, decimal Monthly, int NoticeMonths,
             DateOnly? NoticeTo, bool PropertyRelated)[] contracts =
         [
-            ("Strom", "Stadtwerke Musterstadt", "SW-993 210", 117.60m, 6, new DateOnly(2027, 3, 31), true),
-            ("Internet", "Telekom", "DTAG-40 118", 34.99m, 12, new DateOnly(2027, 6, 30), false),
-            ("Wasser", "Stadtwerke Musterstadt", "SW-771 004", 31.50m, 6, new DateOnly(2027, 3, 31), true),
-            ("Abfallentsorgung", "Stadt Heidelberg", "AE-2019-118", 19.80m, 8, new DateOnly(2026, 12, 31), true),
-            ("Heizungswartung", "Sanitär Brenner", "HW-556", 15.00m, 4, new DateOnly(2026, 10, 31), true),
+            ("Strom", "Stadtwerke Musterstadt", "SW-993 210", 117.60m, 1, new DateOnly(2027, 3, 31), true),
+            ("Internet", "Telekom", "DTAG-40 118", 34.99m, 3, new DateOnly(2027, 6, 30), false),
+            ("Wasser", "Stadtwerke Musterstadt", "SW-771 004", 31.50m, 1, new DateOnly(2027, 3, 31), true),
+            ("Abfallentsorgung", "Stadt Heidelberg", "AE-2019-118", 19.80m, 2, new DateOnly(2026, 12, 31), true),
+            ("Heizungswartung", "Sanitär Brenner", "HW-556", 15.00m, 1, new DateOnly(2026, 10, 31), true),
             ("Schornsteinfeger", "Bezirk Heidelberg Nord", null, 8.20m, 0, null, true),
         ];
 
@@ -509,7 +509,7 @@ public static class ExtensionSeedData
                 Amount = row.Monthly,
                 AccountId = account?.Id,
                 StartsOn = new DateOnly(2019, 4, 1),
-                NoticePeriodWeeks = row.NoticeWeeks,
+                NoticePeriodMonths = row.NoticeMonths,
                 NoticeToDate = row.NoticeTo,
                 PropertyRelated = row.PropertyRelated,
                 Area = DocumentArea.Housing,

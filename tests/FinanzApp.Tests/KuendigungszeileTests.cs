@@ -36,7 +36,7 @@ public sealed class KuendigungszeileTests : IDisposable
     [Fact]
     public async Task Faellt_der_Kuendigungstag_auf_die_Frist_steht_er_nicht_zweimal()
     {
-        Vertrag("Strom", new DateOnly(2027, 2, 20), wochen: 0);
+        Vertrag("Strom", new DateOnly(2027, 2, 20), monate: 0);
 
         var zeile = await ZeileAsync("Kündigungsfrist Strom");
 
@@ -54,13 +54,13 @@ public sealed class KuendigungszeileTests : IDisposable
     [Fact]
     public async Task Ein_eigener_Kuendigungstag_bleibt_in_der_Zeile()
     {
-        Vertrag("Mobilfunk", new DateOnly(2027, 2, 20), wochen: 4);
+        Vertrag("Mobilfunk", new DateOnly(2027, 2, 20), monate: 1);
 
         var zeile = await ZeileAsync("Kündigungsfrist Mobilfunk");
 
         Assert.Contains("kündbar zum 20.02.2027", zeile, StringComparison.Ordinal);
         Assert.Equal(1, Vorkommen(zeile, "20.02.2027"));
-        Assert.Contains("23.01.2027", zeile, StringComparison.Ordinal);
+        Assert.Contains("20.01.2027", zeile, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -73,8 +73,8 @@ public sealed class KuendigungszeileTests : IDisposable
     [Fact]
     public async Task Der_Anbieter_bleibt_in_beiden_Faellen()
     {
-        Vertrag("Gas", new DateOnly(2027, 2, 20), wochen: 0);
-        Vertrag("Wasser", new DateOnly(2027, 2, 20), wochen: 4);
+        Vertrag("Gas", new DateOnly(2027, 2, 20), monate: 0);
+        Vertrag("Wasser", new DateOnly(2027, 2, 20), monate: 1);
 
         Assert.Contains("Stadtwerke Musterstadt", await ZeileAsync("Kündigungsfrist Gas"),
             StringComparison.Ordinal);
@@ -109,7 +109,7 @@ public sealed class KuendigungszeileTests : IDisposable
         return n;
     }
 
-    private void Vertrag(string name, DateOnly kuendbarZum, int wochen)
+    private void Vertrag(string name, DateOnly kuendbarZum, int monate)
     {
         using var context = database.Context();
 
@@ -122,7 +122,7 @@ public sealed class KuendigungszeileTests : IDisposable
             PaymentInterval = PremiumInterval.Monthly,
             StartsOn = new DateOnly(2020, 1, 1),
             NoticeToDate = kuendbarZum,
-            NoticePeriodWeeks = wochen,
+            NoticePeriodMonths = monate,
         });
 
         context.SaveChanges();

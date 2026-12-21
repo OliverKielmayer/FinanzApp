@@ -194,7 +194,7 @@ public sealed class PropertyService(
             AccountName = contract.Account?.Name,
             StartsOn = contract.StartsOn,
             EndsOn = contract.EndsOn,
-            NoticePeriodWeeks = contract.NoticePeriodWeeks,
+            NoticePeriodMonths = contract.NoticePeriodMonths,
             NoticeToDate = contract.NoticeToDate,
             NoticeDeadline = contract.NoticeDeadline,
             NoticeIsDue = NoticeIsDue(contract),

@@ -1045,7 +1045,7 @@ public sealed class TaskService(
             {
                 // Der Kündigungstag steht nur da, wenn er nicht derselbe Tag ist wie die
                 // Frist. Derselbe ist er immer dann, wenn am Vertrag keine Kündigungsfrist
-                // eingetragen ist: Die Frist wird aus ihm zurückgerechnet, und ohne Wochen
+                // eingetragen ist: Die Frist wird aus ihm zurückgerechnet, und ohne Monate
                 // bleibt er unverändert stehen. Dann stand das Datum zweimal in einer Zeile —
                 // einmal hier und einmal hinter „fällig in N Tagen". Im Bestand traf das am
                 // 21.12.2026 auf jeden Vertrag mit Kündigungstag zu.

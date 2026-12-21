@@ -124,7 +124,7 @@ public sealed class HoldingMetaTests : IDisposable
     {
         var vertrag = new Contract
         {
-            Name = "Strom", Provider = "Stadtwerke", NoticePeriodWeeks = 0,
+            Name = "Strom", Provider = "Stadtwerke", NoticePeriodMonths = 0,
         };
 
         Assert.DoesNotContain("Kündigungsfrist", HoldingMeta.ForContract(vertrag));

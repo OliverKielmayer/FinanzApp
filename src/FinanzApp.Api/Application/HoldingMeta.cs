@@ -70,7 +70,7 @@ public static class HoldingMeta
             "Vertrag",
             contract.Provider,
             Number(contract.ContractNumber),
-            Period(contract.NoticePeriodWeeks, "Woche", "Wochen"),
+            Period(contract.NoticePeriodMonths, "Monat", "Monate"),
             contract.NoticeToDate is { } termin ? $"zum {GermanFormat.Date(termin)}" : null);
 
     /// <summary>

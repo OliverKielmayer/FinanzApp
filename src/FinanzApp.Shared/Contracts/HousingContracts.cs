@@ -415,7 +415,7 @@ public sealed record ContractDetailDto
     public string? AccountName { get; init; }
     public DateOnly? StartsOn { get; init; }
     public DateOnly? EndsOn { get; init; }
-    public required int NoticePeriodWeeks { get; init; }
+    public required int NoticePeriodMonths { get; init; }
     public DateOnly? NoticeToDate { get; init; }
     public DateOnly? NoticeDeadline { get; init; }
     public required bool NoticeIsDue { get; init; }

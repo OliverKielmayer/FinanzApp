@@ -476,8 +476,16 @@ public class Contract : IHouseholdOwned
     /// </remarks>
     public DateOnly? EndsOn { get; set; }
 
-    /// <summary>Kündigungsfrist in Wochen, wie sie in Versorgungsverträgen üblich ist.</summary>
-    public int NoticePeriodWeeks { get; set; }
+    /// <summary>Kündigungsfrist in Monaten, wie Verträge sie angeben.</summary>
+    /// <remarks>
+    /// Stand bis zum 21.12.2026 in Wochen. Kein Vertrag im Bestand nannte je eine Frist in
+    /// Wochen: Strom und Mobilfunk sagen „1 Monat“, Miete „3 Monate“. In Wochen gerechnet
+    /// ging das nicht auf — ein Monat hat mal 28, mal 31 Tage, und vier Wochen vor einem
+    /// Kündigungstermin liegen bis zu drei Tage hinter dem Tag, an dem die Frist wirklich
+    /// abläuft. Wer sich darauf verließ, kündigte zu spät. <see cref="Policy"/> und der
+    /// Arbeitsvertrag rechneten von Anfang an in Monaten; der Vertrag war der Ausreißer.
+    /// </remarks>
+    public int NoticePeriodMonths { get; set; }
 
     /// <summary>Stichtag, zu dem gekündigt werden kann — etwa der 31.03. jedes Jahres.</summary>
     public DateOnly? NoticeToDate { get; set; }
@@ -508,8 +516,13 @@ public class Contract : IHouseholdOwned
     public List<ContractFact> Facts { get; set; } = [];
 
     /// <summary>Letzter Tag für eine Kündigung zum Stichtag.</summary>
+    /// <remarks>
+    /// <c>AddMonths</c> klemmt auf den letzten Tag des Zielmonats: Ein Monat vor dem 31.03.
+    /// ist der 28.02., nicht der 03.03. So rechnet auch § 188 Abs. 3 BGB, und das ist der
+    /// Grund, warum die Frist weder in Tagen noch in Wochen geführt wird.
+    /// </remarks>
     public DateOnly? NoticeDeadline
-        => NoticeToDate is { } to ? to.AddDays(-7 * NoticePeriodWeeks) : null;
+        => NoticeToDate is { } to ? to.AddMonths(-NoticePeriodMonths) : null;
 
     /// <summary>Ob der Vertrag an diesem Tag läuft.</summary>
     /// <remarks>

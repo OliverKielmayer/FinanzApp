@@ -670,7 +670,7 @@ namespace FinanzApp.Api.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("NoticePeriodWeeks")
+                    b.Property<int>("NoticePeriodMonths")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateOnly?>("NoticeToDate")

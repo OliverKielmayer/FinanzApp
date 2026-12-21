@@ -45,7 +45,7 @@ public sealed class KuendigungstagTests : IDisposable
                 (await Masken().GetFormAsync(CreateObjectType.Contract, angelegt.Id.Value))!.Values)
             {
                 ["noticeTo"] = "2027-06-15",
-                ["notice"] = "6",
+                ["notice"] = "3",
             });
 
         Assert.True(ergebnis.Ok);
@@ -54,18 +54,18 @@ public sealed class KuendigungstagTests : IDisposable
         {
             var vertrag = context.Contracts.Single(c => c.Id == angelegt.Id.Value);
             Assert.Equal(new DateOnly(2027, 6, 15), vertrag.NoticeToDate);
-            Assert.Equal(6, vertrag.NoticePeriodWeeks);
+            Assert.Equal(3, vertrag.NoticePeriodMonths);
         }
 
         // Der zweite Weg: Was gespeichert ist, muss die Maske auch wieder hergeben.
         var erneut = await Masken().GetFormAsync(CreateObjectType.Contract, angelegt.Id.Value);
 
         Assert.Equal("2027-06-15", erneut!.Values.GetValueOrDefault("noticeTo"));
-        Assert.Equal("6", erneut.Values.GetValueOrDefault("notice"));
+        Assert.Equal("3", erneut.Values.GetValueOrDefault("notice"));
     }
 
     /// <summary>
-    /// Aus Tag und Frist entsteht der Stichtag — sechs Wochen davor.
+    /// Aus Tag und Frist entsteht der Stichtag — drei Monate davor.
     /// </summary>
     /// <remarks>
     /// Das ist der Zweck der beiden Felder. Ohne diese Prüfung könnte der Tag gespeichert
@@ -79,14 +79,14 @@ public sealed class KuendigungstagTests : IDisposable
             new Dictionary<string, string?>(Felder())
             {
                 ["noticeTo"] = "2027-06-15",
-                ["notice"] = "6",
+                ["notice"] = "3",
             });
 
         using var context = database.Context();
         var vertrag = context.Contracts.Single(c => c.Id == angelegt.Id!.Value);
 
-        // 15.06.2027 minus sechs Wochen
-        Assert.Equal(new DateOnly(2027, 5, 4), vertrag.NoticeDeadline);
+        // 15.06.2027 minus drei Monate
+        Assert.Equal(new DateOnly(2027, 3, 15), vertrag.NoticeDeadline);
     }
 
     /// <summary>

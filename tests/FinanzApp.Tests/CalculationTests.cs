@@ -104,17 +104,17 @@ public sealed class CalculationTests
     }
 
     [Fact]
-    public void Vertragsfrist_zieht_die_Wochen_vom_Stichtag_ab()
+    public void Vertragsfrist_zieht_die_Monate_vom_Stichtag_ab()
     {
         var contract = new Contract
         {
             Name = "Strom",
             Provider = "Stadtwerke",
-            NoticePeriodWeeks = 6,
+            NoticePeriodMonths = 3,
             NoticeToDate = new DateOnly(2027, 3, 31),
         };
 
-        Assert.Equal(new DateOnly(2027, 2, 17), contract.NoticeDeadline);
+        Assert.Equal(new DateOnly(2026, 12, 31), contract.NoticeDeadline);
     }
 
     [Fact]

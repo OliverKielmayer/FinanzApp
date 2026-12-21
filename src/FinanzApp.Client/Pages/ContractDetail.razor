@@ -103,7 +103,7 @@
             <div class="notice">
                 <span class="notice-title">Kündigung bis @GermanFormat.Date(deadline)</span>
                 <span class="notice-text">
-                    @contract.NoticePeriodWeeks Wochen zum @(contract.NoticeToDate is { } to
+                    @Frist(contract.NoticePeriodMonths, contract.NoticeToDate is { } to
                         ? GermanFormat.Date(to)
                         : "Stichtag")
                 </span>
@@ -115,7 +115,7 @@
                 <span class="detail-label">Kündigungsfrist</span>
                 <span class="detail-value num">
                     @(contract.NoticeToDate is { } to
-                        ? $"{contract.NoticePeriodWeeks} Wochen zum {GermanFormat.Date(to)}"
+                        ? Frist(contract.NoticePeriodMonths, GermanFormat.Date(to))
                         : "keine Frist hinterlegt")
                 </span>
             </div>
@@ -377,6 +377,15 @@
             (null, { } bis) => "beendet am " + GermanFormat.Date(bis),
             _ => "Beginn offen",
         };
+
+    /// <summary>„3 Monate zum 31.03.2027“ — Einzahl bei eins.</summary>
+    /// <remarks>
+    /// Die Unterscheidung fiel erst auf, als die Frist von Wochen auf Monate umgestellt
+    /// wurde: In Wochen stand hier fast nie eine Eins, in Monaten ist sie der häufigste
+    /// Wert überhaupt — Strom, Wasser und Mobilfunk kündigen alle einen Monat vorher.
+    /// </remarks>
+    private static string Frist(int monate, string zum)
+        => $"{monate} {(monate == 1 ? "Monat" : "Monate")} zum {zum}";
 
     protected override async Task LoadAsync() => data = await Api.GetContractAsync(Id);
 

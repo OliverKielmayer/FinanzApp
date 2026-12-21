@@ -314,7 +314,7 @@ public sealed class ReportService(
                 Group = Kostenart(vertrag),
                 MonthlyAmount = vertrag.MonthlyAmount,
                 Note = $"{AreaLabel(vertrag.Area)} · "
-                       + Notice(vertrag.NoticePeriodWeeks, "Woche", "Wochen", vertrag.NoticeToDate),
+                       + Notice(vertrag.NoticePeriodMonths, "Monat", "Monate", vertrag.NoticeToDate),
                 Binding = FixedCostBinding.Cancellable,
                 NoticeDue = false,
                 AccountId = Kontoname(vertrag.AccountId) is null ? null : vertrag.AccountId,
@@ -484,7 +484,7 @@ public sealed class ReportService(
     /// Die Kündigungsfrist im Klartext.
     /// </summary>
     /// <remarks>
-    /// Steht keine Frist im Vertrag, heißt das „unbekannt“ und nicht „null Wochen“ — sonst
+    /// Steht keine Frist im Vertrag, heißt das „unbekannt“ und nicht „null Monate“ — sonst
     /// läse sich eine fehlende Angabe wie eine jederzeitige Kündbarkeit. Ist dann trotzdem ein
     /// Datum hinterlegt, ist es das <em>Vertragsende</em> und keine Frist: „unbekannt zum
     /// 31.12.2027“ wäre ein Satz, der sich selbst widerspricht.
