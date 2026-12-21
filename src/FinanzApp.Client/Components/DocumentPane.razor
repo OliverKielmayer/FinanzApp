@@ -93,6 +93,15 @@
                     @document.UnconfirmedValues gelesene
                     @(document.UnconfirmedValues == 1 ? "Angabe" : "Angaben") noch nicht übernommen
                 </span>
+                @* Diese Zeile stand hier schon einmal und war einmal gestrichen — als
+                   Doppelung der Ueberschrift darueber. Das war sie nicht. „Nicht
+                   uebernommen“ liest sich wie „noch nicht bestaetigt“; dass die Werte
+                   dabei nirgends ankommen, steht erst hier. Im Scaneingang steht
+                   dieselbe Zeile mit demselben Grund, und dort ist auch der Schaden
+                   vermerkt, der dazu gefuehrt hat. *@
+                <span class="notice-text">
+                    Die Werte bleiben in keinem Objekt.
+                </span>
 
                 @if (document.ValuesHref is { Length: > 0 } pruefen)
                 {

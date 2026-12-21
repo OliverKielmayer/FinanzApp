@@ -135,10 +135,16 @@
                     }
                     else
                     {
+                        @* Zustand und Weg, mehr nicht. Was der Weg bewirkt — dass der Typ
+                           danach beim Zuordnen zur Auswahl steht — hat hier gestanden und
+                           ist weg: Wer einen Typ anlegt, erwartet ihn danach in der Liste.
+
+                           Das Wort „Typ“ muss dabeistehen, und der Mittelpunkt davor. Links
+                           steht der geratene Typ und dahinter sein Bereich; ohne beides las
+                           sich die Zeile als „Arbeit noch nicht im Haushalt“, und das waere
+                           der Bereich und nicht der Typ. Am Schirm gesehen, nicht vermutet. *@
                         <text>
-                            Diesen Dokumenttyp gibt es im Haushalt noch nicht.
-                            <a href="/dokumenttypen">Jetzt anlegen</a>, dann steht er beim Zuordnen
-                            zur Auswahl.
+                            · Typ fehlt · <a href="/dokumenttypen">anlegen</a>
                         </text>
                     }
                 </div>
@@ -146,11 +152,19 @@
 
             @if (item.DuplicateOfDocumentId is { } vorhanden)
             {
+                @* Woran der Verdacht haengt, bleibt stehen — in der Fussnotenform des
+                   Hauses. Gestrichen waere es falsch: Ohne diese drei Angaben liest sich
+                   der Satz, als haette die Anwendung die Dateien verglichen. Hat sie
+                   nicht; sie hat drei Merkmale verglichen, aus denen der Ablagename
+                   entsteht. Und die berichtigte Fassung muss dastehen, sonst wirft jemand
+                   eine Korrektur weg, weil sie wie eine Dublette aussieht. *@
                 <div class="doc-duplicate">
-                    Derselbe Beleg liegt möglicherweise schon in der Ablage:
-                    <a href="/dokumente/@vorhanden">@(item.DuplicateOfTitle ?? "vorhandener Beleg")</a>.
-                    Beide hätten denselben Ablagenamen bekommen — gleiche Art, gleicher Stichtag,
-                    gleiche Zuordnung. Es kann auch eine berichtigte Fassung sein.
+                    Vielleicht schon in der Ablage:
+                    <a href="/dokumente/@vorhanden">@(item.DuplicateOfTitle ?? "vorhandener Beleg")</a>
+                    <span class="meta">
+                        gleiche Art · gleicher Stichtag · gleiche Zuordnung
+                        · oder eine berichtigte Fassung
+                    </span>
                 </div>
             }
 
