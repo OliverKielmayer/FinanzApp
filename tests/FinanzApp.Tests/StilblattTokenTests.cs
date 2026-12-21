@@ -443,6 +443,204 @@ public sealed class StilblattTokenTests
     }
 
     [Fact]
+    public void Die_vierte_Spalte_kommt_erst_wenn_die_Liste_sie_traegt()
+    {
+        // Der Kontenschirm legt ab einer Breite eine vierte Spalte fuer die Buchungsdetails
+        // daneben. Die kostet Platz, und zwar der Buchungsliste. Lange stand die Grenze bei
+        // 1600 Bildpunkten, und dort ging die eigene Rechnung nicht auf: Der Liste blieben
+        // 440, ihre Zeile braucht 508. Einen Bildpunkt darunter hatte sie noch 740 gehabt —
+        // die vierte Spalte nahm mehr, als die Liste dazugewann.
+        //
+        // Zu sehen war das nicht als schiefe Seite. Die Liste rollt waagrecht fuer sich,
+        // verschluckte den Ueberlauf also und schob dafuer die Betragsspalte aus dem Bild:
+        // Auf einem 1600er Schirm stand jede Buchung ohne ihren Betrag. Ein 1500er zeigte
+        // alles. Eine Messung des Seitenueberlaufs sah davon nichts.
+        //
+        // Darum rechnet diese Pruefung nach, was der Kommentar ueber der Regel behauptet:
+        // Am Umbruchpunkt muss der Liste bleiben, was ihre Zeile braucht. Alle Zahlen kommen
+        // aus dem Blatt, keine steht hier doppelt — wer eine davon aendert, rechnet hier mit.
+        const string Blatt = "app.css";
+
+        // Der Block, der die vierte Spalte einschaltet.
+        var vierte = RegelnMitUntergrenze(Blatt)
+            .Where(r => r.Selektor == ".tx-detail" && Regex.IsMatch(r.Koerper, @"display\s*:\s*flex"))
+            .ToList();
+
+        Assert.True(vierte.Count == 1,
+            $"Die vierte Spalte wird nicht in genau einem Block mit Untergrenze eingeschaltet "
+            + $"({vierte.Count}). Dann weiss diese Pruefung nicht, welche Breite sie nachrechnen soll.");
+
+        var grenze = vierte[0].Grenze;
+
+        // Was die Seitenleiste nimmt, bevor der Inhalt ueberhaupt anfaengt. Die breiteste
+        // ihrer Fassungen: Sie waechst mit dem Schirm, und am Umbruchpunkt gilt die groesste.
+        var leiste = RegelnMitUntergrenze(Blatt)
+            .Where(r => r.Selektor == ".sidenav" && r.Grenze <= grenze)
+            .Select(r => Regex.Match(r.Koerper, @"width\s*:\s*(\d+)px"))
+            .Where(m => m.Success)
+            .Select(m => int.Parse(m.Groups[1].Value))
+            .DefaultIfEmpty(0)
+            .Max();
+
+        Assert.True(leiste > 0,
+            "Keine feste Breite fuer die Seitenleiste gefunden. Ohne sie ist nicht zu sagen, "
+            + "wie viel vom Fenster beim Inhalt ankommt.");
+
+        // Die festen Spalten neben der Liste. Ueber alle Fassungen die breiteste: Wenn eine
+        // davon so viel nimmt, muss der Platz dafuer reichen.
+        var aufteilungen = AlleSpaltenangaben(Blatt, ".ledger").ToList();
+
+        Assert.True(aufteilungen.Count > 0,
+            "Keine Aufteilung fuer den Kontenschirm gefunden. Dann steht die Detailspalte ohne "
+            + "Platz da und diese Pruefung hat nichts nachzurechnen.");
+
+        var nachbarn = aufteilungen.Max(FesteBreite);
+
+        Assert.True(nachbarn > 0,
+            $"Die Spalten neben der Liste messen null ({string.Join(" | ", aufteilungen)}). Das "
+            + "stimmt nicht — und eine Rechnung mit null auf dieser Seite geht immer auf.");
+
+        // Was die Buchungszeile braucht: die Auswahlspalte, die festen Spalten der Zeile,
+        // ihre Polsterung und ein lesbarer Rest fuer den Empfaengernamen. Auch hier jeweils
+        // die breiteste Fassung — die Grundregel der Zeile ist uebrigens gar kein Raster und
+        // traegt keine Spalten; wer hier die erste Regel naehme, bekaeme eine Null.
+        var auswahl = AlleSpaltenangaben(Blatt, ".tx-line").Select(FesteBreite).DefaultIfEmpty(0).Max();
+        var zeile = AlleSpaltenangaben(Blatt, ".tx-row")
+            .Concat(AlleSpaltenangaben(Blatt, ".ledger-list .tx-row"))
+            .Select(FesteBreite).DefaultIfEmpty(0).Max();
+        var polster = PolsterungMitSpalten(Blatt, ".tx-row");
+
+        Assert.True(auswahl > 0 && zeile > 0 && polster > 0,
+            $"Die Buchungszeile misst null (Auswahl {auswahl}, Spalten {zeile}, Polsterung "
+            + $"{polster}). Dann rechnet diese Pruefung mit nichts und geht immer auf. Die "
+            + "Polsterung faellt dabei am wenigsten ins Gewicht und wuerde ohne diese Zeile "
+            + "unbemerkt wegfallen — gerade darum steht sie hier mit drin.");
+
+        // Die 160 sind kein frei gegriffener Wert: Genau so breit war die Untergrenze, die
+        // frueher in der Spaltenangabe stand. Sie ist dort falsch — eine Untergrenze schiebt
+        // im Zweifel den Betrag aus dem Bild, statt den Namen zu kuerzen. Als Mass dafuer,
+        // ab wann eine Namensspalte sich lohnt, taugt die Zahl aber weiter.
+        const int Lesbar = 160;
+
+        var braucht = auswahl + zeile + polster + Lesbar;
+        var noetig = leiste + nachbarn + braucht;
+
+        Assert.True(grenze >= noetig,
+            $"Die vierte Spalte kommt ab {grenze} Bildpunkten, traegt sich aber erst ab {noetig}. "
+            + $"Seitenleiste {leiste} plus die Spalten daneben {nachbarn} plus die Buchungszeile "
+            + $"{braucht} (Auswahl {auswahl}, Spalten {zeile}, Polsterung {polster}, Name {Lesbar}). "
+            + "Dazwischen rollt die Liste waagrecht und der Betrag steht ausserhalb des Bildes — "
+            + "ohne dass die Seite selbst schief stuende. Entweder die Grenze hoeher oder die "
+            + "Spalten daneben schmaler.");
+
+        // Und die zweite Haelfte: Keine wachsende Spalte der Buchungszeile darf auf einer
+        // Breite beharren. Es gibt zwei Arten, auf denen sie es tut, und beide sehen im Blatt
+        // harmlos aus:
+        //
+        //   `minmax(160px, 2fr)` — eine ausgeschriebene Untergrenze. Gut gemeint als Schutz
+        //   fuer den Empfaengernamen, in Wirklichkeit das, was den Betrag hinausschiebt.
+        //
+        //   `1fr` allein — in Wahrheit `minmax(auto, 1fr)`, und dieses `auto` ist die
+        //   Mindestbreite des Inhalts. Dieselbe Wirkung, nur unsichtbar. Genau diese Form
+        //   stand in `.tx-line` und machte die Zeile breiter als ihre eigene Spalte.
+        //
+        // Richtig ist beide Male `minmax(0, …)`: Die Spalte darf schrumpfen, der Name kuerzt
+        // mit drei Punkten, und was rechts steht, bleibt im Bild.
+        // Eine Selbstprobe davor, und zwar notwendig: Im richtigen Zustand findet der Griff
+        // nichts, und "nichts gefunden" sieht genauso aus wie "kann nichts finden". Ohne diese
+        // drei Zeilen bliebe die Pruefung gruen, wenn jemand den Griff lahmlegt — gemessen,
+        // nicht vermutet.
+        Assert.True(BeharrtAufBreite("118px minmax(160px, 2fr) 110px"),
+            "Der Messgriff erkennt eine ausgeschriebene Untergrenze nicht mehr. Dann faellt der "
+            + "Rest dieser Pruefung in sich zusammen, ohne rot zu werden.");
+        Assert.True(BeharrtAufBreite("28px 1fr"),
+            "Der Messgriff erkennt ein blosses `1fr` nicht mehr — die unsichtbare Gestalt "
+            + "derselben Sache. Genau die stand in der Zeile, als der Betrag aus dem Bild fiel.");
+        Assert.False(BeharrtAufBreite("28px minmax(0, 1fr)"),
+            "Der Messgriff haelt die richtige Form fuer falsch. Dann ist diese Pruefung nicht "
+            + "mehr zu erfuellen, egal was im Blatt steht.");
+
+        var beharrend = AlleSpaltenangaben(Blatt, ".tx-row")
+            .Concat(AlleSpaltenangaben(Blatt, ".ledger-list .tx-row"))
+            .Concat(AlleSpaltenangaben(Blatt, ".tx-line"))
+            .Where(a => BeharrtAufBreite(a))
+            .ToList();
+
+        Assert.True(beharrend.Count == 0,
+            "Eine wachsende Spalte der Buchungszeile beharrt wieder auf einer Breite: "
+            + string.Join(" | ", beharrend)
+            + ". Entweder als ausgeschriebene Untergrenze in `minmax(120px, …)` oder als "
+            + "blosses `1fr`, das in Wahrheit `minmax(auto, 1fr)` ist. Wo es eng wird, nimmt "
+            + "der Name lieber drei Punkte, als den Betrag aus dem Bild zu schieben. Auf einem "
+            + "Schirm, der Geld zeigt, ist die Zahl das Wichtigere.");
+    }
+
+    /// <summary>
+    /// Ob eine Spaltenangabe eine wachsende Spalte enthaelt, die auf einer Breite beharrt —
+    /// sei es als ausgeschriebene Untergrenze (`minmax(160px, 2fr)`) oder als blosses `1fr`,
+    /// das dasselbe auf unsichtbare Weise tut.
+    /// </summary>
+    private static bool BeharrtAufBreite(string angabe)
+    {
+        // Die Null ausgenommen: `minmax(0, 2fr)` ist genau die richtige Form. Jede andere
+        // Zahl an dieser Stelle ist eine Untergrenze, auch `minmax(1px, …)`.
+        if (Regex.IsMatch(angabe, @"minmax\(\s*(?!0\s*[,)])\d")) { return true; }
+
+        var ohneMinmax = Regex.Replace(angabe, @"minmax\([^)]*\)", " ");
+        return Regex.IsMatch(ohneMinmax, @"[\d.]+fr\b");
+    }
+
+    /// <summary>Jede Spaltenangabe zu einem Selektor, ueber alle Bloecke hinweg.</summary>
+    private static IEnumerable<string> AlleSpaltenangaben(string blatt, string selektor)
+    {
+        var text = Regex.Replace(Lies(blatt), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+        foreach (Match m in Regex.Matches(
+            text, @"(?m)^\s*" + Regex.Escape(selektor) + @"\s*\{([^}]*)\}"))
+        {
+            var a = Spaltenangabe(m.Groups[1].Value);
+            if (!string.IsNullOrEmpty(a)) { yield return a; }
+        }
+    }
+
+    /// <summary>
+    /// Die seitliche Polsterung der Regel, die auch Spalten angibt. Die Zeile hat mehrere
+    /// Fassungen, und nur die mit Spalten ist die, um deren Platz es hier geht.
+    /// </summary>
+    private static int PolsterungMitSpalten(string blatt, string selektor)
+    {
+        var text = Regex.Replace(Lies(blatt), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+        foreach (Match m in Regex.Matches(
+            text, @"(?m)^\s*" + Regex.Escape(selektor) + @"\s*\{([^}]*)\}"))
+        {
+            if (!string.IsNullOrEmpty(Spaltenangabe(m.Groups[1].Value)))
+            {
+                return Polsterung(m.Groups[1].Value);
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>Linke und rechte Polsterung einer Regel zusammen, in Bildpunkten.</summary>
+    private static int Polsterung(string koerper)
+    {
+        var m = Regex.Match(koerper, @"padding\s*:\s*([^;}]+)");
+        if (!m.Success) { return 0; }
+
+        var teile = Regex.Matches(m.Groups[1].Value.Trim(), @"(\d+)px|\b0\b")
+            .Select(x => x.Groups[1].Success ? int.Parse(x.Groups[1].Value) : 0)
+            .ToArray();
+
+        return teile.Length switch
+        {
+            1 => teile[0] * 2,
+            2 or 3 => teile[1] * 2,
+            >= 4 => teile[1] + teile[3],
+            _ => 0,
+        };
+    }
+
+    [Fact]
     public void Die_Summenzeile_steht_auf_schmalen_Schirmen_untereinander()
     {
         // Drei Geldbetraege nebeneinander brauchen Breite, die ein Handyschirm nicht hat.
@@ -580,6 +778,63 @@ public sealed class StilblattTokenTests
     /// zusammen mit einer Untergrenze. Das Gegenstueck zu <see cref="ObersteRegeln"/>, das nur
     /// liest, was ausserhalb aller solchen Bloecke steht.
     /// </remarks>
+    /// <summary>
+    /// Alle Regeln aus Bloecken mit einer Untergrenze, samt dieser Grenze. Das Gegenstueck
+    /// zu <see cref="RegelnMitObergrenze"/>: Dort geht es um schmale Schirme, hier um breite.
+    /// </summary>
+    private static IEnumerable<(int Grenze, string Selektor, string Koerper)> RegelnMitUntergrenze(string blatt)
+    {
+        var text = Regex.Replace(Lies(blatt), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);
+        foreach (Match kopf in Regex.Matches(text, @"@media[^{]*min-width:\s*(\d+)px[^{]*\{"))
+        {
+            var grenze = int.Parse(kopf.Groups[1].Value);
+            var auf = kopf.Index + kopf.Length - 1;
+            var tiefe = 1;
+            var k = auf + 1;
+            while (k < text.Length && tiefe > 0)
+            {
+                if (text[k] == '{') { tiefe++; }
+                else if (text[k] == '}') { tiefe--; }
+                k++;
+            }
+
+            foreach (Match regel in Regex.Matches(text[(auf + 1)..(k - 1)], @"([^{}]+)\{([^{}]*)\}"))
+            {
+                yield return (grenze, regel.Groups[1].Value.Trim(), regel.Groups[2].Value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Die Summe der festen Breiten einer Spaltenangabe, in Bildpunkten. Was mit `fr` oder
+    /// `minmax(0, …)` angegeben ist, zaehlt null: Es darf schrumpfen und belegt im engsten
+    /// Fall nichts. Eine Untergrenze in `minmax(120px, …)` zaehlt dagegen voll — genau das
+    /// ist der Platz, den so eine Spalte nicht hergibt.
+    /// </summary>
+    private static int FesteBreite(string angabe)
+    {
+        var summe = 0;
+        var rest = angabe;
+
+        foreach (Match m in Regex.Matches(angabe, @"minmax\(\s*([^,]+),[^)]*\)"))
+        {
+            var unten = m.Groups[1].Value.Trim();
+            var z = Regex.Match(unten, @"^(\d+)px$");
+            if (z.Success) { summe += int.Parse(z.Groups[1].Value); }
+            rest = rest.Replace(m.Value, " ");
+        }
+
+        var w = Regex.Match(rest, @"^repeat\(\s*(\d+)\s*,\s*(\d+)px\s*\)");
+        if (w.Success) { return summe + (int.Parse(w.Groups[1].Value) * int.Parse(w.Groups[2].Value)); }
+
+        foreach (Match m in Regex.Matches(rest, @"(?<![\w(])(\d+)px"))
+        {
+            summe += int.Parse(m.Groups[1].Value);
+        }
+
+        return summe;
+    }
+
     private static IEnumerable<(string Selektor, string Koerper)> RegelnMitObergrenze(string blatt)
     {
         var text = Regex.Replace(Lies(blatt), @"/\*.*?\*/", string.Empty, RegexOptions.Singleline);

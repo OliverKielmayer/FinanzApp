@@ -2702,7 +2702,12 @@ button.kpi-value:hover {
      Auswahl, Datum, Empfänger (die breiteste), Kategorie, Konto, Betrag rechtsbündig. */
   .tx-line {
     display: grid;
-    grid-template-columns: 28px 1fr;
+
+    /* `minmax(0, …)` und nicht `1fr` allein: Ein blosses `1fr` ist in Wahrheit
+       `minmax(auto, 1fr)`, und dieses `auto` ist die Mindestbreite des Inhalts. Die
+       Zeile gäbe sie nicht auf — sie würde breiter als ihre eigene Spalte und liefe
+       seitlich hinaus. Mit der Null gibt die Zeile nach und kürzt den Namen. */
+    grid-template-columns: 28px minmax(0, 1fr);
     align-items: stretch;
   }
 
@@ -2710,7 +2715,17 @@ button.kpi-value:hover {
      daneben — genau so, wie ein Auszug auf Papier es macht. */
   .tx-row {
     display: grid;
-    grid-template-columns: 118px minmax(160px, 2fr) 110px 104px;
+
+    /* Die mittlere Spalte ohne Untergrenze. Mit `minmax(160px, …)` beharrte sie auf
+       ihren 160 Bildpunkten, und die Zeile wollte 508, wo 500 waren: Zwischen 768
+       und 775 Bildpunkten Fensterbreite schob sie die ganze Seite acht Bildpunkte
+       nach links. Es ragte nur leere Polsterung hinaus, aber die Seite stand schief.
+
+       Die 160 waren als Schutz gedacht, damit der Empfängername nicht zu schmal
+       wird. Sie sind das Gegenteil: Wo es eng wird, nimmt der Name lieber drei
+       Punkte, als den Betrag aus dem Bild zu schieben. Auf einem Schirm, der Geld
+       zeigt, ist die Zahl das Wichtigere. */
+    grid-template-columns: 118px minmax(0, 2fr) 110px 104px;
     align-items: center;
     gap: 0;
     padding: 9px 16px 9px 0;
@@ -2906,9 +2921,11 @@ button.kpi-value:hover {
     height: 100%;
   }
 
-  /* Enger als in der Vollbreite, weil die Liste hier eine Spalte ist und keine Seite. */
+  /* Enger als in der Vollbreite, weil die Liste hier eine Spalte ist und keine Seite.
+     Die mittlere Spalte ohne Untergrenze, aus demselben Grund wie oben: Lieber ein
+     gekürzter Name als ein Betrag, der aus der Spalte rollt. */
   .ledger-list .tx-row {
-    grid-template-columns: 104px minmax(110px, 2fr) 84px 96px;
+    grid-template-columns: 104px minmax(0, 2fr) 84px 96px;
   }
 
   /* Jede Spalte scrollt für sich. Scrollte die Seite als Ganzes, nähme die dritte
@@ -2968,14 +2985,37 @@ button.kpi-value:hover {
 /* Erst hier, und nicht einen Pixel früher: die Detailspalte kostet 340 Pixel, und
    die Buchungsliste braucht gut 500 für ihre eigenen Spalten. Darunter stünde sie
    neben einer Liste, die ihre Zeilen abschneidet — und das Sheet kann dasselbe,
-   ohne jemandem Platz wegzunehmen. */
-@media (min-width: 1600px) {
+   ohne jemandem Platz wegzunehmen.
+
+   Die Zahl stand lange auf 1600, und dort ging die eigene Rechnung nicht auf. Die
+   vier festen Spalten nehmen zusammen 880; von einem 1600 Punkte breiten Fenster
+   bleiben nach der 280 breiten Seitenleiste 1320, der Liste also 440 — keine 500. Bei
+   1500 hatte sie noch 740: Die vierte Spalte nahm ihr dreihundert weg und kam genau
+   dann, wenn sie es sich noch nicht leisten konnte.
+
+   Zu sehen war das nicht als schiefe Seite. Die Liste rollt waagrecht für sich, also
+   verschluckte sie den Überlauf und schob dafür die Betragsspalte aus dem Bild: Auf
+   einem 1600er Schirm sah man jede Buchung ohne ihren Betrag, und zwar erst, wenn man
+   in der Liste seitlich rollte. Ein 1500er Schirm zeigte alles.
+
+   1760 ist die Breite, bei der die Rechnung aufgeht: 1760 minus 280 Seitenleiste
+   macht 1480, minus 880 bleiben 600 für die Liste, die 508 braucht. Die beiden
+   verbreiteten Monitorbreiten dazwischen — 1600 und 1680 — bekommen damit die
+   dreispaltige Anordnung, und ihre Liste ist nachgemessen 840 beziehungsweise 920
+   Punkte breit: mehr als die 600 der Vollbreite, weil die vierte Spalte mehr nimmt,
+   als die dritte dazugewinnt. Die Details stehen dort im Sheet. Wer diese Zahl
+   ändert, rechne sie nach — und messe nach, denn die Breite der Seitenleiste
+   springt bei 1200 von 240 auf 280. */
+@media (min-width: 1760px) {
   .ledger {
     grid-template-columns: 290px 250px minmax(0, 1fr) 340px;
   }
 
+  /* Hier ist Platz für die bequemeren Spalten der Vollbreite — die Untergrenze der
+     mittleren bleibt trotzdem bei null, damit kein Betrag aus dem Bild rollen kann,
+     wenn jemand später an den Zahlen darüber dreht. */
   .ledger-list .tx-row {
-    grid-template-columns: 118px minmax(160px, 2fr) 110px 104px;
+    grid-template-columns: 118px minmax(0, 2fr) 110px 104px;
   }
 
   .tx-detail {
