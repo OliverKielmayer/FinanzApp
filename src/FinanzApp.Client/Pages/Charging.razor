@@ -555,6 +555,10 @@
                         {
                             <button type="button" class="btn btn-danger" disabled="@busy"
                                     @onclick="() => DeleteRateAsync(satznummer)"><ActionIcon Name="loeschen" />Wirklich löschen</button>
+                            @* Der Rueckweg — die beiden anderen Loeschbestaetigungen in dieser
+                               Datei tragen ihn seit je, diese eine nicht. *@
+                            <button type="button" class="btn btn-secondary" disabled="@busy"
+                                    @onclick="() => deletingRate = null">Behalten</button>
                         }
                         else
                         {

@@ -194,6 +194,10 @@
                     <button type="button" class="btn btn-danger" @onclick="DeleteAsync">
                         <ActionIcon Name="loeschen" />Wirklich löschen
                     </button>
+                    @* Der Rueckweg. Dreizehn der sechzehn Loeschbestaetigungen im Haus tragen
+                       ihn schon; hier fehlte er, und der scharfgestellte Knopf stand allein. *@
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="@(() => confirmingDelete = false)">Behalten</button>
                 }
                 else
                 {

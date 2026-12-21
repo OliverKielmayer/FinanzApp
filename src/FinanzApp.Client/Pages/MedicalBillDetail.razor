@@ -124,6 +124,13 @@
                             @onclick="DeleteAsync">
                         <ActionIcon Name="loeschen" />Wirklich löschen
                     </button>
+                    @* Der Rueckweg. Dreizehn der sechzehn Loeschbestaetigungen im Haus tragen ihn
+                       schon; hier fehlte er. Der scharfgestellte Knopf stand allein in seiner
+                       Zeile und war dadurch vierhundertsiebenundfuenfzig Punkte breit, mit Zeichen
+                       und Wort ganz links — das liest sich als Eingabefeld. Zu zweit teilen sich
+                       die beiden Knoepfe die Zeile, und beide sind gleich breit. *@
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            @onclick="@(() => confirmingDelete = false)">Behalten</button>
                 }
                 else
                 {
