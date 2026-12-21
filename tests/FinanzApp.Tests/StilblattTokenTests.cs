@@ -443,6 +443,71 @@ public sealed class StilblattTokenTests
     }
 
     [Fact]
+    public void Der_Sitzungsknopf_ist_auf_breiten_Schirmen_kein_Streifen()
+    {
+        // Zwei Angaben, die auf einem Handyschirm zusammen richtig sind: Der zweitrangige
+        // Knopf nimmt, was neben dem anderen uebrig bleibt, und sein Text beginnt links.
+        // Das macht ihn breit genug zum Tippen und reiht ihn wie einen Listeneintrag.
+        //
+        // Auf einem breiten Schirm wurde daraus ein sechshundertsiebenundsechzig Punkte
+        // breiter Kasten mit einem Wort am linken Rand. Der sieht aus wie ein Eingabefeld.
+        // „Benutzer wechseln“ und „Passwort aendern“ standen so da, und es fiel keiner
+        // Messung auf: Es ragte nichts hinaus, nichts ueberlappte, der Schirm stand still.
+        // Gesehen hat es erst ein Blick.
+        //
+        // Geprueft wird die Paarung in beide Richtungen. Ohne die Grundregel waere der
+        // Block fuer breite Schirme ohne Wirkung; ohne den Block kommt der Streifen zurueck.
+        // Und beide Angaben gehoeren zusammen zurueckgenommen: Ein schmaler Knopf mit
+        // linksbuendigem Text sieht schief aus, weil seine Polsterung rechts dann breiter
+        // ist als links.
+        const string Blatt = "app.css";
+
+        var grundSekundaer = Rumpf(Blatt, ".session-actions .btn-secondary");
+        var grundKnopf = Rumpf(Blatt, ".session-actions .btn");
+
+        Assert.True(Regex.IsMatch(grundSekundaer, @"flex\s*:\s*1\b"),
+            "Der zweitrangige Knopf streckt sich nicht mehr. Dann ist er auf einem Handyschirm "
+            + "schmaler als noetig — und der Block fuer breite Schirme nimmt etwas zurueck, was "
+            + "gar nicht mehr passiert, und gehoert mit weg.");
+
+        Assert.True(Regex.IsMatch(grundKnopf, @"justify-content\s*:\s*flex-start"),
+            "Der Text steht nicht mehr links. Dann ist die Zentrierung im Block fuer breite "
+            + "Schirme ohne Wirkung und gehoert mit weg.");
+
+        // Nur Bloecke, deren Grenze ueberhaupt erreicht wird. Eine Untergrenze darf hier
+        // nicht groesser sein als die zweite, die das Haus benutzt — ein Block, der erst bei
+        // einer Breite greift, die kaum ein Schirm hat, nimmt nichts zurueck und sieht in
+        // einer Pruefung trotzdem aus wie eine Behebung. Genau so ist diese Lage beim Eichen
+        // zunaechst gruen geblieben.
+        const int Erreichbar = 1200;
+
+        var breit = RegelnMitUntergrenze(Blatt)
+            .Where(r => r.Selektor.StartsWith(".session-actions") && r.Grenze <= Erreichbar)
+            .ToList();
+
+        var zurueck = breit.Where(r => r.Selektor == ".session-actions .btn-secondary").ToList();
+        Assert.True(zurueck.Count > 0,
+            "Kein Block mit Untergrenze nimmt die Streckung zurueck. Auf einem breiten Schirm "
+            + "steht dann wieder ein Streifen statt eines Knopfes.");
+        Assert.True(zurueck.Any(r => Regex.IsMatch(r.Koerper, @"flex\s*:\s*0\b")),
+            "Die Streckung wird nicht wirklich zurueckgenommen: "
+            + string.Join(" | ", zurueck.Select(r => r.Koerper.Trim())));
+
+        var mitte = breit.Where(r => r.Selektor == ".session-actions .btn").ToList();
+        Assert.True(mitte.Any(r => Regex.IsMatch(r.Koerper, @"justify-content\s*:\s*center")),
+            "Der Text bleibt auf breiten Schirmen links. An einem Knopf, der dann nur noch so "
+            + "breit ist wie sein Wort, sieht das schief aus — rechts mehr Luft als links.");
+
+        // Und die Masken der Anmeldung: Dort ist der breite Hauptknopf mit Absicht breit, er
+        // traegt die eine Handlung des Schirms. Sein Text gehoert trotzdem in die Mitte.
+        Assert.False(Regex.IsMatch(Rumpf(Blatt, ".auth-actions .btn"),
+                @"justify-content\s*:\s*flex-start"),
+            "Der Hauptknopf der Anmeldemasken hat seinen Text wieder links. Er ist dort "
+            + "vierhundert Punkte breit und liest sich mit einem Wort am Rand als Eingabefeld. "
+            + "Keiner dieser Knoepfe traegt ein Zeichen, fuer das links richtig waere.");
+    }
+
+    [Fact]
     public void Die_vierte_Spalte_kommt_erst_wenn_die_Liste_sie_traegt()
     {
         // Der Kontenschirm legt ab einer Breite eine vierte Spalte fuer die Buchungsdetails

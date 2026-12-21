@@ -78,11 +78,16 @@
             <input id="tippcode" class="input" inputmode="numeric" autocomplete="one-time-code"
                    placeholder="sechs Ziffern" value="@tippcode" disabled="@busy"
                    @oninput="e => tippcode = e.Value?.ToString() ?? string.Empty" />
+            @* Dass das Feld auch einen Rettungsschluessel annimmt, muss dastehen — das
+               sieht man ihm nicht an. Wofuer Rettungsschluessel da sind, stand dahinter
+               und ist weg: Wer welche hat, hat sie sich selbst aufgehoben.
+
+               Der Vorrat bleibt und rueckt in dieselbe Zeile. Er ist ein Zustand, und
+               zwar einer, bei dem die letzten beiden zaehlen. *@
             <span class="field-help">
-                Oder einer der Rettungsschlüssel, falls das Telefon nicht zur Hand ist.
-                @if (remainingCodes > 0)
+                Oder ein Rettungsschlüssel@if (remainingCodes > 0)
                 {
-                    <text>Noch @remainingCodes von zehn ungebraucht.</text>
+                    <text> · noch @remainingCodes von zehn</text>
                 }
             </span>
         </div>
@@ -95,11 +100,18 @@
     </EditForm>
 }
 
+@*
+    Hier standen zwei Saetze, beide weg. Der erste erklaerte eine Regel des Systems —
+    dass jeder nur die Konten seines Haushalts sieht. Das beantwortet keine Frage, die
+    jemand beim Anmelden hat, und wer sie doch hat, bekommt sie durch einen Satz auf
+    dem Anmeldeschirm nicht beantwortet. Der zweite warb fuer die Zwei-Faktor-Anmeldung
+    und verwies auf die Einstellungen — die hinter genau dieser Anmeldung liegen. Ein
+    Hinweis auf einen Weg, den man von hier aus nicht gehen kann.
+
+    Was bleibt, ist das Einzige hier, was von diesem Geraet handelt: wer sich zuletzt
+    darauf angemeldet hat.
+*@
 <div class="auth-notes">
-    <span class="auth-note">
-        Jeder Benutzer sieht nur die Konten seines Haushalts. Die Zwei-Faktor-Anmeldung
-        lässt sich in den Einstellungen einschalten.
-    </span>
     @if (lastProfile is { } last)
     {
         <span class="auth-note">Zuletzt angemeldet auf diesem Gerät: @last.Name</span>

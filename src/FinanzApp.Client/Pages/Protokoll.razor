@@ -39,10 +39,14 @@
         @if (eintraege.Count == 0)
         {
             <div class="session">
+                @* Der erste Satz sagte, was hier kuenftig steht — und genau das steht
+                   schon zwei Zeilen darueber als Zustand: „noch kein Eintrag · nur
+                   Aenderungen, keine Lesezugriffe“. Zweimal dasselbe.
+
+                   Der Weg bleibt. Ein leerer Schirm, der nicht sagt, wo das Fehlende
+                   herkommt, laesst den Suchenden an der falschen Stelle suchen. *@
                 <span class="session-line">
-                    Hier steht künftig, wer wann welche Freigabe oder welches Modulrecht vergeben,
-                    geändert oder zurückgenommen hat. Vergeben wird beides unter
-                    <a href="/benutzer">Benutzer &amp; Freigaben</a>.
+                    Rechte vergeben: <a href="/benutzer">Benutzer &amp; Freigaben</a>
                 </span>
             </div>
         }

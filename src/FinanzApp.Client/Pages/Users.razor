@@ -52,21 +52,29 @@
                         freigegeben ist, bleibt ihm. Sonst nähme ein zugedrehtes Modul jemandem
                         die eigene Arztrechnung aus dem Blick.
                     *@
+                    @* Hier wird nichts gestrichen, nur gereiht. Jeder dieser Saetze ist eine
+                       Folge des Schalters daneben, und der Kommentar darueber sagt, warum sie
+                       ueber der Tafel stehen und nicht in einem Handbuch. Aus drei Saetzen
+                       werden drei Glieder; der Name steht einmal statt dreimal. *@
                     <span class="meta">
-                        Ohne Eintrag gilt die Rolle — @Berechtigungsnamen.Name(tafel.RoleLevel).
-                        <b>Nichts</b> verbirgt den Bereich für @tafel.Name; jede Stufe darüber
-                        entscheidet, was @(tafel.Name) darin <b>ändern</b> darf.
+                        ohne Eintrag gilt die Rolle · @Berechtigungsnamen.Name(tafel.RoleLevel)
                     </span>
                     <span class="meta">
-                        Was @tafel.Name gehört oder namentlich freigegeben ist, bleibt sichtbar —
-                        auch bei <b>Nichts</b>.
+                        <b>Nichts</b> verbirgt den Bereich
+                        · jede Stufe darüber entscheidet über <b>Ändern</b>
+                    </span>
+                    <span class="meta">
+                        Eigenes und namentlich Freigegebenes bleibt sichtbar — auch bei <b>Nichts</b>
                     </span>
 
                     @if (tafel.UserId == Auth.User?.Id)
                     {
+                        @* Zustand, dann die beiden Folgen daraus. Was sich aendert: „Rechte
+                           zu vergeben haengt an der Rolle, nicht am Modulrecht“ sagte zweimal
+                           dasselbe — woran es haengt und woran nicht. Einmal reicht. *@
                         <span class="meta">
-                            Deine eigene Tafel. Zurücknehmen kannst du einen Eintrag immer —
-                            Rechte zu vergeben hängt an der Rolle, nicht am Modulrecht.
+                            deine eigene Tafel · zurücknehmen geht immer
+                            · vergeben hängt an der Rolle
                         </span>
                     }
 
@@ -160,9 +168,11 @@
 
             @if (mine.Count == 0)
             {
+                @* Die zweite Haelfte ist eine Folge und bleibt: Sie sagt, warum hier kein
+                   Schalter steht. Ohne sie sucht jemand einen, den es nicht geben kann. *@
                 <span class="session-line">
-                    @foreign @(foreign == 1 ? "Konto ist" : "Konten sind") für dich freigegeben —
-                    die Freigabe verwaltet jeweils der Eigentümer.
+                    @foreign @(foreign == 1 ? "Konto" : "Konten") für dich freigegeben
+                    · verwaltet der Eigentümer
                 </span>
             }
             else
@@ -310,8 +320,10 @@
 
             @if (!changing)
             {
+                @* Eine ueberraschende Folge, darum vor dem Knopf und nicht danach: Wer sein
+                   Passwort aendert, rechnet nicht damit, am Telefon abgemeldet zu werden. *@
                 <span class="session-line">
-                    Ein neues Passwort beendet alle anderen offenen Sitzungen. Diese hier bleibt.
+                    beendet alle anderen Sitzungen · diese hier bleibt
                 </span>
                 <div class="session-actions">
                     <button type="button" class="btn btn-secondary"

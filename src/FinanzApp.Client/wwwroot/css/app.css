@@ -3469,7 +3469,16 @@ button.kpi-value:hover {
 
 .auth-actions .btn {
   min-height: 50px;
-  justify-content: flex-start;
+
+  /* Mittig und nicht linksbündig. Der Hauptknopf dieser Karten ist mit Absicht breit
+     — er trägt die eine Handlung, um die es auf dem Schirm geht. Sein Text klebte
+     dabei am linken Rand, und ein vierhundert Punkte breiter Knopf mit einem Wort
+     ganz links liest sich als Eingabefeld.
+
+     Keiner der Knöpfe in diesen drei Masken trägt ein Zeichen, die linksbündige
+     Angabe war hier also nie für ein Sinnbild gedacht. Käme eines dazu, stünde es
+     mittig neben seinem Wort — auch richtig. */
+  justify-content: center;
 }
 
 .auth-actions .btn-primary {
@@ -3794,6 +3803,28 @@ button.kpi-value:hover {
 
 .session-actions .btn-secondary {
   flex: 1;
+}
+
+/* Ab Tablet sind das wieder zwei Knöpfe und kein Streifen.
+
+   Auf einem Handyschirm ist beides zusammen richtig: Der zweitrangige Knopf nimmt,
+   was neben dem anderen übrig bleibt, wird dadurch breit genug zum Tippen, und sein
+   Text beginnt links wie in einer Liste. Auf einem breiten Schirm wurde daraus ein
+   sechshundert Punkte breiter Kasten mit einem Wort am linken Rand — der sieht aus
+   wie ein Eingabefeld, nicht wie ein Knopf. „Benutzer wechseln“ und „Passwort
+   ändern“ standen so da.
+
+   Beides gehört zusammen zurückgenommen: Ein schmaler Knopf mit linksbündigem Text
+   sähe schief aus, weil die Polsterung rechts dann breiter ist als links. Gemessen
+   bei 1024 Bildpunkten: 667 davor, 120 danach. */
+@media (min-width: 768px) {
+  .session-actions .btn {
+    justify-content: center;
+  }
+
+  .session-actions .btn-secondary {
+    flex: 0 0 auto;
+  }
 }
 
 @media (min-width: 768px) {
