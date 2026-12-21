@@ -935,6 +935,16 @@
         {
             parts.Add("erinnert");
         }
+        else if (Vormerkung(item, heute) is { } stichtag)
+        {
+            // Dieselbe Wurzel wie oben, nur mit Tag: „erinnert" heisst, es ist soweit;
+            // „erinnert ab" heisst, es ist vorgemerkt. Ohne diese Zeile war eine gesetzte
+            // Erinnerung zwischen dem Speichern und ihrem Stichtag nirgends zu sehen - der
+            // Satz, der sie ankuendigt, steht nur im geoeffneten Fristfeld und verschwindet
+            // mit ihm. Wer im Dezember fuer Ende Januar vormerkt, sah wochenlang nichts
+            // davon und konnte nicht wissen, ob es angekommen war.
+            parts.Add($"erinnert ab {GermanFormat.Date(stichtag)}");
+        }
 
         // Nur, was vom Normalfall abweicht: Stünde an jeder zweiten Zeile „Normal", sähe man
         // die beiden Ausnahmen nicht mehr.
@@ -970,6 +980,30 @@
         parts.Add("angelegt " + GermanFormat.WannKlein(item.CreatedOn, heute));
 
         return string.Join(" · ", parts);
+    }
+
+    /// <summary>
+    /// Der Tag, ab dem die Erinnerung eines Vorgangs greift - oder <c>null</c>, wenn es
+    /// nichts vorzumerken gibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Gibt den Tag nur zurueck, solange er in der Zukunft liegt. Ab ihm uebernimmt
+    /// <c>RemindsNow</c> und die Zeile sagt „erinnert"; haette beides zugleich Recht,
+    /// stuende an derselben Zeile zweimal dasselbe.</para>
+    /// <para>Ein erledigter merkt nichts mehr vor - dieselbe Begruendung wie beim
+    /// Serverstueck: Sonst stuende er nach dem Abhaken noch mit einem Termin da.</para>
+    /// </remarks>
+    public static DateOnly? Vormerkung(TaskItemDto item, DateOnly? heute = null)
+    {
+        if (item.State == TaskState.Done
+            || item.DueOn is not { } frist
+            || item.RemindDaysBefore is not { } vorlauf)
+        {
+            return null;
+        }
+
+        var stichtag = frist.AddDays(-vorlauf);
+        return stichtag > (heute ?? DateOnly.FromDateTime(DateTime.Today)) ? stichtag : null;
     }
 
     /// <summary>
