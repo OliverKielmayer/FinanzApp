@@ -3932,6 +3932,25 @@ button.kpi-value:hover {
   justify-content: flex-end;
 }
 
+/* Steht ein Eingabefeld in dieser Zeile, dann ist es von Haus aus hundert Prozent
+   breit. Es nimmt damit die ganze Zeile und drueckt den Knopf, der zu ihm gehoert,
+   in die naechste — wo er rechtsbuendig allein unter einem Feld steht, das bis an
+   den Rand laeuft. So sahen „Neue Kategorie“ und „Neuer Typ“ aus; dass es falsch
+   ist, sieht man erst beim Hinsehen, denn gemessen ragt nichts hinaus.
+
+   Mit `flex` teilt sich das Feld die Zeile: Es nimmt, was neben dem Knopf uebrig
+   bleibt. Die 200 Bildpunkte sind die Grenze, unter der es doch umbricht — auf
+   einem Handyschirm ist das richtig so, dort waere ein Feld daneben zu schmal zum
+   Tippen.
+
+   `width: auto` muss dabeistehen: Die eigene Breitenangabe des Feldes schlaegt
+   sonst die Grundbreite des Flex-Kastens, und es bliebe bei hundert Prozent. */
+.rule-actions .input {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+}
+
 /* Was die App sich selbst beigebracht hat, steht im Akzent - das ist der Unterschied,
    den man auf diesem Screen sucht. */
 .meta.learned {

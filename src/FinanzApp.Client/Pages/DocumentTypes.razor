@@ -18,9 +18,6 @@
         <section class="hero">
             <span class="label-muted">Dokumenttypen</span>
             <span class="hero-value num">@overview.TotalCount</span>
-            <span class="loan-sub">
-                Bestimmt den Ablagepfad-Vorschlag und was die Beleganalyse zu erkennen versucht.
-            </span>
         </section>
 
         <div class="holdings-filter">
@@ -53,9 +50,13 @@
                 </div>
             </Authorized>
             <NotAuthorized>
-                <span class="create-help">
-                    Dokumenttypen pflegt der Inhaber des Haushalts.
-                </span>
+                @* Der Schluessel und nicht das Warndreieck: Hier ist nichts schiefgegangen,
+                   hier endet ein Recht. Dieselbe Form steht im Scaneingang und im
+                   Kategorienblatt. *@
+                <div class="state-line">
+                    <ActionIcon Name="schluessel" />
+                    <span>Nur der Inhaber</span>
+                </div>
             </NotAuthorized>
         </AuthorizeView>
 
@@ -136,12 +137,16 @@
             </div>
         }
 
+        @*
+            Drei Folgen, nicht ihre Begruendung. Was hier stand, erklaerte zusaetzlich, warum
+            das so ist — dass ein Typ an seiner Kennung haengt und nicht am Text, und dass eine
+            Art eine Schublade sei. Das beantwortet eine Frage, die niemand stellt; was passiert,
+            muss dastehen, warum es technisch so kommt, nicht.
+        *@
         <div class="tx-totals-note">
-            Umbenennen wirkt auf alle Dokumente dieses Typs — sie tragen ihn über seine Kennung,
-            nicht über den Text. Ein geänderter Bereich zieht sie ebenfalls mit, Eintrag und
-            Datei: Eine Art ist eine Schublade, und wer sie verschiebt, verschiebt alles darin.
-            Löschen lässt die abgelegten Dokumente unverändert: sie behalten ihren Typ und
-            bleiben in der Suche, nur wird er nicht mehr gepflegt.
+            Umbenennen wirkt auf alle Dokumente dieses Typs
+            · ein anderer Bereich zieht Eintrag und Datei mit
+            · Löschen lässt sie unverändert in der Suche
         </div>
 
         <div class="spacer"></div>

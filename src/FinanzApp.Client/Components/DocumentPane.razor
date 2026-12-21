@@ -33,10 +33,12 @@
                 <span class="notice-text">„@forderung“</span>
 
                 @* Eine gerechnete Frist steht so nicht auf dem Papier. Wer sie dort sucht,
-                   findet nur die Spanne — das muss dabeistehen, sonst sucht er vergeblich. *@
+                   findet nur die Spanne — das muss dabeistehen, sonst sucht er vergeblich.
+                   In der Fussnotenform des Hauses: was, woher, wie. Das Wort „Frist“ faellt
+                   weg, es steht eine Zeile darueber. *@
                 @if (document.ActionDueComputed)
                 {
-                    <span class="meta">Frist aus der Spanne im Satz errechnet, ab dem Belegdatum</span>
+                    <span class="meta">errechnet · Spanne im Satz · ab Belegdatum</span>
                 }
 
                 @* Welches Modell und wann, nicht nur „ein Modell": Die Groesse entscheidet
@@ -90,9 +92,6 @@
                 <span class="notice-title">
                     @document.UnconfirmedValues gelesene
                     @(document.UnconfirmedValues == 1 ? "Angabe" : "Angaben") noch nicht übernommen
-                </span>
-                <span class="notice-text">
-                    Die Werte stehen in keinem Objekt.
                 </span>
 
                 @if (document.ValuesHref is { Length: > 0 } pruefen)
@@ -179,10 +178,12 @@
                         break;
 
                     default:
+                        @* Was stattdessen geht, stand hier als Satz — und steht als zwei
+                           Knoepfe gleich darueber. Zweimal dasselbe ist einmal zuviel. *@
                         <div class="doc-preview">
-                            Diese Dateiart lässt sich hier nicht anzeigen@(document.Extension is { Length: > 0 } endung
-                                ? " (" + endung + ")"
-                                : null). Öffnen und Herunterladen gehen trotzdem.
+                            Keine Vorschau@(document.Extension is { Length: > 0 } endung
+                                ? " für " + endung
+                                : null)
                         </div>
                         break;
                 }
@@ -301,7 +302,7 @@
         @if (document.RefileTarget is { Length: > 0 } hin)
         {
             <div class="notice">
-                <span class="notice-title">Liegt nicht, wo die Belegart ihn haben will</span>
+                <span class="notice-title">Nicht am Ort seiner Belegart</span>
                 <span class="notice-text num">@hin</span>
             </div>
 

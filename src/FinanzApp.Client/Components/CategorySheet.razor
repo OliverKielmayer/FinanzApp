@@ -68,9 +68,12 @@
                 }
             </Authorized>
             <NotAuthorized>
-                <span class="auth-note">
-                    Dieser Zugang darf Buchungen ansehen, aber nicht kategorisieren.
-                </span>
+                @* Dieselbe Grenze wie im Scaneingang und bei den Dokumenttypen, darum
+                   dieselbe Form und dasselbe Zeichen. *@
+                <div class="state-line">
+                    <ActionIcon Name="schluessel" />
+                    <span>Nur ansehen — kein Schreibrecht</span>
+                </div>
             </NotAuthorized>
         </AuthorizeView>
 

@@ -71,8 +71,10 @@
                 *@
                 <AuthorizeView Roles="Owner,Member" Context="zuordnen">
                     <NotAuthorized>
+                        @* Der Schluessel und nicht das Warndreieck: Hier ist nichts
+                           schiefgegangen, hier endet ein Recht. *@
                         <div class="state-line">
-                            <ActionIcon Name="achtung" />
+                            <ActionIcon Name="schluessel" />
                             <span>Nur ansehen — kein Schreibrecht</span>
                         </div>
                     </NotAuthorized>
