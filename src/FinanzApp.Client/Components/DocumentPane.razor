@@ -399,12 +399,43 @@
                         <input id="doc-date" class="input" type="date" @bind="draftDate" />
                     </div>
 
-                    <div class="doc-actions">
-                        <button type="button" class="btn btn-primary" disabled="@busy"
-                                @onclick="SaveAsync">Übernehmen</button>
-                        <button type="button" class="btn btn-secondary" disabled="@busy"
-                                @onclick="@(() => editing = false)">Abbrechen</button>
-                    </div>
+                    @*
+                        Das Belegdatum war am 21.12.2026 bei jedem einzelnen Beleg der Ablage
+                        gesetzt — bis eines beim Nachtragen verlorenging. Ein Datumsfeld wird
+                        in drei Teilen getippt, und solange einer fehlt, ist der ganze Wert
+                        leer; gespeichert wurde das bis dahin wortlos. Gesucht wurde der Beleg
+                        danach vergeblich, weil keine Liste und kein Blatt eine Lücke zeigte.
+
+                        Verhindert wird das Leeren nicht: Wer ein falsches Datum loswerden
+                        will, soll das können. Es wird nur sichtbar gemacht.
+                    *@
+                    @if (confirmingDateLoss)
+                    {
+                        <div class="notice">
+                            <span class="notice-title">Das Belegdatum wird entfernt</span>
+                            <span class="notice-text">
+                                Bisher stand dort @(document.DocumentDate is { } bisher ? GermanFormat.Date(bisher) : "ein Datum").
+                                Ohne Datum rutscht der Beleg ans Ende jeder Liste, hinter die
+                                ältesten.
+                            </span>
+                        </div>
+
+                        <div class="doc-actions">
+                            <button type="button" class="btn btn-danger" disabled="@busy"
+                                    @onclick="SaveAsync">Wirklich ohne Datum</button>
+                            <button type="button" class="btn btn-secondary" disabled="@busy"
+                                    @onclick="DatumZurueckholen">Behalten</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="doc-actions">
+                            <button type="button" class="btn btn-primary" disabled="@busy"
+                                    @onclick="SaveAsync">Übernehmen</button>
+                            <button type="button" class="btn btn-secondary" disabled="@busy"
+                                    @onclick="@(() => editing = false)">Abbrechen</button>
+                        </div>
+                    }
                 </div>
             }
             else
@@ -598,6 +629,7 @@
 
     private bool fixing;
     private bool confirmingDelete;
+    private bool confirmingDateLoss;
     private bool busy;
     private string newPath = string.Empty;
 
@@ -749,7 +781,28 @@
         typeId = dokument.DocumentTypeId;
         draftTitle = dokument.Title;
         draftDate = dokument.DocumentDate;
+        confirmingDateLoss = false;
         editing = true;
+    }
+
+    /// <summary>Holt das Datum zurück, das in der Maske verlorenging.</summary>
+    /// <remarks>
+    /// Der Rückweg muss das Feld füllen, nicht nur die Rückfrage schließen: Sonst stünde
+    /// gleich wieder ein leeres Datum da, und der nächste Druck auf „Übernehmen“ nähme es
+    /// mit — die Rückfrage hätte dann nur verzögert, was sie verhindern soll.
+    ///
+    /// Der Knopf heißt „Behalten“, nicht „Datum behalten“: Das ist eines der vier Wörter, die
+    /// aus einem scharfen Zustand zurückführen, und <c>LoeschRueckwegTests</c> besteht darauf.
+    /// Zwei Formulierungen für dieselbe Geste wären in einer Maske eine zu viel.
+    /// </remarks>
+    private void DatumZurueckholen()
+    {
+        if (data is { } dokument)
+        {
+            draftDate = dokument.DocumentDate;
+        }
+
+        confirmingDateLoss = false;
     }
 
     /// <summary>
@@ -764,8 +817,22 @@
     /// </remarks>
     private Task SaveAsync() => RunAsync(async () =>
     {
-        if (data is not { } dokument || string.IsNullOrWhiteSpace(draftTitle))
+        if (data is not { } dokument)
         {
+            return;
+        }
+
+        // Bis zum 21.12.2026 brach der Titelfall hier wortlos ab: Der Knopf tat nichts, die
+        // Maske blieb stehen, und warum, stand nirgends.
+        if (string.IsNullOrWhiteSpace(draftTitle))
+        {
+            Toasts.Show("Ohne Titel ist der Beleg nicht wiederzufinden", ToastKind.Problem);
+            return;
+        }
+
+        if (dokument.DocumentDate is not null && draftDate is null && !confirmingDateLoss)
+        {
+            confirmingDateLoss = true;
             return;
         }
 
@@ -786,6 +853,7 @@
 
             data = await Api.GetDocumentAsync(Id);
             editing = false;
+            confirmingDateLoss = false;
             Toasts.Show("Angaben übernommen", ToastKind.Saved);
         }
         finally
