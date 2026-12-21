@@ -209,7 +209,7 @@
                             </span>
                         </div>
                         <div class="detail-block">
-                            <span class="detail-label">ISIN · WKN · Verwahrung</span>
+                            <span class="detail-label">ISIN · WKN · Verwahrung · Land</span>
                             <span class="detail-value num">@PositionMeta(position)</span>
                         </div>
                     }
@@ -470,6 +470,16 @@
         return teile.Count == 0 ? "ohne weitere Angaben" : string.Join(" · ", teile);
     }
 
+    /// <summary>Die vier Kennzeichen einer Position, durch Mittelpunkte getrennt.</summary>
+    /// <remarks>
+    /// Die Beschriftung daneben nennt alle vier. Bis zum 21.12.2026 nannte sie drei und ließ
+    /// das Land weg, obwohl es bei jeder Position im Bestand gefüllt war — es stand also an
+    /// jedem Auszug unbenannt da.
+    ///
+    /// Fällt eines weg, rückt das nächste an seine Stelle. Bei ISIN und WKN fällt das nicht
+    /// ins Gewicht, die sehen verschieden aus; Verwahrung und Land sind beides Wörter und
+    /// wären dann vertauschbar. Im Bestand ist der Fall bisher nicht eingetreten.
+    /// </remarks>
     private static string PositionMeta(DepotStatementPositionDto p)
         => string.Join(" · ", new[] { p.Isin, p.Wkn, p.SafeCustody, p.Country }
             .Where(x => !string.IsNullOrWhiteSpace(x)));

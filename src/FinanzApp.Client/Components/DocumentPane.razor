@@ -324,10 +324,40 @@
             </AuthorizeView>
         }
 
+        @*
+            Drei Angaben standen bis zum 21.12.2026 unter einer Beschriftung, verbunden mit
+            Mittelpunkten, und ein fehlender Teil fiel einfach weg. Gemessen am Bestand trug
+            jeder Beleg ein Datum, nicht einmal ein Viertel eine Art und keiner eine
+            Gültigkeit — die Beschriftung nannte also ein Feld, das es nirgends gab, und der
+            Wert daneben zeigte bei den meisten nur eine der drei Angaben. Welche fehlte, war
+            daraus nicht zu lesen; waren alle leer, stand dort ein einzelner Strich.
+
+            Jetzt trägt jede Angabe ihre eigene Zeile. Datum und Art stehen auch dann da,
+            wenn sie fehlen: Beide sind der Schlüssel zur Zuordnung, und eine Lücke, die man
+            nicht sieht, schließt niemand. Die Gültigkeit erscheint nur, wenn sie gepflegt
+            ist — eine leere Zeile an jedem Beleg wäre Lärm.
+        *@
         <div class="detail-block">
-            <span class="detail-label">Typ · Dokumentdatum · Gültigkeit</span>
-            <span class="detail-value">@DescribeMeta(document)</span>
+            <span class="detail-label">Belegdatum</span>
+            <span class="detail-value num">@(document.DocumentDate is { } belegtag
+                ? GermanFormat.Date(belegtag)
+                : "ohne Datum")</span>
         </div>
+
+        <div class="detail-block">
+            <span class="detail-label">Belegart</span>
+            <span class="detail-value">@(document.TypeName is { Length: > 0 } belegart
+                ? belegart
+                : "ohne Art")</span>
+        </div>
+
+        @if (Gueltigkeit(document) is { Length: > 0 } gueltig)
+        {
+            <div class="detail-block">
+                <span class="detail-label">Gültigkeit</span>
+                <span class="detail-value num">@gueltig</span>
+            </div>
+        }
 
         @*
             Nachträglich ändern.
@@ -1000,30 +1030,27 @@
         }
     }
 
-    private static string DescribeMeta(DocumentDetailDto document)
+    /// <summary>„ab 01.01.2027 bis 31.12.2027“ — leer, wenn keine der beiden Grenzen steht.</summary>
+    /// <remarks>
+    /// Gibt bewusst eine leere Zeichenkette zurück statt eines Strichs: Der Aufrufer zeigt
+    /// den Block dann gar nicht. Im Bestand vom 21.12.2026 war die Gültigkeit bei keinem
+    /// einzigen Beleg gepflegt — eine Zeile „—“ an jedem Beleg hätte nichts ausgesagt und
+    /// die beiden Angaben darüber verdrängt, die wirklich zählen.
+    /// </remarks>
+    private static string Gueltigkeit(DocumentDetailDto document)
     {
-        var parts = new List<string>();
-        if (document.TypeName is { Length: > 0 } type)
+        var teile = new List<string>();
+        if (document.ValidFrom is { } von)
         {
-            parts.Add(type);
+            teile.Add("ab " + GermanFormat.Date(von));
         }
 
-        if (document.DocumentDate is { } date)
+        if (document.ValidUntil is { } bis)
         {
-            parts.Add(GermanFormat.Date(date));
+            teile.Add("bis " + GermanFormat.Date(bis));
         }
 
-        if (document.ValidFrom is { } from)
-        {
-            parts.Add("ab " + GermanFormat.Date(from));
-        }
-
-        if (document.ValidUntil is { } until)
-        {
-            parts.Add("bis " + GermanFormat.Date(until));
-        }
-
-        return parts.Count == 0 ? "—" : string.Join(" · ", parts);
+        return string.Join(" ", teile);
     }
 
     private void OpenLink(DocumentLinkDto link)
