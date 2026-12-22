@@ -351,8 +351,8 @@
                                     jedem Abruf neu · hier keine TAN
                                 </span>
                                 <span class="meta with-icon-flow">
-                                    <ActionIcon Name="vorschau" />Ändert nichts am Konto ·
-                                    endet in der Vorschau
+                                    <ActionIcon Name="vorschau" />Nur abholen endet in der
+                                    Vorschau · Übernehmen bucht und setzt den Stand
                                 </span>
 
                                 @*
@@ -366,17 +366,33 @@
                                     der Abruf wartet bis zu drei Minuten darauf
                                 </span>
 
-                                @* Eine Frage an die Bank, und sie beantwortet beides: Der
-                                   Auszug bringt die Umsätze und seinen Schlusssaldo mit, samt
-                                   dem Tag, auf den der sich bezieht. Er endet in derselben
-                                   Vorschau wie eine hochgeladene Datei, nicht in gebuchten
-                                   Zeilen — deshalb steht hier nicht „Übernehmen“. *@
+                                @*
+                                    Eine Frage an die Bank, und sie beantwortet beides: Der
+                                    Auszug bringt die Umsätze und seinen Schlusssaldo mit, samt
+                                    dem Tag, auf den der sich bezieht.
+
+                                    Zwei Wege daraus, und der Unterschied ist, wer entscheidet.
+                                    „Nur abholen“ endet in derselben Vorschau wie eine
+                                    hochgeladene Datei: Dort wird ausgewählt, zugeordnet und
+                                    erst dann gebucht. „Holen und übernehmen“ geht denselben
+                                    Weg in einem Zug — alles, was die Dublettenprüfung neu
+                                    nennt, wird gebucht, und danach steht der Kontrollpunkt.
+
+                                    Der zweite ist der vordere, weil der Kontostand sonst
+                                    veraltet: Er landet erst beim Übernehmen, und wer nur
+                                    abholt und die Vorschau liegen lässt, hat ihn nicht.
+                                *@
                                 <div class="acct-sheet-actions">
                                     <button type="button" class="btn btn-primary"
-                                            @onclick="RunStatementFetch"
+                                            @onclick="RunStatementTakeover"
                                             disabled="@(bankBusy || string.IsNullOrWhiteSpace(bankPin))">
                                         @(bankBusy
-                                            ? "Bank wird gefragt …" : "Abholen")
+                                            ? "Bank wird gefragt …" : "Holen und übernehmen")
+                                    </button>
+                                    <button type="button" class="btn btn-secondary"
+                                            @onclick="RunStatementFetch"
+                                            disabled="@(bankBusy || string.IsNullOrWhiteSpace(bankPin))">
+                                        Nur abholen
                                     </button>
                                     <button type="button" class="btn btn-secondary"
                                             @onclick="CloseBankCheck" disabled="@bankBusy">
@@ -1283,6 +1299,106 @@ else if (sheetTransaction is { } sheet)
                         + $"davon {vorschau.NewCount} neu.");
 
             Navigation.NavigateTo("/import");
+        }
+        catch (ApiException ex)
+        {
+            bankError = ex.Message;
+        }
+        finally
+        {
+            bankPin = string.Empty;
+            bankBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Holen und übernehmen in einem Zug: Abruf, Buchung, Kontrollpunkt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dieselben drei Schritte, die der Importschirm nacheinander geht, nur ohne den
+    /// Umweg über ihn. Wer erst schauen will, nimmt „Nur abholen“ daneben.</para>
+    /// <para><b>Die Reihenfolge ist nicht beliebig.</b> Ein Kontrollpunkt hält neben dem
+    /// Stand der Bank fest, was die Anwendung für denselben Tag rechnet, und friert beides
+    /// ein. Vor dem Buchen gesetzt fehlten der gerechneten Seite genau die Sätze, die dieser
+    /// Abruf gerade bringt — die Differenz wäre groß, falsch und bliebe stehen, während die
+    /// Rechnung selbst sich eine Zeile später wieder deckt. Derselbe Grund, aus dem der
+    /// Importschirm ihn nach dem Buchen setzt und nicht davor.</para>
+    /// <para>Gebucht wird, was die Dublettenprüfung <see cref="ImportRowState.New"/> nennt —
+    /// dieselbe Auswahl, die der Importschirm vorschlägt. Was ohne Kategorie bleibt, fällt
+    /// nicht unter den Tisch: Die Buchungsliste auf demselben Schirm führt es im Banner und
+    /// bietet das Zuordnen an. Deshalb steht die Zahl auch in der Meldung.</para>
+    /// <para>Ein Abruf ohne einen einzigen neuen Satz ist kein Fehler und endet trotzdem mit
+    /// dem Kontrollpunkt: Der Stand der Bank ist auch dann eine Feststellung, wenn sich
+    /// seit dem letzten Mal nichts bewegt hat.</para>
+    /// </remarks>
+    private async Task RunStatementTakeover()
+    {
+        if (bankAccountId is not { } id || string.IsNullOrWhiteSpace(bankPin))
+        {
+            return;
+        }
+
+        bankBusy = true;
+        bankError = null;
+
+        try
+        {
+            var vorschau = await Api.FetchBankStatementAsync(id, bankPin, bankFrom);
+
+            if (vorschau.RecordCount == 0)
+            {
+                Toasts.Show(bankFrom is { } ab
+                    ? $"Die Bank hat ab {ab:dd.MM.yyyy} keine Umsätze gemeldet."
+                    : "Die Bank hat für die letzten neunzig Tage keine Umsätze gemeldet.");
+
+                return;
+            }
+
+            var teile = new List<string>();
+
+            var neue = vorschau.Rows
+                .Where(r => r.State == ImportRowState.New)
+                .Select(r => r.Index)
+                .ToList();
+
+            if (neue.Count > 0)
+            {
+                var gebucht = await Api.CommitImportAsync(vorschau.Id, id, neue);
+
+                teile.Add($"{gebucht.ImportedCount} "
+                          + $"{(gebucht.ImportedCount == 1 ? "Buchung" : "Buchungen")} gebucht");
+
+                if (gebucht.WithoutCategory > 0)
+                {
+                    teile.Add($"{gebucht.WithoutCategory} ohne Kategorie");
+                }
+            }
+            else
+            {
+                teile.Add("nichts Neues");
+            }
+
+            // Jetzt und nicht früher — der Grund steht oben.
+            if (vorschau is { StatementBalance: { } stand, StatementBalanceDate: { } tag })
+            {
+                var punkt = await Api.AddBalanceCheckpointAsync(
+                    id,
+                    new BalanceCheckpointRequest
+                    {
+                        AsOf = tag,
+                        Balance = stand,
+                        Source = BalanceCheckpointSource.Statement,
+                        Note = vorschau.FileName,
+                    });
+
+                teile.Add(punkt.WasAligned
+                    ? "Stand bestätigt"
+                    : $"Stand gesetzt, Unterschied {State.Euro(punkt.Difference, withPlusSign: true)}");
+            }
+
+            Toasts.Show(string.Join(" · ", teile) + ".");
+            CloseBankCheck();
+            await LoadAsync();
         }
         catch (ApiException ex)
         {
