@@ -4881,6 +4881,16 @@ button.kpi-value:hover {
   padding-left: 32px;
 }
 
+/* Der Beleg ist die Ueberschrift seiner Gruppe und darf nicht kleiner dastehen als die
+   Vorschlaege darunter. Die Belegzeile kommt aus der Ablage (14px), die Vorschlagszeile
+   aus den Auswahlblaettern (15px) -- zwei Bausteine, die einzeln stimmen und
+   nebeneinandergestellt die Rangfolge umdrehten: Die Antwort las sich wichtiger als die
+   Frage, zu der sie gehoert.
+   Den Rang zeigt hier der Einzug darueber, nicht die Schriftgroesse. */
+.suggestion-group > .doc-row .doc-name {
+  font-size: 15px;
+}
+
 .doc-name {
   font-size: 14px;
   font-weight: 600;

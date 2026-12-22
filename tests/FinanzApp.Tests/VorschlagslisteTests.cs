@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FinanzApp.Api.Application;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
@@ -251,6 +252,40 @@ public sealed class VorschlagslisteTests : IDisposable
     [Fact]
     public void Zu_dem_Schirm_fuehrt_ein_Weg()
         => Assert.Contains("/vorschlaege", Lies("Bildschirme", "Documents.razor"));
+
+    /// <summary>
+    /// Der Belegtitel steht nicht kleiner da als die Vorschlaege unter ihm.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Belegzeile stammt aus der Ablage, die Vorschlagszeile aus den
+    /// Auswahlblaettern. Jede stimmt fuer sich. Untereinandergestellt drehten sie die
+    /// Rangfolge um: Der Vorschlag las sich wichtiger als der Beleg, zu dem er gehoert.</para>
+    /// <para>Keine Pruefung, die Klassennamen zaehlt, sieht das, und ein Blick auf einen
+    /// der beiden Herkunftsschirme auch nicht — erst der auf den neuen. Hier stehen die
+    /// beiden Zahlen deshalb nebeneinander und werden verglichen, statt dass eine von
+    /// ihnen behauptet wird.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Belegtitel_steht_nicht_kleiner_als_seine_Vorschlaege()
+    {
+        var blatt = Stilblatt();
+
+        int Groesse(string regel)
+        {
+            var teile = blatt.Split(regel);
+            Assert.True(teile.Length == 2, $"Regel nicht genau einmal gefunden: {regel}");
+
+            var treffer = Regex.Match(teile[1].Split('}')[0], @"font-size:\s*(\d+)px");
+            Assert.True(treffer.Success, $"Keine Schriftgroesse in: {regel}");
+            return int.Parse(treffer.Groups[1].Value);
+        }
+
+        var beleg = Groesse(".suggestion-group > .doc-row .doc-name {");
+        var vorschlag = Groesse(".more-label {");
+
+        Assert.True(beleg >= vorschlag,
+            $"Der Beleg steht mit {beleg}px kleiner da als seine Vorschlaege mit {vorschlag}px.");
+    }
 
     /// <summary>Der Messgriff liest die beiden Dateien.</summary>
     /// <remarks>Ohne ihn bestünden die Prüfungen darüber auch an einer leeren Datei.</remarks>
