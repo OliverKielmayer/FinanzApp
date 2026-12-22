@@ -265,6 +265,7 @@ builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<DocumentReadingService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<MailAccountService>();
+builder.Services.AddScoped<MailIntakeService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<AnlagenService>();
 builder.Services.AddScoped<MedicalBillService>();
@@ -356,6 +357,14 @@ builder.Services.AddScoped<QuoteService>();
 
 // Pull nach Zeitplan, nie beim Seitenaufruf.
 builder.Services.AddHostedService<QuoteRefreshWorker>();
+
+// ── Postfachabruf ─────────────────────────────────────────────────────────────────
+// Derselbe Weg wie der Knopf am Postfach, nur ohne jemanden, der ihn drueckt. Der Zeitplan
+// veraendert am Postfach nichts: Er liest, legt ab und merkt sich die Nummer.
+var mailFetchOptions = builder.Configuration.GetSection(MailFetchOptions.SectionName)
+                           .Get<MailFetchOptions>() ?? new MailFetchOptions();
+builder.Services.AddSingleton(mailFetchOptions);
+builder.Services.AddHostedService<MailFetchWorker>();
 
 var app = builder.Build();
 

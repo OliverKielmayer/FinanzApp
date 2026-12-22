@@ -1774,6 +1774,12 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("FetchedUid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FetchedUidValidity")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Folder")
                         .IsRequired()
                         .HasMaxLength(200)

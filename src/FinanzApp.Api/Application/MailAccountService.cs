@@ -353,6 +353,39 @@ public sealed class MailAccountService(
         }
     }
 
+    /// <summary>Was seit einer Nummer in den Ordner kam — für den Zeitplan.</summary>
+    /// <remarks>
+    /// <para>Dieselbe Buchführung wie bei jedem anderen Weg nach draußen: Der Riegel hält
+    /// davor an, ein geglückter Durchgang löscht den Fehler, ein gescheiterter schreibt ihn
+    /// hin — und eine abgelehnte Anmeldung verriegelt. Stünde das im Zeitplan statt hier,
+    /// gäbe es zwei Fassungen davon, und die eine liefe weiter, wenn die andere längst
+    /// aufgegeben hat.</para>
+    /// </remarks>
+    public async Task<MailboxWindow?> SweepAsync(
+        int id, uint ab, int hoechstens, CancellationToken ct = default)
+    {
+        var konto = await db.MailAccounts.FirstOrDefaultAsync(k => k.Id == id, ct);
+        if (konto is null)
+        {
+            return null;
+        }
+
+        Riegel(konto);
+
+        try
+        {
+            var fenster = await MailboxReader.SinceAsync(Zugang(konto), ab, hoechstens, ct);
+            await MerkenAsync(konto, null, ct);
+
+            return fenster;
+        }
+        catch (Exception ex)
+        {
+            await GescheitertAsync(konto, ex, ct);
+            throw;
+        }
+    }
+
     /// <summary>Den Zugang eines Kontos — zum Übernehmen in einen Vorgang.</summary>
     /// <remarks>
     /// Gibt das entschlüsselte Kennwort heraus und darf darum nur innerhalb des Servers

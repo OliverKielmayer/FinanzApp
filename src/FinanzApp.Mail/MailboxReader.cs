@@ -32,6 +32,19 @@ public sealed record MailHeadline(
 /// <summary>Eine geöffnete Mail.</summary>
 public sealed record MailBodyText(MailHeadline Head, string Text, bool FromHtml);
 
+/// <summary>Ein Ausschnitt des Ordners: was seit einer Nummer kam.</summary>
+/// <param name="UidValidity">
+/// Die Kennung des Ordners. Ändert sie sich, gelten alle alten Nummern nicht mehr.
+/// </param>
+/// <param name="Newest">Die höchste Nummer, die der Ordner derzeit kennt.</param>
+/// <param name="ScannedThrough">
+/// Bis hierher ist durchgesehen — auch über Lücken hinweg. Eine gelöschte Nachricht
+/// hinterlässt ihre Nummer als Loch; wer nur bis zur letzten gefundenen zählt, bleibt davor
+/// stehen und sieht den Ordner nie wieder zu Ende.
+/// </param>
+public sealed record MailboxWindow(
+    uint UidValidity, uint Newest, uint ScannedThrough, IReadOnlyList<MailHeadline> Items);
+
 /// <summary>
 /// Liest ein Postfach — die Liste und die einzelne Mail.
 /// </summary>
@@ -78,6 +91,48 @@ public static class MailboxReader
         await client.DisconnectAsync(true, ct);
 
         return [.. koepfe.Select(Kopf).Reverse()];
+    }
+
+    /// <summary>
+    /// Die Nachrichten ab einer Nummer, älteste zuerst, höchstens so viele.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Gegenentwurf zu <see cref="ListAsync"/>: Der Bildschirm will das Ende des
+    /// Ordners sehen, ein Zeitplan will den Anfang dessen, was er noch nicht kennt. Beides
+    /// aus derselben Abfrage zu bedienen hieße, dem Zeitplan die neuesten fünfzig zu geben
+    /// und die hundert davor zu verschlucken.</para>
+    /// <para>Der Ausschnitt ist auch nach oben begrenzt. Sonst zöge ein Zeitplan, der zwei
+    /// Wochen stand, den ganzen Rückstand in einem Zug herein.</para>
+    /// </remarks>
+    public static async Task<MailboxWindow> SinceAsync(
+        MailboxAccess zugang, uint ab, int hoechstens, CancellationToken ct = default)
+    {
+        using var client = new ImapClient();
+        var ordner = await OeffnenAsync(client, zugang, ct);
+
+        var gueltigkeit = ordner.UidValidity;
+        var neueste = ordner.UidNext is { Id: > 0 } naechste ? naechste.Id - 1 : 0u;
+
+        if (ordner.Count == 0 || ab > neueste)
+        {
+            await client.DisconnectAsync(true, ct);
+            return new MailboxWindow(gueltigkeit, neueste, neueste, []);
+        }
+
+        var bis = (uint)Math.Min(neueste, (long)ab + Math.Max(1, hoechstens) - 1);
+
+        var koepfe = await ordner.FetchAsync(
+            new UniqueIdRange(new UniqueId(ab), new UniqueId(bis)),
+            MessageSummaryItems.UniqueId
+            | MessageSummaryItems.Envelope
+            | MessageSummaryItems.Flags
+            | MessageSummaryItems.BodyStructure,
+            ct);
+
+        await client.DisconnectAsync(true, ct);
+
+        return new MailboxWindow(
+            gueltigkeit, neueste, bis, [.. koepfe.OrderBy(k => k.UniqueId.Id).Select(Kopf)]);
     }
 
     /// <summary>Eine einzelne Mail, mit ihrem Text.</summary>

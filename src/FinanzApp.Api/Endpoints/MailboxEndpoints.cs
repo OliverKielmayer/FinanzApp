@@ -139,16 +139,14 @@ public static class MailboxEndpoints
     private static void MapTakeover(IEndpointRouteBuilder api)
     {
         api.MapPost("/{id:int}/eingang/{uid:long}/vorgang", async (
-            int id, long uid, MailAccountService konten, TaskService vorgaenge,
-            ScanIntakeService belege, ILoggerFactory protokoll, CancellationToken ct) =>
+            int id, long uid, MailAccountService konten, MailIntakeService eingang,
+            CancellationToken ct) =>
         {
             if (Nummer(uid) is not { } nummer
                 || await konten.GetAccessAsync(id, ct) is not { } zugang)
             {
                 return Results.NotFound();
             }
-
-            var log = protokoll.CreateLogger("Postfach.Uebernahme");
 
             MimeMessage? nachricht;
             try
@@ -169,107 +167,8 @@ public static class MailboxEndpoints
                     statusCode: StatusCodes.Status404NotFound);
             }
 
-            var (text, ausHtml) = MailText.Read(nachricht);
-            var betreff = string.IsNullOrWhiteSpace(nachricht.Subject)
-                ? MailText.OhneBetreff
-                : nachricht.Subject.Trim();
-            var von = Absender(nachricht);
-
-            // Einmal gebaut und zweimal gebraucht: Der Umschlag haengt sich an jeden Anhang,
-            // und wenn keiner kam, an den Vorgang.
-            var umschlag = new MailOriginRequest
-            {
-                MessageId = nachricht.MessageId?.Trim(),
-                Subject = betreff,
-                From = von,
-                SentAt = nachricht.Date,
-                Body = text,
-                FromHtml = ausHtml,
-            };
-
-            // Die Anhänge gehen denselben Weg wie jeder andere Beleg: durch den Eingang, mit
-            // Dublettenprüfung am Abdruck. Was der Eingang nicht will, bleibt liegen — ohne
-            // die Übernahme zu verhindern, denn die Mail selbst ist die Sache.
-            var abgelegt = new List<int>();
-            var versucht = 0;
-            foreach (var teil in nachricht.Attachments.OfType<MimePart>())
-            {
-                if (string.IsNullOrWhiteSpace(teil.FileName))
-                {
-                    continue;
-                }
-
-                versucht++;
-
-                try
-                {
-                    using var speicher = new MemoryStream();
-                    await teil.Content.DecodeToAsync(speicher, ct);
-                    speicher.Position = 0;
-
-                    var ergebnis = await belege.TakeInAsync(
-                        speicher,
-                        teil.FileName,
-                        $"Postfach: „{betreff}“ von {von} ({nachricht.Date:dd.MM.yyyy})",
-                        IntakeSource.Mailbox,
-
-                        // Der Betreff als Titel — ausdruecklich weitergereicht und nicht
-                        // aus dem Herkunftssatz darueber gelesen. Ein Filter, der an einer
-                        // Formulierung haengt, zerbricht beim ersten Umformulieren.
-                        titel: MailTitle.Fuer(betreff),
-
-                        // Der Umschlag haengt am Beleg und nicht am Vorgang: Den gibt es
-                        // jetzt noch nicht, und bei einer Rechnung oder einer Frist steht
-                        // sie oft nur in der Mail und nicht im Anhang.
-                        post: umschlag,
-                        ct: ct);
-
-                    if (ergebnis.DocumentId is { } nr)
-                    {
-                        abgelegt.Add(nr);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    log.LogWarning(
-                        ex, "Anhang {Datei} aus „{Betreff}“ nicht abgelegt.",
-                        teil.FileName, betreff);
-                }
-            }
-
-            // Hier endet die Uebernahme, wenn etwas mitkam: Die Anhaenge liegen im Eingang
-            // und werden dort angesehen. Ein Vorgang entsteht erst, wenn jemand ihn dort
-            // anlegt — vorher weiss niemand, ob es ueberhaupt Handlungsbedarf gibt.
-            if (abgelegt.Count > 0)
-            {
-                return Results.Ok(new MailIntakeResultDto { Documents = abgelegt.Count });
-            }
-
-            // Ohne Anhang ist die Mail selbst die Sache. Es gaebe nichts anzusehen, also
-            // entsteht der Vorgang gleich — wie bisher.
-            try
-            {
-                var vorgang = await vorgaenge.CreateAsync(
-                    new CreateTaskRequest
-                    {
-                        Title = betreff,
-                        // Nicht pauschal „ohne Anhang“: Kam einer und liess sich nicht
-                        // ablegen, stuende hier das Gegenteil der Wahrheit, und niemand
-                        // suchte danach.
-                        Detail = $"Mail von {von} vom {nachricht.Date:dd.MM.yyyy} · "
-                                 + (versucht == 0 ? "ohne Anhang" : "Anhang nicht übernommen"),
-
-                        // Keine Quelle: Es gibt keinen Beleg.
-                        Mail = umschlag,
-                    },
-                    ct);
-
-                return Results.Ok(new MailIntakeResultDto { Documents = 0, Task = vorgang });
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
-            }
+            return await Beanstandet(async ()
+                => Results.Ok(await eingang.UebernehmenAsync(nachricht, ct)));
         }).RequireAuthorization(AuthPolicies.Write);
     }
 
@@ -285,17 +184,6 @@ public static class MailboxEndpoints
     /// </remarks>
     private static uint? Nummer(long wert)
         => wert is > 0 and <= uint.MaxValue ? (uint)wert : null;
-
-    /// <summary>Wie der Absender dasteht: Name und Anschrift, sonst nur die Anschrift.</summary>
-    private static string Absender(MimeMessage nachricht)
-    {
-        if (nachricht.From.Mailboxes.FirstOrDefault() is not { } von)
-        {
-            return "(ohne Absender)";
-        }
-
-        return string.IsNullOrWhiteSpace(von.Name) ? von.Address : $"{von.Name} <{von.Address}>";
-    }
 
     private static async Task<IResult> Beanstandet(Func<Task<IResult>> was)
     {

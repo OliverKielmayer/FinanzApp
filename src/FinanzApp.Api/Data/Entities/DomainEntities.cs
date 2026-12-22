@@ -921,6 +921,26 @@ public class MailAccount : IHouseholdOwned
     /// Dienst, der alle fünf Minuten anklopft.</para>
     /// </remarks>
     public DateTime? AuthRejectedAt { get; set; }
+
+    /// <summary>Bis zu welcher Nummer der Zeitplan den Ordner durchgesehen hat.</summary>
+    /// <remarks>
+    /// <para>Ohne diese Marke holte jeder Durchgang denselben Posteingang wieder. Mit ihr
+    /// sieht der Zeitplan nur, was seither dazukam.</para>
+    /// <para><b>Beim ersten Mal wird nichts übernommen.</b> Dann steht hier nichts, die
+    /// Marke wird auf das Ende des Ordners gesetzt, und erst der nächste Durchgang arbeitet.
+    /// Sonst zöge das Einschalten einen ganzen Posteingang in die Ablage — bei einem
+    /// gewachsenen Postfach wären das Vorgänge zu Mails aus dem vorletzten Jahr.</para>
+    /// </remarks>
+    public long? FetchedUid { get; set; }
+
+    /// <summary>Zu welcher Ordnerkennung die Marke gehört.</summary>
+    /// <remarks>
+    /// IMAP-Nummern gelten nur innerhalb einer <c>UIDVALIDITY</c>. Legt der Anbieter den
+    /// Ordner neu an, fangen sie wieder bei eins an — und eine stehengebliebene Marke läge
+    /// dann über allem, was je kommt. Der Zeitplan hörte auf zu arbeiten, ohne dass irgendwo
+    /// ein Fehler stünde. Stimmt die Kennung nicht mehr, wird die Marke neu gesetzt.
+    /// </remarks>
+    public long? FetchedUidValidity { get; set; }
 }
 
 public class TaskMail : IHouseholdOwned, IMailOrigin

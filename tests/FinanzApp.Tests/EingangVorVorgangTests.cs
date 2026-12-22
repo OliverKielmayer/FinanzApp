@@ -15,8 +15,16 @@ namespace FinanzApp.Tests;
 /// </remarks>
 public sealed class EingangVorVorgangTests
 {
-    private static string Postfachweg() => File.ReadAllText(
-        Quelltext.Datei("src", "FinanzApp.Api", "Endpoints", "MailboxEndpoints.cs"));
+    /// <summary>
+    /// Die Regel, die aus einer Mail einen Eingang macht.
+    /// </summary>
+    /// <remarks>
+    /// Sie stand bis zum 22.12.2026 im Endpunkt. Seit der Zeitplan denselben Weg geht, steht
+    /// sie in einem eigenen Dienst — gerade damit es bei <em>einer</em> Regel bleibt und der
+    /// Zeitplan keine zweite Fassung davon bekommt.
+    /// </remarks>
+    private static string Uebernahmeregel() => File.ReadAllText(
+        Quelltext.Datei("src", "FinanzApp.Api", "Application", "MailIntakeService.cs"));
 
     /// <summary>
     /// Mit Anhang endet die Übernahme, bevor ein Vorgang entsteht.
@@ -28,7 +36,7 @@ public sealed class EingangVorVorgangTests
     [Fact]
     public void Mit_Anhang_endet_die_Uebernahme_vor_dem_Vorgang()
     {
-        var text = Postfachweg();
+        var text = Uebernahmeregel();
 
         var ausstieg = text.IndexOf("if (abgelegt.Count > 0)", StringComparison.Ordinal);
         var anlegen = text.IndexOf("vorgaenge.CreateAsync", StringComparison.Ordinal);
@@ -41,7 +49,7 @@ public sealed class EingangVorVorgangTests
     /// <summary>Der Umschlag geht mit in die Einlieferung.</summary>
     [Fact]
     public void Die_Mail_wird_an_den_Beleg_gehaengt()
-        => Assert.Contains("post: umschlag", Postfachweg(), StringComparison.Ordinal);
+        => Assert.Contains("post: umschlag", Uebernahmeregel(), StringComparison.Ordinal);
 
     /// <summary>
     /// Der Prüfschirm bietet beide Ausgänge an.

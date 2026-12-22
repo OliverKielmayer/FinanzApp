@@ -247,6 +247,15 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 ["Infrastructure/QuoteRefreshWorker.cs"] = 1,
                 ["Infrastructure/QuoteStartup.cs"] = 1,
 
+                // Der Postfachabruf, und hier liegt es anders als bei den Kursen: Ein
+                // Mailkonto <em>trägt</em> eine Einschränkung — es gehört einem Menschen,
+                // nicht dem Haushalt. Ohne Filter gelesen wird allein die Liste, und von
+                // jedem Konto nur, wem es gehört. Gearbeitet wird danach je Konto mit
+                // gesetztem Haushalt <em>und</em> gesetztem Benutzer, also wieder unter dem
+                // Filter. Die Ausnahme endet in dieser einen Zeile; stünde sie eine Zeile
+                // weiter, läse ein Dienst ohne Anmeldung fremde Post.
+                ["Infrastructure/MailFetchWorker.cs"] = 1,
+
                 // Nur im Text einer Bemerkung: „Hier steht deshalb kein IgnoreQueryFilters.“
                 ["Application/ReportService.cs"] = 1,
 

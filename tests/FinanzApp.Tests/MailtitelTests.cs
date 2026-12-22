@@ -152,7 +152,7 @@ public sealed class MailtitelTests : IDisposable
     public void Der_Mailabruf_reicht_den_Betreff_weiter()
     {
         var text = File.ReadAllText(Quelltext.Datei(
-            "src", "FinanzApp.Api", "Endpoints", "MailboxEndpoints.cs"));
+            "src", "FinanzApp.Api", "Application", "MailIntakeService.cs"));
 
         Assert.Contains("titel: MailTitle.Fuer(betreff)", text, StringComparison.Ordinal);
     }
