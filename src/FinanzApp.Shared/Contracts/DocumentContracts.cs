@@ -299,6 +299,25 @@ public sealed record LinkSuggestionDto
     public required string MatchedNumber { get; init; }
 }
 
+/// <summary>
+/// Ein abgelegter Beleg, der ein Objekt bei seiner Nummer nennt, samt den Objekten.
+/// </summary>
+/// <remarks>
+/// Für die Nacharbeit über viele Belege. Die Vorschläge stehen als Liste darin und nicht
+/// als ein einzelner: Ein Beleg kann mehrere Objekte nennen — eine Vermögensübersicht nennt
+/// jede Police —, und sich für eines zu entscheiden hieße raten.
+/// </remarks>
+public sealed record DocumentSuggestionDto
+{
+    public required int DocumentId { get; init; }
+    public required string Title { get; init; }
+
+    /// <summary>Das Datum auf dem Beleg. <c>null</c>: Der Beleg trägt keines.</summary>
+    public DateOnly? DocumentDate { get; init; }
+
+    public required IReadOnlyList<LinkSuggestionDto> Suggestions { get; init; }
+}
+
 public sealed record UpdateDocumentRequest
 {
     public required string Title { get; init; }

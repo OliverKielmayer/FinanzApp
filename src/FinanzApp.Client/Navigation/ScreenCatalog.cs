@@ -135,6 +135,19 @@ public static class ScreenCatalog
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true,
             Group: NavGroup.Documents, DetailTitle: "Dokument"),
 
+        // Die Nacharbeit an der Ablage: Belege, die ihr Objekt bei der Nummer nennen und an
+        // keinem haengen.
+        //
+        // Ohne Gruppe, und das ist der Unterschied zu allen Zeilen darueber: Eine Gruppe
+        // setzt den Schirm in die Seitennavigation, wo er dauerhaft staende -- auch wenn
+        // nichts mehr nachzutragen ist. Ein Weg, der auf eine leere Liste fuehrt, sieht aus
+        // wie ein Defekt. Er steht deshalb in der Ablage selbst, bei den Belegen ohne
+        // Objekt, und nur dort.
+        //
+        // Derselbe Kicker wie die Ablage, weil es ihre Nacharbeit ist und kein eigener
+        // Bereich. Schreibend: Wer nur lesen darf, kann hier nichts tun.
+        new("/vorschlaege", "Ablage", "Vorschläge", RequiresWrite: true),
+
         // ── Finanzen ──────────────────────────────────────────────────────────────────
         // Traegt seit dem 13.12.2026 das, was vorher auf der Uebersicht stand: Kurve,
         // Bilanz, Vermoegenswerte, Monatskennzahlen, Budgets. Die Uebersicht fuehrt ueber

@@ -92,6 +92,16 @@ public static class ExtensionEndpoints
         api.MapGet("/types", async (DocumentService service, CancellationToken ct)
             => Results.Ok(await service.GetTypesAsync(ct)));
 
+        // ── Belege, die ihr Objekt bei der Nummer nennen ─────────────────────────────────
+        //
+        // Ein eigener Weg und nicht ein Filter an der Liste oben: Die Antwort traegt zu jedem
+        // Beleg die gefundenen Objekte, und die stehen in keiner Belegzeile.
+        //
+        // Lesend, deshalb ohne Schreibrecht -- angehaengt wird ueber den vorhandenen Weg am
+        // einzelnen Beleg, und der verlangt es.
+        api.MapGet("/vorschlaege", async (DocumentService service, CancellationToken ct)
+            => Results.Ok(await service.LinkSuggestionsAsync(ct)));
+
         // Was zu einem Beleg an Werten dasteht, gelesen wie eingetragen.
         api.MapGet("/{id:int}/felder", async (
                 int id, DocumentService service, CancellationToken ct)

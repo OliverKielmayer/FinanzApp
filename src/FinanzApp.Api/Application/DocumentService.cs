@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
@@ -422,66 +423,189 @@ public sealed class DocumentService(
     }
 
     /// <summary>
-    /// Objekte, deren Nummer im Text dieses Belegs steht und die noch nicht daran hängen.
+    /// Ein Objekt, dessen Nummer sich im Belegtext suchen lässt — samt fertigem Suchmuster.
     /// </summary>
     /// <remarks>
-    /// <para>Hier und nicht in einem eigenen Endpunkt: Der Vorschlag wird genau dort gebraucht,
-    /// wo das Belegblatt ohnehin geladen wird, und ein zweiter Weg zur selben Zeile müsste
-    /// dieselben Regeln ein zweites Mal kennen.</para>
-    /// <para>Ohne Text gar nichts — und das ist kein Randfall: Ein Foto ohne Erkennung und ein
-    /// bildhaftes PDF tragen keinen. Der frühe Ausstieg spart dann auch die drei Abfragen.</para>
+    /// Das Muster steckt im Datensatz, weil die Liste es gegen hunderte Belege hält: einmal
+    /// übersetzt statt einmal je Beleg. Bei einem einzelnen Beleg ist das gleichgültig, bei
+    /// der Liste nicht mehr.
+    /// </remarks>
+    private sealed record Nummernziel(
+        LinkTargetType Art, int Id, string Name, string Nummer, Regex Muster);
+
+    /// <summary>
+    /// Die Objekte, deren Nummer lang genug ist, um danach zu suchen.
+    /// </summary>
+    /// <remarks>
     /// <para>Police, Vertrag, Depot — die drei Arten, deren Nummer im eigenen Bestand auf
     /// Belegen auftaucht. Kennzeichen und Rechnungsnummern stehen auf keinem, deshalb fehlen
     /// sie; sie nachzutragen ist eine Zeile. Konten fehlen aus einem anderen Grund, und der
     /// steht an <see cref="ObjectNumberSearch"/>.</para>
+    /// <para>Einmal geladen für beide Leser — das Belegblatt und die Liste. Zwei Fassungen
+    /// derselben Auswahl wären zwei Orte, an denen die Kontofalle wieder hereinkommt.</para>
     /// </remarks>
-    private async Task<List<LinkSuggestionDto>> VorschlaegeAsync(
-        Document document, CancellationToken ct)
+    private async Task<List<Nummernziel>> NummernzieleAsync(CancellationToken ct)
     {
-        if (document.ContentText is not { Length: > 0 } text)
+        var ziele = new List<Nummernziel>();
+
+        void Nimm(LinkTargetType art, int id, string? nummer, string name)
         {
-            return [];
-        }
-
-        var schonDa = document.Links
-            .Select(l => (l.TargetType, l.TargetId))
-            .ToHashSet();
-
-        var gefunden = new List<LinkSuggestionDto>();
-
-        void Pruefe(LinkTargetType art, int id, string? nummer, string name)
-        {
-            if (schonDa.Contains((art, id)) || !ObjectNumberSearch.Enthalten(nummer, text))
+            if (!ObjectNumberSearch.Suchbar(nummer))
             {
                 return;
             }
 
-            gefunden.Add(new LinkSuggestionDto
-            {
-                TargetType = art,
-                TargetId = id,
-                Label = name,
-                TargetLabel = ObjectLabelService.TargetLabel(art),
-                MatchedNumber = nummer!.Trim(),
-            });
+            ziele.Add(new Nummernziel(art, id, name, nummer!.Trim(),
+                ObjectNumberSearch.Muster(ObjectNumberSearch.Kern(nummer))));
         }
 
         foreach (var row in await db.Policies.AsNoTracking().ToListAsync(ct))
         {
-            Pruefe(LinkTargetType.Policy, row.Id, row.PolicyNumber, row.Name);
+            Nimm(LinkTargetType.Policy, row.Id, row.PolicyNumber, row.Name);
         }
 
         foreach (var row in await db.Contracts.AsNoTracking().ToListAsync(ct))
         {
-            Pruefe(LinkTargetType.Contract, row.Id, row.ContractNumber, row.Name);
+            Nimm(LinkTargetType.Contract, row.Id, row.ContractNumber, row.Name);
         }
 
         foreach (var row in await db.Depots.AsNoTracking().ToListAsync(ct))
         {
-            Pruefe(LinkTargetType.Portfolio, row.Id, row.Number, row.Name);
+            Nimm(LinkTargetType.Portfolio, row.Id, row.Number, row.Name);
+        }
+
+        return ziele;
+    }
+
+    /// <summary>
+    /// Welche dieser Objekte nennt der Text, ohne die, die schon dranhängen?
+    /// </summary>
+    /// <remarks>
+    /// <para>Die eine Stelle, an der entschieden wird, was ein Vorschlag ist. Belegblatt und
+    /// Liste rufen beide hierher — eine zweite Fassung wäre eine zweite Regel, und die beiden
+    /// gingen beim ersten Nachbessern auseinander.</para>
+    /// <para>Ohne Text gar nichts, und das ist kein Randfall: Ein Foto ohne Erkennung und ein
+    /// bildhaftes PDF tragen keinen.</para>
+    /// </remarks>
+    private static List<LinkSuggestionDto> Vorschlaege(
+        string? text, HashSet<(LinkTargetType, int)> schonDa, List<Nummernziel> ziele)
+    {
+        if (text is not { Length: > 0 })
+        {
+            return [];
+        }
+
+        var gefunden = new List<LinkSuggestionDto>();
+
+        foreach (var ziel in ziele)
+        {
+            if (schonDa.Contains((ziel.Art, ziel.Id)) || !ziel.Muster.IsMatch(text))
+            {
+                continue;
+            }
+
+            gefunden.Add(new LinkSuggestionDto
+            {
+                TargetType = ziel.Art,
+                TargetId = ziel.Id,
+                Label = ziel.Name,
+                TargetLabel = ObjectLabelService.TargetLabel(ziel.Art),
+                MatchedNumber = ziel.Nummer,
+            });
         }
 
         return gefunden;
+    }
+
+    /// <summary>
+    /// Alle abgelegten Belege, die ein Objekt bei seiner Nummer nennen und an keinem hängen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Weg für die Nacharbeit: Wer hunderte Belege nachträglich zuordnen will,
+    /// soll nicht hundertmal einen Beleg öffnen müssen. Der Vorschlag am Belegblatt bleibt —
+    /// er ist der Weg für den einzelnen Beleg, den jemand ohnehin vor sich hat.</para>
+    /// <para><b>Kein Sammelknopf.</b> Die Eichung am eigenen Bestand lag bei knapp zwei von
+    /// hundert daneben. Bei hunderten Belegen auf einmal wären das mehrere falsche
+    /// Zuordnungen, die danach niemand mehr findet — gedrückt wird deshalb Zeile für Zeile.</para>
+    /// <para>Belege mit mehreren Treffern stehen mit darin, nicht nur die eindeutigen: Eine
+    /// Vermögensübersicht nennt jede Police, und sie stillschweigend wegzulassen hieße, sie
+    /// aus der Nacharbeit verschwinden zu lassen.</para>
+    /// </remarks>
+    public async Task<IReadOnlyList<DocumentSuggestionDto>> LinkSuggestionsAsync(
+        CancellationToken ct = default)
+    {
+        var ziele = await NummernzieleAsync(ct);
+
+        if (ziele.Count == 0)
+        {
+            return [];
+        }
+
+        var verknuepft = await db.DocumentLinks.AsNoTracking()
+            .Select(l => l.DocumentId)
+            .Distinct()
+            .ToListAsync(ct);
+
+        var offen = verknuepft.ToHashSet();
+
+        // Nur die vier Felder, nicht der ganze Datensatz: Der Text allein wiegt bei einem
+        // gewachsenen Bestand mehrere Megabyte, und alles andere daneben wäre umsonst geladen.
+        var belege = await db.Documents.AsNoTracking()
+            .Where(d => d.ContentText != null && d.ContentText != "")
+            .Select(d => new { d.Id, d.Title, d.DocumentDate, d.ContentText })
+            .ToListAsync(ct);
+
+        var leer = new HashSet<(LinkTargetType, int)>();
+        var ergebnis = new List<DocumentSuggestionDto>();
+
+        foreach (var beleg in belege)
+        {
+            if (offen.Contains(beleg.Id))
+            {
+                continue;
+            }
+
+            if (Vorschlaege(beleg.ContentText, leer, ziele) is not { Count: > 0 } treffer)
+            {
+                continue;
+            }
+
+            ergebnis.Add(new DocumentSuggestionDto
+            {
+                DocumentId = beleg.Id,
+                Title = beleg.Title,
+                DocumentDate = beleg.DocumentDate,
+                Suggestions = treffer,
+            });
+        }
+
+        // Der jüngste zuerst, wie in der Ablage selbst. Ein Beleg ohne Datum steht am Ende —
+        // dieselbe Reihenfolge wie dort, damit niemand zwei Ordnungen im Kopf behalten muss.
+        return ergebnis
+            .OrderByDescending(x => x.DocumentDate ?? DateOnly.MinValue)
+            .ThenBy(x => x.Title)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Objekte, deren Nummer im Text dieses Belegs steht und die noch nicht daran hängen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne Text gar nichts — und das ist kein Randfall: Ein Foto ohne Erkennung und ein
+    /// bildhaftes PDF tragen keinen. Der frühe Ausstieg spart dann auch die drei Abfragen.</para>
+    /// </remarks>
+    private async Task<List<LinkSuggestionDto>> VorschlaegeAsync(
+        Document document, CancellationToken ct)
+    {
+        if (document.ContentText is not { Length: > 0 })
+        {
+            return [];
+        }
+
+        return Vorschlaege(
+            document.ContentText,
+            document.Links.Select(l => (l.TargetType, l.TargetId)).ToHashSet(),
+            await NummernzieleAsync(ct));
     }
 
     /// <summary>Dokumente, die an einem bestimmten Objekt hängen.</summary>

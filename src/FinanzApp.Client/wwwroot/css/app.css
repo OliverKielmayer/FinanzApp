@@ -4858,6 +4858,29 @@ button.kpi-value:hover {
   border-left: 2px solid var(--color-accent);
 }
 
+/* Ein Beleg und die Objekte, die er bei seiner Nummer nennt.
+
+   Die Vorschlaege stehen eingerueckt unter ihrem Beleg. Ohne das waeren es abwechselnd
+   Zeilen, die wegfuehren, und Zeilen, die etwas tun -- und keine sagte mehr, zu welchem
+   Beleg sie gehoert.
+
+   Der kraeftigere Strich trennt die Gruppen. Die duennen Striche der Zeilen selbst reichen
+   dafuer nicht: Sie sehen untereinander alle gleich aus, und die Gruppengrenze verschwaende
+   zwischen ihnen. Innen faellt der Strich der letzten Zeile deshalb weg, sonst staenden
+   zwei Striche aufeinander. */
+.suggestion-group {
+  border-bottom: 2px solid var(--color-divider);
+}
+
+.suggestion-group > .doc-row,
+.suggestion-group > .more-row:last-child {
+  border-bottom: none;
+}
+
+.suggestion-group .more-row {
+  padding-left: 32px;
+}
+
 .doc-name {
   font-size: 14px;
   font-weight: 600;

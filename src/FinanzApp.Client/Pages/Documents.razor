@@ -56,6 +56,25 @@
 </div>
 
 @*
+    Der Weg zur Nacharbeit, und nur wenn die Sicht darauf offen ist: Wer gerade die Belege
+    ohne Objekt vor sich hat, ist genau der, der sie zuordnen will.
+
+    Ohne Zahl. Sie zu nennen hiesse, den Text jedes abgelegten Belegs zu durchsuchen -- bei
+    jedem Aufruf dieser Liste, nur um eine Ziffer zu zeigen. Was dort wartet, sagt der Schirm
+    selbst, und wenn nichts wartet, sagt er auch das.
+*@
+@if (withoutLink)
+{
+    <AuthorizeView Roles="Owner,Member" Context="nacharbeit">
+        <button type="button" class="btn btn-secondary"
+                @onclick="@(() => Navigation.NavigateTo("/vorschlaege"))">
+            <ActionIcon Name="lesen" />
+            Belege, die ihr Objekt nennen
+        </button>
+    </AuthorizeView>
+}
+
+@*
     Die Faecher des Bereichs.
 
     Sie stehen zwischen Filterreihe und Liste, weil sie beides sind: ein Filter und ein Ort.

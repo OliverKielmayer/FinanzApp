@@ -1,0 +1,145 @@
+@page "/vorschlaege"
+@attribute [Authorize]
+@inherits AppPage
+
+@*
+    Die Nacharbeit: Belege, die längst abgelegt sind, an denen aber nie ein Objekt hing —
+    obwohl sie es bei seiner Nummer nennen.
+
+    Ein eigener Schirm und kein Filter an der Ablage: Die Zeile trägt hier nicht nur den
+    Beleg, sondern das gefundene Objekt und den Knopf dazu. In einer Belegliste hätte das
+    keinen Platz, und der Weg über das Belegblatt kostet bei hunderten Belegen hundert
+    Seitenwechsel.
+
+    Kein Sammelknopf. Die Eichung am eigenen Bestand lag bei knapp zwei von hundert daneben;
+    bei hunderten auf einmal wären das mehrere falsche Zuordnungen, die danach niemand mehr
+    findet. Gedrückt wird Zeile für Zeile — der Gewinn ist, dass alle auf einer Seite stehen.
+*@
+
+<PageTitle>Vorschläge — Privates Büro</PageTitle>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (data is { } liste)
+    {
+        <section class="hero">
+            <span class="label-muted">Nennen ihr Objekt bei der Nummer</span>
+            <span class="hero-value medium num">@liste.Count</span>
+            <span class="hero-delta">
+                @(liste.Count == 1 ? "Beleg" : "Belege") · an keinem Objekt
+            </span>
+        </section>
+
+        @if (liste.Count == 0)
+        {
+            @*
+                Zwei Lesarten, und beide stimmen: Es gibt nichts nachzutragen, oder kein Beleg
+                nennt eine Nummer, die zu einem Objekt passt. Der Satz im Kasten sagt die
+                zweite, weil die erste schon aus der Null darüber folgt.
+            *@
+            <div class="empty-area">
+                <span class="empty-area-icon"><ActionIcon Name="erledigt" /></span>
+                <span class="empty-area-title">Nichts nachzutragen</span>
+                <span class="empty-area-text">
+                    Kein abgelegter Beleg ohne Objekt nennt eine Vertrags-, Policen- oder
+                    Depotnummer aus dem Bestand.
+                </span>
+                <button type="button" class="btn btn-ghost"
+                        @onclick="@(() => Navigation.NavigateTo("/dokumente"))">Zur Ablage</button>
+            </div>
+        }
+
+        @foreach (var beleg in liste)
+        {
+            <div class="suggestion-group">
+                @*
+                    Der Weg zum Beleg selbst. Wer unsicher ist, ob der Vorschlag stimmt, sieht
+                    dort das Papier — und die Nummer steht ohnehin am Knopf darunter.
+                *@
+                <button type="button" class="tap doc-row"
+                        @onclick="@(() => Navigation.NavigateTo($"/dokumente/{beleg.DocumentId}"))">
+                    <span class="stack">
+                        <span class="doc-name">@beleg.Title</span>
+                        <span class="doc-meta">
+                            @(beleg.DocumentDate is { } tag ? GermanFormat.Date(tag) : "ohne Datum")
+                        </span>
+                    </span>
+                </button>
+
+                <AuthorizeView Roles="Owner,Member" Context="anhaengen">
+                    @foreach (var vorschlag in beleg.Suggestions)
+                    {
+                        @*
+                            Das Kettenzeichen rechts unterscheidet den Knopf von der Zeile
+                            darüber: Der eine führt zum Beleg, der andere hängt an. Ohne das
+                            sähen zwei Knöpfe untereinander gleich aus und täten Verschiedenes.
+                        *@
+                        <button type="button" class="tap more-row" disabled="@busy"
+                                @onclick="@(() => AnhaengenAsync(beleg, vorschlag))">
+                            <span class="stack">
+                                <span class="more-label">@vorschlag.Label</span>
+                                <span class="meta">
+                                    @vorschlag.TargetLabel · Nr. @vorschlag.MatchedNumber
+                                </span>
+                            </span>
+                            <ActionIcon Name="objekt" />
+                        </button>
+                    }
+                </AuthorizeView>
+            </div>
+        }
+    }
+</AsyncView>
+
+@code {
+    private IReadOnlyList<DocumentSuggestionDto>? data;
+    private bool busy;
+
+    protected override async Task LoadAsync()
+        => data = await Api.GetLinkSuggestionsAsync();
+
+    /// <summary>
+    /// Hängt an und nimmt den Vorschlag aus der Liste.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ohne Neuladen.</b> Die Liste entsteht, indem der Text jedes abgelegten Belegs
+    /// durchsucht wird — bei einem gewachsenen Bestand mehrere Megabyte. Nach jedem Tipp neu
+    /// zu laden hieße, diese Arbeit so oft zu tun, wie jemand Belege zuordnet; dieselbe Falle
+    /// wie bei jedem Nachziehen, das seinen Vorlauf nicht mitrechnet.</para>
+    /// <para><b>Nur der gedrückte Vorschlag geht.</b> Der Beleg bleibt stehen, solange er
+    /// weitere trägt. Eine Vermögensübersicht nennt jede Police, und wer sie an die erste
+    /// hängt, will meist auch die zweite — verschwände die Zeile beim ersten Tipp, müsste er
+    /// den Beleg dafür einzeln aufsuchen.</para>
+    /// </remarks>
+    private async Task AnhaengenAsync(DocumentSuggestionDto beleg, LinkSuggestionDto vorschlag)
+    {
+        if (data is not { } liste)
+        {
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.LinkDocumentAsync(beleg.DocumentId, vorschlag.TargetType, vorschlag.TargetId);
+
+            var offen = beleg.Suggestions.Where(v => v != vorschlag).ToList();
+
+            data = offen.Count == 0
+                ? [.. liste.Where(b => b.DocumentId != beleg.DocumentId)]
+                : [.. liste.Select(b => b.DocumentId == beleg.DocumentId
+                    ? b with { Suggestions = offen }
+                    : b)];
+
+            Toasts.Show($"Hängt jetzt an {vorschlag.Label}.", ToastKind.Saved);
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

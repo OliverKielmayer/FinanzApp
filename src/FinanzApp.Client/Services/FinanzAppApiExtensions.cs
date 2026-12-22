@@ -180,6 +180,17 @@ public static class FinanzAppApiExtensions
             HttpMethod.Put, $"api/documents/{id}/freigabe",
             new DocumentSharingRequest { Sharing = sharing }, ct);
 
+    /// <summary>
+    /// Belege, die ein Objekt bei seiner Nummer nennen und an keinem hängen.
+    /// </summary>
+    /// <remarks>
+    /// Durchsucht den Text aller abgelegten Belege und kann deshalb einen Moment brauchen.
+    /// Wer sie ruft, zeigt vorher an, dass gearbeitet wird.
+    /// </remarks>
+    public static Task<IReadOnlyList<DocumentSuggestionDto>> GetLinkSuggestionsAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<IReadOnlyList<DocumentSuggestionDto>>("api/documents/vorschlaege", ct);
+
     public static Task<DocumentLinkDto> LinkDocumentAsync(
         this FinanzAppApi api, int id, LinkTargetType type, int targetId, CancellationToken ct = default)
         => api.SendAsync<CreateDocumentLinkRequest, DocumentLinkDto>(
