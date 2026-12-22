@@ -560,7 +560,7 @@ public sealed class DocumentService(
 
         foreach (var beleg in belege)
         {
-            if (offen.Contains(beleg.Id))
+            if (offen.Contains(beleg.Id) || LedgerDocuments.IstKontobuch(beleg.Title))
             {
                 continue;
             }
@@ -597,7 +597,8 @@ public sealed class DocumentService(
     private async Task<List<LinkSuggestionDto>> VorschlaegeAsync(
         Document document, CancellationToken ct)
     {
-        if (document.ContentText is not { Length: > 0 })
+        if (document.ContentText is not { Length: > 0 }
+            || LedgerDocuments.IstKontobuch(document.Title))
         {
             return [];
         }

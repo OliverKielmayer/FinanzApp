@@ -198,6 +198,93 @@ public sealed class VorschlagslisteTests : IDisposable
         Assert.Equal(["Neu", "Alt", "Ohne"], (await ListeAsync()).Select(z => z.Title));
     }
 
+    // ── Belege, die nur Geldbewegungen protokollieren ──────────────────────────────────────
+
+    /// <summary>
+    /// Ein Kontoauszug steht nicht in der Liste, auch wenn er Nummern nennt.
+    /// </summary>
+    /// <remarks>
+    /// Auf ihm nennt jede Lastschrift ihre Vertragsnummer im Verwendungszweck. Er nennt damit
+    /// jeden Vertrag, der je abgebucht hat — und gehört an keinen davon, sondern ans Konto.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Kontoauszug_steht_nicht_in_der_Liste()
+    {
+        Police("Haftpflicht", "4711000815");
+        Police("Hausrat", "4711000816");
+        Beleg("Kontoauszug", "Lastschrift 4711 000 815 — Lastschrift 4711 000 816");
+
+        Assert.Empty(await ListeAsync());
+    }
+
+    /// <summary>
+    /// Eine Umsatzliste ebenso — dieselbe Sache unter anderem Namen.
+    /// </summary>
+    [Theory]
+    [InlineData("Umsätze")]
+    [InlineData("Umsaetze_Januar")]
+    public async Task Eine_Umsatzliste_steht_nicht_in_der_Liste(string titel)
+    {
+        Police("Haftpflicht", "4711000815");
+        Beleg(titel, "Lastschrift 4711 000 815 zum Monatsende");
+
+        Assert.Empty(await ListeAsync());
+    }
+
+    /// <summary>
+    /// Ein Depotauszug ist keiner und bleibt drin.
+    /// </summary>
+    /// <remarks>
+    /// Er trägt „auszug" im Namen und gehört trotzdem an ein Objekt. Wer das kürzere Wort
+    /// für das bessere hält, nimmt ihn mit — deshalb steht er hier.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Depotauszug_bleibt_in_der_Liste()
+    {
+        Police("Haftpflicht", "4711000815");
+        Beleg("Depotauszug-planmaessig", "Zu Vertrag 4711 000 815 der Stand zum Stichtag");
+
+        Assert.Single(await ListeAsync());
+    }
+
+    /// <summary>
+    /// Was einen Kontoauszug nur erwähnt, bleibt drin.
+    /// </summary>
+    /// <remarks>
+    /// Eine Sammelmappe mit Vertragsunterlagen schreibt „Sie erhalten monatlich einen
+    /// Kontoauszug" — und will sehr wohl zugeordnet werden. Gemessen am echten Bestand traf
+    /// eine Regel auf den Belegtext vier solcher Unterlagen und verfehlte dafür jeden
+    /// sechsten echten Auszug. Deshalb entscheidet die Beschriftung, nicht der Inhalt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_der_einen_Kontoauszug_nur_erwaehnt_bleibt_drin()
+    {
+        Police("Haftpflicht", "4711000815");
+        Beleg("Sammelmappe Vertragsunterlagen",
+            "Zu Vertrag 4711 000 815. Ihren Kontoauszug erhalten Sie monatlich.");
+
+        Assert.Single(await ListeAsync());
+    }
+
+    /// <summary>
+    /// Auch das Belegblatt schlägt an einem Kontoauszug nichts vor.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Regel muss an beiden Wegen zugleich gelten. Stünde sie nur in der Liste,
+    /// fände der Benutzer dieselben falschen Vorschläge beim Öffnen des Auszugs wieder.
+    /// </remarks>
+    [Fact]
+    public async Task Auch_das_Belegblatt_schlaegt_am_Kontoauszug_nichts_vor()
+    {
+        Police("Haftpflicht", "4711000815");
+        var belegId = Beleg("Kontoauszug", "Lastschrift 4711 000 815 zum Monatsende");
+
+        var blatt = await Dienst().GetAsync(belegId);
+
+        Assert.NotNull(blatt);
+        Assert.Empty(blatt.LinkSuggestions);
+    }
+
     // ── Der Schirm ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Es gibt einen Schirm, und er hat eine Route.</summary>
