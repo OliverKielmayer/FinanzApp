@@ -342,7 +342,7 @@
                                     PIN für @konto.Name
                                 </label>
                                 <input id="bank-pin" type="password" class="input"
-                                       autocomplete="off" inputmode="numeric"
+                                       autocomplete="off"
                                        placeholder="Bank-PIN"
                                        @bind="bankPin" @bind:event="oninput"
                                        @onkeydown="BankPinKey" disabled="@bankBusy" />
@@ -451,7 +451,7 @@
                                     <div class="field">
                                         <label for="ue-k-pin">PIN für @konto.Name</label>
                                         <input id="ue-k-pin" type="password" class="input"
-                                               autocomplete="off" inputmode="numeric"
+                                               autocomplete="off"
                                                value="@transferPin"
                                                @oninput="e => transferPin = e.Value?.ToString() ?? string.Empty" />
                                         <span class="meta">
