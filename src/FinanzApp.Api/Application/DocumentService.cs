@@ -579,10 +579,29 @@ public sealed class DocumentService(
             });
         }
 
-        // Der jüngste zuerst, wie in der Ablage selbst. Ein Beleg ohne Datum steht am Ende —
-        // dieselbe Reihenfolge wie dort, damit niemand zwei Ordnungen im Kopf behalten muss.
+        // Nach Ziel, nicht nach Datum — und das ist der Unterschied zwischen einer Liste und
+        // einer Nacharbeit. Der Bestand hängt an wenigen Objekten: Wer sie abarbeitet, hängt
+        // zwanzig Belege an dieselbe Police. Nach Datum sortiert stehen die verstreut, und
+        // jede Zeile ist eine eigene Entscheidung. Beieinander liest sich eine Serie als Serie,
+        // und ein Fremdkörper darin fällt auf — das ist die Nachkontrolle, die bei verstreuten
+        // Zeilen niemand leistet.
+        //
+        // Ein Beleg mit mehreren Zielen hat keine Gruppe und steht am Ende, als eigener Block.
+        // Er fällt damit nicht aus der Liste — er kommt zuletzt, wenn die stumpfe Arbeit getan
+        // ist. Das ist die Reihenfolge der Arbeit, nicht eine Rangfolge der Belege.
+        //
+        // Innerhalb einer Gruppe weiter wie in der Ablage: der jüngste zuerst, ohne Datum ans
+        // Ende.
+        //
+        // Ordinal verglichen, nicht nach Kultur: Die Anwendung läuft im Behälter, und dessen
+        // Kultur ist eine andere als die der Prüfung. Eine Reihenfolge, die am eigenen Rechner
+        // anders ausfällt als beim Nutzer, ist keine.
         return ergebnis
-            .OrderByDescending(x => x.DocumentDate ?? DateOnly.MinValue)
+            .OrderBy(x => x.Suggestions.Count > 1)
+            .ThenBy(
+                x => x.Suggestions.Count == 1 ? x.Suggestions[0].Label : string.Empty,
+                StringComparer.OrdinalIgnoreCase)
+            .ThenByDescending(x => x.DocumentDate ?? DateOnly.MinValue)
             .ThenBy(x => x.Title)
             .ToList();
     }

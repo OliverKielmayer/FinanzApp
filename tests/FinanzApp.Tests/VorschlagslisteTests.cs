@@ -184,8 +184,9 @@ public sealed class VorschlagslisteTests : IDisposable
     /// Der jüngste Beleg zuerst, der ohne Datum zuletzt.
     /// </summary>
     /// <remarks>
-    /// Dieselbe Ordnung wie in der Ablage selbst. Zwei Reihenfolgen für dieselben Belege
-    /// hießen, sich beim Wechsel zwischen den Schirmen neu zurechtfinden zu müssen.
+    /// Innerhalb einer Gruppe dieselbe Ordnung wie in der Ablage selbst. Zwei Reihenfolgen für
+    /// dieselben Belege hießen, sich beim Wechsel zwischen den Schirmen neu zurechtfinden zu
+    /// müssen.
     /// </remarks>
     [Fact]
     public async Task Der_juengste_steht_vorn_und_der_ohne_Datum_hinten()
@@ -196,6 +197,71 @@ public sealed class VorschlagslisteTests : IDisposable
         Beleg("Neu", "Nr. 4711000815", new DateOnly(2026, 6, 1));
 
         Assert.Equal(["Neu", "Alt", "Ohne"], (await ListeAsync()).Select(z => z.Title));
+    }
+
+    // ── Die Reihenfolge der Arbeit ─────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Belege zum selben Ziel stehen beieinander, auch wenn andere dazwischen jünger sind.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Bestand hängt an wenigen Objekten: Wer die Liste abarbeitet, hängt zwanzig
+    /// Belege an dieselbe Police. Nach Datum sortiert stehen die verstreut, und jede Zeile ist
+    /// eine eigene Entscheidung.</para>
+    /// <para>Beieinander liest sich eine Serie als Serie — und ein Fremdkörper darin fällt
+    /// auf. Das ist die Nachkontrolle, die bei verstreuten Zeilen niemand leistet.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Belege_zum_selben_Ziel_stehen_beieinander()
+    {
+        Police("Haftpflicht", "4711000815");
+        Police("Hausrat", "4711000816");
+        Beleg("Haft neu", "Nr. 4711000815", new DateOnly(2026, 6, 1));
+        Beleg("Hausrat mitten", "Nr. 4711000816", new DateOnly(2026, 5, 1));
+        Beleg("Haft alt", "Nr. 4711000815", new DateOnly(2026, 4, 1));
+
+        Assert.Equal(
+            ["Haft neu", "Haft alt", "Hausrat mitten"],
+            (await ListeAsync()).Select(z => z.Title));
+    }
+
+    /// <summary>
+    /// Ein Beleg mit mehreren Zielen steht am Ende, auch wenn er der jüngste ist.
+    /// </summary>
+    /// <remarks>
+    /// Er gehört in keine Gruppe, und er ist der einzige, der eine Entscheidung verlangt. Am
+    /// Ende steht er, wenn die stumpfe Arbeit getan ist — nicht mittendrin, wo er sie aufhält.
+    /// Aus der Liste fällt er dabei nicht: Genau diese Belege findet von Hand niemand.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_mit_mehreren_Zielen_steht_am_Ende()
+    {
+        Police("Haftpflicht", "4711000815");
+        Police("Hausrat", "4711000816");
+        Beleg("Nennt beide", "Nr. 4711000815 und Nr. 4711000816", new DateOnly(2026, 12, 1));
+        Beleg("Nennt eine", "Nr. 4711000815", new DateOnly(2025, 1, 1));
+
+        Assert.Equal(["Nennt eine", "Nennt beide"], (await ListeAsync()).Select(z => z.Title));
+    }
+
+    /// <summary>
+    /// Die Reihenfolge der Gruppen hängt nicht an ihrer Größe.
+    /// </summary>
+    /// <remarks>
+    /// Die größte zuerst wäre beim ersten Blick bequemer — und würde sich unter den Händen
+    /// umstellen: Jede Zuordnung lässt eine Gruppe schrumpfen. Wer die Seite dann neu lädt,
+    /// sucht seine Serie woanders.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Gruppen_stehen_unabhaengig_von_ihrer_Groesse()
+    {
+        Police("Alpha", "4711000815");
+        Police("Zeta", "4711000816");
+        Beleg("A1", "Nr. 4711000815");
+        Beleg("Z1", "Nr. 4711000816");
+        Beleg("Z2", "Nr. 4711000816");
+
+        Assert.Equal(["A1", "Z1", "Z2"], (await ListeAsync()).Select(z => z.Title));
     }
 
     // ── Belege, die nur Geldbewegungen protokollieren ──────────────────────────────────────
