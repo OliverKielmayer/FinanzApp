@@ -531,6 +531,31 @@
             wurde, ist das genau der Weg, den er braucht.
         *@
         <AuthorizeView Roles="Owner,Member" Context="anhaengen">
+            @*
+                Der Vorschlag steht vor dem Suchfeld, weil er dessen Arbeit erspart: Wer die
+                Nummer ohnehin auf dem Papier hat, soll sie nicht abtippen. Das Feld bleibt
+                darunter — gefunden wird damit auch, was keine Nummer nennt.
+            *@
+            @if (document.LinkSuggestions.Count > 0)
+            {
+                <div class="picker">
+                    <span class="label-strong with-icon"><ActionIcon Name="lesen" />Auf dem Beleg genannt</span>
+
+                    @foreach (var vorschlag in document.LinkSuggestions)
+                    {
+                        <button type="button" class="tap more-row" disabled="@busy"
+                                @onclick="() => LinkSuggestionAsync(vorschlag)">
+                            <span class="stack">
+                                <span class="more-label">@vorschlag.Label</span>
+                                @* Die Nummer ist der Grund. Ohne sie waere der Vorschlag eine
+                                   Behauptung, die sich nicht nachsehen laesst. *@
+                                <span class="meta">@vorschlag.TargetLabel · Nr. @vorschlag.MatchedNumber</span>
+                            </span>
+                        </button>
+                    }
+                </div>
+            }
+
             <div class="picker">
                 <span class="label-strong">Objekt anhängen</span>
 
@@ -862,17 +887,39 @@
         }
     });
 
+    /// <summary>
+    /// Hängt das Dokument an ein vorgeschlagenes Objekt.
+    /// </summary>
+    /// <remarks>
+    /// Derselbe Weg wie beim Suchtreffer, nur mit dem anderen Vertrag. Zusammengelegt wären
+    /// die beiden Typen eine Zeile kürzer und die nächste Erweiterung des einen stünde
+    /// ungewollt im anderen.
+    /// </remarks>
+    private Task LinkSuggestionAsync(LinkSuggestionDto vorschlag)
+        => AnhaengenAsync(vorschlag.TargetType, vorschlag.TargetId, vorschlag.Label);
+
     /// <summary>Hängt das Dokument an ein Objekt und lädt die Zeile neu.</summary>
-    private Task LinkAsync(ObjectHitDto treffer) => RunAsync(async () =>
+    private Task LinkAsync(ObjectHitDto treffer)
+        => AnhaengenAsync(treffer.TargetType, treffer.TargetId, treffer.Label);
+
+    /// <summary>
+    /// Der gemeinsame Weg beider Knöpfe.
+    /// </summary>
+    /// <remarks>
+    /// Eine Stelle, weil beide dasselbe tun müssen: anhängen, neu laden, das Suchfeld räumen.
+    /// Zwei Fassungen hätten die Neuladung an einer davon vergessen, und der Vorschlag stünde
+    /// nach dem Drücken noch da.
+    /// </remarks>
+    private Task AnhaengenAsync(LinkTargetType art, int id, string name) => RunAsync(async () =>
     {
         busy = true;
         try
         {
-            await Api.LinkDocumentAsync(Id, treffer.TargetType, treffer.TargetId);
+            await Api.LinkDocumentAsync(Id, art, id);
             data = await Api.GetDocumentAsync(Id);
             term = string.Empty;
             hits = [];
-            Toasts.Show($"Hängt jetzt an {treffer.Label}.", ToastKind.Saved);
+            Toasts.Show($"Hängt jetzt an {name}.", ToastKind.Saved);
         }
         catch (ApiException ex)
         {

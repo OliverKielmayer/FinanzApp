@@ -390,6 +390,11 @@ public sealed class DocumentService(
             Sharing = document.Sharing,
             FileExists = paths.Exists(document.RelativePath),
             Links = links,
+
+            // Vorschlag statt Suche: Wer vom Beleg kommt, auf dem die Nummer steht, soll das
+            // Objekt nicht erst eintippen müssen. Das Suchfeld daneben bleibt — gefunden wird
+            // damit auch, was keine Nummer nennt.
+            LinkSuggestions = await VorschlaegeAsync(document, ct),
             UnconfirmedValues = offen,
 
             // Nur wo etwas offen ist. Ein Weg zum Prüfschritt an einem Beleg ohne gelesene Werte
@@ -414,6 +419,69 @@ public sealed class DocumentService(
             ActionModel = document.ActionModel,
             ActionCheckedAt = document.ActionCheckedAt,
         };
+    }
+
+    /// <summary>
+    /// Objekte, deren Nummer im Text dieses Belegs steht und die noch nicht daran hängen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Hier und nicht in einem eigenen Endpunkt: Der Vorschlag wird genau dort gebraucht,
+    /// wo das Belegblatt ohnehin geladen wird, und ein zweiter Weg zur selben Zeile müsste
+    /// dieselben Regeln ein zweites Mal kennen.</para>
+    /// <para>Ohne Text gar nichts — und das ist kein Randfall: Ein Foto ohne Erkennung und ein
+    /// bildhaftes PDF tragen keinen. Der frühe Ausstieg spart dann auch die drei Abfragen.</para>
+    /// <para>Police, Vertrag, Depot — die drei Arten, deren Nummer im eigenen Bestand auf
+    /// Belegen auftaucht. Kennzeichen und Rechnungsnummern stehen auf keinem, deshalb fehlen
+    /// sie; sie nachzutragen ist eine Zeile. Konten fehlen aus einem anderen Grund, und der
+    /// steht an <see cref="ObjectNumberSearch"/>.</para>
+    /// </remarks>
+    private async Task<List<LinkSuggestionDto>> VorschlaegeAsync(
+        Document document, CancellationToken ct)
+    {
+        if (document.ContentText is not { Length: > 0 } text)
+        {
+            return [];
+        }
+
+        var schonDa = document.Links
+            .Select(l => (l.TargetType, l.TargetId))
+            .ToHashSet();
+
+        var gefunden = new List<LinkSuggestionDto>();
+
+        void Pruefe(LinkTargetType art, int id, string? nummer, string name)
+        {
+            if (schonDa.Contains((art, id)) || !ObjectNumberSearch.Enthalten(nummer, text))
+            {
+                return;
+            }
+
+            gefunden.Add(new LinkSuggestionDto
+            {
+                TargetType = art,
+                TargetId = id,
+                Label = name,
+                TargetLabel = ObjectLabelService.TargetLabel(art),
+                MatchedNumber = nummer!.Trim(),
+            });
+        }
+
+        foreach (var row in await db.Policies.AsNoTracking().ToListAsync(ct))
+        {
+            Pruefe(LinkTargetType.Policy, row.Id, row.PolicyNumber, row.Name);
+        }
+
+        foreach (var row in await db.Contracts.AsNoTracking().ToListAsync(ct))
+        {
+            Pruefe(LinkTargetType.Contract, row.Id, row.ContractNumber, row.Name);
+        }
+
+        foreach (var row in await db.Depots.AsNoTracking().ToListAsync(ct))
+        {
+            Pruefe(LinkTargetType.Portfolio, row.Id, row.Number, row.Name);
+        }
+
+        return gefunden;
     }
 
     /// <summary>Dokumente, die an einem bestimmten Objekt hängen.</summary>

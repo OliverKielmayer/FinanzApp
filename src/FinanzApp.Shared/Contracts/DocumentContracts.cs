@@ -154,6 +154,18 @@ public sealed record DocumentDetailDto
     public required IReadOnlyList<DocumentLinkDto> Links { get; init; }
 
     /// <summary>
+    /// Objekte, deren Nummer im Text dieses Belegs steht und die noch nicht daran hängen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Vorschlag, keine Zuordnung — gedrückt wird von Hand. Die Nummer, an der er
+    /// hängt, steht an <see cref="LinkSuggestionDto.MatchedNumber"/> und gehört an den Schirm:
+    /// Ein Vorschlag ohne seinen Grund wäre eine Behauptung, die sich nicht nachsehen lässt.</para>
+    /// <para>Leer ist der Normalfall. Ein Beleg ohne gelesenen Text kann gar nichts tragen, und
+    /// ein längst verknüpfter trägt nichts Neues.</para>
+    /// </remarks>
+    public IReadOnlyList<LinkSuggestionDto> LinkSuggestions { get; init; } = [];
+
+    /// <summary>
     /// Gelesene Werte, die noch niemand übernommen hat.
     /// </summary>
     /// <remarks>
@@ -258,6 +270,33 @@ public sealed record ObjectHitDto
 
     /// <summary>Art des Objekts im Klartext, für die Kennzeichnung des Treffers.</summary>
     public required string TargetLabel { get; init; }
+}
+
+/// <summary>
+/// Ein Objekt, dessen Nummer auf dem Beleg steht.
+/// </summary>
+/// <remarks>
+/// <para>Wie <see cref="ObjectHitDto"/>, aber mit der Nummer statt des Untertitels: Am Beleg
+/// ist der <em>Grund</em> die wichtigere Angabe. Wer „Haftpflicht · Allianz" liest, weiß nicht,
+/// warum ausgerechnet diese vorgeschlagen wird; wer die Nummer liest, sieht sie auf dem Papier
+/// vor sich wieder.</para>
+/// <para>Kein gemeinsamer Grundtyp mit dem Suchtreffer: Ein Treffer entsteht, weil jemand
+/// getippt hat, ein Vorschlag, weil die Anwendung gelesen hat. Ein gemeinsamer Typ zwänge die
+/// nächste Erweiterung des einen in den anderen.</para>
+/// </remarks>
+public sealed record LinkSuggestionDto
+{
+    public required LinkTargetType TargetType { get; init; }
+    public required int TargetId { get; init; }
+    public required string Label { get; init; }
+    public required string TargetLabel { get; init; }
+
+    /// <summary>Die Nummer, die den Vorschlag trägt — so, wie sie am Objekt gepflegt ist.</summary>
+    /// <remarks>
+    /// Nicht die Schreibweise aus dem Beleg. Dort steht sie gruppiert und manchmal über zwei
+    /// Zeilen; die gepflegte Form ist die, gegen die jemand sie vergleichen kann.
+    /// </remarks>
+    public required string MatchedNumber { get; init; }
 }
 
 public sealed record UpdateDocumentRequest
