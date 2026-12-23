@@ -130,6 +130,56 @@ namespace FinanzApp.Api.Data.Migrations
                     b.ToTable("AccountShares");
                 });
 
+            modelBuilder.Entity("FinanzApp.Api.Data.Entities.AiSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ChangedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ClaudeEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ClaudeModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClaudeSecretCipher")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LocalEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LocalModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LocalReaderModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("LocalReadsDocuments")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LocalUrl")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AiSettings");
+                });
+
             modelBuilder.Entity("FinanzApp.Api.Data.Entities.Appointment", b =>
                 {
                     b.Property<int>("Id")

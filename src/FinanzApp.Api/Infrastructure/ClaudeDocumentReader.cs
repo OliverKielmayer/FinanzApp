@@ -22,8 +22,20 @@ namespace FinanzApp.Api.Infrastructure;
 /// abhängig.</para>
 /// </remarks>
 public sealed class ClaudeDocumentReader(
-    ClaudeOptions options, ILogger<ClaudeDocumentReader> log) : IDocumentReader
+    AiSettingsStore ablage, ILogger<ClaudeDocumentReader> log) : IDocumentReader
 {
+    /// <summary>
+    /// Die geltenden Werte — bei jedem Zugriff frisch aus der Ablage.
+    /// </summary>
+    /// <remarks>
+    /// Eine Eigenschaft und kein Konstruktorwert. Das sieht nach Umstand aus und ist der
+    /// Unterschied zwischen einem Schalter, der wirkt, und einem, der nur so aussieht: Ein
+    /// beim Bauen mitgegebener Satz Werte friert ein. Wer danach speichert, bekommt einen
+    /// Leser, der weiter das alte Modell nennt — und die Maske zeigte genau das an,
+    /// unmittelbar nach dem Speichern.
+    /// </remarks>
+    private ClaudeOptions options => ablage.Jetzt.Claude;
+
     public bool Available => options.Enabled && options.ApiKey.Length > 0;
 
     public string ModelName => options.Model;

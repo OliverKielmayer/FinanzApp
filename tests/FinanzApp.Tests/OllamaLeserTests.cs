@@ -231,32 +231,16 @@ public class OllamaLeserTests
         Assert.Empty(fehlen);
     }
 
-    /// <summary>
-    /// Der lokale Leser kommt vor dem auswärtigen dran.
-    /// </summary>
-    /// <remarks>
-    /// <para>Wer beides eingerichtet hat, will nicht, dass der Beleg trotzdem hinausgeht.
-    /// Andersherum fiele es nie auf: Beide liefern dieselbe Art Antwort, und nur die Rechnung
-    /// des Anbieters verriete am Monatsende, welcher gelaufen ist.</para>
-    /// <para>Am Ablauf geprüft ginge das nur mit einem laufenden Modell — und ohne eins sähe
-    /// die falsche Reihenfolge genauso aus wie die richtige, weil beide dasselbe liefern:
-    /// nichts.</para>
-    /// </remarks>
-    [Fact]
-    public void Der_lokale_Leser_kommt_zuerst()
-    {
-        var quelle = File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "Dienste", "Program.cs"));
-
-        var lokal = quelle.IndexOf("sprachmodell.ReadsDocuments", StringComparison.Ordinal);
-        var auswaerts = quelle.IndexOf(
-            "builder.Services.AddSingleton<IDocumentReader, ClaudeDocumentReader>()",
-            StringComparison.Ordinal);
-
-        Assert.True(lokal > 0, "Der lokale Leser wird gar nicht eingerichtet.");
-        Assert.True(auswaerts > 0, "Der auswärtige Leser wird gar nicht eingerichtet.");
-        Assert.True(lokal < auswaerts, "Der auswärtige Leser kommt zuerst dran.");
-    }
+    // Die Reihenfolge — das Örtliche vor dem Auswärtigen — stand hier bis zum 23.12.2026
+    // als Quelltextprüfung: Sie las Program.cs und verglich zwei Fundstellen. Das war ein
+    // Behelf, denn die Entscheidung fiel beim Start, und am Ablauf hätte sie sich nur mit
+    // einem laufenden Modell prüfen lassen.
+    //
+    // Seit die Entscheidung in einer eigenen Klasse je Aufruf fällt, ist sie am Verhalten zu
+    // prüfen, und genau das tut
+    // <see cref="KiEinstellungenTests.Das_Oertliche_hat_Vorrang_vor_Claude"/> — ohne Modell,
+    // ohne Quelltext, am wirklichen Ergebnis. Die Prüfung ist nicht weggefallen, sondern
+    // umgezogen und dabei stärker geworden.
 
     // ── Was wirklich hinausgeht ───────────────────────────────────────────────────────────
 
@@ -355,11 +339,16 @@ public class OllamaLeserTests
     private static OllamaDocumentReader Leser(
         Horcher horcher, bool aktiv = true, string lesemodell = "")
         => new(
-            new HttpClient(horcher) { BaseAddress = new Uri("http://localhost:11434") },
-            new LanguageModelOptions
-            {
-                ReadsDocuments = aktiv, Model = "qwen2.5:7b", ReaderModel = lesemodell,
-            },
+            new HttpClient(horcher),
+            new AiSettingsStore(
+                new LanguageModelOptions
+                {
+                    ReadsDocuments = aktiv,
+                    Model = "qwen2.5:7b",
+                    ReaderModel = lesemodell,
+                    Url = "http://localhost:11434",
+                },
+                new ClaudeOptions()),
             NullLogger<OllamaDocumentReader>.Instance);
 
     /// <summary>Zählt, ob überhaupt gefragt wurde — und antwortet nie etwas Brauchbares.</summary>

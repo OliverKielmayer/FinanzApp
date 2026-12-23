@@ -183,6 +183,9 @@
     private AppOverviewDto? data;
     private QuoteBandDto? band;
 
+    /// <summary>Der Zustand der KI-Anbindung. Nur der Inhaber darf ihn überhaupt abrufen.</summary>
+    private AiSettingsDto? ki;
+
     /// <summary>Ob die Protokollzeile erscheint — sie führt sonst nur in eine Absage.</summary>
     private bool darf;
 
@@ -195,6 +198,10 @@
         // Gelesen, nicht abgerufen: der Zeitplan und der Knopf im Depot sind die beiden Wege
         // zu einem Abruf, und ein dritter über den Seitenaufbau wäre einer zu viel.
         band = await Api.GetQuoteBandAsync();
+
+        // Nur fragen, wer auch fragen darf: Der Endpunkt wiese jeden anderen ab, und ein
+        // Fehlschlag beim Seitenaufbau nimmt die ganze Seite mit.
+        ki = darf ? await Api.GetAiSettingsAsync() : null;
     }
 
     private IEnumerable<SettingRow> Rows(AppOverviewDto overview)
@@ -226,6 +233,20 @@
             "Verträge, Fahrzeuge, Darlehen, Depots, Anschaffungen, Arbeit, Arztrechnungen, Belege",
             "wem gehört was",
             "/freigaben");
+
+        // Dieselbe Schranke wie beim Protokoll — und derselbe Grund, warum der Wert hier
+        // der Zustand ist und nicht die Einstellung: Wer liest, steht am Leser, nicht am
+        // Schalter. „Claude an" ohne Schlüssel liest niemanden.
+        if (darf && ki is { } anbindung)
+        {
+            yield return new SettingRow(
+                "KI-Anbindung",
+                "welches Modell Belege liest und Forderungen findet",
+                anbindung.ReaderAvailable
+                    ? (anbindung.ReaderLocal ? "örtlich" : "außer Haus")
+                    : "aus",
+                "/einstellungen/ki");
+        }
 
         // Nur fuer den Inhaber: Der Endpunkt weist jeden anderen ab, und eine Zeile, die in
         // eine Absage fuehrt, ist schlechter als keine.

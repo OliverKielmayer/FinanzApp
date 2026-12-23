@@ -1925,3 +1925,53 @@ public class Appointment : IHouseholdOwned
 
     public DateTime CreatedAt { get; set; }
 }
+
+/// <summary>
+/// Die Anbindung an ein Sprachmodell, eingestellt in der Anwendung statt in der
+/// Betriebsdatei.
+/// </summary>
+/// <remarks>
+/// <para><b>Eine Zeile, kein Haushalt.</b> Diese Entität trägt kein <c>IHouseholdOwned</c>,
+/// und das ist kein Versehen: Ein Ollama läuft auf diesem Rechner, nicht in einem Haushalt.
+/// Stünde die Einstellung je Haushalt da, hätte ein zweiter sie neu einzutragen, obwohl es
+/// derselbe Dienst wäre — und zwei Haushalte könnten einander den Leser abschalten, ohne es
+/// zu merken. Wer sie ändern darf, entscheidet deshalb die Rolle am Endpunkt
+/// (<c>AuthPolicies.ManageUsers</c>) und nicht der Abfragefilter.</para>
+/// <para><b>Was hier nicht steht:</b> Wartezeiten, Zeichen- und Byte-Grenzen. Die gehören zur
+/// Abstimmung und nicht zur Einrichtung — wer sie ändert, misst vorher. Sie bleiben in der
+/// Betriebsdatei.</para>
+/// <para><b>Der Schlüssel liegt verschlüsselt</b> (<see cref="ClaudeSecretCipher"/>), mit
+/// demselben Schlüsselbund wie das Postfach-Kennwort. Wer nur die Datenbank sichert oder
+/// kopiert, bekommt eine Zeile ohne Schlüssel zurück — und genau das ist gewollt: Von dieser
+/// Datenbank gibt es Kopien, im Labor und bei jeder Zahlenkontrolle.</para>
+/// </remarks>
+public class AiSettings
+{
+    /// <summary>Immer 1. Es gibt genau eine Zeile.</summary>
+    public int Id { get; set; }
+
+    /// <summary>Ob Schreiben durch das örtliche Modell gehen.</summary>
+    public bool LocalEnabled { get; set; }
+
+    public string LocalUrl { get; set; } = string.Empty;
+
+    public string LocalModel { get; set; } = string.Empty;
+
+    /// <summary>Ob der Leseknopf am Beleg das örtliche Modell fragt.</summary>
+    public bool LocalReadsDocuments { get; set; }
+
+    /// <summary>Leer heißt: dasselbe wie <see cref="LocalModel"/>.</summary>
+    public string LocalReaderModel { get; set; } = string.Empty;
+
+    public bool ClaudeEnabled { get; set; }
+
+    /// <summary>Der verschlüsselte Schlüssel. Niemals herausgeben.</summary>
+    public string ClaudeSecretCipher { get; set; } = string.Empty;
+
+    public string ClaudeModel { get; set; } = string.Empty;
+
+    public DateTime ChangedAt { get; set; }
+
+    /// <summary>Wer zuletzt gespeichert hat.</summary>
+    public int? ChangedByUserId { get; set; }
+}

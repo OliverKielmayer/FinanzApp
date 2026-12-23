@@ -71,6 +71,56 @@ public sealed class EndpunktwegeTests
         public override string ToString() => $"{Verb} {Weg}";
     }
 
+    /// <summary>Die Anmeldungen, die <c>Program.cs</c> vornimmt.</summary>
+    /// <remarks>
+    /// Die Liste und die Aufrufe darunter hängen aneinander: Ein Name ohne Zweig bricht
+    /// <see cref="Anmelden"/>, ein Zweig ohne Namen wird nie durchlaufen, und ein Name, den
+    /// <c>Program.cs</c> nicht kennt — oder umgekehrt — bricht
+    /// <see cref="Die_Liste_der_Anmeldungen_ist_vollstaendig"/>.
+    /// </remarks>
+    private static readonly string[] Anmeldungen =
+        ["MapAuth", "MapApi", "MapExtensions", "MapMailbox", "MapAiSettings"];
+
+    private static void Anmelden(IEndpointRouteBuilder sammler, string name)
+    {
+        switch (name)
+        {
+            case "MapAuth": sammler.MapAuth(); break;
+            case "MapApi": sammler.MapApi(); break;
+            case "MapExtensions": sammler.MapExtensions(); break;
+            case "MapMailbox": sammler.MapMailbox(); break;
+            case "MapAiSettings": sammler.MapAiSettings(); break;
+            default: throw new InvalidOperationException($"Keine Anmeldung für {name}.");
+        }
+    }
+
+    /// <summary>
+    /// Die Liste oben nennt genau die Anmeldungen, die <c>Program.cs</c> vornimmt.
+    /// </summary>
+    /// <remarks>
+    /// Eine von Hand gepflegte Liste neben einer gepflegten Wirklichkeit läuft auseinander,
+    /// und zwar lautlos: Die Prüfung bliebe grün und sähe nur die Hälfte. Am 23.12.2026 kam
+    /// eine Gruppe dazu — bemerkt wurde es nur, weil zufällig im selben Zug ein Clientaufruf
+    /// darauf zeigte. Ohne den wäre eine ganze Gruppe ungeprüft geblieben.
+    /// </remarks>
+    [Fact]
+    public void Die_Liste_der_Anmeldungen_ist_vollstaendig()
+    {
+        var quelle = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Dienste", "Program.cs"));
+
+        var inProgramm = Regex.Matches(quelle, @"(?m)^app\.(Map[A-Z]\w*)\(\);")
+            .Select(t => t.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.True(
+            inProgramm.Count > 3,
+            $"Nur {inProgramm.Count} Anmeldungen in Program.cs gefunden — die Auslese greift "
+            + "nicht mehr.");
+
+        Assert.Equal(inProgramm.Order(StringComparer.Ordinal), Anmeldungen.Order(StringComparer.Ordinal));
+    }
+
     /// <summary>Die Wege, die der Server wirklich anmeldet, je Verb.</summary>
     private static IReadOnlySet<Aufruf> Serverwege()
     {
@@ -82,12 +132,17 @@ public sealed class EndpunktwegeTests
 
         var sammler = new Wegesammler(new MitEigenerAuskunft(dienste));
 
-        // Dieselben drei Anmeldungen wie in Program.cs. Fehlte eine, sähe diese Prüfung
-        // deren Endpunkte nicht und meldete die Aufrufe des Clients fälschlich als tot.
-        sammler.MapAuth();
-        sammler.MapApi();
-        sammler.MapExtensions();
-        sammler.MapMailbox();
+        // Dieselben Anmeldungen wie in Program.cs. Fehlte eine, sähe diese Prüfung deren
+        // Endpunkte nicht und meldete die Aufrufe des Clients fälschlich als tot.
+        //
+        // Dass die Liste vollständig ist, hält keine Erinnerung fest, sondern
+        // <see cref="Die_Liste_der_Anmeldungen_ist_vollstaendig"/>: Am 23.12.2026 kam eine
+        // Gruppe dazu, die Liste blieb stehen, und die Prüfung meldete zwei frische
+        // Endpunkte als tot — richtig rot, aber aus dem falschen Grund.
+        foreach (var name in Anmeldungen)
+        {
+            Anmelden(sammler, name);
+        }
 
         return sammler.DataSources
             .SelectMany(quelle => quelle.Endpoints)

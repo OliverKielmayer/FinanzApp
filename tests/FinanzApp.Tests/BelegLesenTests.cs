@@ -458,7 +458,9 @@ public sealed class BelegLesenTests : IDisposable
             Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "ScanTriage.razor"));
 
     private static ClaudeDocumentReader Leser(ClaudeOptions optionen)
-        => new(optionen, NullLogger<ClaudeDocumentReader>.Instance);
+        => new(
+            new AiSettingsStore(new LanguageModelOptions(), optionen),
+            NullLogger<ClaudeDocumentReader>.Instance);
 
     private static DocumentFacts Fund(
         string text, DateOnly? datum = null, decimal? betrag = null, string? titel = null)

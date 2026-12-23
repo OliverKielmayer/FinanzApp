@@ -17,9 +17,21 @@ namespace FinanzApp.Api.Infrastructure;
 /// Quelltext.</para>
 /// </remarks>
 public sealed class OllamaDocumentReader(
-    HttpClient client, LanguageModelOptions options, ILogger<OllamaDocumentReader> log)
+    HttpClient client, AiSettingsStore ablage, ILogger<OllamaDocumentReader> log)
     : IDocumentReader
 {
+    /// <summary>
+    /// Die geltenden Werte — bei jedem Zugriff frisch aus der Ablage.
+    /// </summary>
+    /// <remarks>
+    /// Eine Eigenschaft und kein Konstruktorwert. Das sieht nach Umstand aus und ist der
+    /// Unterschied zwischen einem Schalter, der wirkt, und einem, der nur so aussieht: Ein
+    /// beim Bauen mitgegebener Satz Werte friert ein. Wer danach speichert, bekommt einen
+    /// Leser, der weiter das alte Modell nennt — und die Maske zeigte genau das an,
+    /// unmittelbar nach dem Speichern.
+    /// </remarks>
+    private LanguageModelOptions options => ablage.Jetzt.Sprachmodell;
+
     public bool Available => options.ReadsDocuments;
 
     public string ModelName => options.ReaderModel.Length > 0 ? options.ReaderModel : options.Model;
@@ -42,6 +54,32 @@ public sealed class OllamaDocumentReader(
     /// </remarks>
     private const int Antwortlaenge = 2000;
 
+    /// <summary>
+    /// Wohin die Frage geht.
+    /// </summary>
+    /// <remarks>
+    /// Die vollständige Adresse je Aufruf, nicht eine feste am Client: Seit die Adresse in der
+    /// Anwendung einstellbar ist, könnte eine beim Start gesetzte veraltet sein, während alles
+    /// danach richtig aussieht — der Aufruf ginge stumm an das alte Ollama.
+    /// </remarks>
+    private Uri Ziel() => new(new Uri(options.Url), "/api/generate");
+
+    /// <summary>
+    /// Die Frist für diesen einen Aufruf.
+    /// </summary>
+    /// <remarks>
+    /// Aus demselben Grund hier und nicht am Client: <c>HttpClient.Timeout</c> gilt für den
+    /// Client und lässt sich nach dem ersten Aufruf nicht mehr ändern. Der Client wartet
+    /// deshalb unbegrenzt, und diese Marke entscheidet.
+    /// </remarks>
+    private CancellationTokenSource Frist(CancellationToken ct)
+    {
+        var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        frist.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+
+        return frist;
+    }
+
     /// <inheritdoc />
     public async Task<DocumentFacts?> ReadAsync(
         byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
@@ -59,10 +97,12 @@ public sealed class OllamaDocumentReader(
             return null;
         }
 
+        using var frist = Frist(ct);
+
         try
         {
             var antwort = await client.PostAsJsonAsync(
-                "/api/generate",
+                Ziel(),
                 new OllamaRequest
                 {
                     Model = ModelName,
@@ -72,7 +112,7 @@ public sealed class OllamaDocumentReader(
                     Think = false,
                     Options = new OllamaSettings { Temperature = 0, NumPredict = Antwortlaenge },
                 },
-                ct);
+                frist.Token);
 
             if (!antwort.IsSuccessStatusCode)
             {
@@ -83,11 +123,12 @@ public sealed class OllamaDocumentReader(
                 return null;
             }
 
-            var inhalte = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(ct);
+            var inhalte = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(frist.Token);
 
             return DocumentFactsJson.Lesen(inhalte?.Response, ModelName, log);
         }
-        catch (Exception fehler) when (fehler is HttpRequestException or TaskCanceledException)
+        catch (Exception fehler)
+            when (fehler is HttpRequestException or TaskCanceledException or UriFormatException)
         {
             // Kein laufendes Ollama, kein offener Port, zu lange gewartet. Alle drei heißen
             // dasselbe: Diesen Beleg hat niemand gelesen. Dieselbe Trennung wie bei der

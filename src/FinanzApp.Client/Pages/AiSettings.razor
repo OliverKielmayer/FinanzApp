@@ -1,0 +1,268 @@
+@page "/einstellungen/ki"
+@attribute [Authorize]
+@inherits AppPage
+@inject ToastService Toasts
+
+@*
+    Die KI-Anbindung: wer Belege liest, unter welcher Adresse, mit welchem Modell.
+
+    Nur der Haushaltsinhaber kommt hierher — der Endpunkt weist jeden anderen ab. Was der
+    Schirm zeigt, ist deshalb zweierlei: oben der Zustand (wer antwortet gerade), darunter die
+    Einstellung (wen soll er fragen). Die beiden auseinanderzuhalten ist der ganze Zweck des
+    oberen Kastens: „Claude an" ohne Schlüssel liest niemanden, und ohne diese Zeile sähe die
+    Absicht aus wie das Ergebnis.
+
+    Der Schlüssel kommt nie hier an. Der Vertrag trägt kein Feld dafür, und der Server gibt
+    ihn nirgends heraus — dieselbe Regel wie beim Postfach-Kennwort, aus demselben Grund.
+*@
+
+<PageTitle>KI-Anbindung — Privates Büro</PageTitle>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (entwurf is { } e && stand is { } zustand)
+    {
+        <div class="notice">
+            <span class="notice-title">
+                <ActionIcon Name="@(zustand.ReaderAvailable ? (zustand.ReaderLocal ? "lesen" : "achtung") : "ueberspringen")" />
+                @Lage(zustand)
+            </span>
+            @* Folge, keine Erklaerung: Wer das liest, weiss, ob eine spaetere Aenderung an der
+               Betriebsdatei noch etwas bewirkt. Ohne die Zeile aendert jemand dort und wundert
+               sich. *@
+            <span class="notice-text">
+                @(zustand.FromApp
+                    ? $"Aus dieser Anwendung · zuletzt {zustand.ChangedAt:d}"
+                    : "Aus der Betriebsdatei · Speichern übernimmt die Einstellung hierher")
+            </span>
+        </div>
+
+        <div class="section-head">
+            <span class="label-strong">Örtliches Modell</span>
+            <span class="meta">@(e.LocalEnabled || e.LocalReadsDocuments ? "an" : "aus")</span>
+        </div>
+
+        <div class="section">
+            <div class="field">
+                <label for="ki-durchsehen">
+                    <input id="ki-durchsehen" type="checkbox" checked="@e.LocalEnabled"
+                           @onchange="x => e.LocalEnabled = x.Value is true" />
+                    Schreiben nach Forderungen durchsehen
+                </label>
+            </div>
+
+            <div class="field">
+                <label for="ki-lesen">
+                    <input id="ki-lesen" type="checkbox" checked="@e.LocalReadsDocuments"
+                           @onchange="x => e.LocalReadsDocuments = x.Value is true" />
+                    Werte am einzelnen Beleg lesen
+                </label>
+                @* Folge: Wer das hier einschaltet, schaltet Claude damit ab, ohne dessen
+                   Schalter anzufassen. Das steht sonst nirgends. *@
+                <span class="work-match-why multiline">Hat Vorrang vor Claude.</span>
+            </div>
+
+            <div class="field">
+                <label for="ki-adresse">Adresse</label>
+                <input id="ki-adresse" class="input" value="@e.LocalUrl" maxlength="300"
+                       placeholder="http://localhost:11434"
+                       @oninput="x => e.LocalUrl = x.Value?.ToString() ?? string.Empty" />
+            </div>
+
+            <div class="field">
+                <label for="ki-modell">Modell</label>
+                <input id="ki-modell" class="input" value="@e.LocalModel" maxlength="100"
+                       placeholder="qwen2.5:7b"
+                       @oninput="x => e.LocalModel = x.Value?.ToString() ?? string.Empty" />
+            </div>
+
+            <div class="field">
+                <label for="ki-lesemodell">Modell zum Lesen</label>
+                <input id="ki-lesemodell" class="input" value="@e.LocalReaderModel" maxlength="100"
+                       @oninput="x => e.LocalReaderModel = x.Value?.ToString() ?? string.Empty" />
+                <span class="work-match-why multiline">Leer heißt: dasselbe.</span>
+            </div>
+        </div>
+
+        <div class="section-head">
+            <span class="label-strong">Claude</span>
+            <span class="meta">@(zustand.ClaudeKeySet ? "Schlüssel hinterlegt" : "ohne Schlüssel")</span>
+        </div>
+
+        <div class="section">
+            @* Bleibt stehen, und zwar als Folge. Es ist die einzige Stelle der Anwendung, an
+               der ein Beleg den Rechner verlaesst; wer den Schalter umlegt, entscheidet genau
+               das. Ein Schirm, der es verschweigt, nimmt ihm die Entscheidung ab. *@
+            <div class="field">
+                <label for="ki-claude">
+                    <input id="ki-claude" type="checkbox" checked="@e.ClaudeEnabled"
+                           @onchange="x => e.ClaudeEnabled = x.Value is true" />
+                    Belege von Claude lesen lassen
+                </label>
+                <span class="work-match-why multiline">
+                    Der Beleg verlässt dabei den Rechner. Immer auf Knopfdruck, nie von selbst.
+                </span>
+            </div>
+
+            @*
+                autocomplete="new-password": Sonst bietet der Browser ein fremdes Kennwort an
+                und merkt sich diesen Schluessel. Er soll genau einen Weg nehmen.
+            *@
+            <div class="field">
+                <label for="ki-schluessel">
+                    <span class="label-strong with-icon"><ActionIcon Name="schluessel" />Schlüssel</span>
+                </label>
+                <input id="ki-schluessel" class="input" type="password" autocomplete="new-password"
+                       value="@e.ClaudeKey" disabled="@e.ClearClaudeKey"
+                       @oninput="x => e.ClaudeKey = x.Value?.ToString() ?? string.Empty" />
+                <span class="work-match-why multiline">
+                    @(zustand.ClaudeKeySet
+                        ? "Leer lassen heißt: unverändert."
+                        : "Ohne ihn erscheint der Knopf am Beleg nicht.")
+                </span>
+            </div>
+
+            @if (zustand.ClaudeKeySet)
+            {
+                <div class="field">
+                    <label for="ki-weg">
+                        <input id="ki-weg" type="checkbox" checked="@e.ClearClaudeKey"
+                               @onchange="x => e.ClearClaudeKey = x.Value is true" />
+                        Hinterlegten Schlüssel wegnehmen
+                    </label>
+                </div>
+            }
+
+            <div class="field">
+                <label for="ki-claude-modell">Modell</label>
+                <input id="ki-claude-modell" class="input" value="@e.ClaudeModel" maxlength="100"
+                       placeholder="claude-haiku-5-5"
+                       @oninput="x => e.ClaudeModel = x.Value?.ToString() ?? string.Empty" />
+            </div>
+        </div>
+
+        @if (problem is { Length: > 0 } fehler)
+        {
+            <span class="work-match-why multiline">@fehler</span>
+        }
+
+        <div class="actions">
+            <button type="button" class="btn btn-primary" disabled="@busy"
+                    @onclick="SpeichernAsync">Speichern</button>
+        </div>
+    }
+</AsyncView>
+
+@code {
+    /// <summary>Was gilt — der Zustand, wie der Server ihn zuletzt gemeldet hat.</summary>
+    private AiSettingsDto? stand;
+
+    /// <summary>Was im Formular steht.</summary>
+    private Entwurf? entwurf;
+
+    private bool busy;
+
+    /// <summary>
+    /// Was der Server beanstandet hat.
+    /// </summary>
+    /// <remarks>
+    /// Steht am Formular und nicht in einer Meldung, die nach zweieinhalb Sekunden weg ist:
+    /// Wer eine Adresse falsch tippt, soll sie beim Berichtigen noch lesen können.
+    /// </remarks>
+    private string? problem;
+
+    protected override async Task LoadAsync()
+    {
+        stand = await Api.GetAiSettingsAsync();
+        entwurf = Entwurf.Aus(stand);
+    }
+
+    /// <summary>
+    /// Speichern und den gemeldeten Stand übernehmen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Antwort wird übernommen und nicht der Entwurf: Der Server beschneidet
+    /// Leerzeichen und entscheidet, ob der Schlüssel nun hinterlegt ist. Wer stattdessen das
+    /// Eingetippte stehen ließe, zeigte danach einen Schirm, den so niemand gespeichert
+    /// hat.</para>
+    /// <para>Der Fehlschlag bleibt am Formular stehen und meldet keinen Erfolg. Das klingt
+    /// selbstverständlich und war es nicht: Eine Maske, die nach einem abgewiesenen Aufruf
+    /// „Gespeichert" sagt, hat schon einmal eine Einstellung verschluckt.</para>
+    /// </remarks>
+    private async Task SpeichernAsync()
+    {
+        if (entwurf is not { } e)
+        {
+            return;
+        }
+
+        busy = true;
+        problem = null;
+
+        try
+        {
+            stand = await Api.SaveAiSettingsAsync(e.Anfrage());
+            entwurf = Entwurf.Aus(stand);
+            Toasts.Show("Gespeichert");
+        }
+        catch (Exception fehler)
+        {
+            problem = fehler.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Wer gerade antwortet — in einem Zeichen und zwei, drei Worten.</summary>
+    private static string Lage(AiSettingsDto s) => s switch
+    {
+        { ReaderAvailable: false } => "Niemand liest",
+        { ReaderLocal: true } => $"Örtlich · {s.ReaderModel}",
+        _ => $"Claude · {s.ReaderModel}",
+    };
+
+    /// <summary>
+    /// Das Formular.
+    /// </summary>
+    /// <remarks>
+    /// Eigene Klasse und nicht der Vertrag: Der Vertrag trägt kein Feld für den Schlüssel,
+    /// und ein Entwurf, der an den gezeigten Werten hängt, ändert sie beim Tippen mit.
+    /// </remarks>
+    private sealed class Entwurf
+    {
+        public bool LocalEnabled { get; set; }
+        public string LocalUrl { get; set; } = string.Empty;
+        public string LocalModel { get; set; } = string.Empty;
+        public bool LocalReadsDocuments { get; set; }
+        public string LocalReaderModel { get; set; } = string.Empty;
+        public bool ClaudeEnabled { get; set; }
+        public string ClaudeModel { get; set; } = string.Empty;
+        public string ClaudeKey { get; set; } = string.Empty;
+        public bool ClearClaudeKey { get; set; }
+
+        public static Entwurf Aus(AiSettingsDto s) => new()
+        {
+            LocalEnabled = s.LocalEnabled,
+            LocalUrl = s.LocalUrl,
+            LocalModel = s.LocalModel,
+            LocalReadsDocuments = s.LocalReadsDocuments,
+            LocalReaderModel = s.LocalReaderModel,
+            ClaudeEnabled = s.ClaudeEnabled,
+            ClaudeModel = s.ClaudeModel,
+        };
+
+        public SaveAiSettingsRequest Anfrage() => new()
+        {
+            LocalEnabled = LocalEnabled,
+            LocalUrl = LocalUrl,
+            LocalModel = LocalModel,
+            LocalReadsDocuments = LocalReadsDocuments,
+            LocalReaderModel = LocalReaderModel,
+            ClaudeEnabled = ClaudeEnabled,
+            ClaudeModel = ClaudeModel,
+            ClaudeKey = ClearClaudeKey ? null : ClaudeKey,
+            ClearClaudeKey = ClearClaudeKey,
+        };
+    }
+}

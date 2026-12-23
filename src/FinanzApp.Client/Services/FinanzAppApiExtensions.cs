@@ -248,6 +248,18 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, CancellationToken ct = default)
         => api.GetAsync<OpenWorkSummaryDto>("api/tasks/summary", ct);
 
+    // ── Die KI-Anbindung ─────────────────────────────────────────────────────────
+
+    /// <summary>Was eingestellt ist — ohne den Schlüssel, den gibt kein Endpunkt heraus.</summary>
+    public static Task<AiSettingsDto> GetAiSettingsAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<AiSettingsDto>("api/ki", ct);
+
+    public static Task<AiSettingsDto> SaveAiSettingsAsync(
+        this FinanzAppApi api, SaveAiSettingsRequest request, CancellationToken ct = default)
+        => api.SendAsync<SaveAiSettingsRequest, AiSettingsDto>(
+            HttpMethod.Put, "api/ki", request, ct);
+
     // ── Das Postfach ───────────────────────────────────────────────────────────────────────
 
     public static Task<List<MailAccountDto>> GetMailAccountsAsync(

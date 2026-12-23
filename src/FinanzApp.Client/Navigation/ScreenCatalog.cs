@@ -195,6 +195,7 @@ public static class ScreenCatalog
         new("/ladestrom", "Beruf", "Ladestrom", IsDetail: true),
 
         new("/einstellungen/bestand", "System", "Bestand nachziehen", IsDetail: true),
+        new("/einstellungen/ki", "System", "KI-Anbindung", IsDetail: true),
 
         new("/kategorien", "Ordnung", "Kategorien", IsDetail: true),
         new("/dokumenttypen", "Ordnung", "Dokumenttypen", IsDetail: true),

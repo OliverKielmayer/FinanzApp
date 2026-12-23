@@ -20,6 +20,18 @@ namespace FinanzApp.Tests;
 /// </remarks>
 public sealed class DocumentActionFindingTests : IDisposable
 {
+    /// <summary>
+    /// Eine Adresse, hinter der nichts horcht.
+    /// </summary>
+    /// <remarks>
+    /// Sie stand bis zum 23.12.2026 am <c>HttpClient</c>. Seit der Sucher seine Adresse je
+    /// Aufruf aus den Einstellungen nimmt, galt sie nicht mehr — und „unerreichbar" hätte
+    /// still auf den Vorgabewert gezeigt, also auf das Ollama dieses Rechners. Auf einem
+    /// Rechner, auf dem eines läuft, hätte die Prüfung dann gegen ein echtes Modell gemessen
+    /// und wäre je nach Antwort grün oder rot gewesen.
+    /// </remarks>
+    private const string Tot = "http://127.0.0.1:1";
+
     private readonly TestDatabase database = new();
     private readonly IClock clock = TestDatabase.ClockAt(2026, 11, 6);
 
@@ -539,11 +551,13 @@ public sealed class DocumentActionFindingTests : IDisposable
     [Fact]
     public async Task Ein_toter_Port_meldet_nicht_erreichbar()
     {
-        using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") };
+        using var client = new HttpClient();
 
         var sucher = new OllamaActionFinder(
             client,
-            new LanguageModelOptions { Model = "totesmodell:7b" },
+            new AiSettingsStore(
+                new LanguageModelOptions { Model = "totesmodell:7b", Url = Tot },
+                new ClaudeOptions()),
             NullLogger<OllamaActionFinder>.Instance);
 
         var befund = await sucher.FindActionLineAsync(
@@ -568,11 +582,13 @@ public sealed class DocumentActionFindingTests : IDisposable
     public async Task Ohne_Kandidatenzeile_wird_nicht_gefragt()
     {
         // Port 1 ist tot: Würde die Anbindung doch fragen, käme Unreachable statt NotAsked.
-        using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:1") };
+        using var client = new HttpClient();
 
         var sucher = new OllamaActionFinder(
             client,
-            new LanguageModelOptions { Model = "ungefragt:7b" },
+            new AiSettingsStore(
+                new LanguageModelOptions { Model = "ungefragt:7b", Url = Tot },
+                new ClaudeOptions()),
             NullLogger<OllamaActionFinder>.Instance);
 
         var befund = await sucher.FindActionLineAsync("Wir danken für Ihr Vertrauen.");

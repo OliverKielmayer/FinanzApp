@@ -181,20 +181,6 @@ builder.Services.AddSingleton<IPolicyDocumentAnalyzer, NoPolicyDocumentAnalyzer>
 // Anschrift, Kontonummer, Gehalt. Die Adresse zeigt deshalb ab Werk auf den eigenen Rechner.
 var sprachmodell = builder.Configuration.GetSection(LanguageModelOptions.SectionName)
                        .Get<LanguageModelOptions>() ?? new LanguageModelOptions();
-builder.Services.AddSingleton(sprachmodell);
-
-if (sprachmodell.Enabled)
-{
-    builder.Services.AddHttpClient<IDocumentActionFinder, OllamaActionFinder>(client =>
-    {
-        client.BaseAddress = new Uri(sprachmodell.Url);
-        client.Timeout = TimeSpan.FromSeconds(sprachmodell.TimeoutSeconds);
-    });
-}
-else
-{
-    builder.Services.AddSingleton<IDocumentActionFinder, NoDocumentActionFinder>();
-}
 
 // Claude liest ein ganzes Blatt — und das ist die eine Stelle, an der ein Beleg das Haus
 // verlässt. Überall sonst gilt hier das Gegenteil, siehe den Absatz darüber.
@@ -209,7 +195,6 @@ else
 // bestätigt. Ohne Schlüssel erscheint der Knopf nicht.
 var claude = builder.Configuration.GetSection(ClaudeOptions.SectionName)
                  .Get<ClaudeOptions>() ?? new ClaudeOptions();
-builder.Services.AddSingleton(claude);
 
 // Das Lokale zuerst. Wer beides eingerichtet hat, will nicht, dass der Beleg trotzdem
 // hinausgeht — und hätte es andersherum nie bemerkt: Beide Wege liefern dieselbe Art
@@ -217,22 +202,31 @@ builder.Services.AddSingleton(claude);
 //
 // Was der lokale Leser nicht kann, ist ein Blatt ohne Textebene. Dafür bleibt der Weg nach
 // draußen — aber als Entscheidung des Nutzers und nicht als stiller Rückfall.
-if (sprachmodell.ReadsDocuments)
-{
-    builder.Services.AddHttpClient<IDocumentReader, OllamaDocumentReader>(client =>
-    {
-        client.BaseAddress = new Uri(sprachmodell.Url);
-        client.Timeout = TimeSpan.FromSeconds(sprachmodell.TimeoutSeconds);
-    });
-}
-else if (claude.Enabled && claude.ApiKey.Length > 0)
-{
-    builder.Services.AddSingleton<IDocumentReader, ClaudeDocumentReader>();
-}
-else
-{
-    builder.Services.AddSingleton<IDocumentReader, NoDocumentReader>();
-}
+// Beides zusammen in einer Ablage, aus der jeder Aufruf den geltenden Stand frisch holt.
+//
+// Bis zum 23.12.2026 stand hier ein if/else, das beim Start entschied, welche Leserklasse
+// überhaupt registriert wird. Solange die Einstellung nur in der Umgebung stand, war das
+// richtig: Sie konnte sich im Betrieb nicht ändern. Seit sie in der Anwendung einstellbar
+// ist, war es die eine Stelle, an der ein Schalter nichts bewirkt hätte — gespeichert
+// hätte er, und der Beleg wäre weiter zum alten Leser gegangen.
+//
+// Die Werte hier sind der Stand aus der Betriebsdatei. Er gilt, bis jemand in der Anwendung
+// speichert; danach gilt die gespeicherte Zeile (siehe weiter unten, beim Start).
+builder.Services.AddSingleton(new AiSettingsStore(sprachmodell, claude));
+
+// Alle drei Leser werden gebaut, auch der, den der Stand gerade nicht vorsieht. Das kostet
+// nichts: Keiner nimmt beim Bauen eine Verbindung auf. Die Frist steht nicht mehr am Client,
+// sondern je Aufruf — <c>HttpClient.Timeout</c> lässt sich später nicht mehr ändern.
+builder.Services.AddHttpClient<OllamaActionFinder>(
+    client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddHttpClient<OllamaDocumentReader>(
+    client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddTransient<ClaudeDocumentReader>();
+builder.Services.AddTransient<NoDocumentReader>();
+builder.Services.AddTransient<NoDocumentActionFinder>();
+
+builder.Services.AddTransient<IDocumentActionFinder, SettingsActionFinder>();
+builder.Services.AddTransient<IDocumentReader, SettingsDocumentReader>();
 
 // Der Leser hinter derselben Art Schnittstelle, und hinter ihm zwei: die Textebene eines PDF
 // und, für Fotos und Scans, eine Texterkennung. Welcher zuständig ist, entscheiden die ersten
@@ -265,6 +259,7 @@ builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<DocumentReadingService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<MailAccountService>();
+builder.Services.AddScoped<AiSettingsService>();
 builder.Services.AddScoped<MailIntakeService>();
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<AnlagenService>();
@@ -397,6 +392,12 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
 
     await SchemaStartup.MigrateAsync(db, logger);
+
+    // Erst jetzt, denn vorher gibt es die Tabelle nicht. Steht keine Zeile da, bleibt der
+    // Stand aus der Betriebsdatei — genau wie vor dem 23.12.2026.
+    await scope.ServiceProvider.GetRequiredService<AiSettingsService>()
+        .UebernehmenBeimStartAsync(logger);
+
     await SeedData.EnsureSeededAsync(
         db,
         scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>(),
@@ -512,6 +513,7 @@ app.MapAuth();
 app.MapApi();
 app.MapExtensions();
 app.MapMailbox();
+app.MapAiSettings();
 app.MapFallbackToFile("index.html");
 
 app.Run();

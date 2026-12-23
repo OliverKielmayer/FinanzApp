@@ -168,6 +168,17 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
     public DbSet<DocumentMail> DocumentMails => Set<DocumentMail>();
 
     public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
+
+    /// <summary>
+    /// Die Anbindung an ein Sprachmodell — genau eine Zeile, oder keine.
+    /// </summary>
+    /// <remarks>
+    /// Ohne Haushaltsfilter, siehe <see cref="AiSettings"/>. Keine Zeile heißt nicht
+    /// „abgeschaltet“, sondern „in der Anwendung nie gespeichert“ — dann gilt, was in der
+    /// Betriebsdatei steht. Die beiden auseinanderzuhalten ist der ganze Zweck der leeren
+    /// Tabelle: Ein vorausgefüllter Satz Werte sähe aus wie eine Entscheidung.
+    /// </remarks>
+    public DbSet<AiSettings> AiSettings => Set<AiSettings>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
 
     /// <summary>
@@ -1680,6 +1691,14 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // hängt nur noch vor den offenen.
             e.HasIndex(x => new { x.HouseholdId, x.Source, x.SourceType, x.SourceId }).IsUnique()
                 .HasFilter("\"SourceId\" IS NOT NULL AND \"State\" <> 2");
+        });
+
+        b.Entity<AiSettings>(e =>
+        {
+            e.Property(x => x.LocalUrl).HasMaxLength(300);
+            e.Property(x => x.LocalModel).HasMaxLength(100);
+            e.Property(x => x.LocalReaderModel).HasMaxLength(100);
+            e.Property(x => x.ClaudeModel).HasMaxLength(100);
         });
 
         b.Entity<MailAccount>(e =>

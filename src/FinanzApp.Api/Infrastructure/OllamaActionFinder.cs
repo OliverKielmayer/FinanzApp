@@ -20,13 +20,48 @@ namespace FinanzApp.Api.Infrastructure;
 /// </remarks>
 public sealed class OllamaActionFinder(
     HttpClient client,
-    LanguageModelOptions options,
+    AiSettingsStore ablage,
     ILogger<OllamaActionFinder> log) : IDocumentActionFinder
 {
+    /// <summary>
+    /// Die geltenden Werte — bei jedem Zugriff frisch aus der Ablage.
+    /// </summary>
+    /// <remarks>
+    /// Eine Eigenschaft und kein Konstruktorwert. Das sieht nach Umstand aus und ist der
+    /// Unterschied zwischen einem Schalter, der wirkt, und einem, der nur so aussieht: Ein
+    /// beim Bauen mitgegebener Satz Werte friert ein. Wer danach speichert, bekommt einen
+    /// Leser, der weiter das alte Modell nennt — und die Maske zeigte genau das an,
+    /// unmittelbar nach dem Speichern.
+    /// </remarks>
+    private LanguageModelOptions options => ablage.Jetzt.Sprachmodell;
+
     public bool Available => true;
 
     /// <summary>Der eingestellte Modellname, so wie er am Beleg vermerkt wird.</summary>
     public string ModelName => options.Model;
+
+    /// <summary>
+    /// Wohin die Frage geht — vollständig und je Aufruf, nicht fest am Client.
+    /// </summary>
+    /// <remarks>
+    /// Seit die Adresse in der Anwendung einstellbar ist, wäre eine beim Start gesetzte
+    /// veraltet, während alles danach richtig aussieht: Der Aufruf ginge stumm an das alte
+    /// Ollama. Dieselbe Überlegung steht am Leser.
+    /// </remarks>
+    private Uri Ziel() => new(new Uri(options.Url), "/api/generate");
+
+    /// <summary>Die Frist für diesen einen Aufruf.</summary>
+    /// <remarks>
+    /// <c>HttpClient.Timeout</c> gilt für den Client und lässt sich nach dem ersten Aufruf
+    /// nicht mehr ändern. Der Client wartet deshalb unbegrenzt, und diese Marke entscheidet.
+    /// </remarks>
+    private CancellationTokenSource Frist(CancellationToken ct)
+    {
+        var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        frist.CancelAfter(TimeSpan.FromSeconds(options.TimeoutSeconds));
+
+        return frist;
+    }
 
     public async Task<ActionFinding> FindActionLineAsync(
         string text, CancellationToken ct = default)
@@ -43,10 +78,12 @@ public sealed class OllamaActionFinder(
 
         var frage = ActionEvidence.PromptFor(kandidaten);
 
+        using var frist = Frist(ct);
+
         try
         {
             var antwort = await client.PostAsJsonAsync(
-                "/api/generate",
+                Ziel(),
                 new OllamaRequest
                 {
                     Model = options.Model,
@@ -54,7 +91,7 @@ public sealed class OllamaActionFinder(
                     Stream = false,
                     Options = new OllamaSettings { Temperature = 0, NumPredict = 6 },
                 },
-                ct);
+                frist.Token);
 
             if (!antwort.IsSuccessStatusCode)
             {
@@ -65,13 +102,14 @@ public sealed class OllamaActionFinder(
                 return ActionFinding.Unreachable($"HTTP {(int)antwort.StatusCode}");
             }
 
-            var inhalt = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(ct);
+            var inhalt = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(frist.Token);
 
             return ActionEvidence.LineFrom(inhalt?.Response, kandidaten) is { } zeile
                 ? ActionFinding.Found(zeile)
                 : ActionFinding.Nothing();
         }
-        catch (Exception fehler) when (fehler is HttpRequestException or TaskCanceledException)
+        catch (Exception fehler)
+            when (fehler is HttpRequestException or TaskCanceledException or UriFormatException)
         {
             // Kein laufendes Modell, kein offener Port, zu lange gewartet. Alles drei heißt
             // dasselbe: Diesen Beleg hat niemand angesehen.
