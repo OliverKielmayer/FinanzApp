@@ -5201,12 +5201,17 @@ button.kpi-value:hover {
 
   block nimmt den Halbdurchschuss weg und macht die Margen wirksam, der negative Wert
   holt die Folge an ihren Text heran, der positive setzt sie vom naechsten Feld ab.
+
+  Die beiden Werte sind am laufenden Schirm eingestellt und nicht gerechnet: -8 war der
+  erste Versuch und ergab gemessen 11 Pixel oben gegen 8 unten - die Folge stand immer
+  noch naeher am Fremden, nur knapp statt sechsfach. Mit diesen Werten sind es 5 gegen 10.
+  Wer sie aendert, misst nach; keine Pruefung kann das hier entscheiden.
 */
 .switch-row + .work-match-why,
 .switch-row + .read-from {
   display: block;
-  margin-top: -8px;
-  margin-bottom: 8px;
+  margin-top: -14px;
+  margin-bottom: 10px;
 }
 
 /*
