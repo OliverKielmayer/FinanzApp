@@ -81,10 +81,10 @@
         </div>
 
         <div class="field">
-            <label for="pf-ssl">
+            <label class="switch-row" for="pf-ssl">
                 <input id="pf-ssl" type="checkbox" checked="@entwurf.UseSsl"
                        @onchange="e => entwurf.UseSsl = e.Value is true" />
-                Von Anfang an verschlüsselt (Port 993)
+                <span>Von Anfang an verschlüsselt (Port 993)</span>
             </label>
         </div>
 

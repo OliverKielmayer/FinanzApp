@@ -35,11 +35,15 @@ public sealed class FormularzeileTests
         ["switch-row", "radio", "sheet-rule", "tx-check", "import-check", "report-entry"];
 
     /// <summary>
-    /// Eine Altlast von vor dem 23.12.2026. Sie steht namentlich hier, damit die Regel fuer
-    /// alles andere ohne Ausnahme gilt. Wird sie behoben, kann die Zeile weg — die Pruefung
-    /// bleibt gruen, sie sieht dann nur eine Datei mehr an.
+    /// Leer, und das ist der Zielzustand: Die Regel gilt fuer jeden Schirm ohne Ausnahme.
     /// </summary>
-    private static readonly string[] Altlasten = ["Kontenverwaltung.razor"];
+    /// <remarks>
+    /// Am 23.12.2026 stand hier eine Altlast — das SSL-Kaestchen der Postfacheinrichtung,
+    /// das aelter war als die Regel. Sie wurde am selben Tag behoben, und die Liste blieb
+    /// stehen: Eine Ausnahmeliste, die nur schrumpfen kann, ist die ertraegliche Sorte, und
+    /// eine leere ist besser als keine. Wer hier etwas eintraegt, muss sagen warum.
+    /// </remarks>
+    private static readonly string[] Altlasten = [];
 
     private static string Wurzel => Path.Combine(AppContext.BaseDirectory, "Bildschirme");
 
