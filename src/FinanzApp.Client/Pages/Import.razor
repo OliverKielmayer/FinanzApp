@@ -274,9 +274,11 @@
                             <span class="notice-title">
                                 @preview.ErrorCount @(preview.ErrorCount == 1 ? "Satz" : "Sätze") nicht übernehmbar
                             </span>
+                            @* Der Weg bleibt stehen — ohne ihn sucht jemand die Sätze auf
+                               diesem Schirm und findet sie nicht. Gegangen ist nur die
+                               Beruhigung am Ende: Sie sagte niemandem, was er anders tut. *@
                             <span class="notice-text">
-                                Sie stehen unter „Alle Zeilen“ mit dem Grund und lassen sich nicht
-                                zuschalten — übersprungen wird nichts stillschweigend.
+                                Unter „Alle Zeilen“ mit dem Grund · nicht zuschaltbar.
                             </span>
                         </div>
                     }
@@ -303,15 +305,18 @@
                             </div>
 
                             @*
-                                Das „+“ an jeder Zeile klappt auf, es legt nichts an — das
-                                stand nirgends, und genau danach wurde gefragt. Ein Satz ist
-                                billiger als ein Zeichen, das man kennen muss.
+                                Hier stand ein Satz, der erklärte, dass das „+“ nur aufklappt
+                                und nichts anlegt; genau danach war gefragt worden. Nötig war er,
+                                weil das Zeichen log. Zugeklappt stand da ein „+“ — dasselbe
+                                Zeichen wie am Knopf „+ Neue Kategorie“ eine Ebene tiefer, der
+                                wirklich etwas anlegt. Aufgeklappt drehte das Stilblatt es um 45
+                                Grad zum „×“, dem Zeichen fürs Schließen und Löschen. Ein Satz
+                                ist nicht billiger als ein Zeichen, das stimmt: Die Zeile trägt
+                                jetzt das Paar, das PolicyDetail seit je benutzt.
+
+                                Was bleibt, ist die Folge — wer nichts zuordnet, verliert nichts.
                             *@
-                            <div class="tx-totals-note">
-                                Tippen öffnet den Empfänger und zeigt die Kategorien zur Wahl.
-                                Was hier offen bleibt, wird trotzdem gebucht — nur ohne
-                                Kategorie.
-                            </div>
+                            <div class="tx-totals-note">Ohne Kategorie wird trotzdem gebucht.</div>
 
                             @foreach (var group in offen)
                             {
@@ -322,8 +327,7 @@
                                     <button type="button" class="import-group-head"
                                             @onclick="() => ToggleGroup(key)">
                                         <span class="import-group-mark"
-                                              title="@(aufgeklappt ? "Zuklappen" : "Aufklappen")"
-                                              aria-hidden="true">+</span>
+                                              aria-hidden="true">@(aufgeklappt ? "–" : "+")</span>
                                         <span class="stack">
                                             <span class="import-row-payee">@group.Payee</span>
                                             <span class="meta num">@DescribeGroup(group)</span>

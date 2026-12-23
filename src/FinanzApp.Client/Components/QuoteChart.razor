@@ -24,11 +24,14 @@
     @if (Data.Points.Count < 2)
     {
         <div class="quote-empty">
+            @* Der Grund steht im Kasten, nicht als lose Zeile darunter. „Für dieses
+               Papier“ kann weg — man steht darauf. Die zweite Zeile bleibt als Folge:
+               Ohne sie sucht jemand einen Knopf, der Vergangenheit nachlädt. *@
             <span class="meta">
                 @(Data.StoredCount == 0
-                    ? "Für dieses Papier ist noch kein Kurs gespeichert."
-                    : "Im gewählten Zeitraum liegen zu wenige Kurse für eine Linie.")
-                Der Verlauf wächst mit jedem Abruf — die Quelle gibt keine Vergangenheit heraus.
+                    ? "Noch kein Kurs gespeichert."
+                    : "Zu wenige Kurse im Zeitraum.")
+                Der Verlauf wächst mit jedem Abruf.
             </span>
         </div>
     }
@@ -100,10 +103,13 @@
         </div>
     </div>
 
-    <span class="meta">
-        Der Verlauf bleibt gespeichert, auch wenn die Quelle ausfällt oder gewechselt wird.
-        Bewertet wird immer mit dem jüngsten gespeicherten Kurs — sein Datum steht oben.
-    </span>
+    @* Zwei Sätze standen hier. Der erste versprach, dass der Verlauf einen Quellenwechsel
+       übersteht — eine Beruhigung, nach der niemand etwas anders macht. Der zweite bleibt:
+       Er sagt, welcher Kurs hinter jedem Eurobetrag dieser Seite steckt, und die Herkunft
+       einer Geldzahl ist eine Folge, keine Erklärung. Gegangen ist nur sein Verweis „sein
+       Datum steht oben“: Das Datum steht an der Achse, und die gibt es nur, wenn eine Linie
+       gezeichnet wird — im leeren Kasten zeigte der Verweis ins Nichts. *@
+    <span class="meta">Bewertet wird mit dem jüngsten gespeicherten Kurs.</span>
 </div>
 
 @code {

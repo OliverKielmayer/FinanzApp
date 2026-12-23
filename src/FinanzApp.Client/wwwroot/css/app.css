@@ -4136,14 +4136,16 @@ button.kpi-value:hover {
   text-align: center;
 }
 
+/* Hier drehte die aufgeklappte Gruppe ihr „+“ um 45 Grad. Gemeint war „ist offen“,
+   zu sehen war ein „×“ -- das Zeichen fuers Schliessen und Loeschen, und das an einer
+   Zeile, die weder schliesst noch loescht. Die Marke traegt jetzt „+“ und „–“ wie die
+   aufklappbaren Listen in PolicyDetail; ein Paar, das nur eine Lesart hat. */
+
 /* Aufgeklappt liegt die Gruppe auf Akzentflaeche - eine zugleich. */
 .import-group.open {
   background: var(--color-accent-100);
 }
 
-.import-group.open .import-group-mark {
-  transform: rotate(45deg);
-}
 
 .import-group-body {
   display: flex;

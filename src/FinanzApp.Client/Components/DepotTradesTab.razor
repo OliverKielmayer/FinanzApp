@@ -19,9 +19,12 @@
 <div class="trade-import">
     <div class="stack">
         <span class="label-strong">Transaktionen importieren</span>
+        @* Beides sind Bedingungen, keine Erklärung: die erste sagt, welche Datei
+           hierhergehört, die zweite, dass dieselbe noch einmal hineinzuwerfen nichts
+           anrichtet. Ohne die zweite traut sich niemand, und genau dann entsteht die
+           Lücke, die der Abgleich verhindern soll. Beide stehen jetzt als Fußnote. *@
         <span class="create-help">
-            Orderdatei des Brokers (CSV, semikolongetrennt). Bereits eingelesene Ausführungen
-            werden erkannt und nicht doppelt gebucht.
+            Orderdatei des Brokers · CSV, semikolongetrennt · doppelt wird nichts gebucht
         </span>
     </div>
 
@@ -89,9 +92,11 @@
 
             @if (trades.Head.Fees > 0m)
             {
+                @* Die Herkunft einer Geldzahl bleibt: Ohne diese Zeile wäre nicht zu sehen,
+                   dass im Einstand eine Gebühr steckt. Der zweite Satz begründete, warum die
+                   Maske sie getrennt zeigt — Erklärung der Maske über sich selbst. *@
                 <div class="tx-totals-note">
                     Im Einstand enthalten: @State.Euro(trades.Head.Fees) Mindermengenzuschlag.
-                    Eine Gebühr, kein schlechterer Kurs — darum steht sie getrennt.
                 </div>
             }
 
