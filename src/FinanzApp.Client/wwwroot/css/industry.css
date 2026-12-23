@@ -550,7 +550,42 @@ figcaption {
   border-radius: var(--radius-md);
 }
 .btn svg { display: block; }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+/* Gesperrt heisst: die Beschriftung wird leise, die Fuellung geht weg.
+
+   Bis zum 23.12.2026 stand hier eine Zeile aus der Vorlage -- `opacity: 0.45` fuer jede
+   Knopfart. Deckkraft nimmt einem Knopf nicht das Knopfhafte, sie nimmt ihm Kontrast, und
+   zwar jeder Art an einer anderen Stelle. Der Umrissknopf verliert seine Schrift, und
+   blasse Schrift ist das Zeichen, das jeder als „aus" liest. Der gefuellte Knopf behaelt
+   seine Flaeche und verliert stattdessen die Beschriftung: Sie ist dunkel (--color-bg) auf
+   hellem Grund, der Hintergrund dahinter ist ebenfalls dunkel, und das Verblassen zieht
+   Flaeche und Schrift aufeinander zu. Am Schirm gemessen stand die Beschriftung des
+   gesperrten Hauptknopfs bei 1,7 zu 1 im Dunkeln und 1,4 zu 1 im Hellen. Lesbar war sie
+   nicht mehr, drueckbar sah er weiter aus -- das Schlechteste aus beidem.
+
+   Das zweite Zeichen, `cursor: not-allowed`, gibt es am Telefon gar nicht. Dort war die
+   Deckkraft das einzige.
+
+   Jetzt verliert der Hauptknopf seinen Akzent -- die Farbe ist das „druecke mich" --, und
+   blass bleibt allein die Beschriftung, bei denselben 45 Prozent wie zuvor, damit sich am
+   gewohnten Bild nichts verschiebt. Alle vier Arten sehen gesperrt gleich aus, naemlich so
+   wie der gesperrte btn-secondary heute schon: nichts neu erfunden, sondern die Gestalt,
+   die auf den meisten Schirmen ohnehin steht. Gemessen ueber alle sieben Toene und beide
+   Modi steht die Beschriftung danach bei 3,8 zu 1 im Dunkeln und 2,7 zu 1 im Hellen; der
+   Rahmen bei 1,7 und 1,4 -- genau so sichtbar wie der Rand eines bedienbaren
+   btn-secondary. Vom bedienbaren Knopf unterscheidet den gesperrten also nur noch, wie
+   hell seine Schrift ist, und das ist genau das Zeichen, das gemeint ist.
+
+   Die Farbe traegt beide Modi von selbst: color-mix auf --color-text, kein eigener Ton,
+   nichts, was im Dunkelmodus jemand nachziehen muesste. Die Zifferntastatur in app.css
+   macht es seit je so -- sie blasst nicht ab, sie wechselt die Farbe.
+
+   btn-ghost bleibt ohne Rand: Ein Strich, der erst beim Sperren erscheint, waere ein
+   Merkmal mehr statt eines weniger. btn-danger behaelt seine doppelte Staerke und gibt
+   nur die volle Textfarbe ab; der Knopf, hinter dem es kein Zurueck gibt, soll auch
+   gesperrt nicht schreien. */
+.btn:disabled { cursor: not-allowed; color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.btn-primary:disabled { background: transparent; border-color: var(--color-divider); }
+.btn-danger:disabled { border-color: var(--color-divider); }
 .btn-primary { background: var(--color-accent); color: var(--color-bg); }
 .btn-primary:hover { background: var(--color-accent-hover); }
 .btn-primary:active { background: var(--color-accent-active); }

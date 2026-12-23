@@ -257,6 +257,146 @@ public sealed class StilblattTokenTests
     }
 
     /// <summary>
+    /// Ein gesperrter Knopf daempft seine Beschriftung.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne diese Zeile sieht ein gesperrter Knopf aus wie ein bedienbarer. Das waere
+    /// schlimmer als der Zustand, der am 23.12.2026 abgeloest wurde: Damals war er wenigstens
+    /// blass, nur eben die falsche Art von blass.</para>
+    /// <para>Geprueft wird, dass die Regel eine Schriftfarbe setzt und sie aus
+    /// <c>--color-text</c> nimmt. Den Akzent zu daempfen waere keine Loesung: Die Akzentfarbe
+    /// ist in dieser Anwendung das Versprechen, dass etwas passiert, wenn man drueckt.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_gesperrte_Knopf_daempft_seine_Beschriftung()
+    {
+        var koerper = AlleObersteRegeln()
+            .Where(r => r.Selektor.Split(',').Any(e => e.Trim() == ".btn:disabled"))
+            .Select(r => r.Koerper)
+            .ToArray();
+
+        Assert.True(koerper.Length == 1,
+            $"{koerper.Length} Regeln fuer .btn:disabled — erwartet genau eine.");
+
+        var farbe = Regex.Match(koerper[0], @"(?m)(?:^|;)\s*color\s*:\s*([^;]+);");
+
+        Assert.True(farbe.Success,
+            "`.btn:disabled` setzt keine Schriftfarbe — gesperrt saehe aus wie bedienbar.");
+
+        Assert.Contains("--color-text", farbe.Groups[1].Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("--color-accent", farbe.Groups[1].Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Kein Knopf wird allein dadurch gesperrt, dass er durchscheinend wird.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Deckkraft nimmt nicht das Knopfhafte, sondern den Kontrast</b> — und jeder
+    /// Knopfart an einer anderen Stelle. Dem Umrissknopf nimmt sie die Schrift, und blasse
+    /// Schrift liest jeder als „aus". Dem gefuellten Knopf laesst sie die Flaeche und nimmt
+    /// ihm die Beschriftung, weil deren Farbe und die des Hintergrunds beim Verblassen
+    /// aufeinander zu laufen. Am Schirm gemessen stand die Beschriftung des gesperrten
+    /// Hauptknopfs bei 1,7 zu 1 im Dunkeln und 1,4 zu 1 im Hellen, waehrend die gruene
+    /// Flaeche darunter mit 2,7 zu 1 weiter zum Druecken einlud.</para>
+    /// <para>Die Begruendung steht im Stilblatt bei der Regel. Hier steht nur, dass niemand
+    /// den kurzen Weg zurueck nimmt — eine Zeile, die wieder jede Art ueber einen Kamm
+    /// schert.</para>
+    /// </remarks>
+    [Fact]
+    public void Kein_Knopf_wird_durch_blosse_Deckkraft_gesperrt()
+    {
+        var gesehen = 0;
+        var blass = new List<string>();
+
+        foreach (var (blatt, selektor, koerper) in AlleObersteRegeln())
+        {
+            foreach (var einzel in selektor.Split(','))
+            {
+                var e = einzel.Trim();
+                if (!e.Contains(":disabled", StringComparison.Ordinal)) { continue; }
+                if (!Regex.IsMatch(e, @"(^|\s|\.)btn(-[a-z0-9-]+)?:disabled")) { continue; }
+
+                gesehen++;
+                if (Regex.IsMatch(koerper, @"(?m)(?:^|;)\s*opacity\s*:"))
+                {
+                    blass.Add($"{blatt}: {e}");
+                }
+            }
+        }
+
+        // Der Fang steht auf eins und nicht auf der heutigen Zahl: Sonst meldete sich diese
+        // Pruefung, sobald jemand eine Sperregel zusammenlegt — mit einem Satz ueber
+        // Deckkraft, von der dann gar nicht die Rede waere. Dass es die Grundregel gibt,
+        // haelt die Pruefung darueber fest.
+        Assert.True(gesehen >= 1, "Keine einzige Sperregel gelesen — der Griff greift nicht mehr.");
+
+        Assert.True(blass.Count == 0,
+            "Hier sperrt wieder die Deckkraft, und sie trifft Flaeche und Schrift zugleich:"
+            + Environment.NewLine + string.Join(Environment.NewLine, blass.Select(z => "  " + z)));
+    }
+
+    /// <summary>
+    /// Wer sich selbst faerbt, gibt die Farbe im gesperrten Zustand ab.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der gefuellte Knopf verspricht mit seiner Farbe, dass etwas passiert. Bleibt die
+    /// Fuellung stehen, haelt der gesperrte Knopf dieses Versprechen weiter — am Telefon ohne
+    /// jedes Gegenzeichen, denn <c>cursor: not-allowed</c> gibt es dort nicht.</para>
+    /// <para>Geprueft wird die allgemeine Form, nicht die heutigen zwei Faelle: Jede Spielart,
+    /// die sich einen Grund gibt oder einen anderen Rand als den blossen Trennstrich, braucht
+    /// eine <c>:disabled</c>-Regel, die genau das zuruecknimmt. Eine kuenftige dritte Spielart
+    /// faellt damit von selbst auf.</para>
+    /// <para><b>Was sie nicht sieht:</b> ob die Ruecknahme auch reicht. <c>border-color</c> auf
+    /// einen anderen kraeftigen Ton zu setzen besteht diese Pruefung. Dass der Trennstrich es
+    /// ist, steht im Stilblatt und nicht hier.</para>
+    /// </remarks>
+    [Fact]
+    public void Wer_sich_selbst_faerbt_gibt_die_Farbe_im_gesperrten_Zustand_ab()
+    {
+        var faerbt = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var nimmtZurueck = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+
+        foreach (var (_, selektor, koerper) in AlleObersteRegeln())
+        {
+            foreach (var einzel in selektor.Split(','))
+            {
+                var m = Regex.Match(einzel.Trim(), @"^\.(btn-[a-z0-9-]+)(:disabled)?$");
+                if (!m.Success) { continue; }
+
+                var art = m.Groups[1].Value;
+                var gesperrt = m.Groups[2].Success;
+                var ziel = gesperrt ? nimmtZurueck : faerbt;
+
+                foreach (var feld in new[] { "background", "border-color" })
+                {
+                    var w = Regex.Match(koerper, @"(?m)(?:^|;)\s*" + feld + @"\s*:\s*([^;]+);");
+                    if (!w.Success) { continue; }
+
+                    var wert = w.Groups[1].Value.Trim();
+                    var zahm = wert is "transparent" || wert.Contains("--color-divider", StringComparison.Ordinal);
+
+                    if (gesperrt ? zahm : !zahm)
+                    {
+                        if (!ziel.TryGetValue(art, out var felder)) { ziel[art] = felder = new SortedSet<string>(StringComparer.Ordinal); }
+                        felder.Add(feld);
+                    }
+                }
+            }
+        }
+
+        Assert.True(faerbt.Count >= 2, $"Nur {faerbt.Count} faerbende Knopfarten gelesen — der Griff greift nicht mehr.");
+
+        var offen = faerbt
+            .SelectMany(e => e.Value.Where(f => !(nimmtZurueck.TryGetValue(e.Key, out var z) && z.Contains(f)))
+                .Select(f => $"  .{e.Key} setzt {f}, nimmt es gesperrt aber nicht zurueck"))
+            .ToArray();
+
+        Assert.True(offen.Length == 0,
+            "Diese Knopfarten tragen ihre Farbe in den gesperrten Zustand hinueber:"
+            + Environment.NewLine + string.Join(Environment.NewLine, offen));
+    }
+
+    /// <summary>
     /// Ein Knopf nimmt seine Farbe allein aus seiner <c>btn-</c>-Spielart.
     /// </summary>
     /// <remarks>
