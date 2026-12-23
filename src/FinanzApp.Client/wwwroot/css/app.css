@@ -5187,6 +5187,29 @@ button.kpi-value:hover {
 }
 
 /*
+  Eine Folgezeile unmittelbar unter einer Kaestchenzeile.
+
+  Die Zeile ist 34 Pixel hoch, damit das Kaestchen zu treffen ist; ihr Text ist 14 Pixel
+  hoch und sitzt mittig darin. Darunter bleiben 14 Pixel Luft, die niemand gesetzt hat.
+  Dazu kommt, dass eine Folge von Haus aus inline steht: Die Zeilenhoehe legt noch einmal
+  Halbdurchschuss obendrauf, und Margen greifen gar nicht.
+
+  Gemessen stand eine Folge dadurch 25 Pixel unter dem Text, den sie erklaert, und
+  4 Pixel ueber der naechsten Beschriftung - sechsmal naeher am Fremden. Gelesen wird,
+  was naeher steht; am Claude-Schalter ist die Folge der Satz, der sagt, dass ein Beleg
+  den Rechner verlaesst.
+
+  block nimmt den Halbdurchschuss weg und macht die Margen wirksam, der negative Wert
+  holt die Folge an ihren Text heran, der positive setzt sie vom naechsten Feld ab.
+*/
+.switch-row + .work-match-why,
+.switch-row + .read-from {
+  display: block;
+  margin-top: -8px;
+  margin-bottom: 8px;
+}
+
+/*
   Woher ein gelesener Wert stammt. Klein und unter dem Feld: Es ist ein Beleg fuer die Zahl
   darueber und kein eigener Inhalt. Lange Zeilen brechen um, statt die Spalte zu sprengen.
 */
