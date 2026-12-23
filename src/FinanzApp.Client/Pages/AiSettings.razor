@@ -43,18 +43,18 @@
 
         <div class="section">
             <div class="field">
-                <label for="ki-durchsehen">
+                <label class="switch-row" for="ki-durchsehen">
                     <input id="ki-durchsehen" type="checkbox" checked="@e.LocalEnabled"
                            @onchange="x => e.LocalEnabled = x.Value is true" />
-                    Schreiben nach Forderungen durchsehen
+                    <span>Schreiben nach Forderungen durchsehen</span>
                 </label>
             </div>
 
             <div class="field">
-                <label for="ki-lesen">
+                <label class="switch-row" for="ki-lesen">
                     <input id="ki-lesen" type="checkbox" checked="@e.LocalReadsDocuments"
                            @onchange="x => e.LocalReadsDocuments = x.Value is true" />
-                    Werte am einzelnen Beleg lesen
+                    <span>Werte am einzelnen Beleg lesen</span>
                 </label>
                 @* Folge: Wer das hier einschaltet, schaltet Claude damit ab, ohne dessen
                    Schalter anzufassen. Das steht sonst nirgends. *@
@@ -93,10 +93,10 @@
                der ein Beleg den Rechner verlaesst; wer den Schalter umlegt, entscheidet genau
                das. Ein Schirm, der es verschweigt, nimmt ihm die Entscheidung ab. *@
             <div class="field">
-                <label for="ki-claude">
+                <label class="switch-row" for="ki-claude">
                     <input id="ki-claude" type="checkbox" checked="@e.ClaudeEnabled"
                            @onchange="x => e.ClaudeEnabled = x.Value is true" />
-                    Belege von Claude lesen lassen
+                    <span>Belege von Claude lesen lassen</span>
                 </label>
                 <span class="work-match-why multiline">
                     Der Beleg verlässt dabei den Rechner. Immer auf Knopfdruck, nie von selbst.
@@ -108,9 +108,7 @@
                 und merkt sich diesen Schluessel. Er soll genau einen Weg nehmen.
             *@
             <div class="field">
-                <label for="ki-schluessel">
-                    <span class="label-strong with-icon"><ActionIcon Name="schluessel" />Schlüssel</span>
-                </label>
+                <label for="ki-schluessel">Schlüssel</label>
                 <input id="ki-schluessel" class="input" type="password" autocomplete="new-password"
                        value="@e.ClaudeKey" disabled="@e.ClearClaudeKey"
                        @oninput="x => e.ClaudeKey = x.Value?.ToString() ?? string.Empty" />
@@ -124,10 +122,10 @@
             @if (zustand.ClaudeKeySet)
             {
                 <div class="field">
-                    <label for="ki-weg">
+                    <label class="switch-row" for="ki-weg">
                         <input id="ki-weg" type="checkbox" checked="@e.ClearClaudeKey"
                                @onchange="x => e.ClearClaudeKey = x.Value is true" />
-                        Hinterlegten Schlüssel wegnehmen
+                        <span>Hinterlegten Schlüssel wegnehmen</span>
                     </label>
                 </div>
             }
