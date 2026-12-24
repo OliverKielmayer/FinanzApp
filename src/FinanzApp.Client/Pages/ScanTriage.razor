@@ -1094,11 +1094,16 @@
         data = await Api.GetScanInboxAsync();
         types = await Api.GetAssignableDocumentTypesAsync();
 
-        // Einmal fragen, nicht je Beleg: Die Antwort hängt an der Einrichtung und nicht am
-        // Blatt. Scheitert sie, bleibt der Knopf weg — das ist der Zustand ohne Zugang.
+        // Für dieses Blatt, nicht einmal für alle. Hier stand bis zum 24.12.2026 das
+        // Gegenteil — „die Antwort hängt an der Einrichtung und nicht am Blatt" — und daran
+        // lag es: Ein Beleg ohne Textebene ging an den örtlichen Leser, der nur Text
+        // verarbeitet, und das auswärtige Modell wurde nie gefragt. Diese Seite lädt bei
+        // jedem Belegwechsel neu, die Frage kostet also keinen zusätzlichen Weg.
+        //
+        // Scheitert sie, bleibt der Knopf weg — das ist der Zustand ohne Zugang.
         try
         {
-            leser = await Api.GetDocumentReaderStateAsync();
+            leser = await Api.GetDocumentReaderStateAsync(Id);
         }
         catch
         {

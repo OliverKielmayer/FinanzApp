@@ -148,6 +148,17 @@ public sealed class OllamaDocumentReader(
     /// dieselbe Überlegung wie bei Claudes Schranke. Ein Beleg kann weit über die Grenze
     /// hinausgehen: ein Kontoauszug über ein ganzes Jahr etwa.
     /// </remarks>
+    /// <summary>
+    /// Ob dieser Leser mit dem, was vorliegt, ueberhaupt etwas anfangen kann.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Entscheidung, die <see cref="ReadAsync"/> gleich darauf trifft, und bewusst
+    /// ueber denselben Aufruf: Stuende hier eine zweite, eigene Pruefung, koennte der Knopf
+    /// „liest hier“ versprechen und der Leser gleich darauf aufgeben. Zwei Wege zu derselben
+    /// Zeile gehen irgendwann auseinander.
+    /// </remarks>
+    public bool CanRead(string? text) => Vorlage(text, options.MaxCharacters) is not null;
+
     public static string? Vorlage(string? text, int grenze = 0)
     {
         if (string.IsNullOrWhiteSpace(text))

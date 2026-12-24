@@ -156,10 +156,10 @@ public static class FinanzAppApiExtensions
             HttpMethod.Post, $"api/documents/{documentId}/felder/entfernen",
             new RemoveDocumentFieldRequest { Key = key }, ct);
 
-    /// <summary>Ob ein Lesedienst eingerichtet ist — sonst erscheint der Knopf nicht.</summary>
+    /// <summary>Wer diesen Beleg läse — sonst erscheint der Knopf nicht.</summary>
     public static Task<DocumentReaderStateDto> GetDocumentReaderStateAsync(
-        this FinanzAppApi api, CancellationToken ct = default)
-        => api.GetAsync<DocumentReaderStateDto>("api/documents/lesedienst", ct);
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.GetAsync<DocumentReaderStateDto>($"api/documents/{id}/lesedienst", ct);
 
     /// <summary>
     /// Lässt einen einzelnen Beleg von Claude lesen.

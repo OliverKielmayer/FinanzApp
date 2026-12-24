@@ -20,33 +20,62 @@ namespace FinanzApp.Api.Application;
 /// wenn beide gleich aussehen.</para>
 /// </remarks>
 public sealed class DocumentReadingService(
-    FinanzAppDbContext db, DocumentService documents, IDocumentReader reader)
+    FinanzAppDbContext db, DocumentService documents, IDocumentReaderChoice wahl)
 {
     /// <summary>Dieselbe Obergrenze wie bei jedem anderen gelesenen Text.</summary>
     private const int MaxTextLength = 1_000_000;
 
-    /// <summary>Ob der Knopf überhaupt erscheinen soll.</summary>
-    public bool Available => reader.Available;
-
-    /// <summary>Welches Modell antwortet, und ob der Beleg dabei hierbleibt.</summary>
-    public DocumentReaderStateDto Zustand => new()
+    /// <summary>
+    /// Wer diesen einen Beleg laese — oder <c>null</c>, wenn es ihn nicht gibt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum je Beleg und nicht einmal.</b> Bis zum 24.12.2026 fragte der
+    /// Posteingang einmal beim Laden: Die Antwort haenge an der Einrichtung und nicht am
+    /// Blatt. Das stimmte nicht. Ein Blatt ohne Textebene ging an den oertlichen Leser, der
+    /// nur Text verarbeitet — und Claude, der einzige, der es haette ansehen koennen, wurde
+    /// nie gefragt. Im Bestand betraf das gut jeden zehnten Beleg.</para>
+    /// <para><b>Dieselbe Antwort beschriftet und liest.</b> Der Knopf nennt das Modell, das
+    /// gleich darauf wirklich gefragt wird, und sagt wahrheitsgemaess, ob das Blatt dabei den
+    /// Rechner verlaesst. Zwei getrennte Wege zu derselben Zeile gehen irgendwann
+    /// auseinander.</para>
+    /// </remarks>
+    public async Task<DocumentReaderStateDto?> ZustandFuerAsync(
+        int id, CancellationToken ct = default)
     {
-        Available = reader.Available,
-        Model = reader.ModelName,
-        Local = reader.Local,
-    };
+        if (await db.Documents
+                .Where(d => d.Id == id)
+                .Select(d => new { d.ContentText })
+                .FirstOrDefaultAsync(ct) is not { } beleg)
+        {
+            return null;
+        }
+
+        var leser = wahl.For(beleg.ContentText);
+
+        return new DocumentReaderStateDto
+        {
+            Available = leser.Available,
+            Model = leser.ModelName,
+            Local = leser.Local,
+        };
+    }
 
     /// <summary>
     /// Was auf diesem Beleg steht — oder <c>null</c>, wenn es nicht geklappt hat.
     /// </summary>
     public async Task<DocumentReadingDto?> ReadAsync(int id, CancellationToken ct = default)
     {
-        if (!reader.Available)
+        if (await db.Documents.FirstOrDefaultAsync(d => d.Id == id, ct) is not { } beleg)
         {
             return null;
         }
 
-        if (await db.Documents.FirstOrDefaultAsync(d => d.Id == id, ct) is not { } beleg)
+        // Erst jetzt, denn wer liest, haengt am Blatt. Eine Schranke davor haette die
+        // Einrichtung gefragt und nicht den Beleg — und genau daran lag der Fehler, den
+        // diese Fassung behebt.
+        var leser = wahl.For(beleg.ContentText);
+
+        if (!leser.Available)
         {
             return null;
         }
@@ -66,9 +95,8 @@ public sealed class DocumentReadingService(
         }
 
         // Der schon vorhandene Text geht mit. Wer das Blatt selbst ansieht, lässt ihn liegen;
-        // wer nur Text verarbeitet, hätte ohne ihn nichts zu lesen — und welcher Leser gerade
-        // eingerichtet ist, entscheidet diese Stelle nicht.
-        if (await reader.ReadAsync(inhalt, datei.ContentType, beleg.ContentText, ct)
+        // wer nur Text verarbeitet, hätte ohne ihn nichts zu lesen.
+        if (await leser.ReadAsync(inhalt, datei.ContentType, beleg.ContentText, ct)
                 is not { } gelesen)
         {
             return null;

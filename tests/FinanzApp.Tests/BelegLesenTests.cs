@@ -264,6 +264,13 @@ public sealed class BelegLesenTests : IDisposable
     }
 
     /// <summary>Ohne eingerichteten Zugang gibt der Dienst nichts zurück und fasst nichts an.</summary>
+    /// <remarks>
+    /// Hier stand bis zum 24.12.2026 zusaetzlich <c>Assert.False(dienst.Available)</c>. Die
+    /// Eigenschaft gibt es nicht mehr, und das ist die Aenderung: Ob jemand liest, haengt am
+    /// Blatt und nicht an der Einrichtung. Die Frage stellt jetzt
+    /// <see cref="LeserwahlTests"/> je Beleg. Was dieser Fall sichert — nichts zurueck,
+    /// nichts angefasst — pruefen die beiden Behauptungen unten unveraendert.
+    /// </remarks>
     [Fact]
     public async Task Ohne_Zugang_bleibt_der_Beleg_unberuehrt()
     {
@@ -271,7 +278,6 @@ public sealed class BelegLesenTests : IDisposable
 
         var dienst = Dienst(new NoDocumentReader());
 
-        Assert.False(dienst.Available);
         Assert.Null(await dienst.ReadAsync(id));
 
         using var context = database.Context();
@@ -448,6 +454,50 @@ public sealed class BelegLesenTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Der Knopf fragt nach demselben Blatt, das gleich darauf gelesen wird.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Was hier schiefgehen koennte.</b> Zwei Wege fuehren zur selben Zeile: Die
+    /// Anzeige fragt, wer diesen Beleg laese, und das Lesen fragt es gleich noch einmal.
+    /// Fragte einer von beiden etwas anderes — den Zustand ohne Beleg etwa, oder einen
+    /// gekuerzten Text —, stuende am Knopf ein Modell und antwortete ein anderes. Der
+    /// Nutzer liest „bleibt auf diesem Rechner" und das Blatt ginge hinaus.</para>
+    /// <para>Deshalb wird nicht geprueft, <em>was</em> herauskommt, sondern <em>wonach
+    /// gefragt</em> wurde: zweimal dasselbe, und zwar der Text des Belegs.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_Knopf_fragt_nach_demselben_Blatt_wie_das_Lesen()
+    {
+        const string text = "Rechnung ueber zwoelf Euro";
+
+        var id = await Beleg("rechnung.pdf", text);
+        var wahl = new MerkendeWahl(new FesterLeser(Fund("abgeschrieben")));
+        var dienst = Dienst(wahl);
+
+        var zustand = await dienst.ZustandFuerAsync(id);
+        await dienst.ReadAsync(id);
+
+        Assert.NotNull(zustand);
+        Assert.Equal(2, wahl.Fragen.Count);
+        Assert.Equal(text, wahl.Fragen[0]);
+        Assert.Equal(wahl.Fragen[0], wahl.Fragen[1]);
+    }
+
+    /// <summary>
+    /// Zu einem Beleg, den es nicht gibt, gibt es auch keinen Knopf.
+    /// </summary>
+    [Fact]
+    public async Task Ohne_Beleg_gibt_es_keinen_Knopfzustand()
+    {
+        await Beleg("daneben.pdf", "damit nicht der leere Bestand die Pruefung besteht");
+
+        var wahl = new MerkendeWahl(new FesterLeser(Fund("abgeschrieben")));
+
+        Assert.Null(await Dienst(wahl).ZustandFuerAsync(id: 987654));
+        Assert.Empty(wahl.Fragen);
+    }
+
     // ── Gerüst ────────────────────────────────────────────────────────────────────────────
 
     private static string Lies(params string[] teile)
@@ -475,7 +525,9 @@ public sealed class BelegLesenTests : IDisposable
 
     private DocumentReadingService Dienst(DocumentFacts fund) => Dienst(new FesterLeser(fund));
 
-    private DocumentReadingService Dienst(IDocumentReader leser)
+    private DocumentReadingService Dienst(IDocumentReader leser) => Dienst(new FesteWahl(leser));
+
+    private DocumentReadingService Dienst(IDocumentReaderChoice wahl)
     {
         var context = database.Context();
 
@@ -487,7 +539,31 @@ public sealed class BelegLesenTests : IDisposable
                 new ObjectLabelService(context),
                 clock,
                 new PdfPigTextReader(), NullLogger<DocumentService>.Instance),
-            leser);
+            wahl);
+    }
+
+    /// <summary>Haelt fest, wonach gefragt wurde — und gibt immer denselben Leser.</summary>
+    private sealed class MerkendeWahl(IDocumentReader leser) : IDocumentReaderChoice
+    {
+        public List<string?> Fragen { get; } = [];
+
+        public IDocumentReader For(string? text)
+        {
+            Fragen.Add(text);
+
+            return leser;
+        }
+    }
+
+    /// <summary>Immer derselbe Leser, gleich welches Blatt.</summary>
+    /// <remarks>
+    /// Welcher Leser welchen Beleg bekommt, prueft <see cref="LeserwahlTests"/> an der Weiche
+    /// selbst. Hier geht es um das, was der Dienst mit der Antwort macht — dafuer soll die
+    /// Wahl nichts tun.
+    /// </remarks>
+    private sealed class FesteWahl(IDocumentReader leser) : IDocumentReaderChoice
+    {
+        public IDocumentReader For(string? text) => leser;
     }
 
     /// <summary>

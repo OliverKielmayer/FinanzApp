@@ -142,6 +142,25 @@ public interface IDocumentReader
         byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default);
 }
 
+/// <summary>
+/// Welcher Leser einen bestimmten Beleg bekommt.
+/// </summary>
+/// <remarks>
+/// <para><b>Das haengt am Blatt, nicht nur an der Einstellung.</b> Ein Leser, der nur Text
+/// verarbeitet, kann mit einem abfotografierten Blatt nichts anfangen — er bekaeme die
+/// Bilddaten uebergeben und wuerde sie liegen lassen. Eine Weiche, die einmal fuer alle
+/// Belege entscheidet, schickt ihm genau diese Blaetter und fragt den, der sie lesen
+/// koennte, nie.</para>
+/// <para><b>Die Entscheidung steht hier und nur hier.</b> Stuende dieselbe Regel auch in der
+/// Anzeige, um den Knopf zu beschriften, sagte der Knopf irgendwann etwas anderes, als dann
+/// geschieht. Darum beschriftet sich die Anzeige aus derselben Antwort, die auch liest.</para>
+/// </remarks>
+public interface IDocumentReaderChoice
+{
+    /// <summary>Wer dieses eine Blatt liest — mit dem, was an Text schon vorliegt.</summary>
+    IDocumentReader For(string? text);
+}
+
 /// <summary>Liest nichts und sagt das auch. Der eingebaute Stand ohne Zugang.</summary>
 public sealed class NoDocumentReader : IDocumentReader
 {

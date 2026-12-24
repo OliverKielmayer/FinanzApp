@@ -92,8 +92,42 @@ public sealed class SettingsDocumentReader(
     AiSettingsStore stand,
     OllamaDocumentReader oertlich,
     ClaudeDocumentReader auswaerts,
-    NoDocumentReader keiner) : IDocumentReader
+    NoDocumentReader keiner) : IDocumentReader, IDocumentReaderChoice
 {
+    /// <inheritdoc />
+    /// <remarks>
+    /// <para><b>Das Oertliche zuerst — aber nur, wo es etwas zu lesen hat.</b> Wer beides
+    /// eingerichtet hat, will nicht, dass ein Beleg hinausgeht, den dieser Rechner selbst
+    /// lesen kann. Er will aber auch nicht, dass ein abfotografiertes Blatt an den geht, der
+    /// nur Text verarbeitet — dann liest es niemand, obwohl einer koennte.</para>
+    /// <para><b>Bleibt keiner uebrig, faellt der Knopf weg.</b> Ohne Claude und ohne Text
+    /// antwortet <see cref="NoDocumentReader"/>, und <c>Available</c> wird falsch. Ein Knopf,
+    /// der sicher scheitert, ist schlimmer als keiner — dieselbe Regel wie am Endpunkt.</para>
+    /// </remarks>
+    public IDocumentReader For(string? text)
+    {
+        var gilt = stand.Jetzt;
+
+        var auswaertig = gilt.Claude is { Enabled: true, ApiKey.Length: > 0 }
+            ? (IDocumentReader)auswaerts
+            : keiner;
+
+        if (!gilt.Sprachmodell.ReadsDocuments)
+        {
+            return auswaertig;
+        }
+
+        return oertlich.CanRead(text) ? oertlich : auswaertig;
+    }
+
+    /// <summary>
+    /// Wer eingerichtet ist, ohne Ansehen eines Belegs.
+    /// </summary>
+    /// <remarks>
+    /// Fuer die Einstellungsseite und fuer die Frage, ob ueberhaupt jemand liest. Welchen
+    /// Leser ein bestimmtes Blatt bekommt, sagt <see cref="For"/> — und das kann ein anderer
+    /// sein.
+    /// </remarks>
     private IDocumentReader Zustaendig
     {
         get
@@ -115,9 +149,10 @@ public sealed class SettingsDocumentReader(
 
     public bool Local => Zustaendig.Local;
 
+    /// <summary>Legt das Blatt dem vor, der es lesen kann.</summary>
     public Task<DocumentFacts?> ReadAsync(
         byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
-        => Zustaendig.ReadAsync(inhalt, medientyp, text, ct);
+        => For(text).ReadAsync(inhalt, medientyp, text, ct);
 }
 
 /// <summary>

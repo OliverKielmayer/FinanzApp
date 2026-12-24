@@ -226,7 +226,13 @@ builder.Services.AddTransient<NoDocumentReader>();
 builder.Services.AddTransient<NoDocumentActionFinder>();
 
 builder.Services.AddTransient<IDocumentActionFinder, SettingsActionFinder>();
-builder.Services.AddTransient<IDocumentReader, SettingsDocumentReader>();
+// Ein Gegenstand, zwei Vertraege: Wer liest, und wer entscheidet, wer liest. Getrennt
+// angemeldet waeren es zwei Weichen, die auseinanderlaufen koennen.
+builder.Services.AddTransient<SettingsDocumentReader>();
+builder.Services.AddTransient<IDocumentReader>(
+    dienste => dienste.GetRequiredService<SettingsDocumentReader>());
+builder.Services.AddTransient<IDocumentReaderChoice>(
+    dienste => dienste.GetRequiredService<SettingsDocumentReader>());
 
 // Der Leser hinter derselben Art Schnittstelle, und hinter ihm zwei: die Textebene eines PDF
 // und, für Fotos und Scans, eine Texterkennung. Welcher zuständig ist, entscheiden die ersten
