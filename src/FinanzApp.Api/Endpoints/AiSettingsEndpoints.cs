@@ -40,5 +40,11 @@ public static class AiSettingsEndpoints
                 return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
             }
         });
+
+        // Anklopfen, ob der hinterlegte Schluessel gilt. POST, weil es nach aussen geht und
+        // Geld kostet — ein GET darf ein Browser oder ein Zwischenspeicher von sich aus
+        // wiederholen, und das soll hier nichts tun.
+        api.MapPost("/probe", async (AiSettingsService service, CancellationToken ct)
+            => Results.Ok(await service.ProbeAsync(ct)));
     }
 }

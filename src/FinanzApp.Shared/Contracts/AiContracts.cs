@@ -76,3 +76,22 @@ public sealed record SaveAiSettingsRequest
     /// <summary>Nimmt den hinterlegten Schlüssel weg.</summary>
     public bool ClearClaudeKey { get; init; }
 }
+
+/// <summary>Was eine Probe beim auswärtigen Modell ergeben hat.</summary>
+/// <remarks>
+/// <para>Ob ein Schlüssel gilt, sagt nur der, der ihn ausgestellt hat. Eine Anwendung kann
+/// ihn ansehen, zählen und verschlüsseln — angenommen oder abgewiesen wird er anderswo.
+/// Darum dieselbe Form wie beim Postfach: ein Knopf, der einmal anklopft.</para>
+/// <para>Die Probe schickt keinen Beleg mit. Sie fragt nach einem einzigen Wort und wirft
+/// die Antwort weg; geprüft wird allein, ob die Gegenseite den Schlüssel gelten lässt.</para>
+/// </remarks>
+public sealed record AiProbeDto
+{
+    public required bool Ok { get; init; }
+
+    /// <summary>Welches Modell gefragt wurde.</summary>
+    public required string Model { get; init; }
+
+    /// <summary>Warum nicht — in Worten der Gegenseite, ohne den Schlüssel.</summary>
+    public string? Problem { get; init; }
+}

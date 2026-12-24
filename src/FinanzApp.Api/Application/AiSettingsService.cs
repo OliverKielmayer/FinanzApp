@@ -1,3 +1,5 @@
+using Anthropic;
+using Anthropic.Models.Messages;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
@@ -150,6 +152,88 @@ public sealed class AiSettingsService(
             ReaderLocal = leser.Local,
             ChangedAt = zeile?.ChangedAt,
         };
+    }
+
+    /// <summary>
+    /// Klopft beim auswärtigen Modell an und sagt, ob der Schlüssel gilt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum es diesen Weg gibt.</b> Ob ein Schlüssel gilt, weiß nur, wer ihn
+    /// ausgestellt hat. Diese Anwendung kann ihn entgegennehmen, verschlüsseln und zählen —
+    /// mehr nicht. Ohne Probe erfährt man es erst an einem echten Beleg, und dann steht man
+    /// mit einem Blatt da, das schon hinausgegangen ist.</para>
+    /// <para><b>Was sie schickt.</b> Ein Wort, kein Beleg. <c>MaxTokens</c> klein und
+    /// <see cref="Effort.Low"/>: Geprüft wird die Anmeldung, nicht das Können. Bricht die
+    /// Antwort an der Längengrenze ab, ist das kein Fehler, sondern das erwartete Ende —
+    /// angekommen ist sie trotzdem, und genau das war die Frage.</para>
+    /// <para><b>Der Schlüssel steht in keiner Antwort.</b> Auch nicht in der Fehlermeldung
+    /// der Gegenseite: <see cref="OhneSchluessel"/> nimmt ihn heraus, falls er je darin
+    /// auftauchte. Eine Meldung, die man dem Nutzer zeigt, ist eine Stelle, an der Dinge
+    /// entwischen.</para>
+    /// </remarks>
+    public async Task<AiProbeDto> ProbeAsync(CancellationToken ct = default)
+    {
+        var gilt = ablage.Jetzt.Claude;
+
+        if (gilt is not { Enabled: true, ApiKey.Length: > 0 })
+        {
+            return new AiProbeDto
+            {
+                Ok = false,
+                Model = gilt.Model,
+                Problem = gilt.ApiKey.Length == 0
+                    ? "Kein Schlüssel hinterlegt."
+                    : "Claude ist ausgeschaltet.",
+            };
+        }
+
+        try
+        {
+            AnthropicClient client = new() { ApiKey = gilt.ApiKey };
+
+            using var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            frist.CancelAfter(TimeSpan.FromSeconds(30));
+
+            await client.Messages.Create(
+                new MessageCreateParams
+                {
+                    Model = gilt.Model,
+                    MaxTokens = 16,
+                    OutputConfig = new OutputConfig { Effort = Effort.Low },
+                    Messages = [new UserMessageParam { Content = "Hallo" }],
+                },
+                cancellationToken: frist.Token);
+
+            return new AiProbeDto { Ok = true, Model = gilt.Model };
+        }
+        catch (Exception fehler)
+        {
+            log.LogWarning("Die Probe bei Claude ging nicht: {Grund}", OhneSchluessel(fehler.Message, gilt.ApiKey));
+
+            return new AiProbeDto
+            {
+                Ok = false,
+                Model = gilt.Model,
+                Problem = OhneSchluessel(fehler.Message, gilt.ApiKey),
+            };
+        }
+    }
+
+    /// <summary>Nimmt den Schlüssel aus einem Text, falls er darin steht.</summary>
+    /// <remarks>
+    /// Zwei Wege: der Schlüssel selbst, und die Form, in der Anbieter ihn in Meldungen
+    /// abkürzen. Beides vorsorglich — gesehen wurde es nicht, und genau deshalb steht es
+    /// hier: Was man erst nach dem ersten Fall einbaut, hat einmal zu lange gefehlt.
+    /// </remarks>
+    internal static string OhneSchluessel(string text, string schluessel)
+    {
+        if (schluessel.Length > 0)
+        {
+            text = text.Replace(schluessel, "«verdeckt»", StringComparison.Ordinal);
+        }
+
+        return System.Text.RegularExpressions.Regex.Replace(
+            text, @"sk-ant-[A-Za-z0-9_\-]*", "«verdeckt»");
     }
 
     /// <summary>

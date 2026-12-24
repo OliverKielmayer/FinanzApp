@@ -145,7 +145,31 @@
         <div class="actions">
             <button type="button" class="btn btn-primary" disabled="@busy"
                     @onclick="SpeichernAsync">Speichern</button>
+
+            @*
+                Nur wenn einer hinterlegt ist — sonst gibt es nichts zu probieren, und ein
+                Knopf, der nur sagen kann „es gibt keinen", ist keiner.
+
+                Gesperrt, solange im Schlüsselfeld etwas steht: Die Probe fragt den
+                hinterlegten Schlüssel, nicht den getippten. Antwortete sie mit „gilt",
+                waehrend daneben ein ungespeicherter steht, hiesse das fuer jeden Leser, der
+                neue gelte — und das hat sie gar nicht geprueft.
+            *@
+            @if (zustand.ClaudeKeySet)
+            {
+                <button type="button" class="btn btn-secondary"
+                        disabled="@(busy || e.ClaudeKey.Length > 0 || e.ClearClaudeKey)"
+                        @onclick="ProbeAsync"><ActionIcon Name="nochmal" />Prüfen</button>
+            }
         </div>
+
+        @if (zustand.ClaudeKeySet && (e.ClaudeKey.Length > 0 || e.ClearClaudeKey))
+        {
+            <span class="work-match-why multiline">
+                Prüfen geht erst nach dem Speichern: Die Probe fragt den hinterlegten
+                Schlüssel.
+            </span>
+        }
     }
 </AsyncView>
 
@@ -166,6 +190,37 @@
     /// Wer eine Adresse falsch tippt, soll sie beim Berichtigen noch lesen können.
     /// </remarks>
     private string? problem;
+
+    /// <summary>Klopft bei Claude an und sagt im Hinweis, was herauskam.</summary>
+    /// <remarks>
+    /// Der Befund gehört in eine Meldung und nicht ans Formular: Er ist kein Einwand gegen
+    /// etwas Getipptes, den man beim Berichtigen noch lesen muss, sondern die Antwort auf
+    /// einen Knopfdruck. Was der Schirm darüber hinaus zu sagen hat, steht ohnehin im Kasten
+    /// oben.
+    /// </remarks>
+    private async Task ProbeAsync()
+    {
+        busy = true;
+
+        try
+        {
+            var ergebnis = await Api.ProbeAiAsync();
+
+            Toasts.Show(
+                ergebnis.Ok
+                    ? $"Claude antwortet · {ergebnis.Model}"
+                    : $"Claude: {ergebnis.Problem}",
+                ergebnis.Ok ? ToastKind.Notice : ToastKind.Problem);
+        }
+        catch (Exception fehler)
+        {
+            Toasts.Show("Die Probe ging nicht: " + fehler.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
 
     protected override async Task LoadAsync()
     {

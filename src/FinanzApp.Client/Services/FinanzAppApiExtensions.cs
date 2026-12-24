@@ -255,6 +255,11 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, CancellationToken ct = default)
         => api.GetAsync<AiSettingsDto>("api/ki", ct);
 
+    /// <summary>Klopft beim auswärtigen Modell an. Kostet einen Aufruf.</summary>
+    public static Task<AiProbeDto> ProbeAiAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.SendAsync<object?, AiProbeDto>(HttpMethod.Post, "api/ki/probe", null, ct);
+
     public static Task<AiSettingsDto> SaveAiSettingsAsync(
         this FinanzAppApi api, SaveAiSettingsRequest request, CancellationToken ct = default)
         => api.SendAsync<SaveAiSettingsRequest, AiSettingsDto>(

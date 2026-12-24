@@ -241,6 +241,109 @@ public sealed class KiEinstellungenTests : IDisposable
 
     // ── Aufbau ────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Ohne hinterlegten Schlüssel klopft die Probe gar nicht erst an.
+    /// </summary>
+    /// <remarks>
+    /// Der Unterschied ist am Wortlaut zu erkennen: Diese Meldung schreibt die Anwendung
+    /// selbst. Haette sie angeklopft und waere abgewiesen worden, stuende dort der Satz der
+    /// Gegenseite. Ein Aufruf ohne Schluessel waere nicht nur sinnlos, sondern eine Wartezeit
+    /// und ein Eintrag im Protokoll des Anbieters.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Schluessel_klopft_die_Probe_nicht_an()
+    {
+        var context = database.Context();
+        var ablage = Ablage();
+
+        await Dienst(context, ablage).SaveAsync(Wunsch(null));
+
+        var probe = await Dienst(context, ablage).ProbeAsync();
+
+        Assert.False(probe.Ok);
+        Assert.Equal("Kein Schlüssel hinterlegt.", probe.Problem);
+        Assert.Equal("claude-haiku-5-5", probe.Model);
+    }
+
+    /// <summary>
+    /// Ausgeschaltet klopft sie auch nicht an.
+    /// </summary>
+    [Fact]
+    public async Task Ausgeschaltet_klopft_die_Probe_nicht_an()
+    {
+        var context = database.Context();
+        var ablage = Ablage();
+        var dienst = Dienst(context, ablage);
+
+        await dienst.SaveAsync(Wunsch("sk-ant-pruefung"));
+        await dienst.SaveAsync(Wunsch(null) with { ClaudeEnabled = false });
+
+        var probe = await Dienst(context, ablage).ProbeAsync();
+
+        Assert.False(probe.Ok);
+        Assert.Equal("Claude ist ausgeschaltet.", probe.Problem);
+    }
+
+    /// <summary>
+    /// Der Befund der Probe trägt den Schlüssel nicht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dieselbe Regel wie für den Einstellungsvertrag, eine Tür weiter. Eine Antwort,
+    /// die man dem Nutzer zeigt, ist eine Stelle, an der Dinge entwischen — und eine
+    /// Fehlermeldung der Gegenseite kommt von jemandem, der unsere Regeln nicht kennt.</para>
+    /// <para><b>Claude bleibt dabei aus.</b> Sonst ginge diese Pruefung bei jedem Lauf
+    /// wirklich hinaus — mit einem erfundenen Schluessel an einen fremden Rechner, tausende
+    /// Male. Eine Pruefung, die das Netz braucht, misst das Netz und nicht die Regel. Was
+    /// eine echte Fehlermeldung angeht, prueft
+    /// <see cref="Eine_fremde_Meldung_traegt_den_Schluessel_nicht"/> sie unmittelbar.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_Befund_der_Probe_traegt_den_Schluessel_nicht()
+    {
+        var context = database.Context();
+        var ablage = Ablage();
+
+        await Dienst(context, ablage)
+            .SaveAsync(Wunsch("sk-ant-geheim-nicht-zeigen") with { ClaudeEnabled = false });
+
+        var probe = await Dienst(context, ablage).ProbeAsync();
+        var alsText = System.Text.Json.JsonSerializer.Serialize(probe);
+
+        Assert.DoesNotContain("sk-ant", alsText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("geheim", alsText, StringComparison.OrdinalIgnoreCase);
+
+        Assert.DoesNotContain(
+            typeof(AiProbeDto).GetProperties(),
+            eigenschaft => eigenschaft.Name.Contains("Key", StringComparison.OrdinalIgnoreCase)
+                || eigenschaft.Name.Contains("Secret", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Eine fremde Meldung wird vom Schlüssel befreit, bevor sie jemand sieht.
+    /// </summary>
+    /// <remarks>
+    /// Zwei Wege, auf denen er in einem Text stehen könnte: wörtlich, oder in der Form, in
+    /// der Anbieter ihn in Meldungen abkürzen. Gesehen wurde keiner von beiden — das ist der
+    /// Grund, nicht der Einwand: Was man erst nach dem ersten Fall einbaut, hat einmal zu
+    /// lange gefehlt.
+    /// </remarks>
+    [Theory]
+    [InlineData("Abgewiesen: sk-ant-abcDEF123_- ist unbekannt.", "sk-ant-abcDEF123_-")]
+    [InlineData("invalid x-api-key: sk-ant-api03-XYZ", "sk-ant-api03-XYZ")]
+    [InlineData("Der Wert MEIN-GEHEIMNIS gilt nicht.", "MEIN-GEHEIMNIS")]
+
+    // Ein fremder Schluessel, der nicht der hinterlegte ist: Nur die Form faengt ihn, das
+    // woertliche Ersetzen nicht. Ohne diesen Fall stuende die halbe Regel ungeprueft da.
+    [InlineData("Unbekannt: sk-ant-api03-FREMD", "ein-anderer-schluessel")]
+    public void Eine_fremde_Meldung_traegt_den_Schluessel_nicht(string meldung, string schluessel)
+    {
+        var sauber = AiSettingsService.OhneSchluessel(meldung, schluessel);
+
+        Assert.DoesNotContain(schluessel, sauber, StringComparison.Ordinal);
+        Assert.DoesNotContain("sk-ant-", sauber, StringComparison.Ordinal);
+        Assert.Contains("«verdeckt»", sauber, StringComparison.Ordinal);
+    }
+
     private static AiSettingsStore Ablage()
         => new(new LanguageModelOptions { Url = "http://localhost:11434" }, new ClaudeOptions());
 
