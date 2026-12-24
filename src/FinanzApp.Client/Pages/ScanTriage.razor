@@ -1103,7 +1103,11 @@
         // Scheitert sie, bleibt der Knopf weg — das ist der Zustand ohne Zugang.
         try
         {
-            leser = await Api.GetDocumentReaderStateAsync(Id);
+            // Die Belegnummer, nicht die der Eingangszeile: Das sind zwei verschiedene
+            // Zaehlungen, die meistens zufaellig uebereinstimmen.
+            leser = Aktueller is { } blatt
+                ? await Api.GetDocumentReaderStateAsync(blatt.DocumentId)
+                : null;
         }
         catch
         {
@@ -1138,7 +1142,11 @@
 
         try
         {
-            lesefund = await Api.ReadDocumentAsync(beleg.Id);
+            // Die Belegnummer. Hier stand bis zum 24.12.2026 beleg.Id — die Nummer der
+            // Eingangszeile. Beide Zaehlungen laufen meist gleich, und wo sie es nicht tun,
+            // las dieser Knopf einen voellig anderen Beleg und legte dessen Abschrift dort
+            // auch noch ab. Vier von dreiundzwanzig wartenden Belegen waren betroffen.
+            lesefund = await Api.ReadDocumentAsync(beleg.DocumentId);
 
             if (lesefund is null)
             {
