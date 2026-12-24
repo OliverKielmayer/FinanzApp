@@ -5215,6 +5215,26 @@ button.kpi-value:hover {
 }
 
 /*
+  Eine Folgezeile unmittelbar unter einem Knopfblock.
+
+  Senkrecht stimmte es schon: sechs Pixel unter dem Block, und darunter kommt
+  nichts mehr. Waagerecht nicht. Der Block hat sechzehn Pixel Innenabstand, die
+  Zeile hatte keinen - sie begann also sechzehn Pixel weiter links als der Knopf,
+  den sie erklaert, buendig mit dem Seitenrand. Das liest sich wie eine Fussnote
+  zur ganzen Seite und nicht wie die Begruendung fuer einen grauen Knopf.
+
+  Derselbe Innenabstand wie der Block, und sie steht auf dessen Kante.
+
+  Nur Innenabstand, kein display und kein Rand: Die Regel darueber hat dieselbe
+  Staerke, und was die Folgezeile unter einem Kaestchen heranholt, darf eine
+  Regel gleicher Staerke nicht von hinten aufheben. Geprueft wird das.
+*/
+.actions + .work-match-why {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+/*
   Woher ein gelesener Wert stammt. Klein und unter dem Feld: Es ist ein Beleg fuer die Zahl
   darueber und kein eigener Inhalt. Lange Zeilen brechen um, statt die Spalte zu sprengen.
 */

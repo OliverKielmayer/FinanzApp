@@ -137,6 +137,77 @@ public sealed class FolgezeileTests
     }
 
     /// <summary>Wie viele Klassen ein Selektorteil nennt — so stark ist er hier.</summary>
+    /// <summary>
+    /// Eine Folge unter einem Knopfblock steht auf dessen Kante, nicht am Seitenrand.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Woher das kommt.</b> Am 24.12.2026 am laufenden Schirm gemessen: Die Zeile,
+    /// die erklaert, warum der Pruefknopf gesperrt ist, begann sechzehn Pixel weiter links
+    /// als der Knopf — buendig mit dem Seitenrand. Senkrecht stimmte es, waagerecht nicht,
+    /// und so liest sie sich wie eine Fussnote zur ganzen Seite.</para>
+    /// <para><b>Warum gegen den Block gerechnet wird und nicht gegen eine feste Zahl.</b>
+    /// Die sechzehn Pixel sind nicht meine Zahl, sondern der Innenabstand von
+    /// <c>.actions</c>. Stuende hier eine eigene, triebe ein spaeterer Griff an den Block
+    /// die Zeile wieder weg, ohne dass etwas rot wuerde — der Fehler kaeme leise zurueck.
+    /// Also wird beides nebeneinandergelegt.</para>
+    /// </remarks>
+    [Fact]
+    public void Eine_Folge_unter_einem_Knopfblock_steht_auf_dessen_Kante()
+    {
+        var regeln = Regeln();
+
+        var block = regeln.LastOrDefault(r => r.Selektor == ".actions");
+        Assert.False(
+            block.Rumpf is null,
+            "Es gibt keine Regel .actions mehr — dann stimmt die Rechnung hier nicht.");
+
+        var innen = Regex.Match(block.Rumpf, @"padding:\s*(\d+)px");
+        Assert.True(innen.Success, "Der Knopfblock hat keinen Innenabstand in Pixeln.");
+
+        var folge = regeln
+            .Where(r => r.Selektor.Contains(".actions + .work-match-why", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.True(
+            folge.Count > 0,
+            "Keine Regel holt die Folgezeile auf die Kante des Knopfblocks.");
+
+        var links = folge
+            .Select(r => Regex.Match(r.Rumpf, @"padding-left:\s*(\d+)px"))
+            .LastOrDefault(m => m.Success);
+
+        Assert.True(links is { Success: true }, "Die Regel setzt keinen linken Innenabstand.");
+
+        Assert.Equal(innen.Groups[1].Value, links!.Groups[1].Value);
+    }
+
+    /// <summary>
+    /// Sie greift auch nicht der Regel am Kaestchen ins Handwerk.
+    /// </summary>
+    /// <remarks>
+    /// Gleich stark und spaeter: Setzte sie <c>display</c> oder einen Rand, hoebe sie der
+    /// Kaestchenregel genau das auf, was diese herbeiholt. Deshalb darf sie nur den
+    /// Innenabstand anfassen. Genau so ging schon einmal eine Rundung verloren.
+    /// </remarks>
+    [Fact]
+    public void Die_Knopfregel_fasst_nur_den_Innenabstand_an()
+    {
+        var folge = Regeln()
+            .Where(r => r.Selektor.Contains(".actions + .work-match-why", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(folge);
+
+        foreach (var (selektor, rumpf) in folge)
+        {
+            foreach (var eigenschaft in Regex.Matches(rumpf, @"(?m)^\s*([a-z-]+)\s*:")
+                         .Select(m => m.Groups[1].Value))
+            {
+                Assert.StartsWith("padding", eigenschaft, StringComparison.Ordinal);
+            }
+        }
+    }
+
     private static int Klassen(string selektor)
         => Regex.Matches(selektor, @"\.[A-Za-z][\w-]*").Count;
 
