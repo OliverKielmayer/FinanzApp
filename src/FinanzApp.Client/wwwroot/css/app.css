@@ -8355,3 +8355,16 @@ textarea {
 }
 
 .instancebar-text { opacity: .9; }
+
+/* Die Notiz im Sheet: dieselbe Trennlinie wie die Schalterzeilen daneben, aber
+   untereinander — ein Feld, seine Folge und der Knopf passen nicht in eine Zeile.
+   Der Knopf behaelt seine eigene Breite; voll ausgezogen stuende er in Konkurrenz
+   zu „Fertig“ im Fuss. */
+.sheet-note {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sheet-note .btn {
+  align-self: flex-start;
+}

@@ -1,0 +1,97 @@
+@*
+    Die eigene Notiz an einer Buchung.
+
+    Ein eigener Baustein, weil es zwei Wege zu ihr gibt: die Detailspalte ab 1760 Pixeln
+    Fensterbreite, darunter das Sheet. Zwei Nachbauten liefen auseinander, und der erste,
+    der es tut, speichert still nichts.
+*@
+
+<AuthorizeView Roles="Owner,Member" Context="schreiber">
+    <Authorized>
+        <div class="@Block">
+            <div class="field">
+                <label for="@feldId">Notiz</label>
+                <input id="@feldId" class="input" maxlength="500" value="@entwurf"
+                       @oninput="@(e => entwurf = e.Value?.ToString() ?? string.Empty)" />
+
+                @* Folge — und nur dort, wo sie eintreten kann. Steht keine Notiz da, nimmt
+                   leer speichern auch nichts weg; dann waere der Satz blosse Erklaerung. *@
+                @if (Transaction?.Note is { Length: > 0 })
+                {
+                    <span class="work-match-why multiline">Leer speichern nimmt sie weg.</span>
+                }
+            </div>
+
+            <button type="button" class="btn btn-secondary tx-detail-action"
+                    disabled="@(!Geaendert)"
+                    @onclick="@(() => OnSave.InvokeAsync(entwurf))">Speichern</button>
+        </div>
+    </Authorized>
+
+    @* Wer nur zusieht, sieht sie — aber nur, wenn eine dasteht. *@
+    <NotAuthorized>
+        @if (Transaction?.Note is { Length: > 0 } notiz)
+        {
+            <div class="@Block">
+                <span class="label-strong">Notiz</span>
+                <p class="tx-detail-purpose">@notiz</p>
+            </div>
+        }
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    /// <summary>Die Buchung, an der die Notiz haengt.</summary>
+    [Parameter] public TransactionDto? Transaction { get; set; }
+
+    /// <summary>Die Notiz soll so lauten. Leer heisst: weg.</summary>
+    [Parameter] public EventCallback<string?> OnSave { get; set; }
+
+    /// <summary>
+    /// Die Klasse des umgebenden Blocks — der Wirt kennt sein eigenes Raster.
+    /// </summary>
+    /// <remarks>
+    /// Das Einzige, was hier von aussen kommt. Feld, Folge, Knopf und das Speichern selbst
+    /// bleiben im Baustein, damit sie nicht auseinanderlaufen koennen.
+    /// </remarks>
+    [Parameter] public string Block { get; set; } = "tx-detail-block";
+
+    /// <summary>
+    /// Je Baustein eine eigene Kennung.
+    /// </summary>
+    /// <remarks>
+    /// Unterhalb von 1760 Pixeln ist die Detailspalte nur <c>display: none</c> — sie steht
+    /// weiter im DOM. Eine feste Kennung gaebe es dann zweimal, und die Beschriftung des
+    /// sichtbaren Feldes zeigte auf das unsichtbare.
+    /// </remarks>
+    private readonly string feldId = $"tx-notiz-{Guid.NewGuid():N}";
+
+    /// <summary>Was im Feld steht, solange es nicht gespeichert ist.</summary>
+    private string entwurf = string.Empty;
+
+    private int? gezeigt;
+
+    /// <summary>
+    /// Ob sich der Entwurf von dem unterscheidet, was gespeichert ist.
+    /// </summary>
+    /// <remarks>
+    /// Beide Seiten werden gleich behandelt: <c>null</c> und leerer Text bedeuten hier
+    /// dasselbe. Sonst stuende der Knopf an einer Buchung ohne Notiz von Anfang an offen und
+    /// speicherte beim Druecken nichts.
+    /// </remarks>
+    private bool Geaendert => (Transaction?.Note ?? string.Empty) != entwurf.Trim();
+
+    protected override void OnParametersSet()
+    {
+        if (gezeigt == Transaction?.Id)
+        {
+            return;
+        }
+
+        // Der Entwurf gehoert zu der Buchung, die dastand. Bliebe er stehen, truege die
+        // naechste die Notiz der vorigen im Feld — und ein Druck auf Speichern schriebe sie
+        // dorthin.
+        gezeigt = Transaction?.Id;
+        entwurf = Transaction?.Note ?? string.Empty;
+    }
+}

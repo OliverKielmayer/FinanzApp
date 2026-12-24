@@ -882,6 +882,7 @@ else if (sheetTransaction is { } sheet)
                    OnConfirm="ConfirmSheet"
                    OnClose="CloseSheet"
                    OnDelete="DeleteSingleAsync"
+                   OnSaveNote="SaveNoteAsync"
                    OnSplit="@(() => Toasts.Show("Split-Buchung folgt"))" />
     </div>
 }

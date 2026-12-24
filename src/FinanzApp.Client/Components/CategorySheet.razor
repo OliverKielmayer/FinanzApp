@@ -77,6 +77,15 @@
             </NotAuthorized>
         </AuthorizeView>
 
+        @* Dieselbe Notiz wie in der Detailspalte, und derselbe Baustein. Unter 1760 Pixeln
+           ist das Sheet der einzige Weg zu ihr. Beim Stapel nicht: Dort gibt es keine
+           einzelne Buchung, an die sie gehoerte. *@
+        @if (!IsBatch && Transaction is not null)
+        {
+            <TransactionNote Transaction="Transaction" OnSave="OnSaveNote"
+                             Block="sheet-rule sheet-note" />
+        }
+
         @* Nach dem Import bleiben die Auszugsfelder erreichbar — dieselbe Ansicht wie dort,
            nur ohne die Schalter: am gespeicherten Datensatz gibt es nichts mehr zu wählen. *@
         @if (!IsBatch && Transaction!.HasStatementData)
@@ -172,6 +181,9 @@
 
     /// <summary>Wird mit „Fertig“ ausgelöst; der Wert sagt, ob eine Regel angelegt werden soll.</summary>
     [Parameter] public EventCallback<bool> OnConfirm { get; set; }
+
+    /// <summary>Die Notiz an dieser Buchung soll so lauten. Leer heisst: weg.</summary>
+    [Parameter] public EventCallback<string?> OnSaveNote { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
 
