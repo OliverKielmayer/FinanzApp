@@ -1,5 +1,20 @@
 namespace FinanzApp.Shared.Contracts;
 
+/// <summary>Eine eigene Notiz an einer Buchung.</summary>
+/// <remarks>
+/// <para><b>Leer heisst: weg.</b> Ein leeres Feld ist die einzige Geste, die jemand
+/// natuerlich fuer „die Notiz soll nicht mehr dastehen" macht. Ein eigener Loeschknopf
+/// daneben waere ein zweiter Weg zu derselben Zeile.</para>
+/// <para><b>Der Zahlungspartner bleibt, wie er ist.</b> Bei einer von Hand erfassten Buchung
+/// hat die Notiz bei der Anlage eine zweite Aufgabe — sie wird dort zum Namen des Partners,
+/// wenn keiner angegeben ist. Nachtraeglich den Namen mitzuaendern waere eine Wirkung, die
+/// niemand an einem Notizfeld erwartet.</para>
+/// </remarks>
+public sealed record SetTransactionNoteRequest
+{
+    public string? Note { get; init; }
+}
+
 public sealed record TransactionDto
 {
     public required int Id { get; init; }

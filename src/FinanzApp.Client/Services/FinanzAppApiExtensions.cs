@@ -156,6 +156,15 @@ public static class FinanzAppApiExtensions
             HttpMethod.Post, $"api/documents/{documentId}/felder/entfernen",
             new RemoveDocumentFieldRequest { Key = key }, ct);
 
+    /// <summary>Schreibt die eigene Notiz an eine Buchung. Leer nimmt sie weg.</summary>
+    public static Task<TransactionDto?> SetTransactionNoteAsync(
+        this FinanzAppApi api, int id, string? note, CancellationToken ct = default)
+        => api.SendAsync<SetTransactionNoteRequest, TransactionDto?>(
+            HttpMethod.Patch,
+            $"api/transactions/{id}/note",
+            new SetTransactionNoteRequest { Note = note },
+            ct);
+
     /// <summary>Wer diesen Beleg läse — sonst erscheint der Knopf nicht.</summary>
     public static Task<DocumentReaderStateDto> GetDocumentReaderStateAsync(
         this FinanzAppApi api, int id, CancellationToken ct = default)

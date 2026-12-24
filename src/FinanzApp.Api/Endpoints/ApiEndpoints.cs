@@ -233,6 +233,24 @@ public static class ApiEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
+        // Die eigene Notiz an einer Buchung. Leerer Text nimmt sie weg; einen eigenen
+        // Loeschweg gibt es dafuer nicht.
+        api.MapPatch("/transactions/{id:int}/note", async (
+            int id, SetTransactionNoteRequest request, TransactionService service,
+            CancellationToken ct) =>
+        {
+            try
+            {
+                var geaendert = await service.SetNoteAsync(id, request, ct);
+
+                return geaendert is null ? Results.NotFound() : Results.Ok(geaendert);
+            }
+            catch (RuleViolationException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
+            }
+        }).RequireAuthorization(AuthPolicies.Write);
+
         api.MapGet("/categories", async (
                 CategoryDirection? direction, CatalogService service, CancellationToken ct)
             => Results.Ok(await service.GetCategoriesAsync(direction, ct)));

@@ -852,6 +852,7 @@
                            OnPickDeposit="DepositShownAsync"
                            OnCreatePurchase="PurchaseFromAsync"
                            OnDelete="DeleteSingleAsync"
+                           OnSaveNote="SaveNoteAsync"
                            OnClose="CloseSheet" />
     </div>
 </AsyncView>
@@ -1994,6 +1995,33 @@ else if (sheetTransaction is { } sheet)
     /// nächsten, wäre die, die man gerade angesehen hat, weg.
     /// </remarks>
     private Task AssignShown(CategoryDto category) => AssignAsync(category, advance: false);
+
+    /// <summary>
+    /// Schreibt die eigene Notiz an die aufgeschlagene Buchung.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ohne Weiterschalten</b>, aus demselben Grund wie beim Zuordnen aus der Spalte:
+    /// Man hat <em>diese</em> Buchung aufgeschlagen, um etwas dazuzuschreiben. Spraenge sie
+    /// danach zur naechsten, stuende der naechste Satz an der falschen.</para>
+    /// <para><b>Die Antwort des Servers gilt</b>, nicht der getippte Text: Leerraum wird dort
+    /// abgeschnitten, und ein Feld, das danach etwas anderes zeigt als gespeichert ist, ist
+    /// eine Falschauskunft.</para>
+    /// </remarks>
+    private Task SaveNoteAsync(string? text) => RunAsync(async () =>
+    {
+        if (await Api.SetTransactionNoteAsync(sheetTransaction!.Id, text) is not { } geaendert)
+        {
+            Toasts.Show("Die Buchung gibt es nicht mehr.", ToastKind.Problem);
+
+            return;
+        }
+
+        Apply(geaendert);
+
+        Toasts.Show(
+            string.IsNullOrWhiteSpace(text) ? "Notiz entfernt" : "Notiz gespeichert",
+            ToastKind.Saved);
+    });
 
     private Task AssignAsync(CategoryDto category, bool advance) => RunAsync(async () =>
     {

@@ -208,17 +208,44 @@
         </AuthorizeView>
 
         @*
-            Die Notiz steht da, wenn eine da ist — geschrieben wird sie hier nicht. Der Server
-            kennt dafür keinen Weg, und ein Feld, das sich füllen lässt und nichts speichert,
-            wäre schlimmer als keines.
+            Die eigene Notiz. Bis zum 24.12.2026 stand sie hier nur da, wenn eine da war —
+            der Server kannte keinen Weg, eine zu schreiben, und mitgeben liess sie sich nur
+            bei einer von Hand erfassten Buchung. Da aber fast jede Buchung aus dem Bankabruf
+            stammt, trug im ganzen Bestand keine einzige eine.
+
+            Einzeilig und nicht als Feld ueber mehrere Zeilen: Es gibt in dieser Anwendung
+            kein einziges mehrzeiliges Feld, und eines hier einzufuehren hiesse, eine neue
+            Form zu erfinden fuer einen Satz von wenigen Worten.
         *@
-        @if (buchung.Note is { Length: > 0 } notiz)
-        {
-            <div class="tx-detail-block">
-                <span class="label-strong">Notiz</span>
-                <p class="tx-detail-purpose">@notiz</p>
-            </div>
-        }
+        <AuthorizeView Roles="Owner,Member" Context="schreiber">
+            <Authorized>
+                <div class="tx-detail-block">
+                    <div class="field">
+                        <label for="tx-notiz">Notiz</label>
+                        <input id="tx-notiz" class="input" maxlength="500" value="@entwurf"
+                               @oninput="@(e => entwurf = e.Value?.ToString() ?? string.Empty)" />
+                        @* Folge: Was das leere Feld beim Speichern tut. Einen eigenen
+                           Loeschknopf gibt es dafuer nicht. *@
+                        <span class="work-match-why multiline">Leer speichern nimmt sie weg.</span>
+                    </div>
+
+                    <button type="button" class="btn btn-secondary tx-detail-action"
+                            disabled="@(!Geaendert(buchung))"
+                            @onclick="@(() => OnSaveNote.InvokeAsync(entwurf))">Speichern</button>
+                </div>
+            </Authorized>
+
+            @* Wer nur zusieht, sieht sie — aber nur, wenn eine dasteht. *@
+            <NotAuthorized>
+                @if (buchung.Note is { Length: > 0 } notiz)
+                {
+                    <div class="tx-detail-block">
+                        <span class="label-strong">Notiz</span>
+                        <p class="tx-detail-purpose">@notiz</p>
+                    </div>
+                }
+            </NotAuthorized>
+        </AuthorizeView>
     }
 </aside>
 
@@ -247,10 +274,27 @@
     /// <summary>Aus dieser Buchung soll eine Anschaffung entstehen.</summary>
     [Parameter] public EventCallback<int> OnCreatePurchase { get; set; }
     [Parameter] public EventCallback OnDelete { get; set; }
+
+    /// <summary>Die Notiz soll so lauten. Leer heisst: weg.</summary>
+    [Parameter] public EventCallback<string?> OnSaveNote { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool confirmingDelete;
     private int? shownId;
+
+    /// <summary>Was im Notizfeld steht, solange es nicht gespeichert ist.</summary>
+    private string entwurf = string.Empty;
+
+    /// <summary>
+    /// Ob sich der Entwurf von dem unterscheidet, was gespeichert ist.
+    /// </summary>
+    /// <remarks>
+    /// Entscheidet, ob der Knopf etwas zu tun hat. Beide Seiten werden gleich behandelt:
+    /// <c>null</c> und leerer Text bedeuten hier dasselbe, sonst waere der Knopf an einer
+    /// Buchung ohne Notiz von Anfang an offen und speicherte beim Druecken nichts.
+    /// </remarks>
+    private bool Geaendert(TransactionDto buchung)
+        => (buchung.Note ?? string.Empty) != entwurf.Trim();
 
     /// <summary>
     /// Ein Wechsel der Buchung nimmt die halb gegebene Löschzusage zurück.
@@ -265,6 +309,11 @@
         {
             shownId = Transaction?.Id;
             confirmingDelete = false;
+
+            // Der Entwurf gehoert zu der Buchung, die dastand. Bliebe er stehen, truege die
+            // naechste die Notiz der vorigen im Feld — und ein Druck auf Speichern schriebe
+            // sie dorthin.
+            entwurf = Transaction?.Note ?? string.Empty;
         }
     }
 

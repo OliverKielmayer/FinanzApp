@@ -18,6 +18,9 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
     /// SQLite kennt für <c>LIKE</c> nur ASCII-Groß-/Kleinschreibung. Sobald Jahre an Buchungen
     /// zusammenkommen, gehört die Filterung in SQL, mit einem Volltextindex auf dem Empfänger.
     /// </remarks>
+    /// <summary>Dieselbe Grenze wie am Modell — siehe FinanzAppDbContext.</summary>
+    private const int NoteMaxLength = 500;
+
     public async Task<TransactionPageDto> GetPageAsync(
         string? search,
         int? accountId = null,
@@ -405,6 +408,47 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
     /// <summary>
     /// Setzt die Kategorie einer Buchung und legt auf Wunsch eine Regel auf dem Empfänger-Präfix an.
     /// </summary>
+    /// <summary>
+    /// Schreibt die eigene Notiz an eine Buchung — oder nimmt sie weg.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Fuer jede Buchung, auch eine abgerufene.</b> Bis zum 24.12.2026 liess sich
+    /// eine Notiz nur bei der Anlage von Hand mitgeben. Da aber so gut wie jede Buchung aus
+    /// dem Bankabruf stammt, trug im ganzen Bestand keine einzige eine. Die Anzeige zeigte
+    /// seit jeher ein Feld, das nie etwas enthielt.</para>
+    /// <para><b>Leer nimmt sie weg</b>, und zwar als <c>null</c> und nicht als leerer Text:
+    /// Sonst gaebe es zwei Schreibweisen fuer „keine Notiz", und jede Abfrage muesste beide
+    /// kennen.</para>
+    /// <para><b>Der Zahlungspartner bleibt unberuehrt</b> — siehe
+    /// <see cref="SetTransactionNoteRequest"/>.</para>
+    /// </remarks>
+    public async Task<TransactionDto?> SetNoteAsync(
+        int id, SetTransactionNoteRequest request, CancellationToken ct = default)
+    {
+        var entity = await db.Transactions.FirstOrDefaultAsync(t => t.Id == id, ct);
+
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var text = request.Note?.Trim();
+
+        // Die Grenze steht am Modell; SQLite setzt sie nicht durch. Ohne diese Stelle
+        // kaeme sie als abgeschnittener Text oder als Fehler aus der Tiefe zurueck.
+        if (text is { Length: > NoteMaxLength })
+        {
+            throw new RuleViolationException(
+                $"Die Notiz ist zu lang — hoechstens {NoteMaxLength} Zeichen.");
+        }
+
+        entity.Note = text is { Length: > 0 } ? text : null;
+
+        await db.SaveChangesAsync(ct);
+
+        return await GetAsync(id, ct);
+    }
+
     public async Task<TransactionDto?> AssignCategoryAsync(
         int id, AssignCategoryRequest request, CancellationToken ct = default)
     {
