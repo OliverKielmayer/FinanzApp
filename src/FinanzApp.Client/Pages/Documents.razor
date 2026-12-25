@@ -251,6 +251,41 @@
         </div>
     }
 
+    @*
+        Ein Haken fuer alles, was der Filter gefunden hat — nicht fuer das, was gerade
+        gezeichnet ist. Der Deckel darunter ist eine Frage der Darstellung und keine Aussage
+        ueber den Bestand; wer „alle" meint, meint die Treffer.
+
+        Deshalb steht die Zahl VOR dem Klick in der Beschriftung und nicht erst danach in der
+        Leiste. Und wo der Deckel etwas zurueckhaelt, steht auch das da: siebzig zu waehlen,
+        waehrend fuenfzig zu sehen sind, ist sonst eine Ueberraschung — und bei einer Vergabe,
+        die schreibt, die teuerste Sorte davon.
+
+        Die ganze Zeile ist die Beschriftung, damit auch der Text den Haken setzt. Sie traegt
+        dieselbe Gitterform wie eine Belegzeile, damit der Haken genau ueber den anderen
+        steht.
+    *@
+    @if (documents.Count > 1)
+    {
+        <AuthorizeView Roles="Owner,Member" Context="allewaehlen">
+            <label class="doc-line doc-line-head">
+                <span class="doc-check">
+                    <input type="checkbox" checked="@AlleGewaehlt" @onchange="AlleUmschalten" />
+                </span>
+
+                <span class="stack">
+                    <span class="more-label">Alle @documents.Count wählen</span>
+                    @if (documents.Count > gezeigt)
+                    {
+                        <span class="meta">
+                            @(documents.Count - gezeigt) davon stehen noch nicht in der Liste.
+                        </span>
+                    }
+                </span>
+            </label>
+        </AuthorizeView>
+    }
+
     @foreach (var document in documents.Take(gezeigt))
     {
         @*
@@ -510,6 +545,35 @@
     }
 
     private void AuswahlAufheben() => selected.Clear();
+
+    /// <summary>Ob jeder Treffer des Filters gewählt ist — nicht nur jeder gezeichnete.</summary>
+    private bool AlleGewaehlt
+        => documents.Count > 0 && documents.All(d => selected.Contains(d.Id));
+
+    /// <summary>Nimmt alle Treffer des Filters in die Auswahl — oder keinen.</summary>
+    /// <remarks>
+    /// <para><c>documents</c> und nicht <c>documents.Take(gezeigt)</c>: Der Deckel begrenzt,
+    /// was gezeichnet wird, und sagt nichts darüber, was der Filter gefunden hat. Nähme der
+    /// Haken nur die gezeichneten, wäre „alle" eine Behauptung, die von der Fenstergröße
+    /// abhinge.</para>
+    /// <para><c>UnionWith</c>/<c>ExceptWith</c> und kein <c>Clear</c>: Die Auswahl ist zwar
+    /// ohnehin auf den Filter beschnitten (<see cref="AuswahlBeschneiden"/>), aber ein
+    /// <c>Clear</c> hier verließe sich darauf — und die beiden Stellen stehen weit
+    /// auseinander.</para>
+    /// </remarks>
+    private void AlleUmschalten(ChangeEventArgs e)
+    {
+        var ids = documents.Select(d => d.Id);
+
+        if (e.Value is true)
+        {
+            selected.UnionWith(ids);
+        }
+        else
+        {
+            selected.ExceptWith(ids);
+        }
+    }
 
     /// <summary>
     /// Was der Filter nicht mehr zeigt, ist nicht mehr gewählt.

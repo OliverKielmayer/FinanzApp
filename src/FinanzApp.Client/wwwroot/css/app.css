@@ -1228,6 +1228,14 @@ button.kpi-value:hover {
   display: none;
 }
 
+/* Die Kopfzeile mit dem Haken fuer alles. Zwei Klassen im Waehler und nicht eine: Mit blossem
+   `.doc-line-head` haette die Tablet-Regel `.doc-line { display: grid }` sie bei gleicher
+   Spezifitaet und spaeterer Zeile wieder eingeschaltet -- auf dem Telefon staende dann eine
+   Kopfzeile ueber einer Liste, in der es gar keine Kaestchen gibt. */
+.doc-line.doc-line-head {
+  display: none;
+}
+
 .doc-line.picked {
   background: var(--color-accent-100);
 }
@@ -2751,7 +2759,10 @@ button.kpi-value:hover {
        `minmax(auto, 1fr)`, und dieses `auto` ist die Mindestbreite des Inhalts. Die
        Zeile gäbe sie nicht auf — sie würde breiter als ihre eigene Spalte und liefe
        seitlich hinaus. Mit der Null gibt die Zeile nach und kürzt den Namen. */
-    grid-template-columns: 28px minmax(0, 1fr);
+    /* 44 = 16 Rinne + 18 Kaestchen + 10 Luft. Die Spalte war auf 28 gerechnet, als das
+       Kaestchen noch das des Browsers war und dreizehn Pixel mass; mit der Hauszeichnung
+       ueberlappte es den Namen. */
+    grid-template-columns: 44px minmax(0, 1fr);
     align-items: stretch;
   }
 
@@ -2778,7 +2789,7 @@ button.kpi-value:hover {
   .tx-check {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     padding-left: 16px;
     border-bottom: 1px solid var(--color-divider);
     cursor: pointer;
@@ -2790,14 +2801,17 @@ button.kpi-value:hover {
      hinaus. */
   .doc-line {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
+    /* 44 = 16 Rinne + 18 Kaestchen + 10 Luft. Die Spalte war auf 28 gerechnet, als das
+       Kaestchen noch das des Browsers war und dreizehn Pixel mass; mit der Hauszeichnung
+       ueberlappte es den Namen. */
+    grid-template-columns: 44px minmax(0, 1fr);
     align-items: stretch;
   }
 
   .doc-check {
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     padding-left: 16px;
     border-bottom: 1px solid var(--color-divider);
     cursor: pointer;
@@ -2808,6 +2822,17 @@ button.kpi-value:hover {
      aus. */
   .doc-line > .doc-row {
     padding-left: 0;
+  }
+
+  .doc-line.doc-line-head {
+    display: grid;
+    cursor: pointer;
+  }
+
+  .doc-line-head .stack {
+    justify-content: center;
+    padding: 12px 16px 12px 0;
+    border-bottom: 1px solid var(--color-divider);
   }
 
   .tx-head .tx-check {
@@ -5249,7 +5274,34 @@ button.kpi-value:hover {
   cursor: pointer;
 }
 
-.switch-row input {
+/* Jedes Kaestchen, das keine eigene Zeichnung mitbringt.
+
+   `switch-row` hatte diese Regel seit je. `sheet-rule`, `report-entry`, `tx-check`,
+   `import-check` und `doc-check` kamen spaeter dazu und bekamen sie nie: dreizehn Pixel
+   statt achtzehn und das Blau des Betriebssystems statt der Akzentfarbe -- sieben Kaestchen
+   der Anwendung zeichnete bis zum 25.12.2026 der Browser.
+
+   Die Pruefung sah es nicht, weil sie die Klasse an der Marke zaehlt und nicht, ob die
+   Klasse auch zeichnet. Eine Hausklasse, die nichts tut, sieht aus wie eine, die etwas tut.
+
+   `radio` fehlt hier mit Absicht: Dort ist das Kaestchen verborgen und ein eigener Punkt
+   steht an seiner Stelle. */
+.switch-row input,
+.sheet-rule input[type="checkbox"],
+.report-entry input[type="checkbox"],
+.tx-check input,
+.import-check input,
+.doc-check input,
+
+/* Dasselbe Kaestchen, nur ueber die aeussere Marke erreicht: In der Kopfzeile ist die ganze
+   Zeile die Beschriftung, damit auch der Text den Haken setzt -- `doc-check` steht als Huelle
+   darin. Der Waehler ist darum keine zweite Zeichnung, sondern derselbe Weg von aussen. */
+.doc-line-head input {
+  /* `flex: none`, weil die Kaestchenspalte eine Flex-Huelle ist: Ohne das gibt ein
+     Kaestchen seine Breite auf, sobald die Spalte enger ist als es selbst -- und zwar
+     lautlos. Die Hoehe bleibt dabei stehen, denn geschrumpft wird nur in der Laufrichtung.
+     Am 25.12.2026 stand dort genau das: achtzehn Pixel hoch und dreizehn breit. */
+  flex: none;
   width: 18px;
   height: 18px;
   margin: 0;

@@ -192,6 +192,75 @@ public sealed class DokumentenlisteTests
         Assert.Contains("display: flex", regel.Value, StringComparison.Ordinal);
         Assert.DoesNotContain("display: block", regel.Value, StringComparison.Ordinal);
     }
+
+    // ── Der Haken fuer alles ───────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Der Haken oben nimmt jeden Treffer des Filters, nicht jede gezeichnete Zeile.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Deckel begrenzt, was gezeichnet wird. Naehme der Haken nur die gezeichneten,
+    /// haetten „alle" und „alle" zwei Bedeutungen -- eine davon abhaengig von der
+    /// Fenstergroesse. Wer siebzig Treffer vor sich hat und fuenfzig gezeichnet sieht, haengt
+    /// dann fuenfzig Belege an ein Objekt und glaubt, es waeren alle.</para>
+    /// <para><b>Das faellt niemandem auf.</b> Die Meldung des Servers nennt die Zahl, die
+    /// angekommen ist, und fuenfzig klingt nicht falsch. Die zwanzig fehlen erst Wochen
+    /// spaeter, wenn jemand sie sucht.</para>
+    /// <para>Der naheliegende Rueckbau ist <c>documents.Take(gezeigt)</c> -- er sieht
+    /// sparsamer aus und waere genau der Fehler. Danach wird hier gesucht.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Haken_oben_nimmt_jeden_Treffer()
+    {
+        var maske = Maske();
+        var start = maske.IndexOf("private void AlleUmschalten(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AlleUmschalten gibt es nicht mehr.");
+
+        var ende = maske.IndexOf("\n    }", start, StringComparison.Ordinal);
+        var rumpf = maske[start..ende];
+
+        Assert.Contains("documents.Select(", rumpf, StringComparison.Ordinal);
+        Assert.DoesNotContain("gezeigt", rumpf, StringComparison.Ordinal);
+        Assert.DoesNotContain("Take(", rumpf, StringComparison.Ordinal);
+    }
+
+    /// <summary>Die Zahl steht vor dem Klick, nicht erst danach in der Leiste.</summary>
+    /// <remarks>
+    /// „Alle waehlen" allein ist eine Zusage ohne Groesse. Neben fuenfzig sichtbaren Zeilen
+    /// liest sie sich als fuenfzig, und die Leiste nennt hinterher siebzig -- da ist der
+    /// Haken schon gesetzt.
+    /// </remarks>
+    [Fact]
+    public void Die_Kopfzeile_nennt_die_Zahl_vor_dem_Klick()
+    {
+        Assert.Contains("Alle @documents.Count ", Maske(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Was der Deckel zurueckhaelt, steht nur da, wo er ueberhaupt etwas zurueckhaelt.
+    /// </summary>
+    /// <remarks>
+    /// Die Folge gehoert an die Stelle, an der sie eintreten kann -- sonst ist sie
+    /// Erklaerung. Steht die Zeile ausserhalb ihrer Bedingung, meldet sie bei dreiundzwanzig
+    /// Treffern „0 davon stehen noch nicht in der Liste".
+    /// </remarks>
+    [Fact]
+    public void Die_zurueckgehaltenen_stehen_nur_wo_es_welche_gibt()
+    {
+        var maske = Maske();
+        var satz = maske.IndexOf("davon stehen noch nicht in der Liste", StringComparison.Ordinal);
+        Assert.True(satz >= 0, "Den Hinweis auf die zurueckgehaltenen Belege gibt es nicht mehr.");
+
+        // Die letzte Bedingung davor muss die des Deckels sein.
+        var davor = maske[..satz];
+        var bedingung = davor.LastIndexOf("@if (", StringComparison.Ordinal);
+        Assert.True(bedingung >= 0, "Der Hinweis steht unter keiner Bedingung.");
+
+        Assert.Contains(
+            "documents.Count > gezeigt",
+            davor[bedingung..],
+            StringComparison.Ordinal);
+    }
 }
 
 /// <summary>
@@ -219,7 +288,7 @@ public sealed class BuchungslisteTests
         var maske = Maske();
 
         Assert.Contains("private int gezeigt = Nachschlag;", maske, StringComparison.Ordinal);
-        Assert.Contains("onlyOpen, propertyFilter,\n            gezeigt, ct);", maske.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("onlyOpen, propertyFilter,\r\n            gezeigt, ct);", maske.ReplaceLineEndings("\r\n"), StringComparison.Ordinal);
     }
 
     /// <summary>Unter der Liste steht ein Knopf, der nachlegt.</summary>
@@ -254,11 +323,11 @@ public sealed class BuchungslisteTests
     [Fact]
     public void Der_Deckel_klappt_beim_Filterwechsel_zu_und_beim_Nachlegen_nicht()
     {
-        var maske = Maske().ReplaceLineEndings("\n");
+        var maske = Maske().ReplaceLineEndings("\r\n");
 
         Assert.Contains("ReloadListAsync(vonVorn: false)", maske, StringComparison.Ordinal);
         Assert.Contains("bool vonVorn = true)", maske, StringComparison.Ordinal);
-        Assert.Contains("if (vonVorn)\n        {\n            gezeigt = Nachschlag;\n        }",
+        Assert.Contains("if (vonVorn)\r\n        {\r\n            gezeigt = Nachschlag;\r\n        }",
             maske, StringComparison.Ordinal);
     }
 

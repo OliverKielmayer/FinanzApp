@@ -29,13 +29,13 @@ public sealed class FormularzeileTests
     /// <c>switch-row</c> ist die Zeile mit Kaestchen und Beschriftung, <c>radio</c> der
     /// runde Punkt fuer eine Wahl unter mehreren, <c>sheet-rule</c> die abgesetzte Regel
     /// unter einem Formular, <c>tx-check</c>/<c>import-check</c>/<c>doc-check</c> das
-    /// Kaestchen in einer Buchungs-, Import- oder Belegzeile, <c>report-entry</c> die Zeile
-    /// einer Auswertung.
+    /// Kaestchen in einer Buchungs-, Import- oder Belegzeile, <c>doc-line-head</c> die
+    /// Kopfzeile darueber, die alle waehlt, <c>report-entry</c> die Zeile einer Auswertung.
     /// </remarks>
     private static readonly string[] Hausklassen =
     [
         "switch-row", "radio", "sheet-rule", "tx-check", "import-check", "doc-check",
-        "report-entry",
+        "doc-line-head", "report-entry",
     ];
 
     /// <summary>
@@ -154,5 +154,99 @@ public sealed class FormularzeileTests
             "Diese Feldbeschriftungen tragen label-strong und schreien damit:"
                 + Environment.NewLine
                 + string.Join(Environment.NewLine, laut));
+    }
+
+    /// <summary>
+    /// Jede Hausklasse zeichnet ihr Kaestchen auch wirklich.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Luecke, die das schliesst.</b> Die Pruefung darueber zaehlt die Klasse an
+    /// der Marke. Sie sagt nichts darueber, ob diese Klasse im Stilblatt ueberhaupt etwas
+    /// tut -- und am 25.12.2026 taten fuenf von sieben nichts. <c>switch-row</c> hatte seine
+    /// Regel seit je; <c>sheet-rule</c>, <c>report-entry</c>, <c>tx-check</c>,
+    /// <c>import-check</c> und <c>doc-check</c> kamen spaeter dazu und bekamen sie nie. Am
+    /// Bildschirm gemessen: dreizehn Pixel statt achtzehn, Systemblau statt Akzentfarbe.</para>
+    /// <para><b>Eine Hausklasse, die nichts tut, sieht aus wie eine, die etwas tut.</b> Im
+    /// Quelltext steht sie da, die Pruefung ist gruen, und nur das Auge sieht den
+    /// Unterschied. Darum wird hier nicht die Klasse gesucht, sondern ihre Regel.</para>
+    /// <para><c>width</c> ist der Pruefstein und nicht die Farbe: Wer die Breite setzt, hat
+    /// das Kaestchen in die Hand genommen. <c>radio</c> besteht damit ebenfalls -- es setzt
+    /// <c>width: 0</c> und stellt einen eigenen Punkt daneben, was eine vollstaendige
+    /// Zeichnung ist und keine fehlende.</para>
+    /// </remarks>
+    [Fact]
+    public void Jede_Hausklasse_zeichnet_ihr_Kaestchen_auch()
+    {
+        var blaetter = string.Join(
+            "\n",
+            new[] { "app.css", "industry.css" }.Select(
+                n => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Stilblaetter", n))));
+
+        // Nur die Klassen, die im Haus wirklich ein Kaestchen umschliessen.
+        var umschliessend = new SortedSet<string>(StringComparer.Ordinal);
+
+        foreach (var (name, text) in Schirme())
+        {
+            foreach (Match k in Regex.Matches(text, @"<input[^>]*type=""checkbox"""))
+            {
+                var davor = text[..k.Index];
+                Match? marke = null;
+
+                foreach (Match m in Regex.Matches(davor, @"<label\b([^>]*)>"))
+                {
+                    marke = m;
+                }
+
+                if (marke is null || marke.Index < davor.LastIndexOf("</label>", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var klasse = Regex.Match(marke.Groups[1].Value, @"class=""([^""]*)""");
+
+                if (klasse.Success)
+                {
+                    umschliessend.UnionWith(Hausklassen.Where(
+                        h => klasse.Groups[1].Value.Contains(h, StringComparison.Ordinal)));
+                }
+            }
+        }
+
+        var ohneZeichnung = umschliessend
+            .Where(h => !ZeichnetSeinKaestchen(blaetter, h))
+            .ToList();
+
+        // Mindestfang: Findet die Suche keine Klassen mehr, misst sie auch nichts mehr.
+        Assert.True(
+            umschliessend.Count >= 5,
+            $"Nur {umschliessend.Count} Klassen gefunden — die Suche greift nicht mehr.");
+
+        Assert.True(
+            ohneZeichnung.Count == 0,
+            "Diese Hausklassen umschliessen ein Kaestchen, ohne es zu zeichnen:"
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, ohneZeichnung));
+    }
+
+    /// <summary>Ob irgendeine Regel das Kaestchen dieser Klasse bemisst.</summary>
+    private static bool ZeichnetSeinKaestchen(string css, string klasse)
+    {
+        foreach (Match regel in Regex.Matches(css, @"([^{}]+)\{([^}]*)\}"))
+        {
+            if (!Regex.IsMatch(regel.Groups[2].Value, @"(^|[;\s])width\s*:"))
+            {
+                continue;
+            }
+
+            foreach (var waehler in regel.Groups[1].Value.Split(','))
+            {
+                if (Regex.IsMatch(waehler, @"\." + Regex.Escape(klasse) + @"\b[^,]*\binput\b"))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }
