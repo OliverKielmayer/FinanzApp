@@ -1,0 +1,227 @@
+@*
+    Bottom-Sheet der Stapelvergabe an Belegen. Zwei Fassungen in einem Rahmen: ein Objekt
+    anhängen oder in einen Ordner legen. Welche es ist, hat der Knopf entschieden, der das
+    Sheet geöffnet hat — hier steht keine Weiche mehr. Wer hier ankommt, weiß, was er will.
+
+    Ein Tipp auf eine Zeile vergibt sofort und schließt. Es gibt nichts zu bestätigen: Die
+    Auswahl stand vorher fest, und der Kopf nennt sie noch einmal.
+*@
+@implements IDisposable
+
+<button type="button" class="backdrop" aria-label="Schließen" @onclick="OnClose"></button>
+
+<div class="sheet" role="dialog" aria-modal="true" tabindex="-1"
+     aria-label="@(ForFolder ? "Belege in einen Ordner legen" : "Belege an ein Objekt hängen")">
+    <div class="sheet-head">
+        <div class="stack">
+            <span class="kicker">Stapelvergabe</span>
+            <span class="sheet-payee">@Count @(Count == 1 ? "Beleg" : "Belege")</span>
+
+            @* Die Folge — und nur dort, wo sie eintreten kann. Beim Ordner hat der Filter den
+               Bereich schon festgelegt; dort gäbe es nichts zu verschonen, und der Satz wäre
+               eine Erklärung für einen Fall, den es nicht gibt. *@
+            @if (!ForFolder)
+            {
+                <span class="meta">Was schon daran hängt, bleibt wie es ist.</span>
+            }
+        </div>
+    </div>
+
+    <div class="sheet-body">
+        @if (ForFolder)
+        {
+            <div class="picker">
+                @*
+                    Beschriftung und Hinweis stehen im Stapel und nicht nebeneinander: Beide
+                    sind `inline`, und der `picker` ist ein Block — ohne Stapel lief der
+                    Hinweis dem Titel hinterher in dieselbe Zeile. Bei gefuellter Liste fiel
+                    das nicht auf, weil die Ordnerzeilen Bloecke sind und selbst umbrechen.
+                *@
+                <div class="stack">
+                    <span class="label-strong">In einen Ordner legen</span>
+
+                    @if (faecher.Count == 0)
+                    {
+                        @* Kein Leerlauf ohne Ausweg: Angelegt wird ein Ordner auf der Seite
+                           dahinter, und ohne diesen Satz sucht man ihn hier drin. *@
+                        <span class="meta">
+                            In diesem Bereich gibt es noch keinen Ordner — angelegt wird er in
+                            der Liste dahinter.
+                        </span>
+                    }
+                </div>
+
+                @foreach (var fach in faecher)
+                {
+                    <button type="button" class="tap more-row" disabled="@busy"
+                            @onclick="() => NimmAsync(fach.Id)">
+                        <span class="stack">
+                            <span class="more-label">@fach.Name</span>
+                        </span>
+                    </button>
+                }
+            </div>
+
+            @*
+                Herausnehmen nur, wenn es ueberhaupt Ordner gibt. Gibt es im Bereich keinen,
+                kann auch kein Beleg darin liegen — der Riegel am Dienst laesst nur Ordner des
+                eigenen Bereichs zu. Der Knopf waere einer, der sicher nichts tut, und das ist
+                schlimmer als keiner.
+            *@
+            @if (faecher.Count > 0)
+            {
+                <div class="picker last">
+                    <button type="button" class="tap more-row" disabled="@busy"
+                            @onclick="() => NimmAsync(null)">
+                        <span class="stack">
+                            <span class="more-label">Aus dem Ordner nehmen</span>
+                            <span class="meta">Die Belege liegen danach im Bereich selbst.</span>
+                        </span>
+                    </button>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="picker">
+                <span class="label-strong">Objekt anhängen</span>
+
+                <div class="searchbar">
+                    <input class="input" type="search" placeholder="Vertrag, Immobilie, Fahrzeug …"
+                           aria-label="Objekt suchen" value="@term" @oninput="OnSearchInput" />
+                </div>
+
+                @if (searching)
+                {
+                    <span class="meta">Wird gesucht …</span>
+                }
+                else if (term.Trim().Length > 1 && hits.Count == 0)
+                {
+                    <span class="meta">Kein Objekt passt zu „@term“.</span>
+                }
+
+                @foreach (var hit in hits)
+                {
+                    <button type="button" class="tap more-row" disabled="@busy"
+                            @onclick="() => HaengAsync(hit)">
+                        <span class="stack">
+                            <span class="more-label">@hit.Label</span>
+                            <span class="meta">@hit.TargetLabel · @hit.Subtitle</span>
+                        </span>
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @* Der Rückweg. Es gibt nichts zu bestätigen — ein „Fertig“ daneben verspräche eine
+       zweite Stufe, die es nicht gibt. *@
+    <div class="sheet-foot">
+        <button type="button" class="btn btn-secondary" @onclick="OnClose">Abbrechen</button>
+    </div>
+</div>
+
+@code {
+    /// <summary>Wie viele Belege gewählt sind. Steht im Kopf.</summary>
+    [Parameter] public int Count { get; set; }
+
+    /// <summary>Ordner statt Objekt.</summary>
+    [Parameter] public bool ForFolder { get; set; }
+
+    /// <summary>Der Bereich, dessen Ordner zur Wahl stehen. Nur bei <see cref="ForFolder"/>.</summary>
+    [Parameter] public DocumentArea? Area { get; set; }
+
+    [Parameter] public EventCallback<ObjectHitDto> OnPickObject { get; set; }
+
+    [Parameter] public EventCallback<int?> OnPickFolder { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    [Inject] private FinanzAppApi Api { get; set; } = default!;
+
+    private IReadOnlyList<(int Id, string Name)> faecher = [];
+    private IReadOnlyList<ObjectHitDto> hits = [];
+    private string term = string.Empty;
+    private bool searching;
+    private bool busy;
+    private CancellationTokenSource? debounce;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ForFolder && Area is { } bereich)
+        {
+            // Alle Ordner des Bereichs mit ihrem Weg, nicht nur die der offenen Ebene: Wer
+            // zwanzig Belege gewaehlt hat, will sie irgendwohin legen und nicht erst dorthin
+            // navigieren.
+            faecher = await Api.GetDocumentFoldersAsync(bereich) is { } liste
+                ? DocumentPane.Faecherliste(liste)
+                : [];
+        }
+    }
+
+    // Gesperrt, sobald einmal gedrueckt wurde. Ein zweiter Tipp waehrend des ersten Laufs
+    // schickte denselben Stapel noch einmal hinaus.
+    private async Task HaengAsync(ObjectHitDto treffer)
+    {
+        busy = true;
+        await OnPickObject.InvokeAsync(treffer);
+    }
+
+    private async Task NimmAsync(int? fach)
+    {
+        busy = true;
+        await OnPickFolder.InvokeAsync(fach);
+    }
+
+    /// <summary>
+    /// Sucht nach 250 ms Ruhe — dieselbe Wartezeit wie am Belegblatt und in der Dokumentsuche.
+    /// </summary>
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        term = e.Value?.ToString() ?? string.Empty;
+
+        debounce?.Cancel();
+        debounce?.Dispose();
+        debounce = new CancellationTokenSource();
+
+        var laufend = debounce.Token;
+
+        // Ein einzelnes Zeichen trifft halb Haushalt. Die Suche beginnt ab zwei.
+        if (term.Trim().Length < 2)
+        {
+            hits = [];
+            searching = false;
+            return;
+        }
+
+        searching = true;
+
+        try
+        {
+            await Task.Delay(250, laufend);
+
+            // Verworfen wird das Ergebnis, nicht die Anfrage: Ein abgebrochener Aufruf kaeme
+            // als „Der Server hat nicht rechtzeitig geantwortet“ zurueck, und das stimmte
+            // nicht — es hat nur jemand weitergetippt.
+            var ergebnis = await Api.SearchDocumentsAsync(term.Trim());
+
+            if (laufend.IsCancellationRequested)
+            {
+                return;
+            }
+
+            hits = ergebnis.Objects;
+            searching = false;
+            StateHasChanged();
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        debounce?.Cancel();
+        debounce?.Dispose();
+    }
+}

@@ -178,6 +178,38 @@
     hundertfuenfzig weit ausserhalb des Bildes — man muesste erst zurueckscrollen, um die
     Suche zu benutzen, die das Scrollen ueberfluessig gemacht haette.
 *@
+@*
+    Die Auswahlleiste. Sie steht über der Liste und nicht darunter: Wer wählt, schaut nach
+    oben, und bei hundertfünfzig Zeilen fände man sie am Fuß nie wieder.
+*@
+@if (selected.Count > 0)
+{
+    <AuthorizeView Roles="Owner,Member" Context="auswahl">
+        <div class="doc-selection">
+            <span class="doc-selection-count">
+                @selected.Count @(selected.Count == 1 ? "Beleg" : "Belege") ausgewählt
+            </span>
+
+            <button type="button" class="btn btn-primary"
+                    @onclick="@(() => OeffneStapel(forFolder: false))">An Objekt hängen</button>
+
+            @*
+                Der Ordnerknopf nur im gewählten Bereich. Ein Ordner gehört zu einem Bereich,
+                und über alle Bereiche hinweg stünden Ordner zur Wahl, in die die Hälfte der
+                Auswahl gar nicht darf — die Absage käme erst nach dem Drücken.
+            *@
+            @if (area is not null)
+            {
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => OeffneStapel(forFolder: true))">In Ordner legen</button>
+            }
+
+            <button type="button" class="btn btn-secondary"
+                    @onclick="AuswahlAufheben">Auswahl aufheben</button>
+        </div>
+    </AuthorizeView>
+}
+
 <div class="doc-list">
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
     @if (objects.Count > 0)
@@ -221,14 +253,29 @@
 
     @foreach (var document in documents.Take(gezeigt))
     {
-        <button type="button"
-                class="tap doc-row @(document.FileExists ? null : "missing") @(Id == document.Id ? "open" : null)"
-                @onclick="@(() => Navigation.NavigateTo(MitSuche($"/dokumente/{document.Id}")))">
-            <span class="stack">
-                <span class="doc-name">@document.FileName</span>
-                <span class="doc-meta">@Describe(document)</span>
-            </span>
-        </button>
+        @*
+            Das Kästchen steht erst ab Tablet da — genau wie bei den Buchungen. Auf dem
+            Telefon trifft ein Finger keine Reihe von Kästchen, und eine Nacharbeit über
+            hunderte Belege macht ohnehin niemand im Stehen.
+        *@
+        <div class="doc-line @(selected.Contains(document.Id) ? "picked" : null)">
+            <AuthorizeView Roles="Owner,Member" Context="zeile">
+                <label class="doc-check">
+                    <input type="checkbox" checked="@selected.Contains(document.Id)"
+                           @onchange="e => Waehle(document.Id, e)"
+                           aria-label="@($"{document.FileName} wählen")" />
+                </label>
+            </AuthorizeView>
+
+            <button type="button"
+                    class="tap doc-row @(document.FileExists ? null : "missing") @(Id == document.Id ? "open" : null)"
+                    @onclick="@(() => Navigation.NavigateTo(MitSuche($"/dokumente/{document.Id}")))">
+                <span class="stack">
+                    <span class="doc-name">@document.FileName</span>
+                    <span class="doc-meta">@Describe(document)</span>
+                </span>
+            </button>
+        </div>
     }
 
     @*
@@ -335,6 +382,14 @@
 </div>
 </div>
 
+@if (stapelOffen)
+{
+    <DocumentBatchSheet Count="selected.Count" ForFolder="stapelOrdner" Area="area"
+                        OnPickObject="StapelAnObjektAsync"
+                        OnPickFolder="StapelInOrdnerAsync"
+                        OnClose="SchliesseStapel" />
+}
+
 @code {
     /// <summary>Das geöffnete Dokument. <c>null</c> heißt: nur die Liste.</summary>
     [Parameter] public int? Id { get; set; }
@@ -391,6 +446,12 @@
         }.Select(a => ((DocumentArea?)a, DocumentAreaNames.Label(a))),
     ];
 
+    /// <summary>Die angehakten Belege. Siehe <see cref="AuswahlBeschneiden"/>.</summary>
+    private readonly HashSet<int> selected = [];
+
+    private bool stapelOffen;
+    private bool stapelOrdner;
+
     private IReadOnlyList<DocumentListItemDto> documents = [];
     private IReadOnlyList<ObjectHitDto> objects = [];
     private int total;
@@ -433,6 +494,77 @@
     private int withoutLinkCount;
     private string search = string.Empty;
     private CancellationTokenSource? debounce;
+
+    // ── Auswahl und Stapelvergabe ─────────────────────────────────────────────────────
+
+    private void Waehle(int id, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            selected.Add(id);
+        }
+        else
+        {
+            selected.Remove(id);
+        }
+    }
+
+    private void AuswahlAufheben() => selected.Clear();
+
+    /// <summary>
+    /// Was der Filter nicht mehr zeigt, ist nicht mehr gewählt.
+    /// </summary>
+    /// <remarks>
+    /// Sonst beträfe die Stapelvergabe Zeilen, die niemand vor sich hat: Wer in „Wohnen“
+    /// zwanzig Belege anhakt, dann auf „Gesundheit“ umschaltet und dort drei weitere wählt,
+    /// verschöbe mit einem Druck dreiundzwanzig — und sähe davon drei.
+    /// </remarks>
+    private void AuswahlBeschneiden() => selected.IntersectWith(documents.Select(d => d.Id));
+
+    private void OeffneStapel(bool forFolder)
+    {
+        stapelOrdner = forFolder;
+        stapelOffen = true;
+    }
+
+    private void SchliesseStapel() => stapelOffen = false;
+
+    private Task StapelAnObjektAsync(ObjectHitDto treffer) => RunAsync(async () =>
+    {
+        var fund = await Api.LinkDocumentsAsync([.. selected], treffer.TargetType, treffer.TargetId);
+
+        await NachDemStapelAsync(fund);
+    });
+
+    private Task StapelInOrdnerAsync(int? fach) => RunAsync(async () =>
+    {
+        var fund = await Api.SetDocumentsFolderAsync([.. selected], fach);
+
+        await NachDemStapelAsync(fund);
+    });
+
+    /// <summary>
+    /// Schließt den Stapel ab: melden, Auswahl aufheben, Liste neu holen.
+    /// </summary>
+    /// <remarks>
+    /// Die Meldung ist die des Servers und keine hier gebaute. Er allein weiß, was wirklich
+    /// geschrieben wurde — eine Zahl aus der Maske wäre die Zahl der Absicht.
+    /// </remarks>
+    private async Task NachDemStapelAsync(BatchDocumentResultDto? fund)
+    {
+        stapelOffen = false;
+
+        if (fund is null)
+        {
+            Toasts.Show("Der Stapel ging nicht durch.", ToastKind.Problem);
+            return;
+        }
+
+        selected.Clear();
+        Toasts.Show(fund.Message, fund.Changed > 0 ? ToastKind.Saved : ToastKind.Notice);
+
+        await ReloadAsync();
+    }
 
     private void MehrZeigen() => gezeigt += Nachschlag;
 
@@ -481,14 +613,31 @@
         => Navigation.NavigateTo(
             MitSuche(Id is { } offen ? $"/dokumente/{offen}" : "/dokumente"), replace: true);
 
+    /// <summary>
+    /// Was zu einem <em>Blick</em> gehört, nicht zu den Daten: Deckel auf Anfang, holen,
+    /// Auswahl beschneiden.
+    /// </summary>
+    /// <remarks>
+    /// Beides stand zuerst im Rumpf, und der hat zwei Ausgänge. Wer einen dritten einzieht,
+    /// denkt an die Zeilen daneben nicht — dann stünden nach einem Filterwechsel wieder
+    /// hundertfünfzig Zeilen bereit, oder die Stapelvergabe beträfe Belege, die niemand vor
+    /// sich hat. Eine Hülle ringsherum kann man nicht vergessen.
+    /// </remarks>
     protected override async Task LoadAsync()
     {
-        propertyFilter = PropertyFromQuery;
-
         // Jeder neue Blick faengt oben an. Bliebe der Deckel offen, stuenden nach einer
         // Suche mit drei Treffern immer noch hundertfuenfzig Zeilen bereit — und beim
         // naechsten Filter waere nicht mehr zu sagen, warum.
         gezeigt = Nachschlag;
+
+        await HolenAsync();
+
+        AuswahlBeschneiden();
+    }
+
+    private async Task HolenAsync()
+    {
+        propertyFilter = PropertyFromQuery;
 
         if (string.IsNullOrWhiteSpace(search))
         {

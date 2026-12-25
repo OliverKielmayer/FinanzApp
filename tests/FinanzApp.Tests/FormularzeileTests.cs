@@ -28,11 +28,15 @@ public sealed class FormularzeileTests
     /// <remarks>
     /// <c>switch-row</c> ist die Zeile mit Kaestchen und Beschriftung, <c>radio</c> der
     /// runde Punkt fuer eine Wahl unter mehreren, <c>sheet-rule</c> die abgesetzte Regel
-    /// unter einem Formular, <c>tx-check</c>/<c>import-check</c> das Kaestchen in einer
-    /// Buchungszeile, <c>report-entry</c> die Zeile einer Auswertung.
+    /// unter einem Formular, <c>tx-check</c>/<c>import-check</c>/<c>doc-check</c> das
+    /// Kaestchen in einer Buchungs-, Import- oder Belegzeile, <c>report-entry</c> die Zeile
+    /// einer Auswertung.
     /// </remarks>
     private static readonly string[] Hausklassen =
-        ["switch-row", "radio", "sheet-rule", "tx-check", "import-check", "report-entry"];
+    [
+        "switch-row", "radio", "sheet-rule", "tx-check", "import-check", "doc-check",
+        "report-entry",
+    ];
 
     /// <summary>
     /// Leer, und das ist der Zielzustand: Die Regel gilt fuer jeden Schirm ohne Ausnahme.
