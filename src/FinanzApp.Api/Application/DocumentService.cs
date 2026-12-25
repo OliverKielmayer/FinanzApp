@@ -1239,6 +1239,79 @@ public sealed class DocumentService(
         };
     }
 
+    /// <summary>Hängt mehrere Belege an dasselbe Objekt.</summary>
+    /// <remarks>
+    /// <para>Das Ziel wird <b>einmal</b> nachgeschlagen und nicht je Beleg: Es ist für alle
+    /// dasselbe, und ein Ziel, das es nicht gibt, soll den Lauf beenden, bevor die erste Zeile
+    /// geschrieben ist. Sonst hinge die Hälfte und die andere nicht.</para>
+    /// <para>Was schon an diesem Objekt hängt, bleibt liegen — und zählt als übergangen, nicht
+    /// als erledigt. Dasselbe Objekt zweimal am selben Beleg wäre keine Verknüpfung mehr,
+    /// sondern ein Doppeleintrag, den später niemand erklären kann.</para>
+    /// <para>Ein Durchgang, ein Speichern. Ein halb gelungener Lauf über hundert Belege ist
+    /// schlimmer als ein gescheiterter: Beim gescheiterten weiß man, wo man steht.</para>
+    /// </remarks>
+    public async Task<BatchDocumentResultDto> LinkBatchAsync(
+        BatchLinkDocumentsRequest request, CancellationToken ct = default)
+    {
+        var label = await labels.ResolveAsync(request.TargetType, request.TargetId, ct)
+            ?? throw new ArgumentException("Das Ziel der Verknüpfung gibt es nicht.");
+
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        // Der Mandantenfilter des Kontextes steht an beiden Abfragen. Eine Nummer aus einem
+        // fremden Haushalt faellt hier heraus und zaehlt als nicht gefunden.
+        var vorhanden = await db.Documents
+            .Where(d => ids.Contains(d.Id))
+            .Select(d => d.Id)
+            .ToListAsync(ct);
+
+        var schonDa = await db.DocumentLinks
+            .Where(l => ids.Contains(l.DocumentId)
+                && l.TargetType == request.TargetType
+                && l.TargetId == request.TargetId)
+            .Select(l => l.DocumentId)
+            .ToListAsync(ct);
+
+        var offen = vorhanden.Except(schonDa).ToList();
+
+        foreach (var id in offen)
+        {
+            db.DocumentLinks.Add(new DocumentLink
+            {
+                DocumentId = id,
+                TargetType = request.TargetType,
+                TargetId = request.TargetId,
+                Role = DocumentLinkRole.Plain,
+                CreatedAt = clock.Now,
+            });
+        }
+
+        if (offen.Count > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        var fehlt = ids.Count - vorhanden.Count;
+        var teile = new List<string> { $"{offen.Count} × {label}" };
+
+        if (schonDa.Count > 0)
+        {
+            teile.Add($"{schonDa.Count} {(schonDa.Count == 1 ? "hing" : "hingen")} schon daran");
+        }
+
+        if (fehlt > 0)
+        {
+            teile.Add($"{fehlt} nicht gefunden");
+        }
+
+        return new BatchDocumentResultDto
+        {
+            Changed = offen.Count,
+            Skipped = ids.Count - offen.Count,
+            Message = string.Join(" · ", teile),
+        };
+    }
+
     public async Task<bool> UnlinkAsync(int linkId, CancellationToken ct = default)
     {
         var link = await db.DocumentLinks.FirstOrDefaultAsync(l => l.Id == linkId, ct);

@@ -295,6 +295,27 @@ public static class ExtensionEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write);
 
+        // ── Stapelvergabe ───────────────────────────────────────────────────────────────
+        //
+        // Zwei Wege und nicht einer mit Weiche: Ein Objekt anhaengen und in einen Ordner legen
+        // sind verschiedene Dinge — das eine sagt, worum es geht, das andere, wo es liegt. Ein
+        // gemeinsamer Endpunkt mit „entweder Ziel oder Ordner“ haette beide Regeln in einen
+        // Rumpf gezwungen und jeden Aufrufer zwingen muessen, die unbenutzte Haelfte leer zu
+        // lassen.
+        //
+        // Schreibrecht an beiden: Hier entsteht etwas, anders als bei den Vorschlaegen.
+        api.MapPost("/stapel/objekt", async (
+                BatchLinkDocumentsRequest request, DocumentService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.LinkBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        api.MapPost("/stapel/ordner", async (
+                BatchFolderDocumentsRequest request, DocumentFolderService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.SetDocumentFolderBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapDelete("/links/{linkId:int}", async (
                 int linkId, DocumentService service, CancellationToken ct)
             => await service.UnlinkAsync(linkId, ct) ? Results.NoContent() : Results.NotFound())

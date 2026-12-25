@@ -414,6 +414,28 @@ public static class FinanzAppApiExtensions
             HttpMethod.Patch, $"api/documents/{documentId}/ordner",
             new SetDocumentFolderRequest { FolderId = folderId }, ct);
 
+    /// <summary>Haengt mehrere Belege auf einmal an dasselbe Objekt.</summary>
+    public static Task<BatchDocumentResultDto?> LinkDocumentsAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds,
+        LinkTargetType targetType, int targetId, CancellationToken ct = default)
+        => api.SendAsync<BatchLinkDocumentsRequest, BatchDocumentResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/objekt",
+            new BatchLinkDocumentsRequest
+            {
+                DocumentIds = documentIds,
+                TargetType = targetType,
+                TargetId = targetId,
+            }, ct);
+
+    /// <summary>Legt mehrere Belege auf einmal in einen Ordner — oder nimmt sie heraus.</summary>
+    public static Task<BatchDocumentResultDto?> SetDocumentsFolderAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds, int? folderId,
+        CancellationToken ct = default)
+        => api.SendAsync<BatchFolderDocumentsRequest, BatchDocumentResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/ordner",
+            new BatchFolderDocumentsRequest { DocumentIds = documentIds, FolderId = folderId },
+            ct);
+
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(
         this FinanzAppApi api, int taskId, int transactionId, CancellationToken ct = default)

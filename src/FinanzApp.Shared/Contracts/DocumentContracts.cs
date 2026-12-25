@@ -342,6 +342,52 @@ public sealed record CreateDocumentLinkRequest
     public required int TargetId { get; init; }
 }
 
+/// <summary>Stapelvergabe: ein Objekt für mehrere Belege auf einmal.</summary>
+/// <remarks>
+/// <para>Die Nacharbeit an einem gewachsenen Bestand geht sonst nicht auf. Siebzig Belege,
+/// die alle an dasselbe Haus gehören, wären siebzig Mal öffnen, suchen, anhängen, zurück —
+/// und an einem Abend schafft das niemand.</para>
+/// <para><b>Nicht zu verwechseln mit der Vorschlagsliste.</b> Dort rät die Anwendung das Ziel
+/// aus einer Nummer im Text, und deshalb steht dort bewusst kein Sammelknopf: Was die Maschine
+/// errät, darf sie nicht hundertfach auf einmal festschreiben. Hier nennt der Mensch das Ziel
+/// und hat die Zeilen, die er gewählt hat, vor sich. Das ist eine andere Sache.</para>
+/// </remarks>
+public sealed record BatchLinkDocumentsRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+
+    public required LinkTargetType TargetType { get; init; }
+
+    public required int TargetId { get; init; }
+}
+
+/// <summary>Stapelvergabe: ein Ordner für mehrere Belege auf einmal.</summary>
+public sealed record BatchFolderDocumentsRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+
+    /// <summary>In welchen Ordner — oder <c>null</c> zurück in den Bereich selbst.</summary>
+    public int? FolderId { get; init; }
+}
+
+/// <summary>Was die Stapelvergabe getan hat — und was sie liegen ließ.</summary>
+/// <remarks>
+/// Beide Zahlen stehen da, nicht nur die erste. Wer zwanzig Zeilen wählt und hinterher nur
+/// „18 abgelegt“ liest, weiß nicht, dass zwei fehlen, und sucht sie nie wieder. Die Meldung
+/// nennt deshalb auch den Grund — er ist das einzige, woran sich etwas ändern lässt.
+/// </remarks>
+public sealed record BatchDocumentResultDto
+{
+    /// <summary>Wie viele Belege das Ziel bekommen haben.</summary>
+    public required int Changed { get; init; }
+
+    /// <summary>Wie viele unberührt blieben.</summary>
+    public required int Skipped { get; init; }
+
+    /// <summary>Der Satz für die Meldung, z. B. „68 × Haus · 2 hingen schon daran“.</summary>
+    public required string Message { get; init; }
+}
+
 /// <summary>Antwort nach dem Hochladen einer Datei.</summary>
 public sealed record DocumentUploadResultDto
 {

@@ -246,6 +246,79 @@ public sealed class DocumentFolderService(FinanzAppDbContext db, IClock clock)
         return true;
     }
 
+    /// <summary>Legt mehrere Belege in denselben Ordner — oder nimmt sie alle heraus.</summary>
+    /// <remarks>
+    /// <para>Derselbe Riegel wie am einzelnen Beleg: Ein Ordner gehört zu einem Bereich, und
+    /// ein Beleg aus einem anderen fände sich darin nie wieder — wer den Bereich wählt, sieht
+    /// den Ordner gar nicht. Beim Stapel wird deshalb <b>nicht</b> abgebrochen, sondern die
+    /// Zeile übergangen und gezählt: Bei dreißig gewählten Belegen soll nicht einer aus einem
+    /// fremden Bereich die anderen neunundzwanzig verhindern.</para>
+    /// <para>Belege, die schon dort liegen, zählen als übergangen. Sie zu bewegen wäre ein
+    /// Schreibvorgang ohne Wirkung, und in der Meldung eine Zahl, die etwas verspricht.</para>
+    /// </remarks>
+    public async Task<BatchDocumentResultDto> SetDocumentFolderBatchAsync(
+        BatchFolderDocumentsRequest request, CancellationToken ct = default)
+    {
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        DocumentFolder? ordner = null;
+
+        if (request.FolderId is { } ziel)
+        {
+            ordner = await db.DocumentFolders.FirstOrDefaultAsync(f => f.Id == ziel, ct)
+                ?? throw new RuleViolationException("Den Ordner gibt es nicht.");
+        }
+
+        var belege = await db.Documents.Where(d => ids.Contains(d.Id)).ToListAsync(ct);
+
+        var gelegt = 0;
+        var fremd = 0;
+
+        foreach (var beleg in belege)
+        {
+            if (ordner is not null && ordner.Area != beleg.Area)
+            {
+                fremd++;
+                continue;
+            }
+
+            if (beleg.FolderId == request.FolderId)
+            {
+                continue;
+            }
+
+            beleg.FolderId = request.FolderId;
+            gelegt++;
+        }
+
+        if (gelegt > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        var teile = new List<string>
+        {
+            ordner is null
+                ? $"{gelegt} herausgenommen"
+                : $"{gelegt} in {ordner.Name} gelegt",
+        };
+
+        // Der Grund steht nur da, wo er eintreten kann, und er nennt den Bereich: Ohne ihn
+        // weiss niemand, wonach er die uebergangenen Zeilen durchsehen soll.
+        if (fremd > 0)
+        {
+            teile.Add($"{fremd} aus einem anderen Bereich als "
+                + $"{DocumentAreaNames.Label(ordner!.Area)}");
+        }
+
+        return new BatchDocumentResultDto
+        {
+            Changed = gelegt,
+            Skipped = ids.Count - gelegt,
+            Message = string.Join(" · ", teile),
+        };
+    }
+
     /// <summary>Was in einem Ordner liegt, in Worten.</summary>
     public static string Inhalt(int belege, int kinder)
     {
