@@ -228,7 +228,7 @@ public static class ImageFormats
 {
     public static bool LooksLikeImage(ReadOnlySpan<byte> start)
         => IsJpeg(start) || IsPng(start) || IsGif(start) || IsBmp(start)
-           || IsTiff(start) || IsWebp(start) || IsHeif(start);
+           || IsTiff(start) || IsWebp(start) || IsHeif(start) || IsJpeg2000(start);
 
     private static bool IsJpeg(ReadOnlySpan<byte> b)
         => b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
@@ -265,6 +265,34 @@ public static class ImageFormats
         var marke = System.Text.Encoding.ASCII.GetString(b[8..12]);
         return marke is "heic" or "heix" or "hevc" or "heim" or "heis" or "mif1" or "msf1" or "avif";
     }
+
+    /// <summary>
+    /// JPEG 2000 — als Behälter (<c>.jp2</c>) oder als nackter Codestrom (<c>.j2k</c>).
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Woran es hing.</b> PdfPig dekodiert JPEG 2000 nicht, also scheitert in
+    /// <c>Groesstes</c> der Weg über <c>TryGetPng</c>, und übrig bleiben die Rohbytes. Ohne
+    /// diese Kennung galten die als „kein Bild“ — die Seite wurde der Erkennung nie
+    /// vorgelegt. Nicht die Erkennung lag daneben: Sie lief gar nicht erst an, und der Beleg
+    /// kam mit leerem Text in die Ablage. In der Ablage des Nutzers lagen so mehrere Dutzend
+    /// Blätter, die meisten im selben Bereich, weil ein Dokumentenscanner so kodiert.</para>
+    /// <para><b>Warum das Weiterreichen genügt.</b> Die Erkennung im Behälter ist mit
+    /// <c>libopenjp2</c> gebaut und entscheidet am Inhalt, nicht an der Endung — die
+    /// Zwischendatei, die <c>ImageTextReader</c> ablegt, trägt gar keine. Unter Windows kann
+    /// die WinRT-Erkennung JPEG 2000 nicht; dort bleibt so ein Blatt stumm wie bisher. Das
+    /// ist kein Rückschritt, sondern derselbe Zustand — nur ist er jetzt auf eine Erkennung
+    /// beschränkt statt auf alle.</para>
+    /// <para><b>Zwei Gestalten</b>, und beide müssen hier stehen: Der Behälter beginnt mit
+    /// der Signaturbox <c>jP</c>, der nackte Codestrom mit dem Markerpaar SOC/SIZ. Ein PDF
+    /// darf beides einbetten; welches davon kommt, entscheidet der Erzeuger.</para>
+    /// </remarks>
+    private static bool IsJpeg2000(ReadOnlySpan<byte> b)
+        => (b.Length >= 12
+            && b[0] == 0x00 && b[1] == 0x00 && b[2] == 0x00 && b[3] == 0x0C
+            && b[4] == (byte)'j' && b[5] == (byte)'P' && b[6] == 0x20 && b[7] == 0x20
+            && b[8] == 0x0D && b[9] == 0x0A && b[10] == 0x87 && b[11] == 0x0A)
+           || (b.Length >= 4
+               && b[0] == 0xFF && b[1] == 0x4F && b[2] == 0xFF && b[3] == 0x51);
 }
 
 /// <summary>

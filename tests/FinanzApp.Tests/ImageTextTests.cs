@@ -45,6 +45,37 @@ public sealed class ImageTextTests
     }
 
     /// <summary>
+    /// JPEG 2000, in seinen beiden Gestalten — und was ihm nur ähnlich sieht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Solange diese Kennung fehlte, reichte <c>Groesstes</c> die Rohbytes einer so
+    /// kodierten Seite nicht weiter. PdfPig dekodiert JPEG 2000 nicht, also scheiterte der
+    /// Weg über PNG, und die Rohbytes galten als „kein Bild“: Der Erkennung wurde nie etwas
+    /// vorgelegt, und der Beleg kam mit leerem Text in die Ablage. Nicht die Erkennung lag
+    /// daneben — sie lief gar nicht erst an.</para>
+    /// <para>Je ein Gegenstück zu jeder Gestalt, denn beide Kennungen fangen mit etwas an,
+    /// das für sich genommen nichts bedeutet: vier Nullbytes trägt jeder ISO-Behälter, und
+    /// <c>FF 4F</c> ohne <c>FF 51</c> dahinter ist kein Codestrom.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_JPEG_2000_gilt_als_Bild()
+    {
+        // Der Behälter: die Signaturbox „jP“ mit ihrer festen Länge und ihrem festen Inhalt.
+        Assert.True(ImageFormats.LooksLikeImage(
+            new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x0D, 0x0A, 0x87, 0x0A }));
+
+        // Dieselbe Box, aber ohne ihren Inhalt — ein beliebiger Behälter.
+        Assert.False(ImageFormats.LooksLikeImage(
+            new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x6A, 0x50, 0x20, 0x20, 0x00, 0x00, 0x00, 0x00 }));
+
+        // Der nackte Codestrom: SOC, unmittelbar gefolgt von SIZ.
+        Assert.True(ImageFormats.LooksLikeImage(new byte[] { 0xFF, 0x4F, 0xFF, 0x51, 0x00, 0x29 }));
+
+        // SOC allein sagt nichts.
+        Assert.False(ImageFormats.LooksLikeImage(new byte[] { 0xFF, 0x4F, 0x00, 0x00 }));
+    }
+
+    /// <summary>
     /// Die Endung entscheidet nicht.
     /// </summary>
     /// <remarks>

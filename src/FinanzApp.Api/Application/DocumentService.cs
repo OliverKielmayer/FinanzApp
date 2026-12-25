@@ -94,7 +94,12 @@ public sealed class DocumentService(
             FilteredCount = filtered.Count,
             TotalCount = documents.Count,
             MissingFileCount = documents.Count(d => !d.FileExists),
-            WithoutTextCount = await db.Documents.CountAsync(d => d.ContentText == null, ct),
+            // Leer zählt mit. Für eine Suche ist „gelesen, nichts gefunden“ dasselbe wie
+            // „nie gelesen“: Der Beleg ist nicht zu finden. Solange hier nur die eine Hälfte
+            // stand, meldete der Schirm eine Handvoll — und Dutzende lagen stumm daneben,
+            // ohne dass der Knopf sie je angefasst hätte.
+            WithoutTextCount = await db.Documents.CountAsync(
+                d => d.ContentText == null || d.ContentText == "", ct),
             WithoutLinkCount = documents.Count(d => d.LinkedLabel is null),
         };
     }
@@ -1763,10 +1768,31 @@ public sealed class DocumentService(
     /// bildhaftes PDF bei jedem Aufruf erneut durch die Erkennung.</para>
     /// <para>Gibt zurück, ob etwas geschrieben wurde.</para>
     /// </remarks>
-    public async Task<bool> EnsureTextAsync(int documentId, CancellationToken ct = default)
+    /// <param name="retryEmpty">
+    /// Auch an einen Beleg herangehen, bei dem schon einmal nichts herauskam. Voreingestellt
+    /// nein, damit dieselbe aussichtslose Datei nicht bei jedem Aufruf wieder durch die
+    /// Erkennung läuft. Der Nachlauf setzt es, weil er genau dafür da ist: Ein Leser, den es
+    /// beim ersten Versuch noch nicht gab, erreicht den Bestand sonst nie.
+    /// </param>
+    public async Task<bool> EnsureTextAsync(
+        int documentId, bool retryEmpty = false, CancellationToken ct = default)
     {
         var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == documentId, ct);
-        if (document is null || document.ContentText is not null)
+
+        if (document is null)
+        {
+            return false;
+        }
+
+        // Steht Text da, bleibt er stehen. Ihn durch einen zweiten Lauf zu ersetzen hieße
+        // Sicheres gegen Wahrscheinliches tauschen.
+        if (document.ContentText is { Length: > 0 })
+        {
+            return false;
+        }
+
+        // Und leer bleibt leer, solange niemand ausdrücklich das Gegenteil verlangt.
+        if (document.ContentText is not null && !retryEmpty)
         {
             return false;
         }
@@ -1843,14 +1869,20 @@ public sealed class DocumentService(
     /// Holt den Text für alle Dokumente nach, die noch keinen haben.
     /// </summary>
     /// <remarks>
-    /// Einmalig gedacht, für den Bestand, der vor der Suche nach Text entstanden ist. Die
-    /// Obergrenze steht da, damit ein Aufruf endet: Hundert Belege durch eine Texterkennung
-    /// sind Minuten, und eine Anfrage, die Minuten braucht, bricht unterwegs ab.
+    /// <para>Einmalig gedacht, für den Bestand, der vor der Suche nach Text entstanden ist.
+    /// Die Obergrenze steht da, damit ein Aufruf endet: Hundert Belege durch eine
+    /// Texterkennung sind Minuten, und eine Anfrage, die Minuten braucht, bricht unterwegs
+    /// ab.</para>
+    /// <para><b>Auch die stummen.</b> Ein Beleg, aus dem beim Einliefern nichts herauskam,
+    /// trägt den leeren Text als Antwort — und war damit für immer erledigt, obwohl der
+    /// Grund oft am Leser lag und nicht am Blatt. Dies ist die Stelle, an der ein besserer
+    /// Leser den Bestand einholt, und sie ist ein Knopf und kein Nebenweg: Wer ihn drückt,
+    /// will, dass es Sekunden kostet.</para>
     /// </remarks>
     public async Task<int> BackfillTextAsync(int limit = 50, CancellationToken ct = default)
     {
         var offen = await db.Documents.AsNoTracking()
-            .Where(d => d.ContentText == null)
+            .Where(d => d.ContentText == null || d.ContentText == "")
             .OrderBy(d => d.Id)
             .Select(d => d.Id)
             .Take(limit)
@@ -1859,7 +1891,7 @@ public sealed class DocumentService(
         var gelesen = 0;
         foreach (var id in offen)
         {
-            if (await EnsureTextAsync(id, ct))
+            if (await EnsureTextAsync(id, retryEmpty: true, ct))
             {
                 gelesen++;
             }

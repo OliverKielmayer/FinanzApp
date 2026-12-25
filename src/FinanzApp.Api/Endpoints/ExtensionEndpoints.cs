@@ -630,7 +630,7 @@ public static class ExtensionEndpoints
         {
             // Holt den Text nach, falls er fehlt — ein Beleg kann abgelegt worden sein, bevor
             // es eine Erkennung gab.
-            await documents.EnsureTextAsync(documentId, ct);
+            await documents.EnsureTextAsync(documentId, ct: ct);
 
             var text = await documents.TextOfAsync(documentId, ct);
             if (text is null)
