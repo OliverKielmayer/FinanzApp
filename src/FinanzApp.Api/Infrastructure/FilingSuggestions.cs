@@ -9,11 +9,22 @@ namespace FinanzApp.Api.Infrastructure;
 /// <param name="Area">Der Bereich, in den es gehört.</param>
 /// <param name="TypeName">Der Dokumenttyp, unter dem es abgelegt gehört.</param>
 /// <param name="Hits">Die Wörter, die den Ausschlag gegeben haben.</param>
+/// <param name="IsFallback">
+/// Ob die allgemeine Rechnung geantwortet hat — die Regel, die zuletzt steht und nur greift,
+/// wenn nichts Genaueres die Schwelle erreicht.
+///
+/// <para>Für den Posteingang macht das keinen Unterschied: Dort steht ein Mensch davor, und
+/// „Rechnung“ ist als Vermutung brauchbar. Wer dagegen ohne Rückfrage eintragen will, muss
+/// die beiden auseinanderhalten können — ein Rückfall sagt nicht „das ist eine Rechnung“,
+/// sondern „mehr war nicht zu erkennen“, und das ist zu wenig für einen Eintrag, den danach
+/// niemand mehr nachprüft.</para>
+/// </param>
 public readonly record struct FilingSuggestion(
     string Label,
     DocumentArea Area,
     string TypeName,
-    IReadOnlyList<string> Hits);
+    IReadOnlyList<string> Hits,
+    bool IsFallback = false);
 
 /// <summary>
 /// Erkennt am Text, was für ein Schreiben vorliegt — und schlägt eine Ablage vor.
@@ -214,7 +225,8 @@ public static class FilingSuggestions
             if (punkte > bestePunkte)
             {
                 bestePunkte = punkte;
-                bester = new FilingSuggestion(regel.Label, regel.Area, regel.TypeName, treffer);
+                bester = new FilingSuggestion(
+                    regel.Label, regel.Area, regel.TypeName, treffer, regel.IsFallback);
             }
         }
 

@@ -3,99 +3,291 @@
 @inherits AppPage
 
 @*
-    Die Nacharbeit: Belege, die längst abgelegt sind, an denen aber nie ein Objekt hing —
-    obwohl sie es bei seiner Nummer nennen.
+    Die Nacharbeit an der Ablage: Belege, die längst liegen, denen aber etwas fehlt, das ihr
+    eigener Text hergibt. Drei Fälle, und sie unterscheiden sich darin, wer entscheidet.
 
     Ein eigener Schirm und kein Filter an der Ablage: Die Zeile trägt hier nicht nur den
-    Beleg, sondern das gefundene Objekt und den Knopf dazu. In einer Belegliste hätte das
-    keinen Platz, und der Weg über das Belegblatt kostet bei hunderten Belegen hundert
-    Seitenwechsel.
+    Beleg, sondern das Gefundene und den Knopf dazu. In einer Belegliste hätte das keinen
+    Platz, und der Weg über das Belegblatt kostet bei hunderten Belegen hundert Seitenwechsel.
 
-    Kein Sammelknopf. Die Eichung am eigenen Bestand lag bei knapp zwei von hundert daneben;
-    bei hunderten auf einmal wären das mehrere falsche Zuordnungen, die danach niemand mehr
-    findet. Gedrückt wird Zeile für Zeile — der Gewinn ist, dass alle auf einer Seite stehen.
+    Und hier und nicht an der Belegliste, weil jede dieser Zahlen entsteht, indem der Text des
+    ganzen Bestands durchgegangen wird — mehrere Megabyte. Das darf ein Schirm kosten, den man
+    aufsucht; nicht einer, den man zehnmal am Tag öffnet.
+
+    Ein Sammelknopf nur für die Art, und nur dort, wo nichts weggenommen wird. Bei den
+    Objekten gibt es keinen: Die Eichung am eigenen Bestand lag bei knapp zwei von hundert
+    daneben, und bei hunderten auf einmal wären das mehrere falsche Zuordnungen, die danach
+    niemand mehr findet. Beim Bereichswechsel gilt dasselbe, deshalb steht er darunter als
+    eigener Block mit einem Knopf je Zeile.
 *@
 
 <PageTitle>Vorschläge — Privates Büro</PageTitle>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
-    @if (data is { } liste)
+    @if (data is { } liste && arten is { } nacharbeit)
     {
         <section class="hero">
-            <span class="label-muted">Nennen ihr Objekt bei der Nummer</span>
-            <span class="hero-value medium num">@liste.Count</span>
+            <span class="label-muted">Art fehlt, der Text nennt sie</span>
+            <span class="hero-value medium num">@nacharbeit.Ready</span>
             <span class="hero-delta">
-                @(liste.Count == 1 ? "Beleg" : "Belege") · an keinem Objekt
+                @(nacharbeit.Ready == 1 ? "Beleg" : "Belege") · ohne Rückfrage einzutragen
             </span>
         </section>
 
-        @if (liste.Count == 0)
+        @if (nacharbeit.Ready == 0 && nacharbeit.Conflicts.Count == 0 && liste.Count == 0)
         {
             @*
-                Zwei Lesarten, und beide stimmen: Es gibt nichts nachzutragen, oder kein Beleg
-                nennt eine Nummer, die zu einem Objekt passt. Der Satz im Kasten sagt die
-                zweite, weil die erste schon aus der Null darüber folgt.
+                Zwei Lesarten, und beide stimmen: Es gibt nichts nachzutragen, oder kein
+                abgelegter Beleg gibt etwas her. Der Satz im Kasten sagt die zweite, weil die
+                erste schon aus der Null darüber folgt.
             *@
             <div class="empty-area">
                 <span class="empty-area-icon"><ActionIcon Name="erledigt" /></span>
                 <span class="empty-area-title">Nichts nachzutragen</span>
                 <span class="empty-area-text">
-                    Kein abgelegter Beleg ohne Objekt nennt eine Vertrags-, Policen- oder
-                    Depotnummer aus dem Bestand.
+                    Kein abgelegter Beleg nennt in seinem Text eine Art oder eine Nummer, die
+                    hier noch fehlte.
                 </span>
                 <button type="button" class="btn btn-ghost"
                         @onclick="@(() => Navigation.NavigateTo("/dokumente"))">Zur Ablage</button>
             </div>
         }
 
-        @foreach (var beleg in liste)
+        @if (nacharbeit.Ready > 0)
         {
-            <div class="suggestion-group">
-                @*
-                    Der Weg zum Beleg selbst. Wer unsicher ist, ob der Vorschlag stimmt, sieht
-                    dort das Papier — und die Nummer steht ohnehin am Knopf darunter.
-                *@
-                <button type="button" class="tap doc-row"
-                        @onclick="@(() => Navigation.NavigateTo($"/dokumente/{beleg.DocumentId}"))">
-                    <span class="stack">
-                        <span class="doc-name">@beleg.Title</span>
-                        <span class="doc-meta">
-                            @(beleg.DocumentDate is { } tag ? GermanFormat.Date(tag) : "ohne Datum")
-                        </span>
-                    </span>
-                </button>
+            <div class="list-head">
+                <span class="label-strong">Art nachtragen</span>
+                <span class="list-count num">@nacharbeit.Ready</span>
+            </div>
 
-                <AuthorizeView Roles="Owner,Member" Context="anhaengen">
-                    @foreach (var vorschlag in beleg.Suggestions)
+            @*
+                Die Aufstellung steht vor dem Knopf. „Alle eintragen" sagt den Umfang, aber
+                nicht, ob der Vorschlag taugt; wer hier liest, wie oft welche Art käme, kann
+                das beurteilen — und wer dann nicht drückt, hatte einen Grund.
+            *@
+            @foreach (var art in nacharbeit.Tally)
+            {
+                <div class="row">
+                    <span>@art.TypeName</span>
+                    <span class="num">@art.Count</span>
+                </div>
+            }
+
+            <AuthorizeView Roles="Owner,Member" Context="nachtragen">
+                @*
+                    Dieselbe Form wie unter der Belegliste: links der Zustand, rechts der
+                    Knopf. Eigenes zu bauen hiesse, einen zweiten Fuss zu erfinden, der
+                    dasselbe tut und anders aussieht.
+                *@
+                <div class="doc-foot">
+                    @if (nacharbeit.Moves > 0)
                     {
                         @*
-                            Das Kettenzeichen rechts unterscheidet den Knopf von der Zeile
-                            darüber: Der eine führt zum Beleg, der andere hängt an. Ohne das
-                            sähen zwei Knöpfe untereinander gleich aus und täten Verschiedenes.
+                            Folge, und nur wenn sie eintreten kann: Eine fehlende Art
+                            einzutragen nimmt nichts weg, einen Beleg aus „Sonstiges"
+                            herauszuholen verschiebt seine Datei. Wer danach im Dateimanager
+                            sucht, findet sie woanders — das gehört vor den Klick.
+                        *@
+                        <span>
+                            @nacharbeit.Moves davon
+                            @(nacharbeit.Moves == 1 ? "wechselt" : "wechseln")
+                            aus „Sonstiges" in ihren Bereich — die Datei zieht mit.
+                        </span>
+                    }
+                    else
+                    {
+                        <span>Kein Beleg wechselt dabei den Bereich.</span>
+                    }
+
+                    <button type="button" class="btn btn-primary" disabled="@busy"
+                            @onclick="NachtragenAsync">
+                        @(busy ? "trägt ein …" : $"Alle {nacharbeit.Ready} eintragen")
+                    </button>
+                </div>
+            </AuthorizeView>
+        }
+
+        @if (nacharbeit.Conflicts.Count > 0)
+        {
+            <div class="list-head">
+                <span class="label-strong">Strittig</span>
+                <span class="list-count num">@nacharbeit.Conflicts.Count</span>
+            </div>
+
+            @foreach (var fall in nacharbeit.Conflicts)
+            {
+                <div class="suggestion-group">
+                    @*
+                        Der Weg zum Beleg selbst. Hier liegt der Beleg schon irgendwo, und der
+                        Vorschlag will ihn woanders hin — wer das entscheidet, will das Papier
+                        gesehen haben.
+                    *@
+                    <button type="button" class="tap doc-row"
+                            @onclick="@(() => Navigation.NavigateTo($"/dokumente/{fall.DocumentId}"))">
+                        <span class="stack">
+                            <span class="doc-name">@fall.Title</span>
+                            <span class="doc-meta">
+                                @DocumentAreaNames.Label(fall.CurrentArea) ·
+                                @(fall.DocumentDate is { } tag ? GermanFormat.Date(tag) : "ohne Datum")
+                            </span>
+                        </span>
+                    </button>
+
+                    <AuthorizeView Roles="Owner,Member" Context="strittig">
+                        @*
+                            Die Trefferwörter stehen dabei. Wer „Versicherungsschein" als Grund
+                            liest, erkennt sein Papier wieder; wer nur den Zielbereich liest,
+                            nicht — und ein Vorschlag ohne Grund ist einer, dem man entweder
+                            blind folgt oder gar nicht.
                         *@
                         <button type="button" class="tap more-row" disabled="@busy"
-                                @onclick="@(() => AnhaengenAsync(beleg, vorschlag))">
+                                @onclick="@(() => UebernehmenAsync(fall))">
                             <span class="stack">
-                                <span class="more-label">@vorschlag.Label</span>
-                                <span class="meta">
-                                    @vorschlag.TargetLabel · Nr. @vorschlag.MatchedNumber
+                                <span class="more-label">
+                                    @fall.TypeName · nach @DocumentAreaNames.Label(fall.SuggestedArea)
                                 </span>
+                                <span class="meta">@string.Join(" · ", fall.Hits)</span>
                             </span>
-                            <ActionIcon Name="objekt" />
+                            <ActionIcon Name="typ" />
                         </button>
-                    }
-                </AuthorizeView>
+                    </AuthorizeView>
+                </div>
+            }
+        }
+
+        @if (liste.Count > 0)
+        {
+            <div class="list-head">
+                <span class="label-strong">Objekt nennen</span>
+                <span class="list-count num">@liste.Count</span>
             </div>
+
+            @foreach (var beleg in liste)
+            {
+                <div class="suggestion-group">
+                    @*
+                        Der Weg zum Beleg selbst. Wer unsicher ist, ob der Vorschlag stimmt, sieht
+                        dort das Papier — und die Nummer steht ohnehin am Knopf darunter.
+                    *@
+                    <button type="button" class="tap doc-row"
+                            @onclick="@(() => Navigation.NavigateTo($"/dokumente/{beleg.DocumentId}"))">
+                        <span class="stack">
+                            <span class="doc-name">@beleg.Title</span>
+                            <span class="doc-meta">
+                                @(beleg.DocumentDate is { } tag ? GermanFormat.Date(tag) : "ohne Datum")
+                            </span>
+                        </span>
+                    </button>
+
+                    <AuthorizeView Roles="Owner,Member" Context="anhaengen">
+                        @foreach (var vorschlag in beleg.Suggestions)
+                        {
+                            @*
+                                Das Kettenzeichen rechts unterscheidet den Knopf von der Zeile
+                                darüber: Der eine führt zum Beleg, der andere hängt an. Ohne das
+                                sähen zwei Knöpfe untereinander gleich aus und täten Verschiedenes.
+                            *@
+                            <button type="button" class="tap more-row" disabled="@busy"
+                                    @onclick="@(() => AnhaengenAsync(beleg, vorschlag))">
+                                <span class="stack">
+                                    <span class="more-label">@vorschlag.Label</span>
+                                    <span class="meta">
+                                        @vorschlag.TargetLabel · Nr. @vorschlag.MatchedNumber
+                                    </span>
+                                </span>
+                                <ActionIcon Name="objekt" />
+                            </button>
+                        }
+                    </AuthorizeView>
+                </div>
+            }
         }
     }
 </AsyncView>
 
 @code {
     private IReadOnlyList<DocumentSuggestionDto>? data;
+    private TypeSuggestionsDto? arten;
     private bool busy;
 
     protected override async Task LoadAsync()
-        => data = await Api.GetLinkSuggestionsAsync();
+    {
+        data = await Api.GetLinkSuggestionsAsync();
+        arten = await Api.GetTypeSuggestionsAsync();
+    }
+
+    /// <summary>
+    /// Trägt die Art überall dort ein, wo sie ohne Rückfrage feststeht.
+    /// </summary>
+    /// <remarks>
+    /// Mit Neuladen, anders als beim Anhängen daneben. Der Lauf fasst hunderte Belege an, und
+    /// welche danach noch strittig sind, lässt sich aus der Antwort nicht ableiten — ein
+    /// nachgetragener Bereich kann einen Streitfall auflösen. Die Sekunde Wartezeit ist der
+    /// Preis dafür, dass der Schirm danach stimmt.
+    /// </remarks>
+    private async Task NachtragenAsync()
+    {
+        busy = true;
+
+        try
+        {
+            var ergebnis = await Api.ApplyTypeSuggestionsAsync();
+            Toasts.Show(
+                ergebnis.Applied == 1
+                    ? "Ein Beleg hat seine Art."
+                    : $"{ergebnis.Applied} Belege haben ihre Art.",
+                ToastKind.Saved);
+
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Übernimmt einen Streitfall — und nimmt ihn aus der Liste.
+    /// </summary>
+    /// <remarks>
+    /// Ohne Neuladen, wie beim Anhängen: Die Liste entsteht, indem der Text jedes abgelegten
+    /// Belegs durchsucht wird, und nach jedem Tipp neu zu laden hieße, diese Arbeit so oft zu
+    /// tun, wie jemand Belege entscheidet.
+    /// </remarks>
+    private async Task UebernehmenAsync(AreaConflictDto fall)
+    {
+        if (arten is not { } nacharbeit)
+        {
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.ApplyTypeSuggestionAsync(fall.DocumentId);
+
+            arten = nacharbeit with
+            {
+                Conflicts = [.. nacharbeit.Conflicts.Where(k => k.DocumentId != fall.DocumentId)],
+            };
+
+            Toasts.Show(
+                $"Liegt jetzt unter {DocumentAreaNames.Label(fall.SuggestedArea)}.", ToastKind.Saved);
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
 
     /// <summary>
     /// Hängt an und nimmt den Vorschlag aus der Liste.

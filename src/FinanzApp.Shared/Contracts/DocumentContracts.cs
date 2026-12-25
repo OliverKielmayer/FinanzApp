@@ -318,6 +318,69 @@ public sealed record DocumentSuggestionDto
     public required IReadOnlyList<LinkSuggestionDto> Suggestions { get; init; }
 }
 
+/// <summary>Eine Art und wie oft sie beim Nachtragen käme.</summary>
+/// <remarks>
+/// Die Aufstellung steht vor dem Knopf und nicht hinter ihm. Eine Gesamtzahl sagt den Umfang,
+/// aber nicht, ob der Vorschlag taugt; wie oft welche Art käme, sagt beides — und wer dann
+/// nicht drückt, hat gute Gründe gehabt.
+/// </remarks>
+public sealed record TypeTallyDto
+{
+    public required string TypeName { get; init; }
+    public required int Count { get; init; }
+}
+
+/// <summary>
+/// Ein Beleg, dessen Papier in einen anderen Bereich zeigt als den, in dem er liegt.
+/// </summary>
+/// <remarks>
+/// Der Streitfall. Er kommt nicht in den Sammellauf, weil dort eine getroffene Einordnung
+/// durch eine geratene ersetzt würde — am eigenen Bestand war unter einem Dutzend solcher
+/// Zeilen eine nachweislich falsch. Die Trefferwörter stehen dabei: Wer „Versicherungsschein“
+/// als Grund liest, erkennt sein Papier wieder; wer nur „Versicherung“ als Ziel liest, nicht.
+/// </remarks>
+public sealed record AreaConflictDto
+{
+    public required int DocumentId { get; init; }
+    public required string Title { get; init; }
+
+    /// <summary>Das Datum auf dem Beleg. <c>null</c>: Der Beleg trägt keines.</summary>
+    public DateOnly? DocumentDate { get; init; }
+
+    public required DocumentArea CurrentArea { get; init; }
+    public required DocumentArea SuggestedArea { get; init; }
+    public required string TypeName { get; init; }
+
+    /// <summary>Die Wörter, die den Vorschlag tragen — höchstens drei.</summary>
+    public required IReadOnlyList<string> Hits { get; init; }
+}
+
+/// <summary>Was ein Lauf eingetragen hat.</summary>
+public sealed record TypeSuggestionResultDto
+{
+    public required int Applied { get; init; }
+}
+
+/// <summary>Die Nacharbeit an der Art: was ohne Rückfrage ginge, und was nicht.</summary>
+public sealed record TypeSuggestionsDto
+{
+    /// <summary>Wie viele Belege der Sammellauf einträgt.</summary>
+    public required int Ready { get; init; }
+
+    /// <summary>
+    /// Wie viele davon dabei den Bereich wechseln — und mit ihm den Ordner auf der Platte.
+    /// </summary>
+    /// <remarks>
+    /// Eine eigene Zahl, weil es eine andere Handlung ist. Eine fehlende Art einzutragen nimmt
+    /// nichts weg; einen Beleg aus „Sonstiges“ herauszuholen verschiebt seine Datei, und wer
+    /// im Dateimanager danach sucht, findet sie woanders. Das gehört vor den Klick.
+    /// </remarks>
+    public required int Moves { get; init; }
+
+    public required IReadOnlyList<TypeTallyDto> Tally { get; init; }
+    public required IReadOnlyList<AreaConflictDto> Conflicts { get; init; }
+}
+
 public sealed record UpdateDocumentRequest
 {
     public required string Title { get; init; }

@@ -102,6 +102,34 @@ public static class ExtensionEndpoints
         api.MapGet("/vorschlaege", async (DocumentService service, CancellationToken ct)
             => Results.Ok(await service.LinkSuggestionsAsync(ct)));
 
+        // ── Belege ohne Art, zu denen der Text eine benennt ──────────────────────────────
+        //
+        // Derselbe Schirm und derselbe Grund wie oben: Die Antwort entsteht, indem der Text
+        // des ganzen Bestands durchgegangen wird. Deshalb steht sie hier und nicht nebenbei
+        // an der Belegliste, die am haeufigsten geoeffnet wird.
+        api.MapGet("/typvorschlaege", async (DocumentService service, CancellationToken ct)
+            => Results.Ok(await service.TypeSuggestionsAsync(ct)));
+
+        // Der Sammellauf. Ohne Obergrenze, weil der gespeicherte Text gelesen wird und nicht
+        // die Datei -- kein Blatt geht durch eine Erkennung.
+        api.MapPost("/typvorschlaege/uebernehmen", async (
+                DocumentService service, CancellationToken ct)
+            => Results.Ok(new TypeSuggestionResultDto
+            {
+                Applied = await service.ApplyTypeSuggestionsAsync(ct),
+            }))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // Der einzelne Streitfall, den ein Mensch gelesen und gedrueckt hat. Nicht ueber den
+        // allgemeinen Aenderungsweg: Der verlangt den ganzen Datensatz, und was die Zeile
+        // nicht mitschickt, waere danach geloescht.
+        api.MapPost("/{id:int}/typvorschlag", async (
+                int id, DocumentService service, CancellationToken ct)
+            => await service.ApplyTypeSuggestionAsync(id, ct)
+                ? Results.NoContent()
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         // Was zu einem Beleg an Werten dasteht, gelesen wie eingetragen.
         api.MapGet("/{id:int}/felder", async (
                 int id, DocumentService service, CancellationToken ct)

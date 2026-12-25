@@ -200,6 +200,27 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, CancellationToken ct = default)
         => api.GetAsync<IReadOnlyList<DocumentSuggestionDto>>("api/documents/vorschlaege", ct);
 
+    /// <summary>Belege ohne Art, zu denen ihr Text eine benennt.</summary>
+    /// <remarks>
+    /// Geht wie die Objektvorschläge den Text des ganzen Bestands durch und braucht deshalb
+    /// einen Moment. Wer sie ruft, zeigt vorher an, dass gearbeitet wird.
+    /// </remarks>
+    public static Task<TypeSuggestionsDto> GetTypeSuggestionsAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<TypeSuggestionsDto>("api/documents/typvorschlaege", ct);
+
+    /// <summary>Trägt die fehlende Art überall ein, wo sie ohne Rückfrage feststeht.</summary>
+    public static Task<TypeSuggestionResultDto> ApplyTypeSuggestionsAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.SendAsync<object?, TypeSuggestionResultDto>(
+            HttpMethod.Post, "api/documents/typvorschlaege/uebernehmen", null, ct);
+
+    /// <summary>Trägt die vorgeschlagene Art an einem einzelnen Beleg ein.</summary>
+    public static Task ApplyTypeSuggestionAsync(
+        this FinanzAppApi api, int documentId, CancellationToken ct = default)
+        => api.SendWithoutResultAsync<object?>(
+            HttpMethod.Post, $"api/documents/{documentId}/typvorschlag", null, ct);
+
     public static Task<DocumentLinkDto> LinkDocumentAsync(
         this FinanzAppApi api, int id, LinkTargetType type, int targetId, CancellationToken ct = default)
         => api.SendAsync<CreateDocumentLinkRequest, DocumentLinkDto>(

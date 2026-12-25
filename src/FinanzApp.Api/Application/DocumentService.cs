@@ -1866,6 +1866,246 @@ public sealed class DocumentService(
     }
 
     /// <summary>
+    /// Ein Beleg ohne Art, zu dem sein eigener Text eine benennt.
+    /// </summary>
+    /// <param name="Current">Der Bereich, in dem der Beleg heute liegt.</param>
+    /// <param name="Ziel">
+    /// Der Bereich, in den der Beleg gehörte. Er ist zugleich der des Vorschlags und der der
+    /// eingetragenen Art — gesucht wird nach beidem zusammen, damit das gar nicht
+    /// auseinanderfallen kann.
+    /// </param>
+    private sealed record Typtreffer(
+        int DocumentId,
+        string Title,
+        DateOnly? DocumentDate,
+        DocumentArea Current,
+        DocumentArea Ziel,
+        int TypeId,
+        string TypeName,
+        IReadOnlyList<string> Hits);
+
+    /// <summary>
+    /// Die Belege ohne Art, zu denen ihr Text eine benennt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nur echte Vorschläge.</b> Der Rückfall auf die allgemeine Rechnung fällt heraus,
+    /// und „Sonstiges“ als Ziel ebenso. Beide sagen dasselbe — mehr war nicht zu erkennen —,
+    /// und das ist zu wenig für einen Eintrag, den danach niemand nachprüft. Am eigenen
+    /// Bestand gemessen hätte der Rückfall Dutzende richtig abgelegter Versicherungsbelege
+    /// nach „Sonstiges“ geräumt; das wäre kein Aufräumen gewesen, sondern Schaden.</para>
+    /// <para>Die beiden Bedingungen fallen heute zusammen: Die allgemeine Rechnung ist die
+    /// einzige Regel, die nach „Sonstiges“ zeigt. Die zweite steht also für die nächste Regel
+    /// und nicht für diese — ein Eichlauf bekommt sie allein nicht rot, und das ist hier
+    /// vermerkt, damit der nächste sie nicht für geprüft hält.</para>
+    /// <para><b>Kontoauszüge nicht.</b> Dieselbe Ausnahme wie bei den Objektvorschlägen: Sie
+    /// werden hier nicht verwaltet, und ein Vorschlag an ihnen ist Arbeit, die niemand
+    /// bestellt hat.</para>
+    /// <para><b>Ausgemusterte nicht.</b> Der eindeutige Index über Haushalt und Name ist
+    /// gefiltert — er gilt nur für die lebenden. Derselbe Name darf also zweimal dastehen,
+    /// solange einer davon ausgemustert ist, und in der Artenliste des Nutzers war genau das
+    /// der Fall: „Versicherungspolice“ einmal ausgemustert unter „Sonstiges“, einmal lebend
+    /// unter „Versicherung“. Wer den Filter vergisst und den erstbesten Namenstreffer nimmt,
+    /// trägt eine Art ein, die niemand mehr anbietet, und räumt die Belege nebenbei in den
+    /// Haufen. Keine Prüfung am Schreibtisch zeigt das; dafür braucht es die echte
+    /// Artenliste.</para>
+    /// <para><b>Name <em>und</em> Bereich.</b> Gesucht wird nach beidem zusammen, nicht nach
+    /// dem Namen allein. Dann kann der Bereich der eingetragenen Art gar nicht von dem
+    /// abweichen, den der Vorschlag nennt.</para>
+    /// <para>Findet sich die Art im vorgeschlagenen Bereich nicht, geschieht nichts. Eine
+    /// gleichnamige aus einem anderen Bereich einzusetzen hieße, den Beleg dorthin zu ziehen —
+    /// und das ist eine Entscheidung und kein Fund.</para>
+    /// <para>Kostet einen Durchgang über den Text des ganzen Bestands — mehrere Megabyte.
+    /// Deshalb trägt kein Schirm diese Zahl nebenbei, sondern nur der, der dafür da ist.</para>
+    /// </remarks>
+    private async Task<List<Typtreffer>> TyptrefferAsync(CancellationToken ct)
+    {
+        var typen = await db.DocumentTypes.AsNoTracking()
+            .Where(t => !t.IsRetired)
+            .Select(t => new { t.Id, t.Name, t.Area })
+            .ToListAsync(ct);
+
+        var nachNameUndBereich = new Dictionary<(string Name, DocumentArea Area), int>();
+
+        foreach (var typ in typen)
+        {
+            var schluessel = (typ.Name.ToLowerInvariant(), typ.Area);
+
+            if (!nachNameUndBereich.ContainsKey(schluessel))
+            {
+                nachNameUndBereich[schluessel] = typ.Id;
+            }
+        }
+
+        // Nur die fünf Felder: Der Text allein wiegt bei einem gewachsenen Bestand mehrere
+        // Megabyte, und alles andere daneben wäre umsonst geladen.
+        var belege = await db.Documents.AsNoTracking()
+            .Where(d => d.DocumentTypeId == null && d.ContentText != null && d.ContentText != "")
+            .Select(d => new { d.Id, d.Title, d.DocumentDate, d.Area, d.ContentText })
+            .ToListAsync(ct);
+
+        var treffer = new List<Typtreffer>();
+
+        foreach (var beleg in belege)
+        {
+            if (LedgerDocuments.IstKontobuch(beleg.Title))
+            {
+                continue;
+            }
+
+            if (FilingSuggestions.For(beleg.ContentText) is not { } vorschlag
+                || vorschlag.IsFallback
+                || vorschlag.Area == DocumentArea.Other
+                || !nachNameUndBereich.TryGetValue(
+                    (vorschlag.TypeName.ToLowerInvariant(), vorschlag.Area), out var typId))
+            {
+                continue;
+            }
+
+            treffer.Add(new Typtreffer(
+                beleg.Id, beleg.Title, beleg.DocumentDate, beleg.Area, vorschlag.Area, typId,
+                vorschlag.TypeName, [.. vorschlag.Hits.Take(3)]));
+        }
+
+        return treffer;
+    }
+
+    /// <summary>
+    /// Ob dieser Treffer ohne Rückfrage eingetragen werden darf.
+    /// </summary>
+    /// <remarks>
+    /// Zwei Fälle, und keiner nimmt etwas weg: Der Bereich stimmt bereits, dann kommt nur die
+    /// fehlende Art dazu. Oder der Beleg liegt unter „Sonstiges“ — aus dem Haufen heraus ist
+    /// jeder Bereich ein Gewinn. Alles andere hieße, eine getroffene Einordnung durch eine
+    /// geratene zu ersetzen, und das entscheidet ein Mensch.
+    ///
+    /// <para>Eine Stelle für beide Seiten: Was der Schirm vorher zählt und was der Knopf
+    /// danach schreibt, muss dieselbe Bedingung sein — sonst steht eine Zahl über einer
+    /// Handlung, die etwas anderes tut.</para>
+    /// </remarks>
+    private static bool OhneRueckfrage(Typtreffer treffer)
+        => treffer.Current == treffer.Ziel || treffer.Current == DocumentArea.Other;
+
+    /// <summary>
+    /// Die Nacharbeit an der Art: was ohne Rückfrage ginge, und was nicht.
+    /// </summary>
+    public async Task<TypeSuggestionsDto> TypeSuggestionsAsync(CancellationToken ct = default)
+    {
+        var treffer = await TyptrefferAsync(ct);
+        var ohne = treffer.Where(OhneRueckfrage).ToList();
+
+        return new TypeSuggestionsDto
+        {
+            Ready = ohne.Count,
+            Moves = ohne.Count(t => t.Current != t.Ziel),
+            Tally =
+            [
+                .. ohne.GroupBy(t => t.TypeName)
+                    .Select(g => new TypeTallyDto { TypeName = g.Key, Count = g.Count() })
+                    .OrderByDescending(t => t.Count)
+                    .ThenBy(t => t.TypeName, StringComparer.CurrentCulture),
+            ],
+            Conflicts =
+            [
+                .. treffer.Where(t => !OhneRueckfrage(t))
+                    .OrderBy(t => t.Title, StringComparer.CurrentCulture)
+                    .Select(t => new AreaConflictDto
+                    {
+                        DocumentId = t.DocumentId,
+                        Title = t.Title,
+                        DocumentDate = t.DocumentDate,
+                        CurrentArea = t.Current,
+                        SuggestedArea = t.Ziel,
+                        TypeName = t.TypeName,
+                        Hits = t.Hits,
+                    }),
+            ],
+        };
+    }
+
+    /// <summary>
+    /// Trägt die fehlende Art überall dort ein, wo sie ohne Rückfrage feststeht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Einmalig gedacht, wie der Textnachlauf, und aus demselben Grund: Dieser Bestand
+    /// ist entstanden, bevor es einen Vorschlag gab. Was täglich hereinkommt, geht durch den
+    /// Posteingang, und dort steht ein Mensch davor.</para>
+    /// <para><b>Ohne Obergrenze.</b> Gelesen wird der gespeicherte Text, nicht die Datei —
+    /// kein Blatt geht durch eine Erkennung, und der ganze Durchgang kostet Sekundenbruchteile
+    /// je hundert Belege.</para>
+    /// </remarks>
+    public async Task<int> ApplyTypeSuggestionsAsync(CancellationToken ct = default)
+        => await EintragenAsync([.. (await TyptrefferAsync(ct)).Where(OhneRueckfrage)], ct);
+
+    /// <summary>
+    /// Trägt die vorgeschlagene Art an einem einzelnen Beleg ein — auch gegen seinen Bereich.
+    /// </summary>
+    /// <remarks>
+    /// Der Weg für die Streitfälle. Hier hat ein Mensch die Zeile gelesen und gedrückt, und
+    /// damit fällt der Grund weg, der sie aus dem Sammellauf heraushält. Gibt es für den Beleg
+    /// keinen Vorschlag (mehr), antwortet die Stelle mit <c>false</c>, statt zu raten.
+    /// </remarks>
+    public async Task<bool> ApplyTypeSuggestionAsync(
+        int documentId, CancellationToken ct = default)
+    {
+        var treffer = (await TyptrefferAsync(ct))
+            .Where(t => t.DocumentId == documentId)
+            .ToList();
+
+        return treffer.Count == 1 && await EintragenAsync(treffer, ct) == 1;
+    }
+
+    /// <summary>Schreibt, was die Auswahl hergegeben hat — und schiebt die Dateien hinterher.</summary>
+    /// <remarks>
+    /// <b>Die Datei zieht mit, wo der Bereich wechselt.</b> Sonst sagte der Eintrag
+    /// „Versicherung“ und der Ordner weiter „Sonstiges“, und wer im Dateimanager sucht, sucht
+    /// am falschen Platz. Das besorgt <see cref="RefileAsync"/>, und es fasst nur an, was in
+    /// der eigenen Ablage liegt — wer von Hand einsortiert hat, behält seine Ordnung.
+    /// </remarks>
+    private async Task<int> EintragenAsync(List<Typtreffer> treffer, CancellationToken ct)
+    {
+        if (treffer.Count == 0)
+        {
+            return 0;
+        }
+
+        var ids = treffer.Select(t => t.DocumentId).ToHashSet();
+
+        var belege = await db.Documents
+            .Where(d => ids.Contains(d.Id))
+            .ToDictionaryAsync(d => d.Id, ct);
+
+        var umzuege = new List<(int Id, DocumentArea Ziel)>();
+
+        foreach (var eins in treffer)
+        {
+            if (!belege.TryGetValue(eins.DocumentId, out var beleg))
+            {
+                continue;
+            }
+
+            beleg.DocumentTypeId = eins.TypeId;
+            beleg.UpdatedAt = clock.Now;
+
+            if (beleg.Area != eins.Ziel)
+            {
+                beleg.Area = eins.Ziel;
+                umzuege.Add((eins.DocumentId, eins.Ziel));
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        // Erst nach dem Speichern. Zieht eine Datei nicht um, steht der Eintrag trotzdem
+        // richtig da; andersherum läge die Datei im neuen Ordner und der Eintrag im alten.
+        foreach (var (id, ziel) in umzuege)
+        {
+            await RefileAsync(id, ziel, null, ct);
+        }
+
+        return treffer.Count;
+    }
+
+    /// <summary>
     /// Holt den Text für alle Dokumente nach, die noch keinen haben.
     /// </summary>
     /// <remarks>
