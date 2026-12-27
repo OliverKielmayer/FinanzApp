@@ -730,11 +730,19 @@
                         </span>
                         <button type="button" class="btn btn-primary" @onclick="OpenBatchSheet">Kategorie zuweisen</button>
 
+                        @*
+                            „Behalten" entschärft nur. „Auswahl aufheben" daneben tut beides —
+                            und wer versehentlich auf „Löschen" getippt hat, will nicht auch
+                            noch die vierzig Zeilen verlieren, die er vorher angehakt hat.
+                        *@
                         @if (confirmingBatchDelete)
                         {
                             <button type="button" class="btn btn-danger" @onclick="DeleteBatchAsync">
                                 <ActionIcon Name="loeschen" />Wirklich löschen · @selected.Count @(selected.Count == 1 ? "Buchung" : "Buchungen")
                             </button>
+
+                            <button type="button" class="btn btn-secondary"
+                                    @onclick="@(() => confirmingBatchDelete = false)">Behalten</button>
                         }
                         else
                         {

@@ -30,8 +30,18 @@ namespace FinanzApp.Tests;
 public class LoeschRueckwegTests
 {
     /// <summary>Woerter, die aus dem scharfen Zustand zurueckfuehren.</summary>
+    /// <remarks>
+    /// <para><b>„Auswahl aufheben" stand bis zum 27.12.2026 mit in dieser Liste und ist
+    /// seitdem heraus.</b> In einer Auswahlleiste fuehrt es zwar aus dem scharfen Zustand
+    /// heraus — aber es nimmt die Auswahl mit. Wer versehentlich auf „Löschen" getippt hat,
+    /// verliert damit die vierzig Zeilen, die er vorher einzeln angehakt hat. Das ist kein
+    /// Rueckweg, das ist ein zweiter Verlust.</para>
+    /// <para>Ein Rueckweg nimmt den Zustand zurueck und sonst nichts. Beide Auswahlleisten
+    /// des Hauses tragen deshalb jetzt „Behalten" neben dem scharfen Knopf; „Auswahl
+    /// aufheben" steht weiter daneben und tut, was es sagt.</para>
+    /// </remarks>
     private static readonly string[] Rueckwege =
-        ["Behalten", "Abbrechen", "Doch nicht", "Auswahl aufheben"];
+        ["Behalten", "Abbrechen", "Doch nicht"];
 
     [Fact]
     public void Jede_Loeschbestaetigung_hat_einen_Rueckweg_daneben()
