@@ -433,6 +433,21 @@ public sealed record BatchFolderDocumentsRequest
     public int? FolderId { get; init; }
 }
 
+/// <summary>Stapel: mehrere Belegeinträge auf einmal wegwerfen.</summary>
+/// <remarks>
+/// <para>Es gibt Sorten von Belegen, die in dieser Anwendung nichts beitragen. Kontoauszüge
+/// etwa stehen längst als Buchungen da; als Blatt daneben sind sie nur eine Zeile mehr in
+/// einer Liste, die ohnehin zu lang ist. Einzeln wären das Dutzende Male öffnen,
+/// scharfstellen, bestätigen, zurück — und dann ist der Abend vorbei.</para>
+/// <para><b>Die Datei bleibt liegen</b>, genau wie beim einzelnen Löschen. Ein Stapellauf,
+/// der auch Dateien wegräumte, wäre der einzige Griff dieser Anwendung, den niemand mehr
+/// zurücknehmen kann — und der erste, bei dem ein Fehlgriff hundertfach zählt.</para>
+/// </remarks>
+public sealed record BatchDeleteDocumentsRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+}
+
 /// <summary>Was die Stapelvergabe getan hat — und was sie liegen ließ.</summary>
 /// <remarks>
 /// Beide Zahlen stehen da, nicht nur die erste. Wer zwanzig Zeilen wählt und hinterher nur

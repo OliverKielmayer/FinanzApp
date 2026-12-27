@@ -344,6 +344,15 @@ public static class ExtensionEndpoints
             => await Beanstandet(() => service.SetDocumentFolderBatchAsync(request, ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Ein POST und kein DELETE: Der Stapel nennt seine Nummern im Rumpf, und einen
+        // DELETE mit Rumpf duerfen Zwischenstellen unterwegs streichen. Die beiden
+        // Stapelwege darueber sind aus demselben Grund POST.
+        api.MapPost("/stapel/loeschen", async (
+                BatchDeleteDocumentsRequest request, DocumentService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.DeleteBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapDelete("/links/{linkId:int}", async (
                 int linkId, DocumentService service, CancellationToken ct)
             => await service.UnlinkAsync(linkId, ct) ? Results.NoContent() : Results.NotFound())

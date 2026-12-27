@@ -1350,6 +1350,74 @@ public sealed class DocumentService(
         return true;
     }
 
+    /// <summary>
+    /// Wirft mehrere Belegeinträge auf einmal weg. Die Dateien bleiben liegen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Dasselbe wie <see cref="DeleteAsync"/>, nur für viele: Es verschwindet der
+    /// Eintrag, nicht das Blatt. Die Verknüpfungen fallen mit ihm — das Objekt selbst bleibt
+    /// unberührt.</para>
+    /// <para><b>Warum die Meldung beide Zahlen nennt.</b> Wer einen Stapel wegwirft und
+    /// hinterher an einem Vertrag Belege vermisst, soll nicht raten müssen, wo sie geblieben
+    /// sind. Die Verknüpfung ist das, was der Löschvorgang <em>außerhalb</em> der Belegliste
+    /// anfasst, und nur sie kann später jemanden überraschen.</para>
+    /// <para>Ein Durchgang, ein Speichern — aus demselben Grund wie bei
+    /// <see cref="LinkBatchAsync"/>: Ein halb gelungener Lauf hinterlässt einen Zustand, den
+    /// niemand mehr auseinandersortiert.</para>
+    /// </remarks>
+    public async Task<BatchDocumentResultDto> DeleteBatchAsync(
+        BatchDeleteDocumentsRequest request, CancellationToken ct = default)
+    {
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        // Der Mandantenfilter des Kontextes steht an beiden Abfragen. Eine Nummer aus einem
+        // fremden Haushalt faellt hier heraus und zaehlt als nicht gefunden.
+        var treffer = await db.Documents.Where(d => ids.Contains(d.Id)).ToListAsync(ct);
+        var gefunden = treffer.Select(d => d.Id).ToList();
+
+        // Vorher zaehlen: Nach dem Loeschen gibt es die Zeilen nicht mehr, und der
+        // Fremdschluessel raeumt sie weg, ohne zu sagen wie viele.
+        var verknuepfungen = await db.DocumentLinks
+            .CountAsync(l => gefunden.Contains(l.DocumentId), ct);
+
+        if (treffer.Count > 0)
+        {
+            db.Documents.RemoveRange(treffer);
+            await db.SaveChangesAsync(ct);
+        }
+
+        foreach (var beleg in treffer)
+        {
+            log.LogInformation("Dokumenteintrag {Id} gelöscht. Die Datei {Pfad} bleibt bestehen.",
+                beleg.Id, beleg.RelativePath);
+        }
+
+        var teile = new List<string>
+        {
+            $"{treffer.Count} {(treffer.Count == 1 ? "Beleg" : "Belege")} gelöscht",
+        };
+
+        if (verknuepfungen > 0)
+        {
+            teile.Add($"mit {verknuepfungen} "
+                + (verknuepfungen == 1 ? "Verknüpfung" : "Verknüpfungen"));
+        }
+
+        var fehlt = ids.Count - treffer.Count;
+
+        if (fehlt > 0)
+        {
+            teile.Add($"{fehlt} nicht gefunden");
+        }
+
+        return new BatchDocumentResultDto
+        {
+            Changed = treffer.Count,
+            Skipped = fehlt,
+            Message = string.Join(" · ", teile),
+        };
+    }
+
     /// <summary>Öffnet die Datei zum Ausliefern, oder <c>null</c>, wenn sie fehlt.</summary>
     /// <param name="forDisplay">
     /// Für die Vorschau im Rahmen statt zum Herunterladen. Ändert nur die Typangabe, nie die

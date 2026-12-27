@@ -1269,6 +1269,16 @@ button.kpi-value:hover {
   color: var(--color-accent-800);
 }
 
+/* Die Folge des Loeschens, solange der Knopf scharfsteht. Volle Breite und damit eine eigene
+   Reihe: Zwischen den Knoepfen stuende sie als vierter Kasten in der Reihe und laese sich
+   selbst wie einer. So steht sie unter dem Block, den sie erklaert.
+
+   Die Gestalt ist die des einzelnen Loeschens (`delete-consequence`) und keine zweite --
+   gleiche Aussage, gleiches Aussehen. */
+.doc-selection-consequence {
+  flex-basis: 100%;
+}
+
 .empty-area-title {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);

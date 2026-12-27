@@ -469,6 +469,166 @@ public sealed class StapelvergabeTests : IDisposable
         Assert.Null(LiegtIn(daneben));
     }
 
+    // ── Belege wegwerfen ──────────────────────────────────────────────────────────────────
+
+    /// <summary>Was gewählt war, ist weg. Was nicht gewählt war, liegt noch da.</summary>
+    [Fact]
+    public async Task Die_gewaehlten_Belege_sind_danach_weg_und_die_uebrigen_nicht()
+    {
+        int a, b, daneben;
+
+        using (var context = database.Context())
+        {
+            (a, b, daneben) = (Beleg(context), Beleg(context), Beleg(context));
+        }
+
+        BatchDocumentResultDto fund;
+
+        using (var context = database.Context())
+        {
+            fund = await Ablage(context).DeleteBatchAsync(
+                new BatchDeleteDocumentsRequest { DocumentIds = [a, b] });
+        }
+
+        Assert.Equal(2, fund.Changed);
+        Assert.Equal(0, fund.Skipped);
+
+        using (var context = database.Context())
+        {
+            Assert.False(context.Documents.Any(d => d.Id == a));
+            Assert.False(context.Documents.Any(d => d.Id == b));
+            Assert.True(context.Documents.Any(d => d.Id == daneben));
+        }
+    }
+
+    /// <summary>
+    /// Die Datei bleibt liegen — und das ist nicht nebensächlich.
+    /// </summary>
+    /// <remarks>
+    /// <para>Genau das verspricht die Maske vor dem zweiten Tipp: „Nur die Einträge
+    /// verschwinden — die Dateien bleiben im Dokumentordner liegen.“ Beim einzelnen Löschen
+    /// stimmt das seit jeher; beim Stapel wäre der Bruch dieses Versprechens der teuerste
+    /// Fehlgriff der ganzen Anwendung, weil er auf einen Schlag Dutzende Blätter nähme.</para>
+    /// <para>Ein Dienst, der die Datei mitnähme, ist eine Zeile Arbeit. Diese Prüfung ist
+    /// das, was zwischen ihr und dem Bestand steht.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_Datei_bleibt_liegen()
+    {
+        int beleg;
+        string pfad;
+
+        using (var context = database.Context())
+        {
+            beleg = Beleg(context);
+            pfad = Path.Combine(
+                root, context.Documents.Single(d => d.Id == beleg).RelativePath);
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(pfad)!);
+        await File.WriteAllTextAsync(pfad, "Ein Blatt.");
+
+        using (var context = database.Context())
+        {
+            await Ablage(context).DeleteBatchAsync(
+                new BatchDeleteDocumentsRequest { DocumentIds = [beleg] });
+        }
+
+        Assert.True(File.Exists(pfad), $"Die Datei ist weg: {pfad}");
+    }
+
+    /// <summary>
+    /// Die Verknüpfungen fallen mit — und die Meldung sagt, wie viele.
+    /// </summary>
+    /// <remarks>
+    /// Das Löschen fasst damit etwas an, das <em>außerhalb</em> der Belegliste steht: Am
+    /// Vertrag hängt hinterher ein Beleg weniger. Wer das erst Wochen später bemerkt, sucht
+    /// an der falschen Stelle.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Verknuepfungen_fallen_mit_und_stehen_in_der_Meldung()
+    {
+        int a, b, ziel;
+
+        using (var context = database.Context())
+        {
+            (a, b, ziel) = (Beleg(context), Beleg(context), Ziel(context));
+            await Ablage(context).LinkAsync(a, LinkTargetType.Contract, ziel);
+            await Ablage(context).LinkAsync(b, LinkTargetType.Contract, ziel);
+        }
+
+        Assert.Equal(2, LinksGesamt());
+
+        BatchDocumentResultDto fund;
+
+        using (var context = database.Context())
+        {
+            fund = await Ablage(context).DeleteBatchAsync(
+                new BatchDeleteDocumentsRequest { DocumentIds = [a, b] });
+        }
+
+        Assert.Equal(0, LinksGesamt());
+        Assert.Contains("2 Verknüpfungen", fund.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Eine Nummer ohne Beleg zählt als nicht gefunden und hält den Lauf nicht auf.
+    /// </summary>
+    /// <remarks>
+    /// Die Maske schickt, was gewählt war; zwischen Wählen und Drücken kann anderswo etwas
+    /// gelöscht worden sein. Ein Abbruch darüber ließe den ganzen Stapel stehen — und die
+    /// zweite Zahl ist dafür da, dass niemand die Lücke übersieht.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Nummer_ohne_Beleg_haelt_das_Wegwerfen_nicht_auf()
+    {
+        int a;
+
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+        }
+
+        BatchDocumentResultDto fund;
+
+        using (var context = database.Context())
+        {
+            fund = await Ablage(context).DeleteBatchAsync(
+                new BatchDeleteDocumentsRequest { DocumentIds = [a, 9999] });
+        }
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(1, fund.Skipped);
+        Assert.Contains("nicht gefunden", fund.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Dieselbe Nummer zweimal löscht einmal und zählt einmal.</summary>
+    /// <remarks>
+    /// Sonst meldete der Lauf mehr Belege, als es je gab — und die zweite Nummer fiele
+    /// obendrein als „nicht gefunden“ an, weil der Eintrag beim zweiten Blick schon weg ist.
+    /// </remarks>
+    [Fact]
+    public async Task Dieselbe_Nummer_zweimal_zaehlt_einmal()
+    {
+        int a;
+
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+        }
+
+        BatchDocumentResultDto fund;
+
+        using (var context = database.Context())
+        {
+            fund = await Ablage(context).DeleteBatchAsync(
+                new BatchDeleteDocumentsRequest { DocumentIds = [a, a] });
+        }
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(0, fund.Skipped);
+    }
+
     public void Dispose()
     {
         database.Dispose();

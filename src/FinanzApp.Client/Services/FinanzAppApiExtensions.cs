@@ -457,6 +457,15 @@ public static class FinanzAppApiExtensions
             new BatchFolderDocumentsRequest { DocumentIds = documentIds, FolderId = folderId },
             ct);
 
+    /// <summary>
+    /// Wirft mehrere Belegeintraege auf einmal weg. Die Dateien bleiben liegen.
+    /// </summary>
+    public static Task<BatchDocumentResultDto?> DeleteDocumentsAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds, CancellationToken ct = default)
+        => api.SendAsync<BatchDeleteDocumentsRequest, BatchDocumentResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/loeschen",
+            new BatchDeleteDocumentsRequest { DocumentIds = documentIds }, ct);
+
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(
         this FinanzAppApi api, int taskId, int transactionId, CancellationToken ct = default)

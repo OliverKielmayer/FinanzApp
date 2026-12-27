@@ -204,8 +204,45 @@
                         @onclick="@(() => OeffneStapel(forFolder: true))">In Ordner legen</button>
             }
 
+            @*
+                Der zweite Tipp steht hier und nicht in einem Dialog: Die Zahl, um die es
+                geht, steht in der Leiste daneben und bliebe sonst hinter dem Dialog zurück.
+
+                „Behalten" und nicht nur „Auswahl aufheben": Wer versehentlich auf „Löschen"
+                getippt hat, will den scharfen Zustand los — nicht die vierzig Zeilen, die er
+                vorher angehakt hat. Das Aufheben steht daneben und tut beides.
+            *@
+            @if (loeschScharf)
+            {
+                <button type="button" class="btn btn-danger" @onclick="StapelLoeschenAsync">
+                    <ActionIcon Name="loeschen" />Wirklich löschen · @selected.Count @(selected.Count == 1 ? "Beleg" : "Belege")
+                </button>
+
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => loeschScharf = false)">Behalten</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => loeschScharf = true)"><ActionIcon Name="loeschen" />Löschen</button>
+            }
+
             <button type="button" class="btn btn-secondary"
                     @onclick="AuswahlAufheben">Auswahl aufheben</button>
+
+            @*
+                Die Folge nur im scharfen Zustand — vorher kann sie nicht eintreten, und
+                eine Zeile, die immer dasteht, liest nach dem dritten Mal niemand mehr.
+                Sie steht unter den Knöpfen und in derselben Leiste: naeher an dem, was sie
+                erklaert, als an der Liste darunter.
+            *@
+            @if (loeschScharf)
+            {
+                <span class="delete-consequence doc-selection-consequence">
+                    Nur die Einträge verschwinden — die Dateien bleiben im Dokumentordner
+                    liegen. Verknüpfungen zu Objekten fallen weg.
+                </span>
+            }
         </div>
     </AuthorizeView>
 }
@@ -487,6 +524,9 @@
     private bool stapelOffen;
     private bool stapelOrdner;
 
+    /// <summary>Ob der Löschknopf der Auswahl scharfgestellt ist.</summary>
+    private bool loeschScharf;
+
     private IReadOnlyList<DocumentListItemDto> documents = [];
     private IReadOnlyList<ObjectHitDto> objects = [];
     private int total;
@@ -544,7 +584,11 @@
         }
     }
 
-    private void AuswahlAufheben() => selected.Clear();
+    private void AuswahlAufheben()
+    {
+        selected.Clear();
+        loeschScharf = false;
+    }
 
     /// <summary>Ob jeder Treffer des Filters gewählt ist — nicht nur jeder gezeichnete.</summary>
     private bool AlleGewaehlt
@@ -583,7 +627,15 @@
     /// zwanzig Belege anhakt, dann auf „Gesundheit“ umschaltet und dort drei weitere wählt,
     /// verschöbe mit einem Druck dreiundzwanzig — und sähe davon drei.
     /// </remarks>
-    private void AuswahlBeschneiden() => selected.IntersectWith(documents.Select(d => d.Id));
+    private void AuswahlBeschneiden()
+    {
+        selected.IntersectWith(documents.Select(d => d.Id));
+
+        // Und der scharfe Knopf geht mit zurueck in den Ruhezustand. Er traegt die Zahl, die
+        // er loeschen wuerde; beschneidet der Filter die Auswahl darunter weg, stuende dort
+        // eine andere Zahl als die, auf die jemand gezielt hat.
+        loeschScharf = false;
+    }
 
     private void OeffneStapel(bool forFolder)
     {
@@ -608,6 +660,29 @@
     });
 
     /// <summary>
+    /// Wirft die gewählten Belege weg — die Einträge, nicht die Dateien.
+    /// </summary>
+    /// <remarks>
+    /// War der geöffnete Beleg dabei, schließt die Vorschau, statt auf den Nachbarn zu
+    /// rücken wie beim einzelnen Löschen. Bei einem Stapel ist der Nachbar oft selbst mit
+    /// weggeworfen, und die Vorschau zeigte dann wieder auf einen Eintrag, den es nicht
+    /// mehr gibt.
+    /// </remarks>
+    private Task StapelLoeschenAsync() => RunAsync(async () =>
+    {
+        var offenerWarDabei = Id is { } offen && selected.Contains(offen);
+
+        var fund = await Api.DeleteDocumentsAsync([.. selected]);
+
+        await NachDemStapelAsync(fund);
+
+        if (offenerWarDabei)
+        {
+            Navigation.NavigateTo("/dokumente");
+        }
+    });
+
+    /// <summary>
     /// Schließt den Stapel ab: melden, Auswahl aufheben, Liste neu holen.
     /// </summary>
     /// <remarks>
@@ -616,7 +691,11 @@
     /// </remarks>
     private async Task NachDemStapelAsync(BatchDocumentResultDto? fund)
     {
+        // Beide scharfen Zustände gehen hier zurück, auch der gescheiterte Lauf darunter:
+        // Ein Knopf, der nach einem Fehlschlag scharf stehen bleibt, löst beim nächsten
+        // Tippen aus, ohne dass jemand ihn scharfgestellt hätte.
         stapelOffen = false;
+        loeschScharf = false;
 
         if (fund is null)
         {

@@ -261,6 +261,68 @@ public sealed class DokumentenlisteTests
             davor[bedingung..],
             StringComparison.Ordinal);
     }
+
+    // ── Der Loeschknopf der Auswahl ────────────────────────────────────────────────────
+
+    /// <summary>Der scharfe Knopf nennt die Zahl, die er wegwirft.</summary>
+    /// <remarks>
+    /// <para>„Wirklich löschen" allein ist eine Zusage ohne Groesse. Zwischen dem
+    /// Scharfstellen und dem zweiten Tipp kann die Auswahl sich geaendert haben, und wer
+    /// vierzig angehakt hat, aber einundvierzig loescht, merkt es nie.</para>
+    /// <para>Dieselbe Regel wie beim Haken oben: Eine Zahl, die einen Schreibvorgang
+    /// bestimmt, steht VOR dem Klick da — nicht hinterher in der Meldung.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Loeschknopf_nennt_die_Zahl_vor_dem_Klick()
+    {
+        var knopf = Regex.Match(
+            Maske(), @"<button[^>]*\bbtn-danger\b.*?</button>", RegexOptions.Singleline);
+
+        Assert.True(knopf.Success, "Den scharfen Loeschknopf gibt es nicht mehr.");
+        Assert.Contains("@selected.Count", knopf.Value, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Beschneidet der Filter die Auswahl, geht der scharfe Knopf in den Ruhezustand.
+    /// </summary>
+    /// <remarks>
+    /// Der Knopf traegt die Zahl, die er loeschen wuerde. Wer bei „Wohnen" vierzig anhakt,
+    /// scharf stellt und dann auf „Gesundheit" umschaltet, haette sonst einen scharfen
+    /// Knopf vor sich, der inzwischen etwas ganz anderes meint — und das einzige, was sich
+    /// sichtbar aendert, ist eine Zahl in seiner Beschriftung.
+    /// </remarks>
+    [Fact]
+    public void Der_scharfe_Zustand_geht_beim_Beschneiden_zurueck()
+    {
+        var maske = Maske();
+        var start = maske.IndexOf("private void AuswahlBeschneiden(", StringComparison.Ordinal);
+        Assert.True(start >= 0, "AuswahlBeschneiden gibt es nicht mehr.");
+
+        var ende = maske.IndexOf("\n    }", start, StringComparison.Ordinal);
+
+        Assert.Contains("loeschScharf = false", maske[start..ende], StringComparison.Ordinal);
+    }
+
+    /// <summary>Die Folge steht nur da, wo sie eintreten kann.</summary>
+    /// <remarks>
+    /// Dass die Dateien liegen bleiben, ist die Folge des Loeschens und keine Erklaerung
+    /// der Maske. Ausserhalb des scharfen Zustands stuende sie ueber einer Leiste, in der
+    /// gerade gar nichts geloescht wird — und waere damit genau das: Erklaerung.
+    /// </remarks>
+    [Fact]
+    public void Die_Folge_des_Loeschens_steht_nur_im_scharfen_Zustand()
+    {
+        var maske = Maske();
+        var satz = maske.IndexOf(
+            "die Dateien bleiben im Dokumentordner", StringComparison.Ordinal);
+        Assert.True(satz >= 0, "Die Folge des Stapelloeschens gibt es nicht mehr.");
+
+        var davor = maske[..satz];
+        var bedingung = davor.LastIndexOf("@if (", StringComparison.Ordinal);
+        Assert.True(bedingung >= 0, "Die Folge steht unter keiner Bedingung.");
+
+        Assert.Contains("loeschScharf", davor[bedingung..], StringComparison.Ordinal);
+    }
 }
 
 /// <summary>
