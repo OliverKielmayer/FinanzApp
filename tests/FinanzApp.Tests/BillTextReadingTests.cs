@@ -687,6 +687,133 @@ public sealed class BillTextReadingTests
         Assert.Null(gelesen.BillDate);
     }
 
+    // ── Das Ortsdatum ohne das Wort „den“ ──────────────────────────────
+
+    /// <summary>
+    /// Ein Ortsdatum ohne „den“ ist ein Briefdatum.
+    /// </summary>
+    /// <remarks>
+    /// „Musterstadt, den 12.03.2026“ ist Behördendeutsch. Ein Versicherer, eine Bank, ein
+    /// Vermittler setzen das Wort nicht — und ihre Schreiben blieben deshalb undatiert und
+    /// trugen in der Liste den Tag ihrer Ablage.
+    /// </remarks>
+    [Fact]
+    public void Ein_Ortsdatum_ohne_das_Wort_den_ist_das_Briefdatum()
+    {
+        var gelesen = BillTextReader.Read("""
+            Musterleben Lebensversicherung AG
+            Musterstadt, 17.04.2025
+            Betreff: Ihr Vertrag
+            """);
+
+        Assert.Equal(new DateOnly(2025, 4, 17), gelesen.BillDate);
+    }
+
+    /// <summary>
+    /// Auch wenn die Texterkennung die Leerzeichen gefressen hat.
+    /// </summary>
+    /// <remarks>
+    /// Ein eingescanntes Blatt liefert „Musterstadt,17.04.2025Musterkasse“ als eine Zeile: Was
+    /// auf dem Papier nebeneinander steht, klebt im Text zusammen. Genau deshalb wird das Datum
+    /// <em>am Komma</em> genommen und nicht das letzte der Zeile — sonst gewänne ein
+    /// Ablaufdatum, das die Erkennung hinten angehängt hat.
+    /// </remarks>
+    [Fact]
+    public void Das_Ortsdatum_vertraegt_verlorene_Leerzeichen_und_angeklebte_Woerter()
+    {
+        var gelesen = BillTextReader.Read("""
+            Musterleben Lebensversicherung AG
+            Musterstadt,17.04.2025MusterkasseAblauf 01.09.2033
+            Betreff: Ihr Vertrag
+            """);
+
+        Assert.Equal(new DateOnly(2025, 4, 17), gelesen.BillDate);
+    }
+
+    /// <summary>
+    /// Ein Name vor einem Geburtsdatum ist kein Briefdatum.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Schranke, die das Wort „den“ ersetzt. „Mustermann, 07.04.1963“ sieht einem
+    /// Ortsdatum aufs Haar gleich — Großbuchstabe, Komma, Datum. Ohne das Wort muss die
+    /// Stellung den Beweis tragen: am Zeilenanfang ja, mitten in einer Angabe nein.</para>
+    /// <para>Ohne diese Schranke bekamen eingescannte Versicherungsunterlagen das Geburtsjahr
+    /// des Versicherten als Belegdatum und sortierten sich ein halbes Leben vor alles
+    /// andere.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Name_mitten_in_der_Zeile_ist_kein_Ortsdatum()
+    {
+        var gelesen = BillTextReader.Read("""
+            Musterleben Lebensversicherung AG
+            Versicherte Person: Max Mustermann,07.04.1963
+            Betreff: Ihr Vertrag
+            """);
+
+        Assert.Null(gelesen.BillDate);
+    }
+
+    /// <summary>
+    /// Das Wort „den“ darf weiter stehen, wo es will.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zur Schranke davor: Wer das Wort setzt, sagt damit selbst an, dass hier
+    /// ein Datum kommt. Ein Bescheid schreibt es mitten in die Anschriftenzeile, und das war
+    /// vor dieser Regel schon so.
+    /// </remarks>
+    [Fact]
+    public void Mit_dem_Wort_den_gilt_das_Ortsdatum_auch_mitten_in_der_Zeile()
+    {
+        var gelesen = BillTextReader.Read("""
+            Musteramt der Finanzen
+            Herrn/Frau Musterstadt, den 12.03.2026
+            Betreff: Ihr Bescheid
+            """);
+
+        Assert.Equal(new DateOnly(2026, 3, 12), gelesen.BillDate);
+    }
+
+    /// <summary>
+    /// In der Grußzeile steht das Datum genauso oft wie im Kopf.
+    /// </summary>
+    /// <remarks>
+    /// Der deutsche Geschäftsbrief kennt beide Stellen. Ein Leser, der nur den Kopf ansieht,
+    /// findet die zweite Hälfte nie — gemessen an echten Schreiben war das jedes dritte.
+    /// </remarks>
+    [Fact]
+    public void Ein_Ortsdatum_in_der_Grusszeile_zaehlt_auch()
+    {
+        var fueller = string.Join(
+            "\n", Enumerable.Range(1, 40).Select(i => $"Hinweis {i} ohne Bedeutung"));
+
+        var gelesen = BillTextReader.Read(
+            $"Musterleben Lebensversicherung AG\n{fueller}\nMusterstadt, 17.04.2025\nHerzliche Grüße\n");
+
+        Assert.Equal(new DateOnly(2025, 4, 17), gelesen.BillDate);
+    }
+
+    /// <summary>
+    /// Mitten im Brief ist ein Ortsdatum keins.
+    /// </summary>
+    /// <remarks>
+    /// Der Grund, warum nur die beiden Ränder abgesucht werden. Dazwischen stehen Stichtage,
+    /// Zahlungsfristen und Vertragsdaten — oft genug neben einem Ortsnamen, und sie meinen
+    /// etwas anderes als das Datum des Schreibens.
+    /// </remarks>
+    [Fact]
+    public void Mitten_im_Brief_ist_ein_Ortsdatum_keins()
+    {
+        var oben = string.Join(
+            "\n", Enumerable.Range(1, 40).Select(i => $"Hinweis {i} ohne Bedeutung"));
+        var unten = string.Join(
+            "\n", Enumerable.Range(1, 40).Select(i => $"Fußnote {i} ohne Bedeutung"));
+
+        var gelesen = BillTextReader.Read(
+            $"Musterleben Lebensversicherung AG\n{oben}\nMusterstadt, 17.04.2025\n{unten}\n");
+
+        Assert.Null(gelesen.BillDate);
+    }
+
     /// <summary>Die gelesene Frist landet im Formular des offenen Postens.</summary>
     [Fact]
     public void Der_offene_Posten_bekommt_die_Frist_vorgeschlagen()

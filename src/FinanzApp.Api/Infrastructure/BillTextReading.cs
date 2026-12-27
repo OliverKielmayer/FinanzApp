@@ -144,17 +144,48 @@ public static class BillTextReader
         new(@"^bescheid\b.*\bvom\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
-    /// Das Ortsdatum eines Behördenbriefs: „Musterstadt, den 12.03.2026“.
+    /// Das Ortsdatum eines Briefs: „Musterstadt, den 12.03.2026“ — und ebenso
+    /// „Musterstadt, 12.03.2026“.
     /// </summary>
     /// <remarks>
     /// <para>Eine Behörde beschriftet ihr Datum nicht. Sie schreibt es neben den Ort, und das
     /// ist die einzige Form, die auf jedem Bescheid gleich aussieht. Ohne diese Regel blieb das
     /// Datum eines Abfallgebührenbescheids leer, obwohl es oben rechts stand.</para>
-    /// <para>Das „den“ trägt die Regel. Ein bloßes Komma vor einem Datum steht auf jeder
-    /// zweiten Zeile — damit wäre jede Aufzählung ein Briefdatum.</para>
+    /// <para><b>Das „den“ trug die Regel einmal, und das war zu eng.</b> Es ist Behördendeutsch;
+    /// ein Versicherer, eine Bank, ein Vermittler schreiben schlicht „Musterstadt, 17.04.2025“.
+    /// An mehreren Dutzend echten Schreiben nachgezählt, die alle noch den Tag ihrer Ablage
+    /// trugen:
+    /// Nur eine Handvoll setzte das Wort — der Rest ließ es weg und blieb deshalb undatiert.</para>
+    /// <para>Was das „den“ absicherte, sichert jetzt der <b>Ort</b>: ein groß geschriebenes Wort
+    /// unmittelbar vor dem Komma. Ein bloßes Komma vor einem Datum steht auf jeder zweiten Zeile
+    /// — damit wäre jede Aufzählung ein Briefdatum, und genau davor schützt der Ort.</para>
+    /// <para>Dafür steht die Form zweimal da, und der Unterschied ist der Kern der Sache:
+    /// <b>Wer das Wort „den“ setzt, darf stehen, wo er will. Wer es weglässt, muss am
+    /// Zeilenanfang stehen.</b> Das Wort ist selbst der Beweis, dass hier ein Datum angesagt
+    /// wird; fehlt es, trägt die Stellung den Beweis allein.</para>
+    /// <para>Ohne diese zweite Schranke ging es an echten Schreiben daneben: „Versicherte
+    /// Person: Max Mustermann,07.04.1963“ ist ein Name vor einem Geburtsdatum und sieht einem
+    /// Ortsdatum aufs Haar gleich. Mitten in der Zeile ist es keins. <b>Ein Name allein am
+    /// Zeilenanfang bleibt die Lücke</b> — ein Formularfeld „Mustermann,07.04.1963“ ist von
+    /// „Musterstadt,07.04.1963“ nicht zu unterscheiden, und keine Regel, die nur das Blatt
+    /// liest, kann das.</para>
+    /// <para>Genommen wird das Datum <em>am Komma</em>, nicht das letzte der Zeile. Die
+    /// Texterkennung klebt zusammen, was auf dem Blatt nebeneinander steht —
+    /// „Musterstadt,12.03.2026Musterkasse“ ist eine Zeile — und hängt dabei auch Fristen und
+    /// Ablaufdaten an. Das Ortsdatum ist das, was hinter dem Komma steht, und nur das.</para>
+    /// <para>Deshalb endet die Form auf „keine weitere Ziffer“ und nicht auf einer Wortgrenze.
+    /// Eine Wortgrenze verlangt, dass nach dem Jahr <em>kein</em> Buchstabe kommt — und genau
+    /// einer kommt dort, wenn die Erkennung das nächste Wort angeklebt hat. Die Regel fand
+    /// solche Zeilen gar nicht, obwohl das Datum lesbar darin stand.</para>
     /// </remarks>
-    private static readonly Regex Ortsdatum =
-        new(@",\s*den\s+(?=\d{1,2}\.)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex OrtsdatumMitDen =
+        new(@",\s*den\s*(?<datum>\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})(?!\d)",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>Dasselbe ohne das Wort „den“ — dann aber nur am Zeilenanfang.</summary>
+    private static readonly Regex OrtsdatumAmZeilenanfang =
+        new(@"^\p{Lu}[\p{L}.\-]{2,24}(?:[ \-]\p{Lu}[\p{L}.\-]{2,24})?\s*,\s*"
+            + @"(?<datum>\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4})(?!\d)", RegexOptions.Compiled);
 
     /// <summary>Wo eine Anschrift beginnt — danach gehört nichts mehr zum Namen.</summary>
     private static readonly Regex Anschrift =
@@ -575,12 +606,19 @@ public static class BillTextReader
             }
         }
 
-        // Dann das Ortsdatum, wie es ein Behördenbrief oben rechts trägt. Nur im Briefkopf:
-        // Weiter unten steht „zahlbar bis“ und anderes, was ebenso ein Datum nennt und etwas
-        // anderes meint.
-        foreach (var zeile in zeilen.Take(25))
+        // Dann das Ortsdatum, wie es ein Brief neben seinem Ort trägt. An den beiden Rändern
+        // und nicht dazwischen: Mittendrin steht „zahlbar bis“ und anderes, was ebenso ein
+        // Datum nennt und etwas anderes meint.
+        foreach (var zeile in Briefraender(zeilen))
         {
-            if (Ortsdatum.IsMatch(zeile) && LetztesDatum(zeile) is { } briefkopf)
+            var ortsdatum = OrtsdatumMitDen.Match(zeile);
+            if (!ortsdatum.Success)
+            {
+                ortsdatum = OrtsdatumAmZeilenanfang.Match(zeile.TrimStart());
+            }
+
+            if (ortsdatum.Success
+                && LetztesDatum(ortsdatum.Groups["datum"].Value) is { } briefkopf)
             {
                 return (briefkopf, zeile);
             }
@@ -607,6 +645,39 @@ public static class BillTextReader
         }
 
         return (null, null);
+    }
+
+    /// <summary>
+    /// Die beiden Ränder eines Briefs: sein Kopf und seine Grußzeile.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein deutscher Geschäftsbrief setzt sein Datum an eine von zwei Stellen — oben
+    /// rechts über den Betreff, oder unten neben den Gruß: „Musterstadt, 12.03.2026 /
+    /// Herzliche Grüße“. Beides ist üblich, und wer nur den Kopf ansieht, findet die zweite
+    /// Hälfte nie.</para>
+    /// <para>Dazwischen wird <b>nicht</b> gesucht, und das ist der ganze Sinn dieser Methode.
+    /// Mittendrin stehen Zahlungsfristen, Stichtage, Vertragsbeginn und Ablauf — alles Daten,
+    /// die neben einem großgeschriebenen Wort stehen können und etwas anderes meinen. An
+    /// echten Schreiben gemessen lag eine Fundstelle tief im Fließtext, und sie wäre falsch
+    /// gewesen.</para>
+    /// <para>Die beiden Spannen überschneiden sich bei einem kurzen Blatt. Deshalb beginnt der
+    /// Fuß frühestens dort, wo der Kopf endet: Sonst läge dieselbe Zeile zweimal im Durchlauf,
+    /// und die Gleichheit zweier Treffer wäre nicht mehr zu erkennen.</para>
+    /// </remarks>
+    private static IEnumerable<string> Briefraender(string[] zeilen)
+    {
+        const int kopf = 25;
+        const int gruss = 20;
+
+        foreach (var zeile in zeilen.Take(kopf))
+        {
+            yield return zeile;
+        }
+
+        for (var i = Math.Max(kopf, zeilen.Length - gruss); i < zeilen.Length; i++)
+        {
+            yield return zeilen[i];
+        }
     }
 
     /// <summary>
