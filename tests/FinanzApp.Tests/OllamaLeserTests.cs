@@ -323,6 +323,46 @@ public class OllamaLeserTests
         _ => $"\"Wert fuer {feld}\"",
     };
 
+    // ── Die enge Frage nach dem Tag ──────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Die Datumsfrage schickt nur den Briefkopf hinaus, nicht das ganze Blatt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Nicht aus Sparsamkeit. Ein Beleg von zwanzigtausend Zeichen ist länger als das
+    /// Gedächtnis des Modells; es antwortet dann <c>400</c>, und der Beleg bleibt stumm —
+    /// nicht weil kein Datum daraufsteht, sondern weil niemand hingesehen hat. Am 28.12.2026
+    /// traf das jeden längeren Beleg des Bestandes.</para>
+    /// <para>Dass der Briefkopf reicht, ist gemessen und nicht vermutet: Über die datierten
+    /// Belege nachgeschlagen, stand das Briefdatum in jedem einzelnen innerhalb der ersten
+    /// tausend Zeichen.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Die_Datumsfrage_schickt_nur_den_Briefkopf()
+    {
+        var horcher = new Horcher();
+        var langerBeleg = "Musterstadt, den 11.08.2025. " + new string('x', 100_000);
+
+        await Leser(horcher).DatumAsync(langerBeleg);
+
+        Assert.Equal(1, horcher.Gefragt);
+
+        // Deutlich unter der Grenze, an der das Modell abweist -- und der Briefkopf ist drin.
+        Assert.True(horcher.Draht.Length < 12_000,
+            $"Es gingen {horcher.Draht.Length} Zeichen hinaus.");
+        Assert.Contains("Musterstadt, den 11.08.2025", horcher.Draht, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ohne Text wird gar nicht erst gefragt.</summary>
+    [Fact]
+    public async Task Ohne_Text_fragt_die_Datumsfrage_nicht()
+    {
+        var horcher = new Horcher();
+
+        Assert.Null(await Leser(horcher).DatumAsync("   "));
+        Assert.Equal(0, horcher.Gefragt);
+    }
+
     private static string Antwort() => """
         {
           "text": "Jahresabrechnung ...",

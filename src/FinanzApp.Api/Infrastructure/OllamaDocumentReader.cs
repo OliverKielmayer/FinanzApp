@@ -192,7 +192,7 @@ public sealed class OllamaDocumentReader(
     /// </remarks>
     public async Task<DateOnly?> DatumAsync(string? text, CancellationToken ct = default)
     {
-        if (Vorlage(text, options.MaxCharacters) is not { } beleg)
+        if (Vorlage(text, Datumszeichen) is not { } beleg)
         {
             return null;
         }
@@ -240,6 +240,27 @@ public sealed class OllamaDocumentReader(
             return null;
         }
     }
+
+    /// <summary>
+    /// Wie viel Text die enge Frage zu sehen bekommt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Viel weniger als bei der großen Frage, und das ist kein Sparen.</b> Am
+    /// 28.12.2026 über die soeben datierten Belege gemessen: Das Briefdatum stand in jedem
+    /// einzelnen innerhalb der ersten tausend Zeichen, die späteste Fundstelle bei gut
+    /// neunhundert. Das ist der Briefkopf — woanders steht ein Briefdatum nicht. Hier steht
+    /// das Sechsfache davon, als Luft und nicht als Vermutung.</para>
+    /// <para><b>Die große Zahl ging gar nicht.</b> Mit den zwanzigtausend Zeichen der
+    /// großen Frage antwortet das Modell <c>400</c> und sagt dazu, warum: Die Anfrage ist
+    /// länger als sein Gedächtnis. Nachgemessen: zwölftausend geht, zwanzigtausend nicht.
+    /// Ein Beleg über dieser Grenze blieb damit stumm, und zwar nicht, weil kein Datum
+    /// daraufsteht, sondern weil niemand hingesehen hat.</para>
+    /// <para><b>Dasselbe trifft die große Frage.</b> Sie schneidet weiter auf
+    /// <c>MaxCharacters</c> zu und läuft bei einem langen Beleg in denselben 400. Das ist
+    /// hier nicht mitbehoben: Acht Felder stehen nicht alle im Briefkopf, und welche Zahl
+    /// dort richtig ist, müsste eigens gemessen werden.</para>
+    /// </remarks>
+    private const int Datumszeichen = 6000;
 
     /// <summary>Die enge Frage, Wort für Wort so geeicht.</summary>
     public static string Datumsfrage(string beleg) => $$"""
