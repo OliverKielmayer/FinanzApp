@@ -695,6 +695,28 @@ public sealed record SuggestedTargetDto
     public required DateOnly LearnedOn { get; init; }
 }
 
+/// <summary>
+/// Ein Objekt, an dem der Beleg bereits hängt.
+/// </summary>
+/// <remarks>
+/// <para>Kein Vorschlag und kein Suchtreffer, sondern eine Tatsache: Die Verknüpfung steht
+/// schon in der Ablage. Deshalb trägt dieser Satz weder ein Lerndatum noch einen Untertitel —
+/// beides erklärte eine Vermutung, und hier ist nichts zu vermuten.</para>
+/// <para>Es ist eine Liste und kein einzelnes Feld, weil ein Beleg an mehreren Objekten hängen
+/// kann: Eine Rechnung über Fernsehen und Internet gehört an beide Verträge.</para>
+/// </remarks>
+public sealed record LinkedTargetDto
+{
+    public required LinkTargetType TargetType { get; init; }
+    public required int TargetId { get; init; }
+
+    /// <summary>Der Name des Objekts, etwa „Haus Musterweg 3“.</summary>
+    public required string Label { get; init; }
+
+    /// <summary>Die Art des Objekts im Klartext, etwa „Immobilie“.</summary>
+    public required string TargetLabel { get; init; }
+}
+
 public sealed record ScanInboxItemDto
 {
     public required int Id { get; init; }
@@ -827,6 +849,18 @@ public sealed record ScanInboxItemDto
     /// Statusreporte eines Vertrags verschwunden, und am Vertrag stand hinterher eine Null.
     /// </remarks>
     public int UnconfirmedValues { get; init; }
+
+    /// <summary>
+    /// Woran der Beleg schon hängt — leer im Normalfall.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Prüfschirm meldete „Ohne Objekt“, auch wenn der Beleg längst verknüpft war:
+    /// Er las die Wahl <em>auf diesem Schirm</em> und nicht die Ablage. Wer das glaubte, suchte
+    /// hinterher nach einer Zuordnung, die es gab.</para>
+    /// <para>Mitgeliefert und nicht nachgefragt: Der Schirm zeigt einen Beleg nach dem anderen,
+    /// und eine Frage je Beleg wäre eine Frage je Tastendruck.</para>
+    /// </remarks>
+    public IReadOnlyList<LinkedTargetDto> LinkedTargets { get; init; } = [];
 
     public required DateOnly ArrivedOn { get; init; }
 }

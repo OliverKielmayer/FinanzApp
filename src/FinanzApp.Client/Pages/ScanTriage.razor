@@ -84,7 +84,7 @@
                     Typ schon gesetzt, sonst wäre er eine Auskunft zum Abtippen. Geändert wird
                     er mit einem Tipp, und bestätigt wird ohnehin von Hand.
                 *@
-                @if (beleg.SuggestedType is { Length: > 0 } geraten)
+                @if (beleg.SuggestedType is { Length: > 0 } geraten && VorschlagGilt(beleg))
                 {
                     @* Ohne Artikel: „eine Gebührenbescheid“ stand hier, und ebenso „eine
                        Kontoauszug“ und „eine Steuerbescheid“. Das Geschlecht steckt im Namen,
@@ -154,6 +154,22 @@
 
                 <div class="picker">
                     <span class="label-strong with-icon"><ActionIcon Name="objekt" />Objekt</span>
+
+                    @*
+                        Woran der Beleg schon hängt. Die Büroklammer und nicht das Objektzeichen:
+                        Das steht unten an „Ohne Objekt“ und meint das Gegenteil.
+
+                        Die Suche bleibt darunter stehen. Ein Beleg kann an mehr als einem Objekt
+                        hängen — eine Rechnung über Fernsehen und Internet gehört an beide
+                        Verträge —, und wer das zweite anhängen will, soll nicht erst wegnavigieren.
+                    *@
+                    @foreach (var haengt in beleg.LinkedTargets)
+                    {
+                        <span class="state-line">
+                            <ActionIcon Name="anlage" />
+                            <span>Hängt an <strong>@haengt.Label</strong> · @haengt.TargetLabel</span>
+                        </span>
+                    }
 
                     @if (anlegen)
                     {
@@ -610,8 +626,13 @@
                 }
 
                 @* Was ohne Objekt geschieht, steht am Schalter und nicht in einer Meldung
-                   hinterher. Vorher entscheiden ist billiger als nachher suchen. *@
-                @if (picked is null && typeId is not null)
+                   hinterher. Vorher entscheiden ist billiger als nachher suchen.
+
+                   Gefragt wird nach beidem: nach der Wahl auf diesem Schirm und nach dem, was
+                   in der Ablage schon steht. Nur die Wahl zu lesen meldete „Ohne Objekt“ an
+                   einem längst verknüpften Beleg — und wer das glaubte, suchte hinterher nach
+                   einer Zuordnung, die es gab. *@
+                @if (picked is null && beleg.LinkedTargets.Count == 0 && typeId is not null)
                 {
                     <span class="state-line">
                         <ActionIcon Name="objekt" />
@@ -1331,6 +1352,23 @@
     /// danebensteht und abgetippt werden will, erreicht das nicht — er muss im Feld stehen.
     /// Bestätigt wird er trotzdem von Hand: Ohne Objekt geht ohnehin nichts weiter.
     /// </remarks>
+    /// <summary>
+    /// Ob der Vorschlag aus dem Text noch etwas aussagt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Solange niemand etwas gewählt hat, und solange die Wahl der Vorschlag selbst ist,
+    /// erklärt die Zeile den grünen Reiter: Er steht dort, weil der Text ihn nahelegte. Das ist
+    /// eine Folge und bleibt stehen.</para>
+    /// <para>Weicht die Wahl ab, ist der Vorschlag geprüft und verworfen. Dann stand hier ein
+    /// fetter Typname über einem anderen grünen Reiter, und zwei Angaben widersprachen einander
+    /// auf demselben Schirm — in diesem Durchgang bei einem Werkstattauftrag, der als
+    /// „Rechnung · Sonstiges“ überschrieben war, während „Beauftragung“ gewählt dastand.</para>
+    /// <para>Es wird gegen die Kennung verglichen und nicht gegen den Namen: Zwei Typen können
+    /// gleich heißen, und der Name allein entschiede falsch.</para>
+    /// </remarks>
+    private bool VorschlagGilt(ScanInboxItemDto beleg)
+        => typeId is null || typeId == beleg.SuggestedTypeId;
+
     private async Task VorbelegenAsync()
     {
         if (vorbelegtFuer == Id || Aktueller is not { } beleg)

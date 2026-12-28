@@ -67,7 +67,12 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             typen.TryAdd(art.Name, (art.Id, art.Area));
         }
 
-        var ziele = await AbgeleiteteZieleAsync(rows, ct);
+        // Woran die Belege schon hängen. Einmal gefragt und zweimal gebraucht: Der Schirm zeigt
+        // es an, und der Vorschlag aus einer gelernten Regel schweigt, wo es schon eine Tatsache
+        // gibt. Zwei Abfragen derselben Frage liefen auseinander, sobald eine von beiden
+        // nachzieht und die andere nicht.
+        var bestehend = await BestehendeZieleAsync(rows, ct);
+        var ziele = await AbgeleiteteZieleAsync(rows, bestehend, ct);
 
         return new ScanInboxDto
         {
@@ -129,6 +134,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         // könnte der anderen davonlaufen.
                         SuggestedTypeId = gepflegt?.Id,
                         SuggestedTarget = ziele.GetValueOrDefault(x.Id),
+                        LinkedTargets = bestehend.GetValueOrDefault(x.DocumentId) ?? [],
                         ArrivedOn = DateOnly.FromDateTime(x.CreatedAt),
                     };
                 }),
@@ -186,8 +192,77 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
     /// Wortgrenze lässt sich in SQL nicht ausdrücken, ohne die Normalisierung zu verdoppeln —
     /// und zwei Fassungen derselben Regel wären eine zu viel.</para>
     /// </remarks>
-    private async Task<Dictionary<int, SuggestedTargetDto>> AbgeleiteteZieleAsync(
+    /// <summary>
+    /// Woran die wartenden Belege schon hängen, Beleg für Beleg.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Schlüssel ist die Kennung des <em>Dokuments</em> und nicht die des
+    /// Eingangs: Verknüpft wird das Dokument, und derselbe Beleg kann den Eingang
+    /// mehrfach durchlaufen.</para>
+    /// <para>Objekte, deren Name sich nicht mehr auflösen lässt, fallen weg statt namenlos
+    /// dazustehen. Ein Punkt ohne Beschriftung sagt dem Leser nichts, das er nicht schon
+    /// wüsste, und eine Kennung ist kein Name.</para>
+    /// <para>Die Namen werden je Objekt einmal geholt, nicht je Beleg. Hängen zwölf
+    /// Rechnungen am selben Vertrag, ist das eine Abfrage und nicht zwölf.</para>
+    /// </remarks>
+    private async Task<Dictionary<int, List<LinkedTargetDto>>> BestehendeZieleAsync(
         List<ScanInboxItem> rows, CancellationToken ct)
+    {
+        var belege = rows.Select(x => x.DocumentId).Distinct().ToList();
+        if (belege.Count == 0)
+        {
+            return [];
+        }
+
+        var kanten = await db.DocumentLinks.AsNoTracking()
+            .Where(l => belege.Contains(l.DocumentId))
+            .Select(l => new { l.DocumentId, l.TargetType, l.TargetId })
+            .ToListAsync(ct);
+
+        if (kanten.Count == 0)
+        {
+            return [];
+        }
+
+        var namen = new Dictionary<(LinkTargetType, int), string?>();
+        var ergebnis = new Dictionary<int, List<LinkedTargetDto>>();
+
+        foreach (var kante in kanten)
+        {
+            var schluessel = (kante.TargetType, kante.TargetId);
+            if (!namen.TryGetValue(schluessel, out var name))
+            {
+                name = await documents.TargetLabelAsync(kante.TargetType, kante.TargetId, ct);
+                namen[schluessel] = name;
+            }
+
+            if (name is not { Length: > 0 })
+            {
+                continue;
+            }
+
+            if (!ergebnis.TryGetValue(kante.DocumentId, out var liste))
+            {
+                liste = [];
+                ergebnis[kante.DocumentId] = liste;
+            }
+
+            liste.Add(new LinkedTargetDto
+            {
+                TargetType = kante.TargetType,
+                TargetId = kante.TargetId,
+                Label = name,
+                TargetLabel = ObjectLabelService.TargetLabel(kante.TargetType),
+            });
+        }
+
+        return ergebnis;
+    }
+
+    private async Task<Dictionary<int, SuggestedTargetDto>> AbgeleiteteZieleAsync(
+        List<ScanInboxItem> rows,
+        Dictionary<int, List<LinkedTargetDto>> bestehend,
+        CancellationToken ct)
     {
         var offen = rows.Where(x => x.Sender is { Length: > 0 }).ToList();
         if (offen.Count == 0)
@@ -201,19 +276,14 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             return [];
         }
 
-        var belege = offen.Select(x => x.DocumentId).Distinct().ToList();
-        var verknuepft = await db.DocumentLinks.AsNoTracking()
-            .Where(l => belege.Contains(l.DocumentId))
-            .Select(l => l.DocumentId)
-            .ToListAsync(ct);
-
-        var schonDa = verknuepft.ToHashSet();
         var namen = new Dictionary<(LinkTargetType, int), string?>();
         var ergebnis = new Dictionary<int, SuggestedTargetDto>();
 
         foreach (var eingang in offen)
         {
-            if (schonDa.Contains(eingang.DocumentId))
+            // Wo schon etwas hängt, steht eine Tatsache. Daneben gehört keine Vermutung —
+            // und der Schirm zeigt die Tatsache ohnehin an.
+            if (bestehend.ContainsKey(eingang.DocumentId))
             {
                 continue;
             }
