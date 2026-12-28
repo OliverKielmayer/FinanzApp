@@ -215,9 +215,10 @@ public sealed class DocumentScanService(
     /// also nicht ausrechnen. Es lässt sich nur aufhören, die Frage zu verschweigen: Der Wert
     /// wird unsicher und die Zeile sagt, was die andere Lesung nennt. Ein Mensch hat den Beleg
     /// vor sich und entscheidet in einer Sekunde.</para>
-    /// <para><b>Nur Beträge</b>, und nur gelesene. Was ein Mensch eingetragen hat, gilt vor
-    /// beiden Texten; ein gerechneter Wert gehört seiner Rechenprobe und nicht dieser Frage.
-    /// Datumsangaben kippen genauso — das ist dieselbe Lücke und eine eigene Messung wert.</para>
+    /// <para><b>Nur gelesene Werte, und nur entscheidbare.</b> Was ein Mensch eingetragen hat,
+    /// gilt vor beiden Texten; ein gerechneter Wert gehört seiner Rechenprobe und nicht dieser
+    /// Frage; ein freier Text lässt sich zwar vergleichen, aber nicht entscheiden. Was bleibt,
+    /// steht in <see cref="Vergleichbar"/>: Zahl und Datum.</para>
     /// <para><b>Nur in der Nachschau.</b> Beim ersten Einliefern gibt es den zweiten Text noch
     /// nicht; dort ist nichts gegenzuhalten.</para>
     /// </remarks>
@@ -234,7 +235,7 @@ public sealed class DocumentScanService(
             // die Sicherheit haengt an der unsichtbaren Textebene, und die hat dieser Text nicht.
             .Read(art, AusFlachemText(flach, dokument.TextSource ?? TextSource.Text))
             .Values
-            .Where(w => w.Rule.Kind == DocumentValueKind.Money && w.Number is not null)
+            .Where(Vergleichbar)
             .ToDictionary(w => w.Rule.Key, StringComparer.Ordinal);
 
         if (zweit.Count == 0)
@@ -268,14 +269,12 @@ public sealed class DocumentScanService(
     private static ReadValue Abgeglichen(
         ReadValue wert, IReadOnlyDictionary<string, ReadValue> zweit)
     {
-        if (wert.Rule.Kind != DocumentValueKind.Money
+        if (!Vergleichbar(wert)
             || wert.ByHand
             || wert.Derived
             || wert.Warning is { Length: > 0 }
-            || wert.Number is not { } eigener
             || !zweit.TryGetValue(wert.Rule.Key, out var andere)
-            || andere.Number is not { } zweiter
-            || eigener == zweiter)
+            || Einig(wert, andere))
         {
             return wert;
         }
@@ -283,9 +282,47 @@ public sealed class DocumentScanService(
         return wert with
         {
             Confidence = Zweifelhaft,
-            Warning = $"zweite Lesung nennt {GermanFormat.Euro(zweiter)}",
+            Warning = $"zweite Lesung nennt {Genannt(andere)}",
         };
     }
+
+    /// <summary>Ein Wert, über den sich zwei Lesungen überhaupt streiten können.</summary>
+    /// <remarks>
+    /// <para><b>Nur was sich ausrechnen lässt.</b> Ein freier Text ließe sich zwar auch
+    /// vergleichen, aber nicht entscheiden: Dass die eine Lesung „Musterwerke GmbH“ und die
+    /// andere „Musterwerke GrnbH“ liest, ist derselbe Absender und keine Meldung wert. Zahl
+    /// und Datum sind entweder gleich oder nicht.</para>
+    /// <para><b>Datum ist mitgemeint, und das war es anfangs nicht.</b> Zuerst sah nur Geld
+    /// hin. Gemessen am 28.12.2026 trug der echte Bestand bei den Datumsfeldern keinen
+    /// einzigen Widerspruch — bei vierzehn vergleichbaren Paaren, was wenig ist. Die Lücke
+    /// blieb trotzdem eine: Es ist dieselbe gekippte Ziffer, die beim Betrag auffiel, und ein
+    /// stillschweigend falsches Belegdatum räumt den Beleg in den falschen Jahrgang.</para>
+    /// </remarks>
+    private static bool Vergleichbar(ReadValue wert) => wert.Rule.Kind switch
+    {
+        DocumentValueKind.Money or DocumentValueKind.Price or DocumentValueKind.Quantity
+            => wert.Number is not null,
+        DocumentValueKind.Date => wert.Date is not null,
+        _ => false,
+    };
+
+    /// <summary>Ob zwei Lesungen dasselbe sagen.</summary>
+    private static bool Einig(ReadValue eigener, ReadValue anderer)
+        => eigener.Rule.Kind == DocumentValueKind.Date
+            ? eigener.Date == anderer.Date
+            : eigener.Number == anderer.Number;
+
+    /// <summary>Was die zweite Lesung gelesen hat, in der Schreibweise ihrer Art.</summary>
+    /// <remarks>
+    /// Ein Datum als Zahl wäre unlesbar, ein Kurs mit Eurozeichen falsch beschriftet. Die
+    /// Meldung steht in der Zeile des Wertes, also in derselben Schreibweise wie der Wert.
+    /// </remarks>
+    private static string Genannt(ReadValue wert) => wert.Rule.Kind switch
+    {
+        DocumentValueKind.Money => GermanFormat.Euro(wert.Number ?? 0m),
+        DocumentValueKind.Date => GermanFormat.Date(wert.Date ?? default),
+        _ => GermanFormat.Quantity(wert.Number ?? 0m),
+    };
 
     /// <summary>Der flache Belegtext in der Form, die die Leseregeln erwarten.</summary>
     /// <remarks>

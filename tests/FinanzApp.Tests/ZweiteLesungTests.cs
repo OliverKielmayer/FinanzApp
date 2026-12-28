@@ -92,6 +92,26 @@ public sealed class ZweiteLesungTests : IDisposable
             Zeile("Gesamt-Brutto Steuer/Sozialversicherung", brutto),
             Zeile("Steuer-Brutto | Lohnsteuer | Kirchensteuer"));
 
+    /// <summary>
+    /// Ein Stromvertrag, wie die Texterkennung ihn hergibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für den Datumsfall gebraucht, und nicht der Gehaltszettel: Dessen Prüfschritt
+    /// führt gar kein Datum. Monat und Abrechnungstag tragen dort den Vorschlag und stehen
+    /// deshalb nicht in der Werteliste — die Liste zeigt Leitwerte und den Stichtag.</para>
+    /// <para>Die drei Marker entscheiden die Art: „Lieferstelle“ macht es zu einem
+    /// Versorgungsvertrag, „Grundpreis“ zu einem mit Preisen, „Strom“ zu einem über Strom.
+    /// Alle Angaben sind erfunden.</para>
+    /// </remarks>
+    private static PdfContent Stromvertrag(string kuendbar = "31.03.1991")
+        => Inhalt(
+            Zeile("Musterwerke GmbH"),
+            Zeile("Lieferstelle", "Musterstadt, Musterweg 1"),
+            Zeile("Wir werden Sie ab dem 01.01.1991 mit Strom beliefern."),
+            Zeile("Grundpreis Euro/Monat", "12,34"),
+            Zeile("Verbrauchspreis pro kWh", "31,77"),
+            Zeile($"Der Vertrag ist nächstmöglich zum {kuendbar} kündbar."));
+
     /// <summary>Liefert einen Beleg ein und gibt seine Nummer zurück.</summary>
     private async Task<int> AbgelegtAsync(PdfContent inhalt)
     {
@@ -123,6 +143,54 @@ public sealed class ZweiteLesungTests : IDisposable
 
     private static ScanFieldDto Feld(ScanAnalysisDto schritt, string beschriftung)
         => schritt.Fields.Single(f => f.Label == beschriftung);
+
+    /// <summary>
+    /// Auch ein Datum, das die zweite Lesung anders liest, steht am Wert.
+    /// </summary>
+    /// <remarks>
+    /// <para>Anfangs sah die Gegenprobe nur auf Beträge. Gemessen am 28.12.2026 trug der echte
+    /// Bestand bei den Datumsfeldern keinen einzigen Widerspruch — bei vierzehn vergleichbaren
+    /// Paaren, was wenig ist, und die Messung war an einem künstlich verdorbenen Tag geeicht,
+    /// nicht an einem echten Fund.</para>
+    /// <para>Gebaut wurde es trotzdem, weil es dieselbe gekippte Ziffer ist, die beim Betrag
+    /// auffiel. Nur fällt sie beim Datum später auf: Ein falscher Betrag sticht ins Auge, ein
+    /// falsches Belegdatum räumt den Beleg still in den falschen Jahrgang.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Datum_liest_die_zweite_Lesung_anders()
+    {
+        var beleg = await AbgelegtAsync(Stromvertrag(kuendbar: "31.03.1991"));
+        await ZweiteLesungAsync(beleg, Stromvertrag(kuendbar: "29.02.1984"));
+
+        var schritt = await PruefschrittAsync(beleg, Stromvertrag(kuendbar: "31.03.1991"));
+        var kuendbar = Feld(schritt, "Nächstmöglich kündbar");
+
+        Assert.Equal("31.03.1991", kuendbar.Display);
+        Assert.Equal("zweite Lesung nennt 29.02.1984", kuendbar.Warning);
+        Assert.True(kuendbar.IsUncertain);
+    }
+
+    /// <summary>
+    /// Zwei Lesungen, die dasselbe Datum lesen, melden nichts.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zur Gegenprobe. Ohne sie bliebe offen, ob die Meldung am Widerspruch
+    /// hängt oder einfach an jedem Datum — und eine Warnung, die immer dasteht, liest
+    /// niemand mehr.
+    /// </remarks>
+    [Fact]
+    public async Task Zwei_einige_Lesungen_melden_auch_beim_Datum_nichts()
+    {
+        var beleg = await AbgelegtAsync(Stromvertrag());
+        await ZweiteLesungAsync(beleg, Stromvertrag());
+
+        var schritt = await PruefschrittAsync(beleg, Stromvertrag());
+        var kuendbar = Feld(schritt, "Nächstmöglich kündbar");
+
+        Assert.Equal("31.03.1991", kuendbar.Display);
+        Assert.Null(kuendbar.Warning);
+        Assert.False(kuendbar.IsUncertain);
+    }
 
     public void Dispose()
     {
