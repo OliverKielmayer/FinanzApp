@@ -472,6 +472,14 @@ public static class FinanzAppApiExtensions
     /// <param name="overwrite">
     /// Auch Belege anfassen, deren Datum nicht mehr auf dem Einlesetag steht.
     /// </param>
+    /// <summary>Eine Scheibe Belege vom Sprachmodell auf diesem Rechner datieren lassen.</summary>
+    public static Task<ModelDateResultDto?> ReadDocumentDatesAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds,
+        CancellationToken ct = default)
+        => api.SendAsync<BatchModelDateRequest, ModelDateResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/lesedatum",
+            new BatchModelDateRequest { DocumentIds = documentIds }, ct);
+
     public static Task<BatchDocumentResultDto?> SetDocumentDatesFromFileNameAsync(
         this FinanzAppApi api, IReadOnlyList<int> documentIds, bool overwrite = false,
         CancellationToken ct = default)

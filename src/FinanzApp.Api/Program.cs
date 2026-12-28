@@ -228,6 +228,10 @@ builder.Services.AddTransient<NoDocumentActionFinder>();
 builder.Services.AddTransient<IDocumentActionFinder, SettingsActionFinder>();
 // Ein Gegenstand, zwei Vertraege: Wer liest, und wer entscheidet, wer liest. Getrennt
 // angemeldet waeren es zwei Weichen, die auseinanderlaufen koennen.
+// Fest der oertliche und nicht die Wahl: Wer einen Tag im Stapel nachtraegt, soll keinen
+// Leser bekommen koennen, der den Beleg hinausschickt.
+builder.Services.AddTransient<ILocalDateReader>(
+    dienste => dienste.GetRequiredService<OllamaDocumentReader>());
 builder.Services.AddTransient<SettingsDocumentReader>();
 builder.Services.AddTransient<IDocumentReader>(
     dienste => dienste.GetRequiredService<SettingsDocumentReader>());

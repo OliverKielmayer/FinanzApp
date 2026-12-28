@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace FinanzApp.Api.Infrastructure;
@@ -18,7 +20,7 @@ namespace FinanzApp.Api.Infrastructure;
 /// </remarks>
 public sealed class OllamaDocumentReader(
     HttpClient client, AiSettingsStore ablage, ILogger<OllamaDocumentReader> log)
-    : IDocumentReader
+    : IDocumentReader, ILocalDateReader
 {
     /// <summary>
     /// Die geltenden Werte — bei jedem Zugriff frisch aus der Ablage.
@@ -169,6 +171,125 @@ public sealed class OllamaDocumentReader(
         var sauber = text.Trim();
 
         return grenze > 0 && sauber.Length > grenze ? sauber[..grenze] : sauber;
+    }
+
+    /// <summary>
+    /// Nur den Tag, an dem der Beleg ausgestellt wurde — sonst nichts.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum eine zweite, engere Frage.</b> Wer ein einziges Feld nachtragen will,
+    /// braucht nicht acht. Am 28.12.2026 an echten Belegen gemessen: die große Frage rund
+    /// dreiunddreißig Sekunden, diese rund sieben — bei demselben Tag. Über einen Bestand
+    /// gerechnet ist das der Unterschied zwischen einer Stunde und einer Viertelstunde.</para>
+    /// <para><b>Und sie ist die geeichte.</b> Acht Belege mit geprüftem Briefdatum: acht
+    /// richtig — an einer Form, deren <em>Dateiname einen anderen Tag nennt</em>, sodass
+    /// Nachplappern aufgefallen wäre. Dazu sechs erfundene Gegenproben: Ein Beleg ohne Datum
+    /// bleibt stumm, und weder Geburtsdatum noch Frist noch Zeitraumgrenze werden dafür
+    /// gehalten. Die große Frage wurde einmal gegengeprüft, diese vierzehnmal.</para>
+    /// <para><b>Stumm ist eine Antwort.</b> Steht kein Ausstellungsdatum auf dem Blatt, ist
+    /// <c>null</c> richtig — und besser als der Tag der Einlieferung, den der Beleg sonst
+    /// trägt. Geraten wird hier nichts.</para>
+    /// </remarks>
+    public async Task<DateOnly?> DatumAsync(string? text, CancellationToken ct = default)
+    {
+        if (Vorlage(text, options.MaxCharacters) is not { } beleg)
+        {
+            return null;
+        }
+
+        using var frist = Frist(ct);
+
+        try
+        {
+            var antwort = await client.PostAsJsonAsync(
+                Ziel(),
+                new OllamaRequest
+                {
+                    Model = ModelName,
+                    Prompt = Datumsfrage(beleg),
+                    Format = "json",
+                    Stream = false,
+                    Think = false,
+
+                    // Ein Feld, ein kurzer Satz. Die große Frage darf zweitausend Zeichen
+                    // antworten; hier waere das eine Einladung zum Weiterreden.
+                    Options = new OllamaSettings { Temperature = 0, NumPredict = 60 },
+                },
+                frist.Token);
+
+            if (!antwort.IsSuccessStatusCode)
+            {
+                log.LogWarning(
+                    "Sprachmodell {Modell} antwortete mit {Code}. Der Beleg bleibt undatiert.",
+                    ModelName, (int)antwort.StatusCode);
+
+                return null;
+            }
+
+            var inhalte = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(frist.Token);
+
+            return Datum(inhalte?.Response);
+        }
+        catch (Exception fehler)
+            when (fehler is HttpRequestException or TaskCanceledException or UriFormatException)
+        {
+            log.LogWarning(
+                "Sprachmodell unter {Ziel} nicht erreichbar ({Grund}). Der Beleg bleibt undatiert.",
+                options.Url, fehler.Message);
+
+            return null;
+        }
+    }
+
+    /// <summary>Die enge Frage, Wort für Wort so geeicht.</summary>
+    public static string Datumsfrage(string beleg) => $$"""
+        Dies ist der Text eines Belegs aus einer privaten Ablage.
+
+        Suche das Datum heraus, an dem der Beleg ausgestellt wurde — das Briefdatum,
+        also der Tag, an dem das Schreiben verfasst wurde.
+        Nicht ein Stichtag, nicht eine Frist, nicht ein Geburtsdatum,
+        nicht der Beginn oder das Ende eines Zeitraums.
+
+        Antworte mit einem JSON-Objekt und sonst nichts: {"datum": "JJJJ-MM-TT"}
+        oder {"datum": null}, wenn kein Ausstellungsdatum dasteht.
+
+        Der Beleg:
+        ---
+        {{beleg}}
+        ---
+        """;
+
+    /// <summary>Was das Modell geantwortet hat — oder <c>null</c>, wenn nichts Brauchbares.</summary>
+    /// <remarks>
+    /// Ein Tag in weiter Zukunft ist kein gelesener Tag, sondern ein verlesener. Die Schranke
+    /// steht hier und nicht beim Aufrufer: Wer das Modell fragt, bekommt eine Antwort, die
+    /// schon geprüft ist.
+    /// </remarks>
+    private static DateOnly? Datum(string? antwort)
+    {
+        if (string.IsNullOrWhiteSpace(antwort))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var papier = JsonDocument.Parse(antwort);
+
+            if (!papier.RootElement.TryGetProperty("datum", out var feld)
+                || feld.ValueKind is not JsonValueKind.String
+                || !DateOnly.TryParseExact(feld.GetString(), "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag))
+            {
+                return null;
+            }
+
+            return tag.Year is >= 1950 and <= 2100 ? tag : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Die Frage — dieselben Feldregeln wie draußen, anderer Anfang.</summary>

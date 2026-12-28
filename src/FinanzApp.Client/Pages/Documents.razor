@@ -214,6 +214,29 @@
                     @onclick="StapelDatumAsync"><ActionIcon Name="kalender" />Datum aus dem Dateinamen</button>
 
             @*
+                Derselbe Nachtrag, anderer Zeuge. Kein scharfer Zwischenschritt aus demselben
+                Grund wie oben: Es gilt dieselbe Schranke, und ein Datum laesst sich am Beleg
+                einzeln zuruecknehmen.
+
+                Waehrend des Laufs traegt der Knopf den Stand -- ein Lauf ueber hundert Belege
+                dauert Minuten, und ein Knopf, der dabei aussieht wie vorher, sieht aus wie
+                einer, der nichts tut.
+            *@
+            @if (liest)
+            {
+                <button type="button" class="btn btn-secondary" disabled>
+                    <ActionIcon Name="lesen" />Liest … @gelesen von @zuLesen
+                </button>
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => anhalten = true)">Anhalten</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary"
+                        @onclick="StapelLesedatumAsync"><ActionIcon Name="lesen" />Datum vom Sprachmodell</button>
+            }
+
+            @*
                 Der zweite Datumsknopf ist der scharfe: Er nimmt die Schranke ab und schreibt
                 auch ueber ein gelesenes Datum. Deshalb dieselbe Form wie beim Loeschen —
                 scharfstellen, Zahl vor dem Klick, Rueckweg daneben.
@@ -561,6 +584,26 @@
     private bool stapelOffen;
     private bool stapelOrdner;
 
+    /// <summary>
+    /// Wie viele Belege ein Aufruf an das Sprachmodell gibt.
+    /// </summary>
+    /// <remarks>
+    /// Eine Scheibe je Aufruf statt alles in einem — derselbe Grund wie beim Archivdurchgang:
+    /// Ein Beleg kostet Sekunden, hundert kosten Minuten, und eine einzelne Anfrage, die so
+    /// lange offen steht, läuft in die Zeitgrenze. Dann stünde dort ein Fehler, obwohl alles
+    /// geklappt hat.
+    /// </remarks>
+    private const int ProDurchgang = 8;
+
+    /// <summary>Ob der Lauf über das Sprachmodell gerade läuft.</summary>
+    private bool liest;
+
+    /// <summary>Der Halteknopf. Wirkt zwischen zwei Scheiben, nicht mitten in einer.</summary>
+    private bool anhalten;
+
+    private int gelesen;
+    private int zuLesen;
+
     /// <summary>Welcher Knopf der Auswahlleiste scharfgestellt ist.</summary>
     /// <remarks>
     /// <para><b>Ein Zustand und nicht zwei Schalter.</b> Mit zwei Wahrheitswerten konnten
@@ -757,6 +800,86 @@
     private Task StapelDatumUeberschreibenAsync() => RunAsync(async () =>
         await NachDemStapelAsync(
             await Api.SetDocumentDatesFromFileNameAsync([.. selected], overwrite: true)));
+
+    /// <summary>
+    /// Lässt das Sprachmodell auf diesem Rechner nachtragen, was im Dateinamen nicht steht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nicht über <c>RunAsync</c>.</b> Der Lauf dauert Minuten und soll dabei
+    /// anzeigen, wo er steht; ein Weg, der erst am Ende zeichnet, zeigte minutenlang einen
+    /// Knopf, der aussieht wie einer, der nichts tut.</para>
+    /// <para><b>Kein Riegel gegen das Rufen ins Leere, anders als beim Archivdurchgang.</b>
+    /// Dort sucht der Server selbst die nächste Datei und kann an derselben Stelle
+    /// hängenbleiben. Hier steht die Menge vorher fest und jede Scheibe ist eine andere —
+    /// die Schleife endet, weil die Liste endet.</para>
+    /// <para><b>Die Meldung ist hier gebaut und nicht die des Servers.</b> Sonst gilt das
+    /// Gegenteil; aber ein Server, der nur eine Scheibe sieht, kann über den Lauf nichts
+    /// sagen. Dieselbe Ausnahme und derselbe Grund wie beim Archivdurchgang.</para>
+    /// </remarks>
+    private async Task StapelLesedatumAsync()
+    {
+        var offen = selected.ToList();
+
+        liest = true;
+        anhalten = false;
+        gelesen = 0;
+        zuLesen = offen.Count;
+        scharf = ScharferKnopf.Keiner;
+
+        var datiert = 0;
+        var stumm = 0;
+        var ohneText = 0;
+        var unberuehrt = 0;
+        var abgerissen = false;
+
+        try
+        {
+            for (var ab = 0; ab < offen.Count && !anhalten; ab += ProDurchgang)
+            {
+                var scheibe = offen.Skip(ab).Take(ProDurchgang).ToList();
+
+                if (await Api.ReadDocumentDatesAsync(scheibe) is not { } fund)
+                {
+                    abgerissen = true;
+                    break;
+                }
+
+                datiert += fund.Changed;
+                stumm += fund.Silent;
+                ohneText += fund.WithoutText;
+                unberuehrt += fund.AlreadyDated;
+                gelesen += scheibe.Count;
+
+                StateHasChanged();
+            }
+        }
+        catch (TaskCanceledException)
+        {
+            // Die Zeitgrenze. Das Wichtigste daran ist, dass nichts verloren ist: Jede
+            // Scheibe, die durchkam, steht schon in der Ablage.
+            abgerissen = true;
+        }
+        finally
+        {
+            liest = false;
+        }
+
+        List<string> teile = [$"{datiert} datiert"];
+
+        if (stumm > 0) { teile.Add($"{stumm} ohne Datum auf dem Blatt"); }
+        if (ohneText > 0) { teile.Add($"{ohneText} ohne Text"); }
+        if (unberuehrt > 0) { teile.Add($"{unberuehrt} hatten schon eins"); }
+        if (anhalten) { teile.Add("angehalten"); }
+        if (abgerissen) { teile.Add("Verbindung abgerissen"); }
+
+        Toasts.Show(string.Join(" · ", teile),
+            abgerissen ? ToastKind.Problem
+                : datiert > 0 ? ToastKind.Saved : ToastKind.Notice);
+
+        selected.Clear();
+
+        await ReloadAsync();
+    }
 
     /// <summary>
     /// Schließt den Stapel ab: melden, Auswahl aufheben, Liste neu holen.

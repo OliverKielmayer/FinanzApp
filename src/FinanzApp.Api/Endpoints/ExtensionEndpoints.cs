@@ -345,16 +345,29 @@ public static class ExtensionEndpoints
             .RequireAuthorization(AuthPolicies.Write);
 
         // Ein POST und kein DELETE: Der Stapel nennt seine Nummern im Rumpf, und einen
-        // DELETE mit Rumpf duerfen Zwischenstellen unterwegs streichen. Die beiden
-        // Stapelwege darueber sind aus demselben Grund POST.
         // Nachtragen und nicht ueberschreiben: Der Dienst fasst nur an, was noch auf dem
-        // Einlesetag steht. Ein POST aus demselben Grund wie die drei darueber.
+        // Einlesetag steht. Ein POST aus demselben Grund wie die Stapelwege darueber.
         api.MapPost("/stapel/datum", async (
                 BatchDateFromFileNameRequest request, DocumentService service,
                 CancellationToken ct)
             => await Beanstandet(() => service.SetDateFromFileNameBatchAsync(request, ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Derselbe Nachtrag, anderer Zeuge: Was im Dateinamen nicht steht, steht vielleicht
+        // auf dem Blatt. Der Weg nebenan -- "/{id}/lesen" -- fragt bewusst je Beleg, weil er
+        // einen Beleg hinausschicken kann; dieser kann es nicht. Er fragt nur das Modell auf
+        // diesem Rechner und laesst liegen, was es nicht lesen kann.
+        //
+        // Der Aufrufer schneidet die Menge selbst zu. Ein Durchgang ueber hundert Belege
+        // stuende Minuten offen und liefe in die Zeitgrenze des Browsers.
+        api.MapPost("/stapel/lesedatum", async (
+                BatchModelDateRequest request, DocumentReadingService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.DateFromModelBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // DELETE mit Rumpf duerfen Zwischenstellen unterwegs streichen. Die Stapelwege
+        // darueber sind aus demselben Grund POST.
         api.MapPost("/stapel/loeschen", async (
                 BatchDeleteDocumentsRequest request, DocumentService service,
                 CancellationToken ct)

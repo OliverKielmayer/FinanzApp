@@ -155,6 +155,26 @@ public interface IDocumentReader
 /// Anzeige, um den Knopf zu beschriften, sagte der Knopf irgendwann etwas anderes, als dann
 /// geschieht. Darum beschriftet sich die Anzeige aus derselben Antwort, die auch liest.</para>
 /// </remarks>
+/// <summary>
+/// Liest den Tag, an dem ein Beleg ausgestellt wurde — ohne dass der Beleg das Haus verlässt.
+/// </summary>
+/// <remarks>
+/// <para><b>Eine eigene Schnittstelle und nicht <see cref="IDocumentReader"/>.</b> Wer diese
+/// hier verlangt, kann gar keinen Leser bekommen, der einen Beleg verschickt. Das ist der
+/// Unterschied zu einer Bedingung, die dasselbe prüft: Eine Bedingung kann jemand später
+/// umdrehen, ohne es zu merken.</para>
+/// <para>Darum steht hier auch kein <c>Local</c>-Merkmal wie drüben. Es gäbe etwas zu prüfen,
+/// und geprüft wird, was auch falsch sein kann.</para>
+/// </remarks>
+public interface ILocalDateReader
+{
+    /// <summary>Ob an diesem Text überhaupt etwas zu lesen ist.</summary>
+    bool CanRead(string? text);
+
+    /// <summary>Der Tag vom Blatt — oder <c>null</c>, wenn keiner daraufsteht.</summary>
+    Task<DateOnly?> DatumAsync(string? text, CancellationToken ct = default);
+}
+
 public interface IDocumentReaderChoice
 {
     /// <summary>Wer dieses eine Blatt liest — mit dem, was an Text schon vorliegt.</summary>

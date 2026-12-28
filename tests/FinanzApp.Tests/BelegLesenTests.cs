@@ -305,29 +305,70 @@ public sealed class BelegLesenTests : IDisposable
     // ── Dass es beim einzelnen Beleg bleibt ───────────────────────────────────────────────
 
     /// <summary>
-    /// Es gibt keinen Sammellauf über den Bestand.
+    /// Hinaus geht immer nur ein einzelner Beleg.
     /// </summary>
     /// <remarks>
     /// <para>Das war eine Entscheidung und keine Auslassung: „Nur auf Knopfdruck“. Ein Knopf,
     /// der hundert Belege auf einmal hinausschickt, ist etwas anderes als einer, der einen
     /// schickt — auch wenn beide gleich aussehen.</para>
+    /// <para><b>Am 28.12.2026 enger gefasst.</b> Bis dahin verbot diese Prüfung jede Schleife
+    /// im Dienst — <c>foreach</c>, <c>ToListAsync</c>, <c>Take(</c>. Das war ein Stellvertreter
+    /// für das Gemeinte und traf einen Fall mit, den der Satz oben gar nicht beschreibt: einen
+    /// Lauf, der <em>nichts hinausschickt</em>, weil er auf <see cref="ILocalDateReader"/>
+    /// festgelegt ist. Geprüft wird jetzt das Gemeinte selbst.</para>
+    /// <para><b>Die Wahl ist die Stelle, an der ein Beleg hinausgehen kann.</b>
+    /// <see cref="IDocumentReaderChoice"/> gibt einen Beleg ohne Text nach draußen. Sie darf
+    /// darum genau einmal im Dienst vorkommen und genau dort, wo es um einen Beleg geht.</para>
     /// <para>Am Verhalten ist das nicht festzuhalten: Ein Dienst ohne Sammellauf und einer
     /// mit einem, den gerade niemand aufruft, verhalten sich gleich. Also am Quelltext.</para>
     /// </remarks>
     [Fact]
-    public void Es_gibt_keinen_Sammellauf()
+    public void Hinaus_geht_immer_nur_ein_einzelner_Beleg()
     {
         var quelle = File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Dienste", "DocumentReadingService.cs"));
 
-        Assert.DoesNotContain("ToListAsync", quelle, StringComparison.Ordinal);
-        Assert.DoesNotContain("foreach", quelle, StringComparison.Ordinal);
-        Assert.DoesNotContain("Take(", quelle, StringComparison.Ordinal);
+        var stapel = Abschnitt(quelle, "DateFromModelBatchAsync", "ReadAsync(int id");
+
+        // Genau eine Schleife im Dienst, und sie steht im Stapel. Jede weitere waere eine,
+        // von der niemand geprueft hat, wem sie die Belege gibt.
+        Assert.Equal(1, Vorkommen(quelle, "foreach"));
+        Assert.Contains("foreach", stapel, StringComparison.Ordinal);
+
+        // Und diese eine fragt den oertlichen Leser, nicht die Wahl. Damit kann die Wahl
+        // nur dort stehen, wo es um einen Beleg geht.
+        Assert.DoesNotContain("wahl", stapel, StringComparison.Ordinal);
+        Assert.Contains("oertlich.", stapel, StringComparison.Ordinal);
 
         var endpunkte = File.ReadAllText(
             Path.Combine(AppContext.BaseDirectory, "Endpunkte", "ExtensionEndpoints.cs"));
 
         Assert.Contains("\"/{id:int}/lesen\"", endpunkte, StringComparison.Ordinal);
+    }
+
+    private static int Vorkommen(string text, string teil)
+    {
+        var zahl = 0;
+
+        for (var ab = text.IndexOf(teil, StringComparison.Ordinal); ab >= 0;
+             ab = text.IndexOf(teil, ab + teil.Length, StringComparison.Ordinal))
+        {
+            zahl++;
+        }
+
+        return zahl;
+    }
+
+    /// <summary>Das Stück Quelltext zwischen zwei Marken.</summary>
+    private static string Abschnitt(string quelle, string von, string bis)
+    {
+        var ab = quelle.IndexOf(von, StringComparison.Ordinal);
+        Assert.True(ab >= 0, $"Marke {von} steht nicht im Quelltext.");
+
+        var hin = quelle.IndexOf(bis, ab, StringComparison.Ordinal);
+        Assert.True(hin > ab, $"Marke {bis} steht nicht hinter {von}.");
+
+        return quelle[ab..hin];
     }
 
     // ── Die Maske ─────────────────────────────────────────────────────────────────────────
@@ -527,7 +568,8 @@ public sealed class BelegLesenTests : IDisposable
 
     private DocumentReadingService Dienst(IDocumentReader leser) => Dienst(new FesteWahl(leser));
 
-    private DocumentReadingService Dienst(IDocumentReaderChoice wahl)
+    private DocumentReadingService Dienst(
+        IDocumentReaderChoice wahl, ILocalDateReader? oertlich = null)
     {
         var context = database.Context();
 
@@ -539,7 +581,24 @@ public sealed class BelegLesenTests : IDisposable
                 new ObjectLabelService(context),
                 clock,
                 new PdfPigTextReader(), NullLogger<DocumentService>.Instance),
-            wahl);
+            wahl,
+            oertlich ?? new StummerDatumsleser(),
+            clock);
+    }
+
+    /// <summary>
+    /// Ein örtlicher Leser, der nie etwas findet.
+    /// </summary>
+    /// <remarks>
+    /// Die Voreinstellung für alle Prüfungen, die mit dem Stapel nichts zu tun haben: Wer
+    /// den einzelnen Leseknopf prüft, soll nicht nebenbei ein Datum gesetzt bekommen.
+    /// </remarks>
+    private sealed class StummerDatumsleser : ILocalDateReader
+    {
+        public bool CanRead(string? text) => false;
+
+        public Task<DateOnly?> DatumAsync(string? text, CancellationToken ct = default)
+            => Task.FromResult<DateOnly?>(null);
     }
 
     /// <summary>Haelt fest, wonach gefragt wurde — und gibt immer denselben Leser.</summary>

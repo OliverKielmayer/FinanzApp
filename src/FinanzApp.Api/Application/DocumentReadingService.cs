@@ -20,7 +20,8 @@ namespace FinanzApp.Api.Application;
 /// wenn beide gleich aussehen.</para>
 /// </remarks>
 public sealed class DocumentReadingService(
-    FinanzAppDbContext db, DocumentService documents, IDocumentReaderChoice wahl)
+    FinanzAppDbContext db, DocumentService documents, IDocumentReaderChoice wahl,
+    ILocalDateReader oertlich, IClock clock)
 {
     /// <summary>Dieselbe Obergrenze wie bei jedem anderen gelesenen Text.</summary>
     private const int MaxTextLength = 1_000_000;
@@ -63,6 +64,83 @@ public sealed class DocumentReadingService(
     /// <summary>
     /// Was auf diesem Beleg steht — oder <c>null</c>, wenn es nicht geklappt hat.
     /// </summary>
+    /// <summary>
+    /// Trägt bei mehreren Belegen den Tag nach, an dem sie ausgestellt wurden.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum es diesen Sammellauf gibt, den Satz darüber zum Trotz.</b> Der Einwand
+    /// oben gilt dem <em>Hinausschicken</em>: Ein Knopf, der hundert Belege auf einmal
+    /// verschickt, ist etwas anderes als einer, der einen schickt. Dieser Lauf schickt
+    /// keinen. Er fragt ausschließlich das Modell auf diesem Rechner, und einen Beleg, den
+    /// es nicht lesen kann, lässt er liegen — er reicht ihn nicht weiter. Was hier im Stapel
+    /// geschieht, geschieht nur in diesem Haus.</para>
+    /// <para><b>Darum <see cref="ILocalDateReader"/> und nicht die Wahl.</b>
+    /// <see cref="IDocumentReaderChoice"/> gäbe einen Beleg ohne Text nach draußen — richtig
+    /// für den einzelnen Knopf, bei dem ein Mensch danebensteht, falsch für einen Lauf über
+    /// hundert. Die Schranke steht hier im Typ und nicht in einer Bedingung, die jemand
+    /// später versehentlich umdreht.</para>
+    /// <para><b>Nur der Einlesetag weicht.</b> Dieselbe Schranke wie beim Datum aus dem
+    /// Dateinamen: Was jemand gesetzt oder eine Leseregel gefunden hat, bleibt. Der
+    /// Einlesetag ist keine Angabe über den Beleg, sondern über den Tag, an dem er ankam.</para>
+    /// <para><b>Gespeichert wird genau ein Feld.</b> Das Modell beantwortet hier nur eine
+    /// Frage; alles andere, was auf dem Blatt steht, bleibt Sache des Menschen im
+    /// Posteingang.</para>
+    /// </remarks>
+    public async Task<ModelDateResultDto> DateFromModelBatchAsync(
+        BatchModelDateRequest request, CancellationToken ct = default)
+    {
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        var treffer = await db.Documents
+            .Where(d => ids.Contains(d.Id))
+            .ToListAsync(ct);
+
+        var datiert = 0;
+        var stumm = 0;
+        var ohneText = 0;
+        var schonDatiert = 0;
+
+        foreach (var beleg in treffer)
+        {
+            if (beleg.DocumentDate != DateOnly.FromDateTime(beleg.CreatedAt.Date))
+            {
+                schonDatiert++;
+                continue;
+            }
+
+            // Vor dem Fragen und nicht danach: Ein Beleg ohne Text kostet sonst erst eine
+            // Anfrage und dann dieselbe Antwort.
+            if (!oertlich.CanRead(beleg.ContentText))
+            {
+                ohneText++;
+                continue;
+            }
+
+            if (await oertlich.DatumAsync(beleg.ContentText, ct) is not { } tag)
+            {
+                stumm++;
+                continue;
+            }
+
+            beleg.DocumentDate = tag;
+            beleg.UpdatedAt = clock.Now;
+            datiert++;
+        }
+
+        if (datiert > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        return new ModelDateResultDto
+        {
+            Changed = datiert,
+            Silent = stumm,
+            WithoutText = ohneText,
+            AlreadyDated = schonDatiert + (ids.Count - treffer.Count),
+        };
+    }
+
     public async Task<DocumentReadingDto?> ReadAsync(int id, CancellationToken ct = default)
     {
         if (await db.Documents.FirstOrDefaultAsync(d => d.Id == id, ct) is not { } beleg)

@@ -478,6 +478,42 @@ public sealed record BatchDateFromFileNameRequest
 /// „18 abgelegt“ liest, weiß nicht, dass zwei fehlen, und sucht sie nie wieder. Die Meldung
 /// nennt deshalb auch den Grund — er ist das einzige, woran sich etwas ändern lässt.
 /// </remarks>
+/// <summary>
+/// Welche Belege das Sprachmodell datieren soll.
+/// </summary>
+/// <remarks>
+/// <b>Eine Scheibe, nicht der Bestand.</b> Der Aufrufer schneidet selbst zu und ruft
+/// mehrfach. Ein Durchgang über hundert Belege stünde Minuten offen und liefe in die
+/// Zeitgrenze des Browsers — und dann stünde dort ein Fehler, obwohl alles geklappt hat.
+/// </remarks>
+public sealed record BatchModelDateRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+}
+
+/// <summary>
+/// Was ein Durchgang des Sprachmodells ergeben hat.
+/// </summary>
+/// <remarks>
+/// Vier Zahlen und nicht zwei: „übersprungen" fasste sonst drei verschiedene Gründe
+/// zusammen, von denen einer — <see cref="WithoutText"/> — der einzige ist, bei dem
+/// überhaupt noch etwas zu tun bleibt.
+/// </remarks>
+public sealed record ModelDateResultDto
+{
+    /// <summary>Wie viele ein Datum vom Blatt bekommen haben.</summary>
+    public required int Changed { get; init; }
+
+    /// <summary>Wie viele gelesen wurden, ohne dass ein Ausstellungsdatum darauf stand.</summary>
+    public required int Silent { get; init; }
+
+    /// <summary>Wie viele keinen Text haben — nicht gelesen und nicht hinausgeschickt.</summary>
+    public required int WithoutText { get; init; }
+
+    /// <summary>Wie viele nicht mehr auf dem Einlesetag standen und darum stehen blieben.</summary>
+    public required int AlreadyDated { get; init; }
+}
+
 public sealed record BatchDocumentResultDto
 {
     /// <summary>Wie viele Belege das Ziel bekommen haben.</summary>
