@@ -593,9 +593,16 @@
                 <span class="label-strong">Dokument löschen</span>
                 <span class="delete-consequence">
                     Nur der Eintrag verschwindet — die Datei bleibt im Dokumentordner liegen.
-                    @(document.Links.Count == 0
-                        ? "Es hängt keine Verknüpfung daran."
-                        : $"{document.Links.Count} Verknüpfung{(document.Links.Count == 1 ? "" : "en")} entfällt.")
+                    @* Das Verb wird mitgebeugt. Stand hier nur die Mehrzahl des Hauptworts,
+                       las der Schirm bei mehreren "Verknüpfungen entfällt" — der Rest der
+                       Anwendung beugt beides ("Zeile ergibt" gegen "Zeilen ergeben"), nur
+                       diese Stelle nicht. *@
+                    @(document.Links.Count switch
+                    {
+                        0 => "Es hängt keine Verknüpfung daran.",
+                        1 => "Eine Verknüpfung entfällt.",
+                        var n => $"{n} Verknüpfungen entfallen.",
+                    })
                 </span>
 
                 @if (confirmingDelete)
