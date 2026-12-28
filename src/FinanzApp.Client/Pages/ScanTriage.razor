@@ -1353,6 +1353,26 @@
     /// Bestätigt wird er trotzdem von Hand: Ohne Objekt geht ohnehin nichts weiter.
     /// </remarks>
     /// <summary>
+    /// Warum dieses Objekt vorgeschlagen ist.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Satz bleibt stehen, auch wenn er Länge kostet: Ein Vorschlag ohne Begründung
+    /// zwingt zum Nachsehen, und dann hat er nichts gespart. Er ist keine Erklärung der Maske,
+    /// sondern die Folge, aus der die Vorauswahl entstand.</para>
+    /// <para>Zwei Herkünfte, und sie wiegen verschieden schwer. Eine Bestellnummer, die auf
+    /// dem Beleg <em>und</em> im Verwendungszweck steht, ist ein Beweis. Dass Post von einem
+    /// Absender schon einmal irgendwohin ging, ist eine Vermutung. Wer das nicht
+    /// auseinanderhalten kann, prüft beides gleich genau — oder beides gleich flüchtig.</para>
+    /// </remarks>
+    private static string Begruendung(SuggestedTargetDto vorschlag)
+        => vorschlag.OrderNumber is { Length: > 0 } nummer
+            ? $"Bestellnummer {nummer} steht auch in dieser Buchung"
+            : vorschlag.LearnedOn is { } gelernt
+                ? $"vorgeschlagen · Post von diesem Absender ging am "
+                  + $"{GermanFormat.Date(gelernt)} hierher"
+                : "vorgeschlagen";
+
+    /// <summary>
     /// Ob der Vorschlag aus dem Text noch etwas aussagt.
     /// </summary>
     /// <remarks>
@@ -1380,9 +1400,9 @@
         typeId = null;
         Reset();
 
-        // Das Objekt aus einer gelernten Regel. Es steht vor dem Typ, weil es die teurere
-        // Entscheidung ist: Die Art schlägt der Text vor, das Objekt musste man bisher jedes Mal
-        // suchen. Vorgewählt, nicht zugeordnet — abgelegt wird erst mit dem Tipp unten.
+        // Das vorgeschlagene Objekt. Es steht vor dem Typ, weil es die teurere Entscheidung
+        // ist: Die Art schlägt der Text vor, das Objekt musste man bisher jedes Mal suchen.
+        // Vorgewählt, nicht zugeordnet — abgelegt wird erst mit dem Tipp unten.
         if (beleg.SuggestedTarget is { } geerbt)
         {
             picked = new ObjectHitDto
@@ -1391,8 +1411,7 @@
                 TargetId = geerbt.TargetId,
                 Label = geerbt.Label,
                 TargetLabel = geerbt.TargetLabel,
-                Subtitle = $"vorgeschlagen · Post von diesem Absender ging am "
-                           + $"{GermanFormat.Date(geerbt.LearnedOn)} hierher",
+                Subtitle = Begruendung(geerbt),
             };
         }
 

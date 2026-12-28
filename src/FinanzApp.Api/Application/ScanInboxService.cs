@@ -264,14 +264,10 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         Dictionary<int, List<LinkedTargetDto>> bestehend,
         CancellationToken ct)
     {
-        var offen = rows.Where(x => x.Sender is { Length: > 0 }).ToList();
+        // Wo schon etwas hängt, steht eine Tatsache. Daneben gehört keine Vermutung —
+        // und der Schirm zeigt die Tatsache ohnehin an.
+        var offen = rows.Where(x => !bestehend.ContainsKey(x.DocumentId)).ToList();
         if (offen.Count == 0)
-        {
-            return [];
-        }
-
-        var regeln = await db.FilingRules.AsNoTracking().ToListAsync(ct);
-        if (regeln.Count == 0)
         {
             return [];
         }
@@ -279,15 +275,26 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         var namen = new Dictionary<(LinkTargetType, int), string?>();
         var ergebnis = new Dictionary<int, SuggestedTargetDto>();
 
-        foreach (var eingang in offen)
-        {
-            // Wo schon etwas hängt, steht eine Tatsache. Daneben gehört keine Vermutung —
-            // und der Schirm zeigt die Tatsache ohnehin an.
-            if (bestehend.ContainsKey(eingang.DocumentId))
-            {
-                continue;
-            }
+        // Erst der Beweis, dann die Vermutung. Eine Bestellnummer, die auf dem Beleg und im
+        // Verwendungszweck steht, sagt mehr als eine gelernte Absenderregel — und wo sie
+        // greift, soll keine Regel sie überschreiben.
+        await AusBestellnummernAsync(offen, ergebnis, ct);
 
+        var nachRegel = offen.Where(x => x.Sender is { Length: > 0 }
+                                      && !ergebnis.ContainsKey(x.Id)).ToList();
+        if (nachRegel.Count == 0)
+        {
+            return ergebnis;
+        }
+
+        var regeln = await db.FilingRules.AsNoTracking().ToListAsync(ct);
+        if (regeln.Count == 0)
+        {
+            return ergebnis;
+        }
+
+        foreach (var eingang in nachRegel)
+        {
             var regel = regeln.FirstOrDefault(r => Filing.Matches(eingang.Sender!, r.SenderPattern));
             if (regel is null)
             {
@@ -317,6 +324,100 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         }
 
         return ergebnis;
+    }
+
+    /// <summary>
+    /// Vorschläge aus einer Bestellnummer, die Beleg und Buchung gemeinsam nennen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ein Beweis, keine Vermutung.</b> Ein Versandhändler schreibt dieselbe Nummer
+    /// auf die Rechnung und in den Verwendungszweck der Lastschrift. Bisher fand die Anwendung
+    /// das nicht: Im echten Bestand stehen Dutzende solcher Buchungen und dazu Rechnungen —
+    /// und <em>keine einzige</em> war verknüpft, obwohl die Nummer in beidem steht.</para>
+    /// <para><b>Genau eine Buchung, sonst keine.</b> Tragen mehrere Buchungen dieselbe Nummer,
+    /// entscheidet ein Mensch. Das ist kein Übervorsicht: Zu einer Bestellung gehören oft eine
+    /// Belastung und eine Gutschrift, und die falsche von beiden vorzuschlagen wäre schlimmer
+    /// als gar nichts vorzuschlagen — ein bestätigter Vorschlag sieht aus wie eine geprüfte
+    /// Zuordnung.</para>
+    /// <para><b>Warum alle Buchungen geladen werden.</b> Die Nummer steht mitten im
+    /// Verwendungszweck, und eine Suche danach über mehrere Nummern lässt sich nicht in eine
+    /// Abfrage übersetzen. Geladen wird nur, wenn ein Beleg überhaupt eine Bestellnummer trägt
+    /// — im Regelfall gar nicht —, und nur vier Spalten.</para>
+    /// </remarks>
+    private async Task AusBestellnummernAsync(
+        List<ScanInboxItem> offen,
+        Dictionary<int, SuggestedTargetDto> ergebnis,
+        CancellationToken ct)
+    {
+        var jeBeleg = new Dictionary<int, IReadOnlySet<string>>();
+        foreach (var eingang in offen)
+        {
+            var nummern = OrderNumberMatching.In(eingang.Document?.ContentText);
+            if (nummern.Count > 0)
+            {
+                jeBeleg[eingang.Id] = nummern;
+            }
+        }
+
+        if (jeBeleg.Count == 0)
+        {
+            return;
+        }
+
+        var buchungen = await db.Transactions.AsNoTracking()
+            .Where(t => t.Purpose != null && t.Purpose != "")
+            .Select(t => new { t.Id, t.Purpose, t.Payee, t.BookingDate })
+            .ToListAsync(ct);
+
+        // Nummer -> Buchungen. Einmal gebaut und für jeden Beleg benutzt: Zwölf Rechnungen
+        // derselben Bestellung sind so ein Durchgang und nicht zwölf.
+        var nachNummer = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        foreach (var buchung in buchungen)
+        {
+            foreach (var nummer in OrderNumberMatching.In(buchung.Purpose))
+            {
+                if (!nachNummer.TryGetValue(nummer, out var liste))
+                {
+                    liste = [];
+                    nachNummer[nummer] = liste;
+                }
+
+                liste.Add(buchung.Id);
+            }
+        }
+
+        if (nachNummer.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (eingangId, nummern) in jeBeleg)
+        {
+            foreach (var nummer in nummern)
+            {
+                if (!nachNummer.TryGetValue(nummer, out var treffer) || treffer.Count != 1)
+                {
+                    continue;
+                }
+
+                var name = await documents.TargetLabelAsync(
+                    LinkTargetType.Transaction, treffer[0], ct);
+                if (name is not { Length: > 0 })
+                {
+                    continue;
+                }
+
+                ergebnis[eingangId] = new SuggestedTargetDto
+                {
+                    TargetType = LinkTargetType.Transaction,
+                    TargetId = treffer[0],
+                    Label = name,
+                    TargetLabel = ObjectLabelService.TargetLabel(LinkTargetType.Transaction),
+                    OrderNumber = nummer,
+                };
+                break;
+            }
+        }
     }
 
     /// <summary>Der Prüfschritt, der zu diesem Dokument passt.</summary>

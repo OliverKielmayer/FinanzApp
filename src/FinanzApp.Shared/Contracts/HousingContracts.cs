@@ -691,8 +691,25 @@ public sealed record SuggestedTargetDto
     /// <summary>Die Art des Objekts im Klartext, etwa „Immobilie“.</summary>
     public required string TargetLabel { get; init; }
 
-    /// <summary>Wann die Regel gelernt wurde.</summary>
-    public required DateOnly LearnedOn { get; init; }
+    /// <summary>Wann die Regel gelernt wurde — leer, wenn keine Regel dahintersteht.</summary>
+    /// <remarks>
+    /// Ein Vorschlag aus einer Bestellnummer hat kein Lerndatum: Er beruht nicht darauf, dass
+    /// Post von diesem Absender schon einmal irgendwohin ging, sondern darauf, dass dieselbe
+    /// Nummer auf dem Beleg und im Verwendungszweck steht. Ein Datum danebenzuschreiben wäre
+    /// eine Begründung, die nicht zutrifft.
+    /// </remarks>
+    public DateOnly? LearnedOn { get; init; }
+
+    /// <summary>
+    /// Die Bestellnummer, die Beleg und Buchung gemeinsam nennen — leer bei einer gelernten Regel.
+    /// </summary>
+    /// <remarks>
+    /// <para>Sie steht hier, weil der Schirm den Vorschlag begründen soll. „Vorgeschlagen"
+    /// allein zwingt zum Nachsehen, und dann hat der Vorschlag nichts gespart.</para>
+    /// <para>Genau eines der beiden Felder ist gefüllt. Beide zugleich gäbe zwei Begründungen
+    /// für dieselbe Zeile, und welche gilt, stünde nirgends.</para>
+    /// </remarks>
+    public string? OrderNumber { get; init; }
 }
 
 /// <summary>
