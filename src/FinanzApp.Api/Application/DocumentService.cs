@@ -1436,6 +1436,12 @@ public sealed class DocumentService(
     /// steht. Ein gelesenes oder von Hand gesetztes Datum ist mehr wert als ein hergeleitetes
     /// und bleibt deshalb stehen, auch wenn der Dateiname etwas anderes sagt. Ohne diese
     /// Schranke wäre ein Fehlgriff in der Liste nicht zurückzunehmen.</para>
+    /// <para><b>Die Schranke abnehmen.</b> <see cref="BatchDateFromFileNameRequest.Overwrite"/>
+    /// setzt sie aus. Das ist kein Schalter für den Zweifelsfall: Er schreibt eine Herleitung
+    /// über eine Ablesung. Vertretbar ist er dort, wo <em>gemessen</em> wurde, dass beide
+    /// dasselbe sagen — bei den Statusberichten etwa nennen Dateiname und gelesener Stichtag
+    /// in jedem Fall denselben Tag, und das gesetzte Datum ist nicht der Stichtag, sondern das
+    /// Briefdatum. Dann bringt er zwei Bedeutungen in einem Feld auf eine.</para>
     /// <para><b>Was dabei verloren gehen kann.</b> Nichts, was gelesen wurde. Wohl aber ein
     /// Einlesetag, der zufällig stimmte — bei einem Beleg, der wirklich am Tag seiner
     /// Einlieferung ausgestellt wurde und dessen Dateiname einen anderen Tag nennt. Dann
@@ -1457,8 +1463,10 @@ public sealed class DocumentService(
         foreach (var beleg in treffer)
         {
             // Der Einlesetag ist der Tag, an dem der Eintrag entstand. Steht das Dokumentdatum
-            // woanders, hat es jemand gesetzt oder ein Leser gefunden — beides bleibt stehen.
-            if (beleg.DocumentDate != DateOnly.FromDateTime(beleg.CreatedAt.Date))
+            // woanders, hat es jemand gesetzt oder ein Leser gefunden — beides bleibt stehen,
+            // solange der Aufrufer nicht ausdruecklich das Gegenteil verlangt.
+            if (!request.Overwrite
+                && beleg.DocumentDate != DateOnly.FromDateTime(beleg.CreatedAt.Date))
             {
                 schonDatiert++;
                 continue;

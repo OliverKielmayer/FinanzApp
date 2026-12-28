@@ -469,11 +469,16 @@ public static class FinanzAppApiExtensions
     /// <summary>
     /// Traegt das Datum aus dem Dateinamen nach, wo der Beleg noch auf dem Einlesetag steht.
     /// </summary>
+    /// <param name="overwrite">
+    /// Auch Belege anfassen, deren Datum nicht mehr auf dem Einlesetag steht.
+    /// </param>
     public static Task<BatchDocumentResultDto?> SetDocumentDatesFromFileNameAsync(
-        this FinanzAppApi api, IReadOnlyList<int> documentIds, CancellationToken ct = default)
+        this FinanzAppApi api, IReadOnlyList<int> documentIds, bool overwrite = false,
+        CancellationToken ct = default)
         => api.SendAsync<BatchDateFromFileNameRequest, BatchDocumentResultDto?>(
             HttpMethod.Post, "api/documents/stapel/datum",
-            new BatchDateFromFileNameRequest { DocumentIds = documentIds }, ct);
+            new BatchDateFromFileNameRequest { DocumentIds = documentIds, Overwrite = overwrite },
+            ct);
 
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(

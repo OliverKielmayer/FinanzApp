@@ -457,6 +457,19 @@ public sealed record BatchDeleteDocumentsRequest
 public sealed record BatchDateFromFileNameRequest
 {
     public required IReadOnlyList<int> DocumentIds { get; init; }
+
+    /// <summary>
+    /// Auch Belege anfassen, deren Datum nicht mehr auf dem Einlesetag steht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne diesen Schalter bleibt jedes gelesene oder von Hand gesetzte Datum stehen.
+    /// Das ist die Schranke, die einen Fehlgriff in der Liste zurücknehmbar hält, und sie ist
+    /// die Voreinstellung.</para>
+    /// <para>Er gehört dahin, wo jemand <em>gemessen</em> hat, dass der Dateiname denselben
+    /// Tag nennt wie das Blatt — und wo er trotzdem beide Felder auf eine Bedeutung bringen
+    /// will. Ohne diese Messung schreibt er eine Herleitung über eine Ablesung.</para>
+    /// </remarks>
+    public bool Overwrite { get; init; }
 }
 
 /// <summary>Was die Stapelvergabe getan hat — und was sie liegen ließ.</summary>

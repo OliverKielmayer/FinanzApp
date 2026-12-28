@@ -214,6 +214,26 @@
                     @onclick="StapelDatumAsync"><ActionIcon Name="kalender" />Datum aus dem Dateinamen</button>
 
             @*
+                Der zweite Datumsknopf ist der scharfe: Er nimmt die Schranke ab und schreibt
+                auch ueber ein gelesenes Datum. Deshalb dieselbe Form wie beim Loeschen —
+                scharfstellen, Zahl vor dem Klick, Rueckweg daneben.
+            *@
+            @if (datumScharf)
+            {
+                <button type="button" class="btn btn-danger" @onclick="StapelDatumUeberschreibenAsync">
+                    <ActionIcon Name="kalender" />Wirklich überschreiben · @selected.Count @(selected.Count == 1 ? "Beleg" : "Belege")
+                </button>
+
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => datumScharf = false)">Behalten</button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-secondary"
+                        @onclick="@(() => datumScharf = true)">Datum überschreiben</button>
+            }
+
+            @*
                 Der zweite Tipp steht hier und nicht in einem Dialog: Die Zahl, um die es
                 geht, steht in der Leiste daneben und bliebe sonst hinter dem Dialog zurück.
 
@@ -245,6 +265,14 @@
                 Sie steht unter den Knöpfen und in derselben Leiste: naeher an dem, was sie
                 erklaert, als an der Liste darunter.
             *@
+            @if (datumScharf)
+            {
+                <span class="delete-consequence doc-selection-consequence">
+                    Auch ein gelesenes oder von Hand gesetztes Datum weicht dem Tag aus dem
+                    Dateinamen. Belege ohne Datum im Dateinamen bleiben, wie sie sind.
+                </span>
+            }
+
             @if (loeschScharf)
             {
                 <span class="delete-consequence doc-selection-consequence">
@@ -536,6 +564,9 @@
     /// <summary>Ob der Löschknopf der Auswahl scharfgestellt ist.</summary>
     private bool loeschScharf;
 
+    /// <summary>Ob der Knopf scharf ist, der auch ein gesetztes Datum überschreibt.</summary>
+    private bool datumScharf;
+
     private IReadOnlyList<DocumentListItemDto> documents = [];
     private IReadOnlyList<ObjectHitDto> objects = [];
     private int total;
@@ -597,6 +628,7 @@
     {
         selected.Clear();
         loeschScharf = false;
+        datumScharf = false;
     }
 
     /// <summary>Ob jeder Treffer des Filters gewählt ist — nicht nur jeder gezeichnete.</summary>
@@ -640,10 +672,11 @@
     {
         selected.IntersectWith(documents.Select(d => d.Id));
 
-        // Und der scharfe Knopf geht mit zurueck in den Ruhezustand. Er traegt die Zahl, die
-        // er loeschen wuerde; beschneidet der Filter die Auswahl darunter weg, stuende dort
-        // eine andere Zahl als die, auf die jemand gezielt hat.
+        // Und die scharfen Knoepfe gehen mit zurueck in den Ruhezustand. Sie tragen die Zahl,
+        // auf die sie wirken wuerden; beschneidet der Filter die Auswahl darunter weg, stuende
+        // dort eine andere Zahl als die, auf die jemand gezielt hat.
         loeschScharf = false;
+        datumScharf = false;
     }
 
     private void OeffneStapel(bool forFolder)
@@ -702,6 +735,18 @@
         await NachDemStapelAsync(await Api.SetDocumentDatesFromFileNameAsync([.. selected])));
 
     /// <summary>
+    /// Dasselbe, aber ohne die Schranke: auch ein gesetztes Datum weicht dem Dateinamen.
+    /// </summary>
+    /// <remarks>
+    /// Eigener Weg und kein Schalter am ersten: Der eine kann nur nachtragen, der andere
+    /// schreibt über eine Ablesung. Wer sie zusammenlegt, hat einen Knopf, dessen Wirkung von
+    /// einem Häkchen daneben abhängt — und genau das wird übersehen.
+    /// </remarks>
+    private Task StapelDatumUeberschreibenAsync() => RunAsync(async () =>
+        await NachDemStapelAsync(
+            await Api.SetDocumentDatesFromFileNameAsync([.. selected], overwrite: true)));
+
+    /// <summary>
     /// Schließt den Stapel ab: melden, Auswahl aufheben, Liste neu holen.
     /// </summary>
     /// <remarks>
@@ -715,6 +760,7 @@
         // Tippen aus, ohne dass jemand ihn scharfgestellt hätte.
         stapelOffen = false;
         loeschScharf = false;
+        datumScharf = false;
 
         if (fund is null)
         {

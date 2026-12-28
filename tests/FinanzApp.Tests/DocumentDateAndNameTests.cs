@@ -235,11 +235,14 @@ public sealed class DocumentDateAndNameTests : IDisposable
     }
 
     private async Task<BatchDocumentResultDto> Nachtragen(params int[] ids)
+        => await Nachtragen(überschreiben: false, ids);
+
+    private async Task<BatchDocumentResultDto> Nachtragen(bool überschreiben, params int[] ids)
     {
         using var context = database.Context();
 
         return await Documents(context).SetDateFromFileNameBatchAsync(
-            new BatchDateFromFileNameRequest { DocumentIds = ids });
+            new BatchDateFromFileNameRequest { DocumentIds = ids, Overwrite = überschreiben });
     }
 
     /// <summary>
@@ -315,6 +318,66 @@ public sealed class DocumentDateAndNameTests : IDisposable
         Assert.Contains("1 Beleg datiert", fund.Message);
         Assert.Contains("1 ohne Datum im Dateinamen", fund.Message);
         Assert.Contains("1 hatten schon eins", fund.Message);
+    }
+
+    /// <summary>
+    /// Mit abgenommener Schranke weicht auch ein gesetztes Datum dem Dateinamen.
+    /// </summary>
+    /// <remarks>
+    /// Der Fall, für den es den Schalter gibt: Zwei Felder meinen dasselbe und tragen
+    /// verschiedene Tage — das eine den Stichtag, das andere das Briefdatum. Wer gemessen hat,
+    /// dass Dateiname und Blatt denselben Tag nennen, bringt sie damit auf eine Bedeutung.
+    /// </remarks>
+    [Fact]
+    public async Task Mit_abgenommener_Schranke_weicht_auch_ein_gesetztes_Datum()
+    {
+        var gesetzt = new DateOnly(2026, 4, 22);
+        var id = await Abgelegt("Musterbericht_2019-05-17_3.pdf", gesetzt);
+
+        var fund = await Nachtragen(überschreiben: true, id);
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(new DateOnly(2019, 5, 17), Geladen(id).DocumentDate);
+    }
+
+    /// <summary>
+    /// Auch ohne Schranke bleibt stehen, was im Dateinamen keinen Tag findet.
+    /// </summary>
+    /// <remarks>
+    /// Der Schalter nimmt die Schranke ab, nicht die Regel. Täte er beides, setzte er hunderte
+    /// Belege auf den heutigen Tag zurück — und das ist genau der Mangel, gegen den der ganze
+    /// Weg gebaut wurde.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Schranke_bleibt_ein_Beleg_ohne_Namensdatum_unberuehrt()
+    {
+        var gesetzt = new DateOnly(2026, 4, 22);
+        var id = await Abgelegt("Scannen0009.pdf", gesetzt);
+
+        var fund = await Nachtragen(überschreiben: true, id);
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(gesetzt, Geladen(id).DocumentDate);
+    }
+
+    /// <summary>
+    /// Die Voreinstellung ist die Schranke — wer nichts sagt, überschreibt nichts.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zu <see cref="Mit_abgenommener_Schranke_weicht_auch_ein_gesetztes_Datum"/>:
+    /// Derselbe Beleg, derselbe Aufruf, nur ohne den Schalter. Kippt die Voreinstellung je,
+    /// fällt diese Prüfung und nicht erst die Ablage.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_den_Schalter_bleibt_das_gesetzte_Datum_stehen()
+    {
+        var gesetzt = new DateOnly(2026, 4, 22);
+        var id = await Abgelegt("Musterbericht_2019-05-17_3.pdf", gesetzt);
+
+        var fund = await Nachtragen(id);
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(gesetzt, Geladen(id).DocumentDate);
     }
 
     // ── Der Name ───────────────────────────────────────────────────────────────────────────
