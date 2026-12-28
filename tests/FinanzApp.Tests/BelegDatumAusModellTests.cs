@@ -84,6 +84,41 @@ public sealed class BelegDatumAusModellTests : IDisposable
         Assert.Equal(clock.Today, await DatumVon(id));
     }
 
+    /// <summary>
+    /// Ein Tag aus der Zukunft wird nicht geschrieben.
+    /// </summary>
+    /// <remarks>
+    /// Ein Brief, der morgen geschrieben wird, liegt heute nicht in der Ablage. Das faengt
+    /// die Gegenprobe des Lesers nicht: Sie prueft, ob der Tag auf dem Blatt steht, und eine
+    /// Frist oder ein Ablaufdatum steht dort sehr wohl. Am 28.12.2026 trug danach genau ein
+    /// Beleg des Bestandes einen Tag aus dem uebernaechsten Jahr.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Tag_aus_der_Zukunft_wird_nicht_geschrieben()
+    {
+        var id = await AufDemEinlesetag();
+        var leser = new FesterDatumsleser(clock.Today.AddDays(1));
+
+        var fund = await Nachtragen(leser, id);
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(1, fund.Silent);
+        Assert.Equal(clock.Today, await DatumVon(id));
+    }
+
+    /// <summary>Der gestrige Tag gilt — die Schranke liegt hinter heute und nicht davor.</summary>
+    [Fact]
+    public async Task Der_gestrige_Tag_gilt()
+    {
+        var id = await AufDemEinlesetag();
+        var gestern = clock.Today.AddDays(-1);
+
+        var fund = await Nachtragen(new FesterDatumsleser(gestern), id);
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(gestern, await DatumVon(id));
+    }
+
     // --- Die Schranke, auf die es ankommt ----------------------------------
 
     [Fact]

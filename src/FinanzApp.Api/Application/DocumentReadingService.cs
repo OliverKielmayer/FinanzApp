@@ -82,6 +82,9 @@ public sealed class DocumentReadingService(
     /// <para><b>Nur der Einlesetag weicht.</b> Dieselbe Schranke wie beim Datum aus dem
     /// Dateinamen: Was jemand gesetzt oder eine Leseregel gefunden hat, bleibt. Der
     /// Einlesetag ist keine Angabe über den Beleg, sondern über den Tag, an dem er ankam.</para>
+    /// <para><b>Ein Tag in der Zukunft gilt nicht.</b> Ein Briefdatum kann nicht nach heute
+    /// liegen; was dort steht, ist dann eine Frist oder ein Ablauf. Das fängt die Gegenprobe
+    /// des Lesers nicht, denn so ein Tag steht ja wirklich auf dem Blatt.</para>
     /// <para><b>Gespeichert wird genau ein Feld.</b> Das Modell beantwortet hier nur eine
     /// Frage; alles andere, was auf dem Blatt steht, bleibt Sache des Menschen im
     /// Posteingang.</para>
@@ -117,6 +120,20 @@ public sealed class DocumentReadingService(
             }
 
             if (await oertlich.DatumAsync(beleg.ContentText, ct) is not { } tag)
+            {
+                stumm++;
+                continue;
+            }
+
+            // Ein Brief, der morgen geschrieben wird, liegt heute nicht in der Ablage. Die
+            // Gegenprobe des Lesers faengt das nicht: Sie prueft, ob der Tag auf dem Blatt
+            // steht, und ein Ablaufdatum oder eine Frist steht dort sehr wohl. Am 28.12.2026
+            // trug genau ein Beleg danach einen Tag aus dem uebernaechsten Jahr.
+            //
+            // Die Schranke steht hier und nicht im Leser. Der meldet, was auf dem Blatt
+            // steht, und ein Mensch sieht es sich an; hier wird ohne Menschen geschrieben,
+            // und was ohne Aufsicht schreibt, haelt sich an das engere Mass.
+            if (tag > clock.Today)
             {
                 stumm++;
                 continue;
