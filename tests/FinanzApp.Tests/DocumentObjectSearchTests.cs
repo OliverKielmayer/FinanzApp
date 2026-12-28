@@ -254,6 +254,98 @@ public sealed class DocumentObjectSearchTests : IDisposable
         Assert.Contains("fällig 20.11.2026", posten.Subtitle);
     }
 
+    // ── Arbeitsverhältnis ──────────────────────────────────────────────────────────────────
+
+    private int Arbeitsverhaeltnis(string arbeitgeber, string stelle)
+    {
+        using var context = database.Context();
+
+        var stand = new Employment
+        {
+            Employer = arbeitgeber,
+            Position = stelle,
+            Kind = EmploymentKind.Permanent,
+            StartsOn = new DateOnly(1987, 6, 13),
+        };
+
+        context.Employments.Add(stand);
+        context.SaveChanges();
+
+        return stand.Id;
+    }
+
+    /// <summary>
+    /// Ein Arbeitsverhältnis steht als Objekt zur Auswahl.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Lücke wie bei Konto und Fahrzeug, und sie hielt am längsten. Verknüpfen konnte
+    /// die Anwendung längst — aber nur die Übernahme einer Abrechnung schrieb die Verknüpfung.
+    /// Wer einen Gehaltszettel bloß ablegen wollte, bekam keine, und in der echten Ablage hing
+    /// deshalb über ein Drittel aller Gehaltszettel an gar nichts.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Arbeitsverhaeltnis_steht_als_Objekt_zur_Auswahl()
+    {
+        Arbeitsverhaeltnis("Musterwerke GmbH", "Geschäftsführer");
+
+        using var context = database.Context();
+        var treffer = await Documents(context).SearchAsync("Musterwerke");
+
+        var stelle = Assert.Single(treffer.Objects, o => o.TargetType == LinkTargetType.Employer);
+        Assert.Equal("Musterwerke GmbH", stelle.Label);
+        Assert.Equal("Arbeitgeber", stelle.TargetLabel);
+        Assert.Contains("Geschäftsführer", stelle.Subtitle);
+    }
+
+    /// <summary>
+    /// Der Arbeitgebername steht auch auf jeder Gehaltsbuchung — beides muss dastehen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Fall, an dem es auffiel. Die Suche nach dem Arbeitgeber lieferte eine lange
+    /// Liste von Buchungen, denn sein Name steht auf jeder Überweisung. Das sieht aus wie eine
+    /// Antwort und ist keine: Ein Gehaltszettel gehört an das Arbeitsverhältnis und nicht an
+    /// die Buchung eines einzelnen Monats.</para>
+    /// <para>Geprüft wird beides. Die Buchungen zu verdrängen wäre falsch — an eine von ihnen
+    /// gehört mancher Beleg sehr wohl. Es fehlte nur die Zeile daneben.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Neben_den_Buchungen_steht_das_Arbeitsverhaeltnis()
+    {
+        Arbeitsverhaeltnis("Musterwerke GmbH", "Geschäftsführer");
+
+        using (var context = database.Context())
+        {
+            var konto = new Account
+            {
+                Name = "Gehaltskonto",
+                ShortName = "Geha",
+                BankName = "Musterbank",
+                Kind = AccountKind.Checking,
+                BalanceAsOf = new DateOnly(2026, 11, 1),
+            };
+
+            context.Accounts.Add(konto);
+            context.SaveChanges();
+
+            context.Transactions.Add(new Transaction
+            {
+                AccountId = konto.Id,
+                BookingDate = new DateOnly(1991, 3, 5),
+                Payee = "Musterwerke GmbH",
+                Kind = TransactionKind.Income,
+                Amount = 1234.56m,
+            });
+
+            context.SaveChanges();
+        }
+
+        using var check = database.Context();
+        var treffer = await Documents(check).SearchAsync("Musterwerke");
+
+        Assert.Contains(treffer.Objects, o => o.TargetType == LinkTargetType.Transaction);
+        Assert.Single(treffer.Objects, o => o.TargetType == LinkTargetType.Employer);
+    }
+
     public void Dispose()
     {
         database.Dispose();

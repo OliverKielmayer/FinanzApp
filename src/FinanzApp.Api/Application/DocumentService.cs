@@ -208,6 +208,24 @@ public sealed class DocumentService(
             Add(LinkTargetType.Vehicle, row.Id, $"{row.Name} · {row.Plate}", HoldingMeta.ForVehicle(row));
         }
 
+        // Arbeitsverhältnisse.
+        //
+        // Dieselbe Lücke wie bei Konto und Fahrzeug, und sie hielt länger: Ein Gehaltszettel
+        // ließ sich im Eingang an gar nichts hängen. Die Suche nach dem Arbeitgeber bot nur
+        // Buchungen an, weil sein Name auch auf jeder Überweisung steht — ein Treffer, der
+        // aussieht wie eine Antwort und keine ist.
+        //
+        // Die Verknüpfung selbst kann die Anwendung längst, nur schrieb sie genau eine Stelle:
+        // die Übernahme einer Abrechnung. Wer den Zettel nur ablegen wollte, bekam keine. In
+        // der echten Ablage hing deshalb über ein Drittel aller Gehaltszettel an nichts.
+        //
+        // Der Untertitel kommt aus demselben Bauer wie überall sonst; es fehlte wirklich nur
+        // diese Schleife.
+        foreach (var row in await db.Employments.AsNoTracking().ToListAsync(ct))
+        {
+            Add(LinkTargetType.Employer, row.Id, row.Employer, HoldingMeta.ForEmployment(row));
+        }
+
         // Depot, Darlehen, offener Posten.
         //
         // Beim Nachsehen, warum das Fahrzeug fehlte, kam heraus, dass es nicht allein war:
@@ -215,7 +233,11 @@ public sealed class DocumentService(
         // acht. Verknüpfen, beschriften und wiederfinden gehören aber zusammen — eine Zielart,
         // die nur zwei davon kann, ist für den Prüfplatz nicht vorhanden.
         //
-        // Damit deckt die Suche alles ab, was sich überhaupt auflösen lässt. Kommt eine
+        // Dieser Satz stand hier und war zu früh geschrieben: „Damit deckt die Suche alles
+        // ab, was sich überhaupt auflösen lässt.“ Er stimmte nicht. Das Arbeitsverhältnis
+        // fehlte weiter — es steht jetzt oben — und drei Arten fehlen noch immer: der
+        // Arbeitsvertrag und die Anlage, für die es keinen Untertitel gibt, und die
+        // Lohnabrechnung, an die kein Beleg gehört. Was nachprüfbar stimmt: Kommt eine
         // Zielart dazu, gehört sie an beide Stellen.
         var positionen = await db.PortfolioPositions.AsNoTracking()
             .GroupBy(p => p.DepotId)
