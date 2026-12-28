@@ -419,6 +419,28 @@ public class OllamaLeserTests
             OllamaDocumentReader.StehtImText(new DateOnly(1984, 3, 7), $"Musterstadt, {form}"),
             $"Die Form {form} wurde nicht wiedererkannt.");
 
+    /// <summary>
+    /// Beide Fragen sagen dem Modell, wie viel es lesen darf.
+    /// </summary>
+    /// <remarks>
+    /// Ohne diese Angabe nimmt Ollama seine eigene, kleine und weist einen längeren Beleg
+    /// mit <c>400</c> ab. In der Anwendung sah das aus wie „auf dem Blatt steht kein Datum" —
+    /// und das ist etwas anderes als „niemand hat hingesehen". Am 28.12.2026 traf es im
+    /// Bestand mehrere Belege, erst viele und nach einem engeren Zuschnitt immer noch drei.
+    /// </remarks>
+    [Fact]
+    public async Task Beide_Fragen_nennen_das_Gedaechtnis()
+    {
+        var eine = new Horcher();
+        await Leser(eine).DatumAsync("Musterstadt, den 13.06.1987");
+
+        var andere = new Horcher();
+        await Leser(andere).ReadAsync([1, 2, 3], "application/pdf", "Ein Beleg mit Text.");
+
+        Assert.Contains("\"num_ctx\"", eine.Draht, StringComparison.Ordinal);
+        Assert.Contains("\"num_ctx\"", andere.Draht, StringComparison.Ordinal);
+    }
+
     /// <summary>Ohne Text wird gar nicht erst gefragt.</summary>
     [Fact]
     public async Task Ohne_Text_fragt_die_Datumsfrage_nicht()

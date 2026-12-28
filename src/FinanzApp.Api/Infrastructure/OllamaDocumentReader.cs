@@ -57,6 +57,9 @@ public sealed class OllamaDocumentReader(
     /// </remarks>
     private const int Antwortlaenge = 2000;
 
+    /// <summary>Wie viel das Modell auf einmal lesen darf — siehe <c>num_ctx</c> unten.</summary>
+    private const int Gedaechtnis = 16384;
+
     /// <summary>
     /// Wohin die Frage geht.
     /// </summary>
@@ -113,7 +116,10 @@ public sealed class OllamaDocumentReader(
                     Format = "json",
                     Stream = false,
                     Think = false,
-                    Options = new OllamaSettings { Temperature = 0, NumPredict = Antwortlaenge },
+                    Options = new OllamaSettings
+                    {
+                        Temperature = 0, NumPredict = Antwortlaenge, NumCtx = Gedaechtnis,
+                    },
                 },
                 frist.Token);
 
@@ -214,7 +220,10 @@ public sealed class OllamaDocumentReader(
 
                     // Ein Feld, ein kurzer Satz. Die große Frage darf zweitausend Zeichen
                     // antworten; hier waere das eine Einladung zum Weiterreden.
-                    Options = new OllamaSettings { Temperature = 0, NumPredict = 60 },
+                    Options = new OllamaSettings
+                    {
+                        Temperature = 0, NumPredict = 60, NumCtx = Gedaechtnis,
+                    },
                 },
                 frist.Token);
 
@@ -274,10 +283,10 @@ public sealed class OllamaDocumentReader(
     /// länger als sein Gedächtnis. Nachgemessen: zwölftausend geht, zwanzigtausend nicht.
     /// Ein Beleg über dieser Grenze blieb damit stumm, und zwar nicht, weil kein Datum
     /// daraufsteht, sondern weil niemand hingesehen hat.</para>
-    /// <para><b>Dasselbe trifft die große Frage.</b> Sie schneidet weiter auf
-    /// <c>MaxCharacters</c> zu und läuft bei einem langen Beleg in denselben 400. Das ist
-    /// hier nicht mitbehoben: Acht Felder stehen nicht alle im Briefkopf, und welche Zahl
-    /// dort richtig ist, müsste eigens gemessen werden.</para>
+    /// <para><b>Die große Frage schneidet weiter auf <c>MaxCharacters</c> zu.</b> Das bleibt
+    /// so: Acht Felder stehen nicht alle im Briefkopf, und welche Zahl dort richtig wäre,
+    /// müsste eigens gemessen werden. In die 400 läuft sie seit <c>num_ctx</c> aber nicht
+    /// mehr — das war nie eine Frage der Felder, sondern eine der Werkseinstellung.</para>
     /// </remarks>
     private const int Datumszeichen = 12000;
 
@@ -447,6 +456,25 @@ public sealed class OllamaDocumentReader(
     {
         [JsonPropertyName("temperature")]
         public required double Temperature { get; init; }
+
+        /// <summary>
+        /// Wie viel das Modell auf einmal im Kopf behalten darf.
+        /// </summary>
+        /// <remarks>
+        /// <para><b>Ohne diese Angabe nimmt Ollama seine eigene, kleine.</b> Ein Beleg
+        /// darüber wird nicht etwa gekürzt gelesen, sondern abgewiesen: <c>400</c>, mit dem
+        /// Hinweis, die Anfrage sei länger als das Gedächtnis. In der Anwendung sah das aus
+        /// wie „auf dem Blatt steht kein Datum" — und das ist etwas anderes.</para>
+        /// <para>Am 28.12.2026 gemessen: Mit der Werkseinstellung wurde ein Beleg von
+        /// zwanzigtausend Zeichen abgewiesen und einer von zwölftausend je nach Dichte des
+        /// Textes auch. Mit dieser Angabe ging beides — und das lange sogar schneller, weil
+        /// nichts erst scheitern musste.</para>
+        /// <para>Die Zahl ist bewusst nicht größer: Das Gedächtnis belegt Grafikspeicher, und
+        /// ein Modell, das dafür auf den Hauptspeicher ausweicht, wird um ein Vielfaches
+        /// langsamer. Nachgemessen hat es das hier nicht getan.</para>
+        /// </remarks>
+        [JsonPropertyName("num_ctx")]
+        public required int NumCtx { get; init; }
 
         [JsonPropertyName("num_predict")]
         public required int NumPredict { get; init; }
