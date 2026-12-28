@@ -218,19 +218,19 @@
                 auch ueber ein gelesenes Datum. Deshalb dieselbe Form wie beim Loeschen —
                 scharfstellen, Zahl vor dem Klick, Rueckweg daneben.
             *@
-            @if (datumScharf)
+            @if (scharf is ScharferKnopf.Datum)
             {
                 <button type="button" class="btn btn-danger" @onclick="StapelDatumUeberschreibenAsync">
                     <ActionIcon Name="kalender" />Wirklich überschreiben · @selected.Count @(selected.Count == 1 ? "Beleg" : "Belege")
                 </button>
 
                 <button type="button" class="btn btn-secondary"
-                        @onclick="@(() => datumScharf = false)">Behalten</button>
+                        @onclick="@(() => scharf = ScharferKnopf.Keiner)">Behalten</button>
             }
             else
             {
                 <button type="button" class="btn btn-secondary"
-                        @onclick="@(() => datumScharf = true)">Datum überschreiben</button>
+                        @onclick="@(() => scharf = ScharferKnopf.Datum)">Datum überschreiben</button>
             }
 
             @*
@@ -241,19 +241,19 @@
                 getippt hat, will den scharfen Zustand los — nicht die vierzig Zeilen, die er
                 vorher angehakt hat. Das Aufheben steht daneben und tut beides.
             *@
-            @if (loeschScharf)
+            @if (scharf is ScharferKnopf.Loeschen)
             {
                 <button type="button" class="btn btn-danger" @onclick="StapelLoeschenAsync">
                     <ActionIcon Name="loeschen" />Wirklich löschen · @selected.Count @(selected.Count == 1 ? "Beleg" : "Belege")
                 </button>
 
                 <button type="button" class="btn btn-secondary"
-                        @onclick="@(() => loeschScharf = false)">Behalten</button>
+                        @onclick="@(() => scharf = ScharferKnopf.Keiner)">Behalten</button>
             }
             else
             {
                 <button type="button" class="btn btn-secondary"
-                        @onclick="@(() => loeschScharf = true)"><ActionIcon Name="loeschen" />Löschen</button>
+                        @onclick="@(() => scharf = ScharferKnopf.Loeschen)"><ActionIcon Name="loeschen" />Löschen</button>
             }
 
             <button type="button" class="btn btn-secondary"
@@ -265,7 +265,7 @@
                 Sie steht unter den Knöpfen und in derselben Leiste: naeher an dem, was sie
                 erklaert, als an der Liste darunter.
             *@
-            @if (datumScharf)
+            @if (scharf is ScharferKnopf.Datum)
             {
                 <span class="delete-consequence doc-selection-consequence">
                     Auch ein gelesenes oder von Hand gesetztes Datum weicht dem Tag aus dem
@@ -273,7 +273,7 @@
                 </span>
             }
 
-            @if (loeschScharf)
+            @if (scharf is ScharferKnopf.Loeschen)
             {
                 <span class="delete-consequence doc-selection-consequence">
                     Nur die Einträge verschwinden — die Dateien bleiben im Dokumentordner
@@ -561,11 +561,25 @@
     private bool stapelOffen;
     private bool stapelOrdner;
 
-    /// <summary>Ob der Löschknopf der Auswahl scharfgestellt ist.</summary>
-    private bool loeschScharf;
+    /// <summary>Welcher Knopf der Auswahlleiste scharfgestellt ist.</summary>
+    /// <remarks>
+    /// <para><b>Ein Zustand und nicht zwei Schalter.</b> Mit zwei Wahrheitswerten konnten
+    /// beide zugleich scharf stehen — und dann standen in derselben Leiste zwei Knöpfe namens
+    /// „Behalten", von denen keiner sagte, wozu er gehört. Daneben zwei scharfe Knöpfe, von
+    /// denen der eine Belege wegwirft und der andere nur ein Datum setzt.</para>
+    /// <para>Mit einem Feld ist das nicht mehr möglich: Wer den zweiten scharfstellt, entschärft
+    /// damit den ersten. Eine Prüfung, die „höchstens einer" festhielte, bräuchte es nur, wenn
+    /// der Zustand es überhaupt zuließe.</para>
+    /// </remarks>
+    private ScharferKnopf scharf;
 
-    /// <summary>Ob der Knopf scharf ist, der auch ein gesetztes Datum überschreibt.</summary>
-    private bool datumScharf;
+    /// <summary>Der eine Knopf der Leiste, der gerade einen zweiten Klick verlangt.</summary>
+    private enum ScharferKnopf
+    {
+        Keiner,
+        Loeschen,
+        Datum,
+    }
 
     private IReadOnlyList<DocumentListItemDto> documents = [];
     private IReadOnlyList<ObjectHitDto> objects = [];
@@ -627,8 +641,7 @@
     private void AuswahlAufheben()
     {
         selected.Clear();
-        loeschScharf = false;
-        datumScharf = false;
+        scharf = ScharferKnopf.Keiner;
     }
 
     /// <summary>Ob jeder Treffer des Filters gewählt ist — nicht nur jeder gezeichnete.</summary>
@@ -672,11 +685,10 @@
     {
         selected.IntersectWith(documents.Select(d => d.Id));
 
-        // Und die scharfen Knoepfe gehen mit zurueck in den Ruhezustand. Sie tragen die Zahl,
-        // auf die sie wirken wuerden; beschneidet der Filter die Auswahl darunter weg, stuende
-        // dort eine andere Zahl als die, auf die jemand gezielt hat.
-        loeschScharf = false;
-        datumScharf = false;
+        // Und der scharfe Knopf geht mit zurueck in den Ruhezustand. Er traegt die Zahl, auf
+        // die er wirken wuerde; beschneidet der Filter die Auswahl darunter weg, stuende dort
+        // eine andere Zahl als die, auf die jemand gezielt hat.
+        scharf = ScharferKnopf.Keiner;
     }
 
     private void OeffneStapel(bool forFolder)
@@ -759,8 +771,7 @@
         // Ein Knopf, der nach einem Fehlschlag scharf stehen bleibt, löst beim nächsten
         // Tippen aus, ohne dass jemand ihn scharfgestellt hätte.
         stapelOffen = false;
-        loeschScharf = false;
-        datumScharf = false;
+        scharf = ScharferKnopf.Keiner;
 
         if (fund is null)
         {

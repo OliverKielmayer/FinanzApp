@@ -300,7 +300,7 @@ public sealed class DokumentenlisteTests
 
         var ende = maske.IndexOf("\n    }", start, StringComparison.Ordinal);
 
-        Assert.Contains("loeschScharf = false", maske[start..ende], StringComparison.Ordinal);
+        Assert.Contains("scharf = ScharferKnopf.Keiner", maske[start..ende], StringComparison.Ordinal);
     }
 
     /// <summary>Die Folge steht nur da, wo sie eintreten kann.</summary>
@@ -321,7 +321,34 @@ public sealed class DokumentenlisteTests
         var bedingung = davor.LastIndexOf("@if (", StringComparison.Ordinal);
         Assert.True(bedingung >= 0, "Die Folge steht unter keiner Bedingung.");
 
-        Assert.Contains("loeschScharf", davor[bedingung..], StringComparison.Ordinal);
+        Assert.Contains("ScharferKnopf.Loeschen", davor[bedingung..], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Die Leiste kennt höchstens einen scharfen Knopf.
+    /// </summary>
+    /// <remarks>
+    /// <para>Mit je einem Wahrheitswert pro Knopf konnten zwei zugleich scharf stehen. Dann
+    /// standen in derselben Leiste zwei Knöpfe namens „Behalten", von denen keiner sagte,
+    /// wozu er gehört — und daneben zwei scharfe, von denen der eine Belege wegwirft und der
+    /// andere nur ein Datum setzt.</para>
+    /// <para>Geprüft wird der Zustand und nicht die Zeichnung: Ein Feld, das nur einen Wert
+    /// zugleich trägt, macht den Fall unmöglich. Käme je ein zweiter Wahrheitswert dazu,
+    /// fällt diese Prüfung, bevor jemand die Leiste zu Gesicht bekommt.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Auswahlleiste_kennt_hoechstens_einen_scharfen_Knopf()
+    {
+        var maske = Maske();
+
+        Assert.Contains("private ScharferKnopf scharf;", maske, StringComparison.Ordinal);
+        Assert.DoesNotContain("Scharf;", maske.Replace("ScharferKnopf scharf;", string.Empty),
+            StringComparison.Ordinal);
+
+        // Jeder Rueckweg setzt denselben Zustand zurueck — es gibt keinen zweiten.
+        var rueckwege = maske.Split("ScharferKnopf.Keiner").Length - 1;
+        Assert.True(rueckwege >= 4,
+            $"Nur {rueckwege} Stellen setzen den scharfen Zustand zurueck.");
     }
 }
 
