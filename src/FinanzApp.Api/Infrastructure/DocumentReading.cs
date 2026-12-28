@@ -221,6 +221,11 @@ public static class DocumentFactsJson
         Der Betrag ist, was unterm Strich noch zu zahlen ist — nach Abzug dessen, was schon
         geleistet wurde. Steht am Ende eine Nachzahlung, ein Restbetrag oder ein offener
         Betrag, dann ist das der Betrag und nicht die größere Summe darüber.
+
+        Ein Vorzeichen auf dem Blatt sagt nicht, wer zahlt. Entscheide nach dem Satz daneben:
+        Wird der Betrag eingezogen, abgebucht, ist er fällig oder zu überweisen, dann gehört
+        er ins Feld — als Zahl ohne Minus. Wird er erstattet, ausgezahlt oder gutgeschrieben,
+        bleibt das Feld leer.
         """;
 
     /// <summary>
@@ -243,6 +248,43 @@ public static class DocumentFactsJson
         "text" — bleibt leer
         """;
 
+    /// <summary>
+    /// Der Betrag, sofern er wirklich etwas fordert.
+    /// </summary>
+    /// <remarks>
+    /// <para>Null und alles darunter sind keine Forderung. Die Null kommt vor und ist
+    /// richtig: Eine Rechnung über null ist ein Beleg ohne Zahlung, und das Feld gehört dann
+    /// leer. Ein Minus ist seltener und heißt meistens Gutschrift.</para>
+    /// <para><b>Es heißt nicht immer Gutschrift.</b> Am 28.12.2026 trug ein echter Beleg
+    /// eine Nachzahlung mit Minus davor und daneben den Satz, dass genau dieser Betrag zur
+    /// Fälligkeit eingezogen wird. Das Modell gab die Zahl samt Vorzeichen zurück, und diese
+    /// Zeile warf sie weg — <b>wortlos</b>. Auf dem Schirm stand danach eine Fälligkeit ohne
+    /// Betrag, und nichts sagte, dass einer dagewesen war. Wer die Werte übernahm, bekam
+    /// einen Vorgang mit Termin und ohne Summe.</para>
+    /// <para>Behoben ist das an der Frage: Sie sagt dem Modell jetzt, dass ein Vorzeichen
+    /// nichts über die Richtung aussagt, und lässt es nach dem Satz daneben entscheiden.
+    /// Diese Zeile bleibt als letzte Schranke — aber sie schweigt nicht mehr. Was hier
+    /// wegfällt, steht im Protokoll, denn ein stiller Verlust sieht aus wie ein leeres Feld,
+    /// und das ist etwas anderes.</para>
+    /// <para>Der Betrag selbst steht nicht im Protokoll. Er geht niemanden an, der es liest.</para>
+    /// </remarks>
+    private static decimal? Fordernd(decimal? betrag, string modell, ILogger log)
+    {
+        if (betrag is not { } gelesen || gelesen > 0m)
+        {
+            return betrag;
+        }
+
+        if (gelesen < 0m)
+        {
+            log.LogInformation(
+                "Sprachmodell {Modell} nannte einen Betrag mit Minus. Gewertet als Gutschrift, "
+                + "das Feld bleibt leer.", modell);
+        }
+
+        return null;
+    }
+
     private static readonly JsonSerializerOptions Lesart = new(JsonSerializerDefaults.Web);
 
     /// <summary>Die Antwort als Befund — oder <c>null</c>, wenn sie sich nicht lesen lässt.</summary>
@@ -264,7 +306,7 @@ public static class DocumentFactsJson
             {
                 Text = gelesen.Text ?? string.Empty,
                 DocumentDate = Tag(gelesen.Datum),
-                Amount = gelesen.Betrag is > 0m ? gelesen.Betrag : null,
+                Amount = Fordernd(gelesen.Betrag, modell, log),
                 DueDate = Tag(gelesen.Faellig),
                 Sender = Wort(gelesen.Absender),
                 Number = Wort(gelesen.Nummer),

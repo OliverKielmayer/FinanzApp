@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using FinanzApp.Api.Infrastructure;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanzApp.Tests;
@@ -171,6 +172,61 @@ public class OllamaLeserTests
         Assert.Null(fund.Amount);
     }
 
+    /// <summary>
+    /// Ein Betrag mit Minus wird verworfen — aber nicht lautlos.
+    /// </summary>
+    /// <remarks>
+    /// <para>Am 28.12.2026 an einem echten Beleg gemessen: Das Modell gab eine Nachzahlung
+    /// samt Minus zurück, die Auswertung warf sie weg, und auf dem Schirm stand eine
+    /// Fälligkeit ohne Betrag. Nichts sagte, dass einer dagewesen war — ein stiller Verlust
+    /// sieht aus wie ein leeres Feld.</para>
+    /// <para>Verworfen wird weiter, das ist richtig: Ein Minus heißt meistens Gutschrift.
+    /// Geprüft wird hier, dass es im Protokoll steht.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Betrag_mit_Minus_steht_im_Protokoll()
+    {
+        var protokoll = new Mitschrift();
+
+        var fund = DocumentFactsJson.Lesen("{\"betrag\": -91.23}", "testmodell", protokoll);
+
+        Assert.NotNull(fund);
+        Assert.Null(fund.Amount);
+        Assert.Single(protokoll.Zeilen);
+        Assert.Contains("Gutschrift", protokoll.Zeilen[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>Ein Betrag, der fordert, schweigt — und auch die Null.</summary>
+    [Theory]
+    [InlineData("{\"betrag\": 13.37}")]
+    [InlineData("{\"betrag\": 0}")]
+    [InlineData("{\"absender\": \"Musterwerke\"}")]
+    public void Ohne_Minus_steht_nichts_im_Protokoll(string antwort)
+    {
+        var protokoll = new Mitschrift();
+
+        DocumentFactsJson.Lesen(antwort, "testmodell", protokoll);
+
+        Assert.Empty(protokoll.Zeilen);
+    }
+
+    /// <summary>
+    /// Die Regeln sagen, dass ein Vorzeichen nichts über die Richtung aussagt.
+    /// </summary>
+    /// <remarks>
+    /// Am 28.12.2026 an sechs Belägen gemessen, echten wie erfundenen: Ohne diesen Satz gab
+    /// das Modell eine Nachzahlung mit dem Minus zurück, das auf dem Blatt steht, und sie
+    /// ging darauf verloren. Mit dem Satz las dasselbe Modell sie als Forderung — und ließ
+    /// eine echte Gutschrift, die erstattet wird, weiter leer.
+    /// </remarks>
+    [Fact]
+    public void Die_Regeln_sagen_dass_das_Vorzeichen_nichts_sagt()
+    {
+        Assert.Contains("Vorzeichen", DocumentFactsJson.Felderregeln, StringComparison.Ordinal);
+        Assert.Contains("eingezogen", DocumentFactsJson.Felderregeln, StringComparison.Ordinal);
+        Assert.Contains("erstattet", DocumentFactsJson.Felderregeln, StringComparison.Ordinal);
+    }
+
     // ── Der Vertrag zwischen den beiden Lesern ────────────────────────────────────────────
 
     /// <summary>
@@ -308,6 +364,21 @@ public class OllamaLeserTests
     }
 
     // ── Gerüst ────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Ein Logger, der nur mitschreibt — für die Frage, ob etwas gesagt wurde.</summary>
+    private sealed class Mitschrift : ILogger
+    {
+        public List<string> Zeilen { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Zeilen.Add(formatter(state, exception));
+    }
 
     /// <summary>Die Feldnamen, so wie sie in der Frage stehen.</summary>
     private static List<string> Feldnamen()
