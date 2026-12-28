@@ -347,11 +347,77 @@ public class OllamaLeserTests
 
         Assert.Equal(1, horcher.Gefragt);
 
-        // Deutlich unter der Grenze, an der das Modell abweist -- und der Briefkopf ist drin.
-        Assert.True(horcher.Draht.Length < 12_000,
+        // Unter der Grenze, an der das Modell abweist. Gemessen: Bei zwanzigtausend Zeichen
+        // antwortet es 400, bei zwoelftausend nicht. Der Beleg wird darauf zugeschnitten,
+        // der Rahmen der Frage kommt dazu -- und der Briefkopf ist drin.
+        Assert.True(horcher.Draht.Length < 14_000,
             $"Es gingen {horcher.Draht.Length} Zeichen hinaus.");
         Assert.Contains("Musterstadt, den 11.08.2025", horcher.Draht, StringComparison.Ordinal);
     }
+
+    // ── Die Gegenprobe: steht der Tag wirklich da? ───────────────────────────────────────
+
+    /// <summary>
+    /// Jede Schreibweise, die auf einem eingelesenen Blatt wirklich vorkommt, gilt.
+    /// </summary>
+    /// <remarks>
+    /// Die Formen sind nicht ausgedacht, sondern am 28.12.2026 im Bestand angetroffen. Die
+    /// Texterkennung verschluckt Leerzeichen („13.Juni1987"), ersetzt sie durch nichts oder
+    /// macht aus einem Punkt einen Schrägstrich („26/2.1991"). Wer nur die saubere Form
+    /// gelten lässt, erklärt jede dieser Lesungen für erfunden — und wirft ein richtiges
+    /// Datum weg.
+    /// </remarks>
+    [Theory]
+    [InlineData("13.06.1987")]
+    [InlineData("13.6.1987")]
+    [InlineData("13.06.87")]
+    [InlineData("1987-06-13")]
+    [InlineData("13. Juni 1987")]
+    [InlineData("13.Juni1987")]
+    [InlineData("13.Juni.1987")]
+    [InlineData("13 Juni 1987")]
+    [InlineData("13. Jun 1987")]
+    [InlineData("13/06.1987")]
+    [InlineData("13 . 06 . 1987")]
+    public void Eine_angetroffene_Schreibweise_gilt(string form)
+        => Assert.True(
+            OllamaDocumentReader.StehtImText(new DateOnly(1987, 6, 13),
+                $"Musterstadt, den {form}\nSehr geehrte Damen und Herren,"),
+            $"Die Form {form} wurde nicht wiedererkannt.");
+
+    /// <summary>
+    /// Was nicht dasteht, gilt nicht — auch wenn es fast dasteht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Kern: Ein Modell nennt bei einem Blatt ohne Briefdatum trotzdem einen Tag.
+    /// Am 28.12.2026 über den Bestand gemessen war ungefähr jeder siebte gesetzte Tag im Text
+    /// nirgends wiederzufinden.</para>
+    /// <para>Die Zahlenfolge ist der zweite Fall und der heiklere: Ohne verlangtes
+    /// Trennzeichen bewiese jede längere Ziffernkette irgendein Datum, und eine Belegnummer
+    /// würde zum Beleg.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("Ein Blatt ganz ohne Datum.", "gar nichts")]
+    [InlineData("Musterstadt, den 14.06.1987", "ein Tag daneben")]
+    [InlineData("Musterstadt, den 13.07.1987", "ein Monat daneben")]
+    [InlineData("Musterstadt, den 13.06.1988", "ein Jahr daneben")]
+    [InlineData("Kundennummer 13061987", "eine Ziffernkette ohne Trennzeichen")]
+    [InlineData("Rechnungsnummer 1306871", "eine Ziffernkette mit Rest")]
+    public void Was_nicht_dasteht_gilt_nicht(string text, string warum)
+        => Assert.False(
+            OllamaDocumentReader.StehtImText(new DateOnly(1987, 6, 13), text),
+            $"Angenommen, obwohl dort {warum} steht.");
+
+    /// <summary>Ein Umlaut aus der Texterkennung macht keine Lesung zur erfundenen.</summary>
+    [Theory]
+    [InlineData("7. März 1984")]
+    [InlineData("7. Maerz 1984")]
+    [InlineData("7. Marz 1984")]
+    [InlineData("07.03.1984")]
+    public void Der_Maerz_gilt_in_jeder_Schreibung(string form)
+        => Assert.True(
+            OllamaDocumentReader.StehtImText(new DateOnly(1984, 3, 7), $"Musterstadt, {form}"),
+            $"Die Form {form} wurde nicht wiedererkannt.");
 
     /// <summary>Ohne Text wird gar nicht erst gefragt.</summary>
     [Fact]

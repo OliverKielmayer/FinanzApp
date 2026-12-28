@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace FinanzApp.Api.Infrastructure;
 
@@ -228,7 +229,21 @@ public sealed class OllamaDocumentReader(
 
             var inhalte = await antwort.Content.ReadFromJsonAsync<OllamaResponse>(frist.Token);
 
-            return Datum(inhalte?.Response);
+            if (Datum(inhalte?.Response) is not { } tag)
+            {
+                return null;
+            }
+
+            if (!StehtImText(tag, beleg))
+            {
+                log.LogWarning(
+                    "Sprachmodell {Modell} nannte einen Tag, der auf dem Blatt nicht steht. "
+                    + "Der Beleg bleibt undatiert.", ModelName);
+
+                return null;
+            }
+
+            return tag;
         }
         catch (Exception fehler)
             when (fehler is HttpRequestException or TaskCanceledException or UriFormatException)
@@ -245,11 +260,15 @@ public sealed class OllamaDocumentReader(
     /// Wie viel Text die enge Frage zu sehen bekommt.
     /// </summary>
     /// <remarks>
-    /// <para><b>Viel weniger als bei der großen Frage, und das ist kein Sparen.</b> Am
-    /// 28.12.2026 über die soeben datierten Belege gemessen: Das Briefdatum stand in jedem
-    /// einzelnen innerhalb der ersten tausend Zeichen, die späteste Fundstelle bei gut
-    /// neunhundert. Das ist der Briefkopf — woanders steht ein Briefdatum nicht. Hier steht
-    /// das Sechsfache davon, als Luft und nicht als Vermutung.</para>
+    /// <para><b>Weniger als bei der großen Frage, und das ist kein Sparen.</b> Am 28.12.2026
+    /// über die datierten Belege des Bestandes gemessen: Die weitaus meisten Briefdaten
+    /// stehen im ersten Tausend, aber nicht alle — die späteste Fundstelle lag bei gut
+    /// achttausend Zeichen. Hier steht reichlich mehr, denn ein abgeschnittener Beleg ist
+    /// nicht stumm, sondern ungelesen, und das sieht gleich aus.</para>
+    /// <para><b>Die erste Fassung stand bei sechstausend, und das war zu eng.</b> Die Zahl
+    /// kam aus einer Messung über die Belege eines einzigen Laufs — und die waren alle kurz.
+    /// Vier Belege lagen darüber. Eine Stichprobe, die nur das enthält, was ohnehin passt,
+    /// misst nichts.</para>
     /// <para><b>Die große Zahl ging gar nicht.</b> Mit den zwanzigtausend Zeichen der
     /// großen Frage antwortet das Modell <c>400</c> und sagt dazu, warum: Die Anfrage ist
     /// länger als sein Gedächtnis. Nachgemessen: zwölftausend geht, zwanzigtausend nicht.
@@ -260,7 +279,7 @@ public sealed class OllamaDocumentReader(
     /// hier nicht mitbehoben: Acht Felder stehen nicht alle im Briefkopf, und welche Zahl
     /// dort richtig ist, müsste eigens gemessen werden.</para>
     /// </remarks>
-    private const int Datumszeichen = 6000;
+    private const int Datumszeichen = 12000;
 
     /// <summary>Die enge Frage, Wort für Wort so geeicht.</summary>
     public static string Datumsfrage(string beleg) => $$"""
@@ -279,6 +298,64 @@ public sealed class OllamaDocumentReader(
         {{beleg}}
         ---
         """;
+
+    /// <summary>Für die Gegenprobe: dieselbe Sprache, in der die Blätter geschrieben sind.</summary>
+    private static readonly CultureInfo Deutsch = CultureInfo.GetCultureInfo("de-DE");
+
+    /// <summary>
+    /// Steht dieser Tag wirklich auf dem Blatt?
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Weil das Modell Tage erfindet.</b> Nicht als Fehlfunktion, sondern als
+    /// Eigenart: Wo kein Briefdatum steht, nennt es trotzdem eines — plausibel aussehend und
+    /// aus nichts. Am 28.12.2026 über den Bestand gemessen: Von den gesetzten Tagen war
+    /// ungefähr jeder siebte im Text nirgends wiederzufinden, auch nicht in einer anderen
+    /// Schreibweise. Für einen stummen Beleg ist das die schlechteste aller Antworten, denn
+    /// ein falsches Datum sieht aus wie ein gelesenes.</para>
+    /// <para><b>Dasselbe Mittel wie bei der Forderungssuche</b>, siehe
+    /// <see cref="ActionEvidence"/>: Was das Modell behauptet, muss im Text stehen. Geprüft
+    /// wird gegen den Ausschnitt, den es gesehen hat, und nicht gegen das ganze Blatt — ein
+    /// Tag hinter dem Schnitt wäre nicht gelesen, sondern geraten und zufällig richtig.</para>
+    /// <para><b>Es bleibt eine Gegenprobe und keine Prüfung.</b> Sie fängt den erfundenen
+    /// Tag; sie kann nicht sagen, ob von mehreren Tagen auf dem Blatt der richtige gewählt
+    /// wurde. Das sieht ein Mensch oder niemand.</para>
+    /// </remarks>
+    internal static bool StehtImText(DateOnly tag, string beleg)
+    {
+        var monate = new List<string>
+        {
+            Deutsch.DateTimeFormat.GetMonthName(tag.Month),
+            Deutsch.DateTimeFormat.GetAbbreviatedMonthName(tag.Month).TrimEnd('.'),
+        };
+
+        // Scanner schreiben "Maerz" und "Marz", wo "März" steht. Ein Umlaut darf eine
+        // richtige Lesung nicht zur erfundenen machen.
+        foreach (var name in monate.ToList())
+        {
+            var ohne = name.Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue");
+
+            if (ohne != name) { monate.Add(ohne); monate.Add(name.Replace("ä", "a")); }
+        }
+
+        var monat = string.Join("|", monate.Select(Regex.Escape));
+
+        var jahr = $"(?:{tag.Year}|{tag.Year % 100:00})";
+
+        // Zwei Formen und nicht eine. Bei Ziffern muss ein Trennzeichen stehen -- sonst
+        // bewiese die Zahlenfolge 20324 den zwanzigsten Dritten vierundzwanzig, und eine
+        // Belegnummer wuerde zum Datum. Beim Monatsnamen darf es fehlen: Aus der
+        // Texterkennung kommt "14.September2013" genauso wie "26 November 2026".
+        var inZiffern =
+            $@"(?<![0-9])0?{tag.Day}\s*[.\-/ ]\s*0?{tag.Month}\s*[.\-/ ]\s*{jahr}(?![0-9])";
+
+        var mitNamen =
+            $@"(?<![0-9])0?{tag.Day}\s*[.\-/ ]?\s*(?:{monat})\.?\s*[.\-/ ,]?\s*{jahr}(?![0-9])";
+
+        return Regex.IsMatch(beleg, $"{inZiffern}|{mitNamen}",
+                   RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2))
+            || beleg.Contains(tag.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                   StringComparison.Ordinal);
+    }
 
     /// <summary>Was das Modell geantwortet hat — oder <c>null</c>, wenn nichts Brauchbares.</summary>
     /// <remarks>
