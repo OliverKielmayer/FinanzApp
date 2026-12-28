@@ -45,6 +45,8 @@
          auswaertigen drankommt - am Verhalten liesse sich das nur mit einem laufenden Modell
          zeigen, und ohne eins saehe die falsche Reihenfolge genauso aus wie die richtige. -->
     <Content Include="..\..\src\FinanzApp.Api\Program.cs" Link="Dienste\Program.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\ObjectLabelService.cs" Link="Dienste\ObjectLabelService.cs" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\src\FinanzApp.Api\Application\DocumentService.cs" Link="Dienste\DocumentService.cs" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\src\FinanzApp.Api\Application\PurchaseService.cs" Link="Dienste\PurchaseService.cs" CopyToOutputDirectory="PreserveNewest" />
 
     <!-- Die Endpunkte. BuchungslisteTests liest an ihnen die Obergrenze eines Abrufs ab:

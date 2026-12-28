@@ -233,6 +233,29 @@ public sealed class DocumentService(
         // acht. Verknüpfen, beschriften und wiederfinden gehören aber zusammen — eine Zielart,
         // die nur zwei davon kann, ist für den Prüfplatz nicht vorhanden.
         //
+        // Vereinbarungen zum Arbeitsverhältnis und Anlagen im Haus.
+        //
+        // Beide Tabellen waren leer, als das hier entstand — die Lücke hätte also niemand
+        // bemerkt. Genau so war es beim Arbeitsverhältnis auch, bis der erste Gehaltszettel
+        // kam und sich an nichts hängen ließ.
+        //
+        // Mitgeladen wird je das Elternteil, weil der Untertitel sonst die Hälfte verschweigt:
+        // eine Gehaltsänderung ohne Arbeitgeber und eine Heizung ohne Haus sind in einer
+        // Trefferliste nicht auseinanderzuhalten.
+        foreach (var row in await db.WorkAgreements
+            .AsNoTracking().Include(x => x.Employment).ToListAsync(ct))
+        {
+            Add(LinkTargetType.EmploymentContract, row.Id, row.Name,
+                HoldingMeta.ForWorkAgreement(row));
+        }
+
+        foreach (var row in await db.BuildingComponents
+            .AsNoTracking().Include(x => x.Property).ToListAsync(ct))
+        {
+            Add(LinkTargetType.BuildingComponent, row.Id, row.Name,
+                HoldingMeta.ForBuildingComponent(row));
+        }
+
         // Dieser Satz stand hier und war zu früh geschrieben: „Damit deckt die Suche alles
         // ab, was sich überhaupt auflösen lässt.“ Er stimmte nicht. Das Arbeitsverhältnis
         // fehlte weiter — es steht jetzt oben — und drei Arten fehlen noch immer: der

@@ -118,6 +118,40 @@ public static class HoldingMeta
                 : null,
             Period(employment.NoticePeriodMonths, "Monat", "Monate"));
 
+    /// <summary>
+    /// Eine Vereinbarung zum Arbeitsverhältnis — Art, Unterschrift, Arbeitgeber.
+    /// </summary>
+    /// <remarks>
+    /// Der Arbeitgeber nur, wenn er mitgeladen wurde. Ohne ihn stünde hier ein stilles
+    /// „null“, und die Suche zeigte zwei Gehaltsänderungen, die sich nicht unterscheiden
+    /// lassen — bei zwei Arbeitsverhältnissen ist genau das der Normalfall.
+    /// </remarks>
+    public static string ForWorkAgreement(WorkAgreement agreement)
+        => Join(
+            AgreementLabel(agreement.Kind),
+            agreement.Employment?.Employer,
+            $"unterschrieben {GermanFormat.Date(agreement.SignedOn)}");
+
+    /// <summary>
+    /// Eine Anlage im Haus — Gewerk, Gerät, Standort.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Hersteller und Modell zusammen</b>, nicht als zwei Angaben: „Viessmann“ und
+    /// „Vitodens 200“ nebeneinander läsen sich wie zwei Dinge. Fehlt eines, bleibt das
+    /// andere allein stehen.</para>
+    /// <para><b>Das Haus steht hinten und nicht vorn.</b> Bei einem einzigen Haus wäre es
+    /// vorn reine Wiederholung; wer mehrere hat, sucht trotzdem nach der Anlage und nicht
+    /// nach dem Gebäude. Es ist die Unterscheidung, nicht die Überschrift.</para>
+    /// </remarks>
+    public static string ForBuildingComponent(BuildingComponent component)
+        => Join(
+            ComponentLabel(component.Kind),
+            Join(component.Manufacturer, component.Model) is { Length: > 0 } geraet
+                ? geraet
+                : null,
+            component.Location,
+            component.Property?.Name);
+
     public static string ForLoan(Loan loan)
         => Join(
             loan.Lender,
@@ -191,6 +225,23 @@ public static class HoldingMeta
         WorkAgreementKind.Bonus => "Bonusvereinbarung",
         WorkAgreementKind.OccupationalPension => "Betriebliche Altersvorsorge",
         _ => "Vereinbarung",
+    };
+
+    /// <summary>
+    /// Das Gewerk einer Anlage.
+    /// </summary>
+    /// <remarks>
+    /// Dieselben Worte wie im Anlagenschirm. Dort stehen sie noch einmal, weil der Client
+    /// diese Klasse nicht sieht; weichen die beiden Listen je voneinander ab, heißt dasselbe
+    /// Ding an zwei Stellen verschieden.
+    /// </remarks>
+    public static string ComponentLabel(BuildingComponentKind kind) => kind switch
+    {
+        BuildingComponentKind.Heating => "Heizung",
+        BuildingComponentKind.Electricity => "Strom",
+        BuildingComponentKind.Water => "Wasser",
+        BuildingComponentKind.Envelope => "Gebäudehülle",
+        _ => "Anlage",
     };
 
     public static string PropertyLabel(PropertyKind kind) => kind switch

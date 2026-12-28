@@ -99,6 +99,13 @@ public sealed class ObjectLabelService(FinanzAppDbContext db)
             LinkTargetType.BuildingComponent => await db.BuildingComponents.AsNoTracking()
                 .Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(ct),
 
+            // Zum dritten Mal dasselbe, am 28.12.2026, und diesmal vor dem Schaden bemerkt:
+            // Die Suche bot die Vereinbarung an, bevor diese Zeile stand. Der Treffer wäre
+            // dagewesen und das Anhängen danach abgewiesen worden — ein Weg, der sicher ins
+            // Leere führt. Aufgefallen ist es der Prüfung, die beide Listen nebeneinanderlegt.
+            LinkTargetType.EmploymentContract => await db.WorkAgreements.AsNoTracking()
+                .Where(x => x.Id == id).Select(x => x.Name).FirstOrDefaultAsync(ct),
+
             // Der Typ stand im Enum und trug ein Etikett, ließ sich aber nicht auflösen —
             // und eine Verknüpfung auf ein nicht auflösbares Ziel weist DocumentService.LinkAsync
             // ab. Die erste Gehaltsabrechnung, die jemand übernehmen wollte, lief genau
