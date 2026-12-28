@@ -164,7 +164,7 @@ public sealed class DocumentScanService(
                       "Aus dieser Datei ist auch mit den heutigen Leseregeln keine Art zu "
                       + "erkennen — übernehmen lässt sich daraus nichts.");
 
-        var gelesen = extractor.Read(art, inhalt, rowValues, values);
+        var gelesen = Gegengelesen(art, extractor.Read(art, inhalt, rowValues, values), dokument);
 
         // Eine Berichtigung für eine Zeile, die es nicht gibt, ist kein Grund weiterzumachen.
         // Sie käme aus einem Schirm, der eine andere Tabelle gesehen hat als diese — und still
@@ -185,6 +185,128 @@ public sealed class DocumentScanService(
 
         return await DescribeAsync(art, inhalt, gelesen, dokument, dokument.FileName, ct);
     }
+
+    /// <summary>Unsicher genug, dass die Maske die Zeile hervorhebt.</summary>
+    /// <remarks>
+    /// Dieselbe Schwelle wie bei der zweifelhaften Rechenprobe: Unter 0,8 gilt eine Zeile als
+    /// anzusehen — siehe <c>ScanFieldDto.IsUncertain</c>. Eine eigene Zahl stünde hier nur, um
+    /// anders auszusehen als die andere Unsicherheit, und es ist dieselbe.
+    /// </remarks>
+    private const double Zweifelhaft = 0.4;
+
+    /// <summary>
+    /// Die Beträge des Prüfschritts gegen den gespeicherten Belegtext halten.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Es gibt zwei Texte je Beleg</b>, und bis hierher sprach niemand mit dem
+    /// anderen. Der Prüfschritt liest den Zwischenspeicher — den mit den Spalten, auf die die
+    /// Leseregeln angewiesen sind. Am Dokument selbst hängt daneben ein zweiter, flacher Text
+    /// aus der Einlieferung. Beide stammen aus Texterkennungsläufen zu verschiedenen Zeiten,
+    /// und sie gehen auseinander.</para>
+    /// <para><b>Gemessen am 28.12.2026</b> an vier Gehaltsabrechnungen aus der echten Ablage:
+    /// bei zweien waren sich beide einig; bei einer schwieg der Zwischenspeicher, während der
+    /// Belegtext Brutto und Netto anstandslos hergab; bei einer nannten die beiden Texte
+    /// verschiedene Beträge — ein Ziffernpaar war gekippt. Der Prüfschritt zeigte in allen
+    /// Fällen genau eine Zahl und sagte nichts dazu. Wer übernahm, übernahm den
+    /// Zwischenspeicher, ohne je erfahren zu haben, dass es eine zweite Lesung gibt.</para>
+    /// <para><b>Gemeldet, nicht entschieden.</b> Der flache Text trägt keinen Fingerabdruck
+    /// der Datei, aus der er stammt — anders als der Zwischenspeicher, der Größe und
+    /// Änderungszeit mitführt. Welche der beiden Lesungen die richtige ist, lässt sich hier
+    /// also nicht ausrechnen. Es lässt sich nur aufhören, die Frage zu verschweigen: Der Wert
+    /// wird unsicher und die Zeile sagt, was die andere Lesung nennt. Ein Mensch hat den Beleg
+    /// vor sich und entscheidet in einer Sekunde.</para>
+    /// <para><b>Nur Beträge</b>, und nur gelesene. Was ein Mensch eingetragen hat, gilt vor
+    /// beiden Texten; ein gerechneter Wert gehört seiner Rechenprobe und nicht dieser Frage.
+    /// Datumsangaben kippen genauso — das ist dieselbe Lücke und eine eigene Messung wert.</para>
+    /// <para><b>Nur in der Nachschau.</b> Beim ersten Einliefern gibt es den zweiten Text noch
+    /// nicht; dort ist nichts gegenzuhalten.</para>
+    /// </remarks>
+    private ExtractionResult Gegengelesen(
+        DocumentKind art, ExtractionResult gelesen, Document dokument)
+    {
+        if (dokument.ContentText is not { Length: > 0 } flach)
+        {
+            return gelesen;
+        }
+
+        var zweit = extractor
+            // Ohne vermerkte Herkunft: reiner Text. Sie entscheidet hier ohnehin nichts —
+            // die Sicherheit haengt an der unsichtbaren Textebene, und die hat dieser Text nicht.
+            .Read(art, AusFlachemText(flach, dokument.TextSource ?? TextSource.Text))
+            .Values
+            .Where(w => w.Rule.Kind == DocumentValueKind.Money && w.Number is not null)
+            .ToDictionary(w => w.Rule.Key, StringComparer.Ordinal);
+
+        if (zweit.Count == 0)
+        {
+            return gelesen;
+        }
+
+        var werte = gelesen.Values.Select(w => Abgeglichen(w, zweit)).ToList();
+
+        // Was der Zwischenspeicher gar nicht hergab, der Belegtext aber schon. Ohne diese
+        // Zeilen stünde das Feld als „nicht gelesen — antippen zum Eintragen“ da, und jemand
+        // tippte von Hand ab, was die Anwendung längst gelesen hat.
+        var schon = werte.Select(w => w.Rule.Key).ToHashSet(StringComparer.Ordinal);
+
+        werte.AddRange(art.Fields
+            .Where(regel => !schon.Contains(regel.Key) && zweit.ContainsKey(regel.Key))
+            .Select(regel => zweit[regel.Key] with
+            {
+                // Ohne Seitenzahl: Sie käme aus dem flachen Text, der nur eine Seite kennt.
+                // „Seite 1“ über einer Zahl, die von irgendwoher stammt, wäre eine
+                // Herkunftsangabe, die nicht stimmt.
+                Page = null,
+                Confidence = Zweifelhaft,
+                Warning = "nur in der zweiten Lesung",
+            }));
+
+        return gelesen with { Values = werte };
+    }
+
+    /// <summary>Ein Wert, gehalten gegen die zweite Lesung.</summary>
+    private static ReadValue Abgeglichen(
+        ReadValue wert, IReadOnlyDictionary<string, ReadValue> zweit)
+    {
+        if (wert.Rule.Kind != DocumentValueKind.Money
+            || wert.ByHand
+            || wert.Derived
+            || wert.Warning is { Length: > 0 }
+            || wert.Number is not { } eigener
+            || !zweit.TryGetValue(wert.Rule.Key, out var andere)
+            || andere.Number is not { } zweiter
+            || eigener == zweiter)
+        {
+            return wert;
+        }
+
+        return wert with
+        {
+            Confidence = Zweifelhaft,
+            Warning = $"zweite Lesung nennt {GermanFormat.Euro(zweiter)}",
+        };
+    }
+
+    /// <summary>Der flache Belegtext in der Form, die die Leseregeln erwarten.</summary>
+    /// <remarks>
+    /// Eine Zeile je Zeile, eine Spalte je Zeile — dieselbe Form, in der eine reine Textdatei
+    /// hereinkommt. Die Spalten des Zwischenspeichers hat dieser Text nie gehabt; eine Regel,
+    /// die auf sie angewiesen ist, findet hier eben nichts, und das ist kein Widerspruch,
+    /// sondern Schweigen.
+    /// </remarks>
+    private static PdfContent AusFlachemText(string text, TextSource quelle) => new()
+    {
+        PageCount = 1,
+        Lines = text
+            .Split('\n')
+            .Select(z => TextLayout.Clean(z))
+            .Where(z => z.Length > 0)
+            .Select(z => new PdfLine(1, [z]))
+            .ToList(),
+        TextIsInvisible = false,
+        ImageCount = 0,
+        Source = quelle,
+    };
 
     /// <summary>
     /// Hält den Leseabdruck nach und baut daraus den Prüfschritt.
