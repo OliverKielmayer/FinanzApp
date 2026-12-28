@@ -64,6 +64,66 @@ public static class BelegName
 
     private static readonly Regex Mehrfach = new(@"\s{2,}", RegexOptions.CultureInvariant);
 
+    /// <summary>
+    /// Ein Datum im Dateinamen, als Quelle fuer das Belegdatum.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum nicht <see cref="NameMitDatum"/>?</b> Das Muster dort schneidet das Datum
+    /// vom Stamm ab, um den Anzeigenamen zu bauen, und darf deshalb nichts hinter dem Datum
+    /// erlauben: Was dahinter steht, unterscheidet zwei Dateien. Aus
+    /// <c>Musterbericht_2019-05-17_3</c> und <c>…_4</c> wuerde sonst zweimal
+    /// „Musterbericht · 17.05.2019“, und in der Liste staenden zwei Zeilen, die Zeichen fuer
+    /// Zeichen gleich heissen — genau das, was diese Klasse verhindern soll.</para>
+    /// <para>Fuer das <em>Datum</em> ist der Zusatz dagegen gleichgueltig. Er ist eine laufende
+    /// Nummer, die der Browser oder der Eingang anhaengt, wenn derselbe Name zweimal ankommt,
+    /// oder eine Uhrzeit, wie die Ablage sie an einen Kassenbon schreibt. Beide sagen nichts
+    /// ueber den Tag.</para>
+    /// <para><b>Eng gefasst, an der echten Ablage gemessen.</b> Nur die ISO-Form, die die
+    /// Anwendung selbst schreibt. Die lockere Suche nach einem Datum irgendwo im Namen fand
+    /// genau einen Beleg mehr und nahm dafuer Uhrzeiten und Belegnummern mit.</para>
+    /// </remarks>
+    private static readonly Regex DateiNameDatum =
+        new(@"^.*?[ _-]*(?<jahr>\d{4})-(?<monat>\d{2})-(?<tag>\d{2})"
+            + @"(?:[ _-]+\d{1,3}(?:[.:]\d{2})?)*$",
+            RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Der Tag, den der Dateiname nennt — oder <c>null</c>, wenn er keinen nennt.
+    /// </summary>
+    /// <remarks>
+    /// <b>Hergeleitet, nicht abgelesen.</b> Dieser Tag steht nicht auf dem Blatt, sondern im
+    /// Namen der Datei. Er ist der beste Zeuge, der ohne Texterkennung auskommt — aber er ist
+    /// ein schwaecherer als ein gelesenes Datum und gehoert deshalb hinter jedes solche.
+    /// </remarks>
+    /// <param name="dateiname">Der Dateiname, mit oder ohne Erweiterung.</param>
+    public static DateOnly? DatumAus(string? dateiname)
+    {
+        var stamm = Path.GetFileNameWithoutExtension(dateiname ?? string.Empty).Trim();
+        if (stamm.Length == 0)
+        {
+            return null;
+        }
+
+        var treffer = DateiNameDatum.Match(stamm);
+        if (!treffer.Success
+            || !int.TryParse(treffer.Groups["jahr"].Value, out var jahr)
+            || !int.TryParse(treffer.Groups["monat"].Value, out var monat)
+            || !int.TryParse(treffer.Groups["tag"].Value, out var tag))
+        {
+            return null;
+        }
+
+        try
+        {
+            return new DateOnly(jahr, monat, tag);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // Den 31.02. gibt es nicht. Ein Name, der ihn nennt, nennt kein Datum.
+            return null;
+        }
+    }
+
     /// <summary>Ob dieser Titel von einem Gerät stammt und nichts aussagt.</summary>
     public static bool IstGeraetename(string? titel)
         => titel is { Length: > 0 } && Geraetename.IsMatch(titel.Trim());

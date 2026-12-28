@@ -205,6 +205,15 @@
             }
 
             @*
+                Kein scharfer Zwischenschritt wie beim Loeschen: Der Weg fasst nur an, was
+                noch auf dem Einlesetag steht, und ein Datum laesst sich am Beleg einzeln
+                zuruecknehmen. Was er wirklich getan hat, sagt die Meldung danach — eine
+                Zahl vor dem Druecken waere hier die Zahl der Absicht und nicht der Tat.
+            *@
+            <button type="button" class="btn btn-secondary"
+                    @onclick="StapelDatumAsync"><ActionIcon Name="kalender" />Datum aus dem Dateinamen</button>
+
+            @*
                 Der zweite Tipp steht hier und nicht in einem Dialog: Die Zahl, um die es
                 geht, steht in der Leiste daneben und bliebe sonst hinter dem Dialog zurück.
 
@@ -681,6 +690,16 @@
             Navigation.NavigateTo("/dokumente");
         }
     });
+
+    /// <summary>
+    /// Trägt das Datum aus dem Dateinamen nach, für alles Gewählte.
+    /// </summary>
+    /// <remarks>
+    /// Welche Belege dabei wirklich ein neues Datum bekommen, entscheidet der Server: Er
+    /// allein sieht, welche noch auf ihrem Einlesetag stehen. Die Maske fragt nicht vor.
+    /// </remarks>
+    private Task StapelDatumAsync() => RunAsync(async () =>
+        await NachDemStapelAsync(await Api.SetDocumentDatesFromFileNameAsync([.. selected])));
 
     /// <summary>
     /// Schließt den Stapel ab: melden, Auswahl aufheben, Liste neu holen.

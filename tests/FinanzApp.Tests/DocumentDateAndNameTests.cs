@@ -117,13 +117,204 @@ public sealed class DocumentDateAndNameTests : IDisposable
         Assert.Equal(clock.Today, Geladen(ergebnis.DocumentId).DocumentDate);
     }
 
-    /// <summary>Gibt der Text kein Datum her, bleibt der Tag der Einlieferung stehen.</summary>
+    /// <summary>
+    /// Gibt weder der Text noch der Dateiname ein Datum her, bleibt der Tag der Einlieferung.
+    /// </summary>
     [Fact]
     public async Task Ohne_lesbares_Datum_bleibt_der_Tag_der_Einlieferung()
     {
         var ergebnis = await Einliefern(Inhalt("Ein Zettel ohne jede Angabe"));
 
         Assert.Equal(clock.Today, Geladen(ergebnis.DocumentId).DocumentDate);
+    }
+
+    /// <summary>
+    /// Schweigt das Blatt, spricht der Dateiname.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis hierher bekam ein Beleg ohne lesbares Datum den heutigen Tag. Das ist keine
+    /// Lücke, sondern eine falsche Angabe: Ein Schreiben von 2012 stand als Beleg von heute in
+    /// der Liste, und nichts daran verriet, dass niemand es gelesen hatte.</para>
+    /// <para>Der Dateiname ist der schwächere Zeuge — hergeleitet, nicht abgelesen. Aber er ist
+    /// ein Zeuge, und der heutige Tag ist keiner.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Schweigt_das_Blatt_spricht_der_Dateiname()
+    {
+        var ergebnis = await Einliefern(
+            Inhalt("Ein Zettel ohne jede Angabe"), "Musterbericht_2019-05-17_3.pdf");
+
+        var beleg = Geladen(ergebnis.DocumentId);
+
+        Assert.Equal(new DateOnly(2019, 5, 17), beleg.DocumentDate);
+        Assert.NotEqual(clock.Today, beleg.DocumentDate);
+    }
+
+    /// <summary>
+    /// Das übergebene Datum schlägt den Dateinamen, auch wenn beide da sind.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Gegenprobe zu <see cref="Schweigt_das_Blatt_spricht_der_Dateiname"/>. Wer den
+    /// Dateinamen vorzieht, zieht eine Herleitung einer Ablesung vor — und merkt es nie, weil
+    /// beide meistens dasselbe sagen.</para>
+    /// <para>Geprüft wird hier an der Ablage selbst und nicht über die Einlieferung: Dort
+    /// hängt davor noch die Arterkennung, und ein Beleg, dessen Art nicht erkannt wird,
+    /// bekommt ohnehin kein gelesenes Datum. Diese Prüfung soll die Rangfolge zeigen, nicht
+    /// die Erkennung.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Das_gelesene_Datum_schlaegt_den_Dateinamen()
+    {
+        using var context = database.Context();
+
+        var ablage = await Documents(context).UploadAsync(
+            new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 " + Guid.NewGuid())),
+            "Bescheid_2019-05-17.pdf", DocumentArea.Other,
+            title: null, documentTypeId: null, documentDate: new DateOnly(2026, 3, 12));
+
+        Assert.Equal(new DateOnly(2026, 3, 12), Geladen(ablage.DocumentId).DocumentDate);
+    }
+
+    /// <summary>
+    /// Ohne übergebenes Datum springt der Dateiname ein — an der Ablage selbst.
+    /// </summary>
+    /// <remarks>
+    /// Die zweite Hälfte der Rangfolge. Zusammen mit
+    /// <see cref="Das_gelesene_Datum_schlaegt_den_Dateinamen"/> steht beides fest: gelesen vor
+    /// hergeleitet, hergeleitet vor heute.
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_uebergebenes_Datum_springt_der_Dateiname_ein()
+    {
+        using var context = database.Context();
+
+        var ablage = await Documents(context).UploadAsync(
+            new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 " + Guid.NewGuid())),
+            "Bescheid_2019-05-17.pdf", DocumentArea.Other,
+            title: null, documentTypeId: null, documentDate: null);
+
+        var beleg = Geladen(ablage.DocumentId);
+
+        Assert.Equal(new DateOnly(2019, 5, 17), beleg.DocumentDate);
+        Assert.NotEqual(clock.Today, beleg.DocumentDate);
+    }
+
+    // ── Das Datum nachtragen ───────────────────────────────────────────────────────────────
+
+    /// <summary>Legt einen Beleg mit vorgegebenem Datum ab und gibt seine Nummer zurück.</summary>
+    private async Task<int> Abgelegt(string dateiname, DateOnly? datum)
+    {
+        using var context = database.Context();
+
+        var ablage = await Documents(context).UploadAsync(
+            new MemoryStream(Encoding.UTF8.GetBytes("%PDF-1.4 " + Guid.NewGuid())),
+            dateiname, DocumentArea.Other,
+            title: null, documentTypeId: null, documentDate: datum);
+
+        return ablage.DocumentId;
+    }
+
+    /// <summary>
+    /// Ein Beleg, der auf dem Einlesetag steht und trotzdem ein Datum im Namen trägt.
+    /// </summary>
+    /// <remarks>
+    /// Über die Ablage allein ist das nicht mehr herzustellen: Dort greift die Regel schon
+    /// beim Anlegen. Genau so sieht aber jeder Beleg aus, der vor ihr nachgezogen wurde — und
+    /// für die ist dieser Weg gebaut. Der Name wird deshalb nachträglich gesetzt.
+    /// </remarks>
+    private async Task<int> AufDemEinlesetag(string dateiname)
+    {
+        var id = await Abgelegt("Zettel.pdf", datum: null);
+
+        using var context = database.Context();
+        var beleg = await context.Documents.FindAsync(id);
+        beleg!.FileName = dateiname;
+        await context.SaveChangesAsync();
+
+        return id;
+    }
+
+    private async Task<BatchDocumentResultDto> Nachtragen(params int[] ids)
+    {
+        using var context = database.Context();
+
+        return await Documents(context).SetDateFromFileNameBatchAsync(
+            new BatchDateFromFileNameRequest { DocumentIds = ids });
+    }
+
+    /// <summary>
+    /// Was auf dem Einlesetag steht, bekommt den Tag aus dem Dateinamen.
+    /// </summary>
+    /// <remarks>
+    /// Der Weg für das, was schon liegt. Beim Einliefern springt der Dateiname inzwischen
+    /// selbst ein — aber erst seitdem, und eine gewachsene Ablage wurde vorher nachgezogen.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Beleg_vom_Einlesetag_bekommt_den_Tag_aus_dem_Namen()
+    {
+        var id = await AufDemEinlesetag("Musterbericht_2019-05-17_3.pdf");
+        Assert.Equal(clock.Today, Geladen(id).DocumentDate);
+
+        var fund = await Nachtragen(id);
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(new DateOnly(2019, 5, 17), Geladen(id).DocumentDate);
+    }
+
+    /// <summary>
+    /// Ein gesetztes Datum bleibt stehen, auch wenn der Dateiname etwas anderes sagt.
+    /// </summary>
+    /// <remarks>
+    /// Die Schranke. Ein gelesenes oder von Hand gesetztes Datum ist mehr wert als ein
+    /// hergeleitetes. Ohne sie wäre ein Fehlgriff in der Liste nicht zurückzunehmen — der
+    /// Stapel überschriebe hunderte Angaben, die jemand mühsam selbst eingetragen hat.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_gesetztes_Datum_bleibt_trotz_Dateiname_stehen()
+    {
+        var gesetzt = new DateOnly(2026, 4, 22);
+        var id = await Abgelegt("Musterbericht_2019-05-17_3.pdf", gesetzt);
+
+        var fund = await Nachtragen(id);
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(gesetzt, Geladen(id).DocumentDate);
+    }
+
+    /// <summary>Nennt der Dateiname keinen Tag, bleibt der Einlesetag stehen.</summary>
+    [Fact]
+    public async Task Ohne_Datum_im_Namen_bleibt_der_Einlesetag()
+    {
+        var id = await Abgelegt("Scannen0003.pdf", datum: null);
+
+        var fund = await Nachtragen(id);
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(clock.Today, Geladen(id).DocumentDate);
+        Assert.Contains("ohne Datum im Dateinamen", fund.Message);
+    }
+
+    /// <summary>
+    /// Die Meldung nennt beide Zahlen, nicht nur die erste.
+    /// </summary>
+    /// <remarks>
+    /// Wer zwanzig Zeilen wählt und hinterher nur „3 datiert“ liest, weiß nicht, was aus den
+    /// anderen siebzehn wurde, und sucht sie nie wieder.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Meldung_nennt_auch_die_unberuehrten()
+    {
+        var mitNamen = await AufDemEinlesetag("Bescheid_2019-05-17.pdf");
+        var ohneNamen = await Abgelegt("Scannen0004.pdf", datum: null);
+        var gesetzt = await Abgelegt("Police_2019-05-17.pdf", new DateOnly(2026, 4, 22));
+
+        var fund = await Nachtragen(mitNamen, ohneNamen, gesetzt);
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(2, fund.Skipped);
+        Assert.Contains("1 Beleg datiert", fund.Message);
+        Assert.Contains("1 ohne Datum im Dateinamen", fund.Message);
+        Assert.Contains("1 hatten schon eins", fund.Message);
     }
 
     // ── Der Name ───────────────────────────────────────────────────────────────────────────

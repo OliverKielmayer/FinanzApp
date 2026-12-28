@@ -160,4 +160,99 @@ public sealed class BelegNameTests
     [Fact]
     public void Ohne_alles_bleibt_es_leer()
         => Assert.Equal(string.Empty, BelegName.Fuer(null, null, true, null));
+
+    // ── Das Datum aus dem Dateinamen ───────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Die Form, die die Anwendung selbst schreibt: das Datum am Ende des Namens.
+    /// </summary>
+    [Theory]
+    [InlineData("Musterbericht_2019-05-17.pdf", 2019, 5, 17)]
+    [InlineData("Information_Musterwerke_2021-07-23.pdf", 2021, 7, 23)]
+    [InlineData("Arztrechnung_Musterklinik_2026-04-22.pdf", 2026, 4, 22)]
+    [InlineData("2026-01-07", 2026, 1, 7)]
+    public void Ein_Datum_am_Namensende_wird_gelesen(string datei, int jahr, int monat, int tag)
+        => Assert.Equal(new DateOnly(jahr, monat, tag), BelegName.DatumAus(datei));
+
+    /// <summary>
+    /// Eine laufende Nummer hinter dem Datum sagt nichts über den Tag.
+    /// </summary>
+    /// <remarks>
+    /// Sie kommt vom Browser, wenn derselbe Name zweimal geladen wird, oder vom Eingang, wenn
+    /// derselbe Name zweimal ankommt. Für den Anzeigenamen muss sie erhalten bleiben — sie
+    /// unterscheidet zwei Dateien. Für das Datum ist sie gleichgültig.
+    /// </remarks>
+    [Theory]
+    [InlineData("Musterbericht_2019-05-17_3.pdf", 2019, 5, 17)]
+    [InlineData("Musterbericht_2018-03-09_7.pdf", 2018, 3, 9)]
+    [InlineData("Lieferschein_Geraet_2021-07-23 2.pdf", 2021, 7, 23)]
+    public void Eine_laufende_Nummer_hinter_dem_Datum_stoert_nicht(
+        string datei, int jahr, int monat, int tag)
+        => Assert.Equal(new DateOnly(jahr, monat, tag), BelegName.DatumAus(datei));
+
+    /// <summary>Eine Uhrzeit hinter dem Datum ebenso wenig.</summary>
+    [Theory]
+    [InlineData("Kassenbon_2021-07-23_10.39.pdf", 2021, 7, 23)]
+    [InlineData("Beleg_2026-03-01_08:15.pdf", 2026, 3, 1)]
+    public void Eine_Uhrzeit_hinter_dem_Datum_stoert_nicht(
+        string datei, int jahr, int monat, int tag)
+        => Assert.Equal(new DateOnly(jahr, monat, tag), BelegName.DatumAus(datei));
+
+    /// <summary>
+    /// Steht hinter dem Datum ein Wort, ist das Datum nicht das des Belegs.
+    /// </summary>
+    /// <remarks>
+    /// <c>Vertrag_2021-07-23_Anlage</c> nennt den Vertrag, zu dem die Anlage gehört. Die Anlage
+    /// selbst kann von jedem Tag sein. Wer hier liest, rät.
+    /// </remarks>
+    [Theory]
+    [InlineData("Vertrag_2021-07-23_Anlage.pdf")]
+    [InlineData("Police_2019-05-17_Nachtrag.pdf")]
+    public void Ein_Wort_hinter_dem_Datum_macht_es_unbrauchbar(string datei)
+        => Assert.Null(BelegName.DatumAus(datei));
+
+    /// <summary>
+    /// Was nicht die ISO-Form trägt, wird nicht geraten.
+    /// </summary>
+    /// <remarks>
+    /// <c>Muster07_20190517_00112233</c> sieht nach einem Datum aus und steht neben einer Zahl, die
+    /// genauso aussieht. An der echten Ablage gemessen bringt das lockere Muster genau einen
+    /// Beleg mehr und nimmt dafür Belegnummern mit.
+    /// </remarks>
+    [Theory]
+    [InlineData("Scannen0003.pdf")]
+    [InlineData("Muster07_20190517_00112233.pdf")]
+    [InlineData("Rechnung_17.05.2019.pdf")]
+    [InlineData("Police.pdf")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void Ohne_ISO_Form_wird_nichts_geraten(string? datei)
+        => Assert.Null(BelegName.DatumAus(datei));
+
+    /// <summary>Den 31. Februar gibt es nicht, und ein Name, der ihn nennt, nennt kein Datum.</summary>
+    [Theory]
+    [InlineData("Rechnung_2026-02-31.pdf")]
+    [InlineData("Rechnung_2026-13-01.pdf")]
+    [InlineData("Rechnung_2026-00-10.pdf")]
+    public void Ein_unmoeglicher_Tag_ist_kein_Datum(string datei)
+        => Assert.Null(BelegName.DatumAus(datei));
+
+    /// <summary>
+    /// Der Anzeigename behält die laufende Nummer — sonst heißen zwei Belege gleich.
+    /// </summary>
+    /// <remarks>
+    /// Die Gegenprobe zu <see cref="Eine_laufende_Nummer_hinter_dem_Datum_stoert_nicht"/>: Für
+    /// das Datum darf der Zusatz wegfallen, für den Namen nicht. Fasst jemand später beide
+    /// Muster zu einem zusammen, fällt diese Prüfung.
+    /// </remarks>
+    [Fact]
+    public void Der_Anzeigename_behaelt_die_laufende_Nummer()
+    {
+        var drei = BelegName.Fuer("Scannen0003", "Musterbericht_2019-05-17_3.pdf", true, null);
+        var vier = BelegName.Fuer("Scannen0003", "Musterbericht_2019-05-17_4.pdf", true, null);
+
+        Assert.NotEqual(drei, vier);
+        Assert.Contains("3", drei);
+        Assert.Contains("4", vier);
+    }
 }

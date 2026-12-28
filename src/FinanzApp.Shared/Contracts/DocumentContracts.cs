@@ -448,6 +448,17 @@ public sealed record BatchDeleteDocumentsRequest
     public required IReadOnlyList<int> DocumentIds { get; init; }
 }
 
+/// <summary>Welche Belege ihr Datum aus dem Dateinamen nachgetragen bekommen sollen.</summary>
+/// <remarks>
+/// Ein eigener Vertrag und keine Erweiterung des Löschstapels: Beide nennen nur Nummern, aber
+/// der eine wirft weg und der andere trägt nach. Ein gemeinsamer Rumpf mit einem Schalter
+/// hätte jeden Aufrufer zwingen müssen, die unbenutzte Hälfte zu setzen.
+/// </remarks>
+public sealed record BatchDateFromFileNameRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+}
+
 /// <summary>Was die Stapelvergabe getan hat — und was sie liegen ließ.</summary>
 /// <remarks>
 /// Beide Zahlen stehen da, nicht nur die erste. Wer zwanzig Zeilen wählt und hinterher nur

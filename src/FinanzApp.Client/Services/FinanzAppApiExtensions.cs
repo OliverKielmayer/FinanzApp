@@ -466,6 +466,15 @@ public static class FinanzAppApiExtensions
             HttpMethod.Post, "api/documents/stapel/loeschen",
             new BatchDeleteDocumentsRequest { DocumentIds = documentIds }, ct);
 
+    /// <summary>
+    /// Traegt das Datum aus dem Dateinamen nach, wo der Beleg noch auf dem Einlesetag steht.
+    /// </summary>
+    public static Task<BatchDocumentResultDto?> SetDocumentDatesFromFileNameAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds, CancellationToken ct = default)
+        => api.SendAsync<BatchDateFromFileNameRequest, BatchDocumentResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/datum",
+            new BatchDateFromFileNameRequest { DocumentIds = documentIds }, ct);
+
     /// <summary>Ordnet einem Vorgang die Buchung zu, die ihn bezahlt hat, und schliesst ihn.</summary>
     public static Task AssignTaskPaymentAsync(
         this FinanzAppApi api, int taskId, int transactionId, CancellationToken ct = default)

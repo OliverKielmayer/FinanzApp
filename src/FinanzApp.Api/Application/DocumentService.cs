@@ -701,7 +701,11 @@ public sealed class DocumentService(
                 ContentText = Shorten(contentText),
                 TextSource = textSource,
 
-                DocumentDate = documentDate ?? clock.Today,
+                // Der Dateiname steht zwischen dem gelesenen Datum und dem heutigen Tag. Er
+                // ist hergeleitet und nicht abgelesen, also schlaegt ihn jedes gelesene Datum.
+                // Aber er schlaegt "heute": Ein Beleg ohne Datum sah bisher aus wie einer von
+                // heute, und das ist keine Luecke, sondern eine falsche Angabe.
+                DocumentDate = documentDate ?? BelegName.DatumAus(fileName) ?? clock.Today,
                 Status = DocumentStatus.Active,
                 CreatedAt = now,
                 UpdatedAt = now,
@@ -1414,6 +1418,101 @@ public sealed class DocumentService(
         {
             Changed = treffer.Count,
             Skipped = fehlt,
+            Message = string.Join(" · ", teile),
+        };
+    }
+
+    /// <summary>
+    /// Trägt das Datum aus dem Dateinamen nach, wo der Beleg noch auf dem Einlesetag steht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum es das gibt.</b> Jeder Beleg ohne lesbares Datum bekam den Tag seiner
+    /// Einlieferung. Beim Nachziehen einer gewachsenen Ablage heißt das: Hunderte Schreiben aus
+    /// vielen Jahren stehen alle an einem Tag. Die Liste sortiert nach Dokumentdatum, also
+    /// steht die Ablage da wie an einem einzigen Nachmittag entstanden. Seit
+    /// <see cref="BelegName.DatumAus"/> springt der Dateiname beim Einliefern ein — aber nur
+    /// für das, was danach kommt. Dieser Weg holt nach, was schon liegt.</para>
+    /// <para><b>Die Schranke.</b> Angefasst wird nur, was noch auf dem Tag seiner Einlieferung
+    /// steht. Ein gelesenes oder von Hand gesetztes Datum ist mehr wert als ein hergeleitetes
+    /// und bleibt deshalb stehen, auch wenn der Dateiname etwas anderes sagt. Ohne diese
+    /// Schranke wäre ein Fehlgriff in der Liste nicht zurückzunehmen.</para>
+    /// <para><b>Was dabei verloren gehen kann.</b> Nichts, was gelesen wurde. Wohl aber ein
+    /// Einlesetag, der zufällig stimmte — bei einem Beleg, der wirklich am Tag seiner
+    /// Einlieferung ausgestellt wurde und dessen Dateiname einen anderen Tag nennt. Dann
+    /// gewinnt der Name. Das ist der Preis dafür, dass der Einlesetag selbst keine Angabe ist.</para>
+    /// </remarks>
+    public async Task<BatchDocumentResultDto> SetDateFromFileNameBatchAsync(
+        BatchDateFromFileNameRequest request, CancellationToken ct = default)
+    {
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        // Der Mandantenfilter des Kontextes steht an der Abfrage. Eine Nummer aus einem
+        // fremden Haushalt faellt hier heraus und zaehlt als nicht gefunden.
+        var treffer = await db.Documents.Where(d => ids.Contains(d.Id)).ToListAsync(ct);
+
+        var geaendert = 0;
+        var ohneDatumImNamen = 0;
+        var schonDatiert = 0;
+
+        foreach (var beleg in treffer)
+        {
+            // Der Einlesetag ist der Tag, an dem der Eintrag entstand. Steht das Dokumentdatum
+            // woanders, hat es jemand gesetzt oder ein Leser gefunden — beides bleibt stehen.
+            if (beleg.DocumentDate != DateOnly.FromDateTime(beleg.CreatedAt.Date))
+            {
+                schonDatiert++;
+                continue;
+            }
+
+            if (BelegName.DatumAus(beleg.FileName) is not { } ausDemNamen)
+            {
+                ohneDatumImNamen++;
+                continue;
+            }
+
+            if (ausDemNamen == beleg.DocumentDate)
+            {
+                // Der Name nennt denselben Tag. Nichts zu tun, und kein Fehler.
+                schonDatiert++;
+                continue;
+            }
+
+            beleg.DocumentDate = ausDemNamen;
+            beleg.UpdatedAt = clock.Now;
+            geaendert++;
+        }
+
+        if (geaendert > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        var teile = new List<string>
+        {
+            $"{geaendert} {(geaendert == 1 ? "Beleg" : "Belege")} datiert",
+        };
+
+        if (ohneDatumImNamen > 0)
+        {
+            teile.Add($"{ohneDatumImNamen} ohne Datum im Dateinamen");
+        }
+
+        if (schonDatiert > 0)
+        {
+            teile.Add($"{schonDatiert} hatten schon eins");
+        }
+
+        var fehlt = ids.Count - treffer.Count;
+
+        if (fehlt > 0)
+        {
+            teile.Add($"{fehlt} nicht gefunden");
+        }
+
+        return new BatchDocumentResultDto
+        {
+            Changed = geaendert,
+            Skipped = treffer.Count - geaendert + fehlt,
             Message = string.Join(" · ", teile),
         };
     }

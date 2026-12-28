@@ -347,6 +347,14 @@ public static class ExtensionEndpoints
         // Ein POST und kein DELETE: Der Stapel nennt seine Nummern im Rumpf, und einen
         // DELETE mit Rumpf duerfen Zwischenstellen unterwegs streichen. Die beiden
         // Stapelwege darueber sind aus demselben Grund POST.
+        // Nachtragen und nicht ueberschreiben: Der Dienst fasst nur an, was noch auf dem
+        // Einlesetag steht. Ein POST aus demselben Grund wie die drei darueber.
+        api.MapPost("/stapel/datum", async (
+                BatchDateFromFileNameRequest request, DocumentService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.SetDateFromFileNameBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapPost("/stapel/loeschen", async (
                 BatchDeleteDocumentsRequest request, DocumentService service,
                 CancellationToken ct)
