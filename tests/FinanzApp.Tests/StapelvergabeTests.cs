@@ -629,6 +629,156 @@ public sealed class StapelvergabeTests : IDisposable
         Assert.Equal(0, fund.Skipped);
     }
 
+    // ── Die Art im Stapel ─────────────────────────────────────────────────────
+
+    /// <summary>Eine Art im Stapel setzt zugleich den Bereich.</summary>
+    /// <remarks>
+    /// Die Art bestimmt, wo ein Beleg liegt. Bliebe der Bereich stehen, säße der Eintrag
+    /// unter der neuen Art und die Datei weiter im alten Ordner — wer im Dateimanager
+    /// sucht, süchte am falschen Platz.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Art_im_Stapel_zieht_den_Bereich_nach()
+    {
+        int a, b, art;
+        using (var context = database.Context())
+        {
+            a = Beleg(context, DocumentArea.Other);
+            b = Beleg(context, DocumentArea.Other);
+            art = Art(context, "Stromrechnung", DocumentArea.Housing);
+        }
+
+        using (var context = database.Context())
+        {
+            var fund = await Ablage(context).SetTypeBatchAsync(MitArt([a, b], art));
+            Assert.Equal(2, fund.Changed);
+        }
+
+        using (var context = database.Context())
+        {
+            foreach (var id in new[] { a, b })
+            {
+                var beleg = context.Documents.Single(d => d.Id == id);
+                Assert.Equal(art, beleg.DocumentTypeId);
+                Assert.Equal(DocumentArea.Housing, beleg.Area);
+            }
+        }
+    }
+
+    /// <summary>Die Meldung nennt, wie viele vorher eine andere Art trugen.</summary>
+    /// <remarks>
+    /// Das ist die Folge, und sie lässt sich nur hinterher sagen: Wer zwanzig Zeilen
+    /// ankreuzt, weiß nicht, welche davon schon beschriftet waren.
+    /// </remarks>
+    [Fact]
+    public async Task Die_Meldung_nennt_die_ueberschriebenen()
+    {
+        int a, b, alt, neu;
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+            b = Beleg(context);
+            alt = Art(context, "Lieferschein", DocumentArea.Housing);
+            neu = Art(context, "Rechnung", DocumentArea.Housing);
+            context.Documents.Single(d => d.Id == a).DocumentTypeId = alt;
+            context.SaveChanges();
+        }
+
+        using var ctx = database.Context();
+        var fund = await Ablage(ctx).SetTypeBatchAsync(MitArt([a, b], neu));
+
+        Assert.Equal(2, fund.Changed);
+        Assert.Contains("trug vorher eine andere Art", fund.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Wer die Art schon trägt, wird nicht noch einmal angefasst.</summary>
+    [Fact]
+    public async Task Wer_die_Art_schon_traegt_bleibt_unberuehrt()
+    {
+        int a, art;
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+            art = Art(context, "Rechnung", DocumentArea.Housing);
+            context.Documents.Single(d => d.Id == a).DocumentTypeId = art;
+            context.SaveChanges();
+        }
+
+        using var ctx = database.Context();
+        var fund = await Ablage(ctx).SetTypeBatchAsync(MitArt([a], art));
+
+        Assert.Equal(0, fund.Changed);
+        Assert.Equal(1, fund.Skipped);
+    }
+
+    /// <summary>
+    /// Eine Art, die es nicht gibt, bricht ab — bevor die erste Zeile geschrieben ist.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Regel wie beim Objekt: Was die ganze Vergabe unmöglich macht, scheitert
+    /// vorn. Ein Lauf, der auf halber Strecke aufgibt, hinterlässt einen Zustand, den
+    /// niemand mehr auseinandersortiert.
+    /// </remarks>
+    [Fact]
+    public async Task Eine_unbekannte_Art_bricht_vorn_ab()
+    {
+        int a;
+        using (var context = database.Context()) { a = Beleg(context); }
+
+        using var ctx = database.Context();
+        await Assert.ThrowsAsync<ArgumentException>(
+            () => Ablage(ctx).SetTypeBatchAsync(MitArt([a], 99_999)));
+
+        Assert.Null(ctx.Documents.Single(d => d.Id == a).DocumentTypeId);
+    }
+
+    /// <summary>Eine Nummer, die es nicht gibt, zählt als nicht gefunden.</summary>
+    [Fact]
+    public async Task Eine_fremde_Nummer_zaehlt_als_nicht_gefunden()
+    {
+        int a, art;
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+            art = Art(context, "Rechnung", DocumentArea.Housing);
+        }
+
+        using var ctx = database.Context();
+        var fund = await Ablage(ctx).SetTypeBatchAsync(MitArt([a, 99_999], art));
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Contains("nicht gefunden", fund.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Dieselbe Nummer zweimal ist ein Beleg — auch bei der Art.</summary>
+    [Fact]
+    public async Task Dieselbe_Nummer_zweimal_bekommt_die_Art_einmal()
+    {
+        int a, art;
+        using (var context = database.Context())
+        {
+            a = Beleg(context);
+            art = Art(context, "Rechnung", DocumentArea.Housing);
+        }
+
+        using var ctx = database.Context();
+        var fund = await Ablage(ctx).SetTypeBatchAsync(MitArt([a, a], art));
+
+        Assert.Equal(1, fund.Changed);
+        Assert.Equal(0, fund.Skipped);
+    }
+
+    private static int Art(FinanzAppDbContext context, string name, DocumentArea bereich)
+    {
+        var art = new DocumentType { Name = name, Area = bereich };
+        context.DocumentTypes.Add(art);
+        context.SaveChanges();
+        return art.Id;
+    }
+
+    private static BatchTypeDocumentsRequest MitArt(IReadOnlyList<int> belege, int art)
+        => new() { DocumentIds = belege, DocumentTypeId = art };
+
     public void Dispose()
     {
         database.Dispose();

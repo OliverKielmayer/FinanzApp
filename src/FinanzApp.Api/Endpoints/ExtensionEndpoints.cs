@@ -338,6 +338,15 @@ public static class ExtensionEndpoints
             => await Beanstandet(() => service.LinkBatchAsync(request, ct)))
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Die Art zieht den Bereich nach sich und damit die Datei — anders als Objekt und
+        // Ordner, die nur sagen, wozu ein Beleg gehört. Deshalb ein eigener Weg und keine
+        // Weiche im Objektweg: Zwei Dinge, die verschieden wirken, gehören nicht in einen Rumpf.
+        api.MapPost("/stapel/art", async (
+                BatchTypeDocumentsRequest request, DocumentService service,
+                CancellationToken ct)
+            => await Beanstandet(() => service.SetTypeBatchAsync(request, ct)))
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapPost("/stapel/ordner", async (
                 BatchFolderDocumentsRequest request, DocumentFolderService service,
                 CancellationToken ct)

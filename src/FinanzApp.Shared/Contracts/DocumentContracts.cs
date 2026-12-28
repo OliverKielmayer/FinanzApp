@@ -424,6 +424,23 @@ public sealed record BatchLinkDocumentsRequest
     public required int TargetId { get; init; }
 }
 
+/// <summary>Stapelvergabe: eine Art für mehrere Belege auf einmal.</summary>
+/// <remarks>
+/// <para>Die drei anderen Stapelwege gab es längst — Objekt, Ordner, Datum —, dieser fehlte.
+/// Ohne ihn ist jeder Beleg ohne Art ein eigener Vorgang: Liste öffnen, Angaben ändern,
+/// Reiter wählen, übernehmen, zurück. Bei dreistelligen Mengen hält das niemand durch.</para>
+/// <para>Die Art wird <em>gesetzt</em> und nicht nachgetragen: Wer Belege ankreuzt und eine
+/// Art wählt, meint sie für alle. Wie viele vorher eine andere trugen, nennt die Meldung —
+/// das ist die Folge, und sie gehört hinterher gesagt, weil niemand sie vorher weiß.</para>
+/// </remarks>
+public sealed record BatchTypeDocumentsRequest
+{
+    public required IReadOnlyList<int> DocumentIds { get; init; }
+
+    /// <summary>Die Art, die alle gewählten Belege bekommen.</summary>
+    public required int DocumentTypeId { get; init; }
+}
+
 /// <summary>Stapelvergabe: ein Ordner für mehrere Belege auf einmal.</summary>
 public sealed record BatchFolderDocumentsRequest
 {

@@ -448,6 +448,22 @@ public static class FinanzAppApiExtensions
                 TargetId = targetId,
             }, ct);
 
+    /// <summary>Gibt mehreren Belegen auf einmal dieselbe Art.</summary>
+    /// <remarks>
+    /// Der Bereich folgt der Art, und die Datei zieht mit. Das unterscheidet diesen Weg von
+    /// den beiden daneben, die nur sagen, wozu ein Beleg gehoert.
+    /// </remarks>
+    public static Task<BatchDocumentResultDto?> SetDocumentsTypeAsync(
+        this FinanzAppApi api, IReadOnlyList<int> documentIds, int documentTypeId,
+        CancellationToken ct = default)
+        => api.SendAsync<BatchTypeDocumentsRequest, BatchDocumentResultDto?>(
+            HttpMethod.Post, "api/documents/stapel/art",
+            new BatchTypeDocumentsRequest
+            {
+                DocumentIds = documentIds,
+                DocumentTypeId = documentTypeId,
+            }, ct);
+
     /// <summary>Legt mehrere Belege auf einmal in einen Ordner — oder nimmt sie heraus.</summary>
     public static Task<BatchDocumentResultDto?> SetDocumentsFolderAsync(
         this FinanzAppApi api, IReadOnlyList<int> documentIds, int? folderId,

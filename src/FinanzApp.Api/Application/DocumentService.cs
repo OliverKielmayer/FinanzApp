@@ -1366,6 +1366,83 @@ public sealed class DocumentService(
         };
     }
 
+    /// <summary>
+    /// Gibt mehreren Belegen auf einmal dieselbe Art — und schiebt die Dateien mit.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum der Bereich mitgeht.</b> Die Art bestimmt, wo ein Beleg liegt. Bliebe
+    /// der Bereich stehen, säße der Eintrag unter „Wohnen" und die Datei weiter unter
+    /// „Sonstiges" — wer im Dateimanager sucht, süchte am falschen Platz.</para>
+    /// <para><b>Was liegenbleibt.</b> <see cref="RefileAsync"/> fasst nur an, was noch unter
+    /// „Unbekannt" liegt. Ein Beleg, den eine Zuordnung schon zu seinem Objekt gelegt hat,
+    /// bleibt dort: Eine geänderte Art ist kein Grund, eine eingerichtete Ablage umzubauen.
+    /// Das ist dieselbe Regel wie am einzelnen Beleg, und sie steht hier, damit beide Wege
+    /// nicht auseinanderlaufen.</para>
+    /// <para><b>Gesetzt, nicht nachgetragen.</b> Anders als beim Datum aus dem Dateinamen,
+    /// das nur füllt, was leer ist. Wer Belege ankreuzt und eine Art wählt, meint sie für
+    /// alle — die Auswahl ist die Entscheidung. Wie viele vorher eine andere Art trugen,
+    /// nennt die Meldung hinterher.</para>
+    /// </remarks>
+    /// <exception cref="ArgumentException">Die Art gibt es im eigenen Haushalt nicht.</exception>
+    public async Task<BatchDocumentResultDto> SetTypeBatchAsync(
+        BatchTypeDocumentsRequest request, CancellationToken ct = default)
+    {
+        var typ = await db.DocumentTypes.AsNoTracking()
+            .Where(t => t.Id == request.DocumentTypeId)
+            .Select(t => new { t.Id, t.Name, t.Area })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new ArgumentException("Diese Belegart gibt es nicht.");
+
+        var ids = request.DocumentIds.Distinct().ToList();
+
+        // Der Mandantenfilter steht an der Abfrage. Eine Nummer aus einem fremden Haushalt
+        // fällt heraus und zählt als nicht gefunden.
+        var belege = await db.Documents.Where(d => ids.Contains(d.Id)).ToListAsync(ct);
+
+        var vorherAndere = belege.Count(d => d.DocumentTypeId is { } alt && alt != typ.Id);
+        var geaendert = belege.Where(d => d.DocumentTypeId != typ.Id || d.Area != typ.Area).ToList();
+
+        foreach (var beleg in geaendert)
+        {
+            beleg.DocumentTypeId = typ.Id;
+            beleg.Area = typ.Area;
+            beleg.UpdatedAt = clock.Now;
+        }
+
+        if (geaendert.Count > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        // Erst speichern, dann schieben. Scheitert ein Umzug, steht die Art trotzdem — und
+        // der Beleg ist auffindbar. Andersherum wäre die Datei fort und der Eintrag wiese
+        // weiter auf den alten Platz.
+        foreach (var beleg in geaendert)
+        {
+            await RefileAsync(beleg.Id, typ.Area, null, ct);
+        }
+
+        var fehlt = ids.Count - belege.Count;
+        var teile = new List<string> { $"{geaendert.Count} × {typ.Name}" };
+
+        if (vorherAndere > 0)
+        {
+            teile.Add($"{vorherAndere} {(vorherAndere == 1 ? "trug" : "trugen")} vorher eine andere Art");
+        }
+
+        if (fehlt > 0)
+        {
+            teile.Add($"{fehlt} nicht gefunden");
+        }
+
+        return new BatchDocumentResultDto
+        {
+            Changed = geaendert.Count,
+            Skipped = ids.Count - geaendert.Count,
+            Message = string.Join(" · ", teile),
+        };
+    }
+
     public async Task<bool> UnlinkAsync(int linkId, CancellationToken ct = default)
     {
         var link = await db.DocumentLinks.FirstOrDefaultAsync(l => l.Id == linkId, ct);

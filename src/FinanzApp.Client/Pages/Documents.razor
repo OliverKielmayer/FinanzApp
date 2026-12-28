@@ -191,7 +191,19 @@
             </span>
 
             <button type="button" class="btn btn-primary"
-                    @onclick="@(() => OeffneStapel(forFolder: false))">An Objekt hängen</button>
+                    @onclick="@(() => OeffneStapel(DocumentBatchSheet.BatchPick.Objekt))">An Objekt hängen</button>
+
+            @*
+                Die Art gibt es im Stapel, weil die anderen drei Wege sie voraussetzen: Ein
+                Beleg ohne Art liegt unter „Unbekannt", und ihn einzeln zu beschriften heißt
+                Liste öffnen, Angaben ändern, Reiter wählen, übernehmen, zurück — je Beleg.
+
+                Kein scharfer Zwischenschritt: Die Wahl der Art <em>ist</em> die Bestätigung,
+                sie steht im Blatt dahinter, und eine falsch vergebene Art nimmt derselbe Weg
+                wieder zurück. Die Folge — ersetzt, was dasteht — nennt das Blatt im Kopf.
+            *@
+            <button type="button" class="btn btn-secondary"
+                    @onclick="@(() => OeffneStapel(DocumentBatchSheet.BatchPick.Art))"><ActionIcon Name="typ" />Art geben</button>
 
             @*
                 Der Ordnerknopf nur im gewählten Bereich. Ein Ordner gehört zu einem Bereich,
@@ -201,7 +213,7 @@
             @if (area is not null)
             {
                 <button type="button" class="btn btn-secondary"
-                        @onclick="@(() => OeffneStapel(forFolder: true))">In Ordner legen</button>
+                        @onclick="@(() => OeffneStapel(DocumentBatchSheet.BatchPick.Ordner))">In Ordner legen</button>
             }
 
             @*
@@ -516,9 +528,10 @@
 
 @if (stapelOffen)
 {
-    <DocumentBatchSheet Count="selected.Count" ForFolder="stapelOrdner" Area="area"
+    <DocumentBatchSheet Count="selected.Count" Kind="stapelArt" Area="area"
                         OnPickObject="StapelAnObjektAsync"
                         OnPickFolder="StapelInOrdnerAsync"
+                        OnPickType="StapelArtAsync"
                         OnClose="SchliesseStapel" />
 }
 
@@ -582,7 +595,7 @@
     private readonly HashSet<int> selected = [];
 
     private bool stapelOffen;
-    private bool stapelOrdner;
+    private DocumentBatchSheet.BatchPick stapelArt;
 
     /// <summary>
     /// Wie viele Belege ein Aufruf an das Sprachmodell gibt.
@@ -734,9 +747,9 @@
         scharf = ScharferKnopf.Keiner;
     }
 
-    private void OeffneStapel(bool forFolder)
+    private void OeffneStapel(DocumentBatchSheet.BatchPick welche)
     {
-        stapelOrdner = forFolder;
+        stapelArt = welche;
         stapelOffen = true;
     }
 
@@ -755,6 +768,18 @@
 
         await NachDemStapelAsync(fund);
     });
+
+    /// <summary>
+    /// Gibt den gewählten Belegen dieselbe Art.
+    /// </summary>
+    /// <remarks>
+    /// Wie viele dabei wirklich eine neue Art bekommen und wie viele vorher eine andere
+    /// trugen, entscheidet und meldet der Server. Die Maske fragt nicht vor: Sie müsste
+    /// dafür jeden gewählten Beleg einzeln ansehen, und die Zahl wäre im Augenblick des
+    /// Drückens schon wieder alt.
+    /// </remarks>
+    private Task StapelArtAsync(int art) => RunAsync(async () =>
+        await NachDemStapelAsync(await Api.SetDocumentsTypeAsync([.. selected], art)));
 
     /// <summary>
     /// Wirft die gewählten Belege weg — die Einträge, nicht die Dateien.
