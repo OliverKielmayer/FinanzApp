@@ -507,6 +507,139 @@ public sealed class HandzeichenTests
             + Environment.NewLine + string.Join(Environment.NewLine, falsch));
     }
 
+    /// <summary>
+    /// Ein Bestätigungsschritt bleibt kurz genug, um auf einem schmalen Schirm einzeilig zu
+    /// stehen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum überhaupt eine Grenze.</b> Diese Knöpfe tragen ein Zeichen, und das
+    /// Zeichen sitzt mittig vor dem Text. Bricht der Text um, rutscht es zwischen die beiden
+    /// Zeilen — derselbe Befund wie bei
+    /// <see cref="Ein_Zeichen_vor_langem_Text_haengt_nicht_zwischen_den_Zeilen"/>, nur fällt
+    /// er hier nicht unter <c>with-icon</c>: Ein <c>btn-danger</c> trägt die Klasse nicht.</para>
+    /// <para><b>Woher die Zahl kommt.</b> Gemessen am 29.12.2026 über alle Bestätigungsschritte
+    /// des Hauses: Der längste trug sechsundzwanzig Zeichen, der kürzeste siebzehn. Vierzig
+    /// lässt Luft für eine Zahl und eine Herkunft und bleibt unter dem, was bei 375 Pixeln
+    /// umbricht. Ein neu gebauter Knopf mit einer ganzen Nebensatz-Begründung darin — es gab
+    /// ihn, mit fünfzig Zeichen — fällt damit auf, bevor ihn jemand am Handy sieht.</para>
+    /// <para><b>Die Zahl darin zählt als eine Stelle.</b> Mehr wäre geraten: Wie viele
+    /// Einträge ein Lebenslauf hat, weiß diese Prüfung nicht. Wer dreistellige Mengen
+    /// erwartet, hat ohnehin ein anderes Problem als die Knopfbreite.</para>
+    /// </remarks>
+    /// <summary>
+    /// Ersetzt jeden Razor-Ausdruck durch das, was er am Bildschirm breit ist.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Klammerweise und nicht mit einem Ausdruck.</b> Ein
+    /// <c>@(n == 1 ? "Beleg" : "Belege")</c> enthaelt Klammern, Anfuehrungszeichen und
+    /// Doppelpunkte; ein Regex darueber liest den Anfang und laesst den Rest als Text
+    /// stehen — gemessen am 29.12.2026, da hielt er vier kurze Knoepfe faelschlich fuer zu
+    /// lang. Wer eine Regel zum Messen nachbaut, baut einen zweiten Weg: entweder richtig
+    /// oder gar nicht.</para>
+    /// <para>Die Schaetzung: Die laengste Zeichenkette im Ausdruck steht fuer seinen Text,
+    /// und eine Stelle kommt dazu, wo gar keine Zeichenkette darin steht — dann gibt er eine
+    /// Zahl aus.</para>
+    /// </remarks>
+    private static string OhneAusdruecke(string text)
+    {
+        var raus = new System.Text.StringBuilder();
+
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != '@' || i + 1 >= text.Length)
+            {
+                raus.Append(text[i]);
+                continue;
+            }
+
+            // Der einfache Fall: @selected.Count -- ein Verweis ohne Klammer. Er gibt eine
+            // Zahl oder ein kurzes Wort aus; eine Stelle ist die ehrlichste Schaetzung.
+            if (text[i + 1] != '(')
+            {
+                var ende = i + 1;
+                while (ende < text.Length && (char.IsLetterOrDigit(text[ende]) || text[ende] is '.' or '_'))
+                {
+                    ende++;
+                }
+
+                if (ende > i + 1)
+                {
+                    raus.Append('0');
+                    i = ende - 1;
+                    continue;
+                }
+
+                raus.Append(text[i]);
+                continue;
+            }
+
+            var tiefe = 0;
+            var start = i + 1;
+            var j = start;
+
+            for (; j < text.Length; j++)
+            {
+                if (text[j] == '(') { tiefe++; }
+                else if (text[j] == ')' && --tiefe == 0) { break; }
+            }
+
+            var inhalt = text[start..Math.Min(j + 1, text.Length)];
+
+            var woerter = Regex.Matches(inhalt, @"""([^""]*)""")
+                .Select(t => t.Groups[1].Value)
+                .ToList();
+
+            // Was aus dem Ausdruck kommt, kann selbst noch Luecken tragen: In einem
+            // $"... {n} ..." steht die Zahl erst zur Laufzeit darin. Auch sie ist eine Stelle.
+            var wort = woerter.Count > 0 ? woerter.MaxBy(w => w.Length)! : "0";
+
+            raus.Append(Regex.Replace(wort, @"\{[^}]*\}", "0"));
+            i = j;
+        }
+
+        return raus.ToString();
+    }
+
+    [Fact]
+    public void Ein_Bestaetigungsschritt_bleibt_einzeilig()
+    {
+        const int Grenze = 40;
+
+        var zuLang = new List<string>();
+        var gesehen = 0;
+
+        foreach (var datei in Directory.EnumerateFiles(Wurzel, "*.razor", SearchOption.AllDirectories))
+        {
+            var text = Regex.Replace(File.ReadAllText(datei), @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+            foreach (Match m in Regex.Matches(text, @"<button[^>]*?\bbtn-danger\b.*?</button>", RegexOptions.Singleline))
+            {
+                var sichtbar = m.Value[Oeffner(m.Value).Length..];
+                sichtbar = Regex.Replace(sichtbar, "<[^>]*>", " ");
+
+                if (!sichtbar.Contains("Wirklich", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                gesehen++;
+
+                var geschaetzt = Regex.Replace(OhneAusdruecke(sichtbar), @"\s+", " ").Trim();
+
+                if (geschaetzt.Length > Grenze)
+                {
+                    zuLang.Add($"  {Path.GetFileName(datei)}: {geschaetzt.Length} Zeichen — \"{geschaetzt}\"");
+                }
+            }
+        }
+
+        Assert.True(gesehen >= 12, $"Nur {gesehen} Bestaetigungsschritte gefunden — der Griff greift nicht mehr.");
+
+        Assert.True(zuLang.Count == 0,
+            $"Ein Bestaetigungsschritt bleibt unter {Grenze} Zeichen, sonst bricht er um und sein Zeichen haengt dazwischen:"
+            + Environment.NewLine + string.Join(Environment.NewLine, zuLang));
+    }
+
     [Fact]
     public void Ein_Zeichen_vor_langem_Text_haengt_nicht_zwischen_den_Zeilen()
     {

@@ -121,8 +121,14 @@
                     {
                         <button type="button" class="btn btn-danger" disabled="@busy"
                                 @onclick="() => LoeschenAsync(zuLoeschen)">
+                            @*
+                                Kurz gehalten. Die Knoepfe dieser Art im Haus tragen zwischen
+                                siebzehn und sechsundzwanzig Zeichen; ein laengerer bricht auf
+                                einem schmalen Schirm um, und dann haengt sein Zeichen
+                                zwischen den beiden Zeilen.
+                            *@
                             <ActionIcon Name="loeschen" />Wirklich wegnehmen@(gewaehlt.MaintenanceCount > 0
-                                ? $" · mit {gewaehlt.MaintenanceCount} {(gewaehlt.MaintenanceCount == 1 ? "Eintrag" : "Eintraegen")} im Lebenslauf"
+                                ? $" · {gewaehlt.MaintenanceCount} im Lebenslauf"
                                 : null)
                         </button>
                         <button type="button" class="btn btn-secondary"
