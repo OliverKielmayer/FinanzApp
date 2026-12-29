@@ -63,7 +63,11 @@ public sealed class FormularfeldTests
     private static List<PdfLine> Gelesen(byte[] pdf)
     {
         using var strom = new MemoryStream(pdf);
-        return [.. new PdfPigTextReader().Read(strom).Lines];
+        var inhalt = new PdfPigTextReader().Read(strom);
+
+        // FormLines, nicht Lines: Dort stehen die Antworten, getrennt vom Seiteninhalt --
+        // siehe Ein_Formularfeld_gilt_nicht_als_Textebene.
+        return [.. inhalt.FormLines];
     }
 
     /// <summary>
@@ -158,6 +162,47 @@ public sealed class FormularfeldTests
         var zeilen = Gelesen(ohne);
 
         Assert.DoesNotContain(zeilen, z => z.Text.Contains("Nie ausgefuellt", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// <b>Ein Formularfeld macht aus einem Scan kein gelesenes Blatt.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Die gefährlichste Verwechslung an dieser Stelle, und sie wäre eine
+    /// <em>Verschlechterung</em> gewesen. Ein eingescanntes Antragsformular hat beides: ein
+    /// Foto der Seite ohne jede Schrift, und daneben im AcroForm die Antworten. Stünden die
+    /// Antworten in <c>Lines</c>, wäre <c>HasTextLayer</c> wahr — und
+    /// <c>ScanTextReader</c> ließe die Bilderkennung aus, weil das Blatt gelesen aussieht.
+    /// Am 29.12.2026 nachgerechnet: Aus tausenden Zeichen Fließtext wären ein paar hundert
+    /// Zeichen Formularantworten geworden.</para>
+    /// <para>Darum liegen sie in <c>FormLines</c>. <c>PlainText</c> nimmt beide, die
+    /// Strukturleser nur <c>Lines</c> — Formularzeilen tragen keine Spalten aus Koordinaten.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_Formularfeld_gilt_nicht_als_Textebene()
+    {
+        using var strom = new MemoryStream(Formular("/Tx", "Beitrag", "(Musterwert)"));
+        var inhalt = new PdfPigTextReader().Read(strom);
+
+        Assert.False(inhalt.HasTextLayer, "Ein Formularfeld allein ist keine Textebene");
+        Assert.Empty(inhalt.Lines);
+        Assert.NotEmpty(inhalt.FormLines);
+    }
+
+    /// <summary>
+    /// <b>Der Volltext trägt die Antwort trotzdem.</b>
+    /// </summary>
+    /// <remarks>
+    /// Getrennt geführt heißt nicht weggelassen: Was in die Ablage geht und was die Suche
+    /// findet, ist <c>PlainText</c>, und der nimmt beide Listen.
+    /// </remarks>
+    [Fact]
+    public void Der_Volltext_enthaelt_die_Antwort()
+    {
+        using var strom = new MemoryStream(Formular("/Tx", "Beitrag", "(Musterwert)"));
+        var inhalt = new PdfPigTextReader().Read(strom);
+
+        Assert.Contains("Musterwert", inhalt.PlainText, StringComparison.Ordinal);
     }
 
     /// <summary>

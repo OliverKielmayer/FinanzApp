@@ -39,7 +39,8 @@ public static class ScanTextStore
         int Bilder,
         bool Verschluesselt,
         TextSource Herkunft,
-        GespeicherteZeile[] Zeilen);
+        GespeicherteZeile[] Zeilen,
+        GespeicherteZeile[]? Formularzeilen = null);
 
     public static string Write(PdfContent inhalt)
         => JsonSerializer.Serialize(
@@ -49,7 +50,8 @@ public static class ScanTextStore
                 inhalt.ImageCount,
                 inhalt.IsEncrypted,
                 inhalt.Source,
-                [.. inhalt.Lines.Select(z => new GespeicherteZeile(z.Page, [.. z.Cells]))]),
+                [.. inhalt.Lines.Select(z => new GespeicherteZeile(z.Page, [.. z.Cells]))],
+                [.. inhalt.FormLines.Select(z => new GespeicherteZeile(z.Page, [.. z.Cells]))]),
             Form);
 
     /// <summary>
@@ -82,6 +84,12 @@ public static class ScanTextStore
                 IsEncrypted = gespeichert.Verschluesselt,
                 Source = gespeichert.Herkunft,
                 Lines = [.. gespeichert.Zeilen.Select(z => new PdfLine(z.Seite, z.Spalten))],
+
+                // Hinten angehaengt und darum mit Vorgabe: Ein Eintrag, der vor dem
+                // 29.12.2026 geschrieben wurde, kennt das Feld nicht und kommt mit
+                // leerer Liste zurueck -- richtig, denn damals wurde es nicht gelesen.
+                FormLines = [.. (gespeichert.Formularzeilen ?? [])
+                    .Select(z => new PdfLine(z.Seite, z.Spalten))],
             };
         }
         catch (JsonException)

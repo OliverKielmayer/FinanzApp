@@ -1749,7 +1749,7 @@ public sealed class DocumentScanService(
         if (art.Target == DocumentTargetKind.Contract)
         {
             var vertrag = await FindContractAsync(
-                nummer, string.Join("\n", inhalt.Lines.Select(z => z.Text)), ct);
+                nummer, inhalt.PlainText, ct);
 
             return vertrag is null
                 ? null

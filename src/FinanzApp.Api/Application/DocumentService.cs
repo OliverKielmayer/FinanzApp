@@ -2112,7 +2112,7 @@ public sealed class DocumentService(
             await using var strom = File.OpenRead(absolute);
             var inhalt = reader.Read(strom);
 
-            document.ContentText = Shorten(string.Join("\n", inhalt.Lines.Select(z => z.Text)));
+            document.ContentText = Shorten(inhalt.PlainText);
             document.TextSource = inhalt.Source;
             await db.SaveChangesAsync(ct);
             return true;
@@ -2163,7 +2163,7 @@ public sealed class DocumentService(
         {
             await using var strom = File.OpenRead(absolute);
             var inhalt = reader.Read(strom);
-            var frisch = Shorten(string.Join("\n", inhalt.Lines.Select(z => z.Text)));
+            var frisch = Shorten(inhalt.PlainText);
 
             if (string.IsNullOrWhiteSpace(frisch))
             {

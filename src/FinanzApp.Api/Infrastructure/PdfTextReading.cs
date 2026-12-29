@@ -40,7 +40,26 @@ public sealed record PdfContent
     public required int PageCount { get; init; }
     public required IReadOnlyList<PdfLine> Lines { get; init; }
 
+    /// <summary>Was in die Felder eines Antragsformulars eingetragen wurde.</summary>
+    /// <remarks>
+    /// <para><b>Getrennt von <see cref="Lines"/>, und das ist der ganze Punkt.</b> Ein
+    /// eingescanntes Formular hat beides: ein Foto der Seite ohne jede Schrift, und daneben im
+    /// AcroForm die Antworten. Stünden die Antworten in <see cref="Lines"/>, wäre
+    /// <see cref="HasTextLayer"/> wahr, der Leser hielte das Blatt für gelesen und liesse die
+    /// Erkennung aus — am 29.12.2026 nachgerechnet hätte das aus tausenden Zeichen Fliesstext
+    /// ein paar hundert Zeichen Formularantworten gemacht. Die Verbesserung hätte den Beleg
+    /// verstümmelt.</para>
+    /// <para>Zweitens tragen diese Zeilen keine Spaltenstruktur aus Koordinaten. Wer
+    /// <see cref="Lines"/> liest, um aus „Beschriftung links, Betrag rechts“ einen Wert zu
+    /// ziehen, soll sie nicht dazwischen finden.</para>
+    /// </remarks>
+    public IReadOnlyList<PdfLine> FormLines { get; init; } = [];
+
     /// <summary>Ob überhaupt Text zu holen war.</summary>
+    /// <remarks>
+    /// Nur der Seiteninhalt zählt. Ein Formularfeld sagt nichts darüber, ob das Blatt selbst
+    /// lesbar ist — siehe <see cref="FormLines"/>.
+    /// </remarks>
     public bool HasTextLayer => Lines.Count > 0;
 
     /// <summary>
@@ -51,7 +70,7 @@ public sealed record PdfContent
     /// Entscheidende; wer ein Wort sucht, stört sich daran nur, weil „Rechnungsnummer 4711“ sonst
     /// über zwei Zellen verteilt läge und keine Suche beides zugleich fände.
     /// </remarks>
-    public string PlainText => string.Join('\n', Lines.Select(z => z.Text));
+    public string PlainText => string.Join('\n', Lines.Concat(FormLines).Select(z => z.Text));
 
     /// <summary>
     /// Der Text liegt unsichtbar hinter Seitenbildern.
@@ -170,15 +189,20 @@ public sealed class PdfPigTextReader : IPdfTextReader
             }
 
             // Die ausgefuellten Felder eines Antragsformulars stehen nicht im Seiteninhalt,
-            // sondern im AcroForm daneben. Ohne diese Zeile liest die Anwendung den Fragebogen
-            // und uebersieht die Antworten -- am 29.12.2026 im Bestand nachgemessen: einige
+            // sondern im AcroForm daneben. Ohne sie liest die Anwendung den Fragebogen und
+            // uebersieht die Antworten -- am 29.12.2026 im Bestand nachgemessen: einige
             // Antragsunterlagen trugen so Hunderte Zeichen, die kein Leser je sah.
-            lines.AddRange(Formularzeilen(pdf));
+            //
+            // Getrennt von lines, siehe PdfContent.FormLines: Zusammengeworfen haetten sie
+            // bei einem *gescannten* Formular die Erkennung abgeschaltet und den Beleg um
+            // seinen Fliesstext gebracht.
+            var formular = Formularzeilen(pdf).ToList();
 
             return new PdfContent
             {
                 PageCount = pdf.NumberOfPages,
                 Lines = lines,
+                FormLines = formular,
 
                 // Unsichtbar nur, wenn praktisch nichts sichtbar ist. Ein einzelnes verstecktes
                 // Wort in einem normalen Dokument macht daraus keinen Scan.

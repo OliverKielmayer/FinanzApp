@@ -2345,7 +2345,7 @@ public static class DocumentKindLibrary
     /// Datei wird trotzdem abgelegt, die Werte trägt ein Mensch ein.
     /// </remarks>
     public static DocumentKind? Detect(PdfContent content)
-        => Detect(string.Join("\n", content.Lines.Select(z => z.Text)));
+        => Detect(content.PlainText);
 
     /// <summary>
     /// Dieselbe Entscheidung über gelesenen Text statt über die Datei.
