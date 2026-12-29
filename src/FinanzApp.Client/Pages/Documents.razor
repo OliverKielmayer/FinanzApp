@@ -53,6 +53,21 @@
         <button type="button" class="chip @(withoutLink ? "active" : null)"
                 @onclick="ToggleWithoutLink">ohne Objekt <span class="num">@withoutLinkCount</span></button>
     }
+
+    @*
+        Dasselbe für die Art. Zwei Chips und nicht einer: Ein Beleg kann an einem Objekt
+        hängen und trotzdem keine Art tragen, und umgekehrt — zusammengelegt wäre keine der
+        beiden Lücken mehr zu sehen.
+
+        Er verschwindet, sobald nichts mehr wartet. Das ist hier mehr als Aufräumen: Anders
+        als die Objektlücke lässt sich diese schliessen, und ein Chip, der auf null steht,
+        ist die Nachricht, dass es geschafft ist.
+    *@
+    @if (withoutTypeCount > 0 || withoutType)
+    {
+        <button type="button" class="chip @(withoutType ? "active" : null)"
+                @onclick="ToggleWithoutType">ohne Art <span class="num">@withoutTypeCount</span></button>
+    }
 </div>
 
 @*
@@ -677,6 +692,8 @@
     private string? propertyName;
     private bool withoutLink;
     private int withoutLinkCount;
+    private bool withoutType;
+    private int withoutTypeCount;
     private string search = string.Empty;
     private CancellationTokenSource? debounce;
 
@@ -1009,7 +1026,8 @@
         if (string.IsNullOrWhiteSpace(search))
         {
             var page = await Api.GetDocumentsAsync(area, withoutLink: withoutLink,
-                propertyId: propertyFilter, folderId: folder, folderView: Ordnersicht(area, search));
+                propertyId: propertyFilter, folderId: folder, folderView: Ordnersicht(area, search),
+                withoutType: withoutType);
             documents = page.Items;
             folders = page.Folders;
             folderPath = page.FolderPath;
@@ -1020,6 +1038,7 @@
             missing = page.MissingFileCount;
             withoutText = page.WithoutTextCount;
             withoutLinkCount = page.WithoutLinkCount;
+            withoutTypeCount = page.WithoutTypeCount;
             return;
         }
 
@@ -1032,6 +1051,11 @@
         if (withoutLink)
         {
             documents = [.. documents.Where(d => d.LinkedLabel is null)];
+        }
+
+        if (withoutType)
+        {
+            documents = [.. documents.Where(d => d.TypeName is null)];
         }
 
         // Die Suche geht über einen eigenen Endpunkt, der auch Objekte trifft und den
@@ -1077,6 +1101,12 @@
     private Task ToggleWithoutLink()
     {
         withoutLink = !withoutLink;
+        return ReloadAsync();
+    }
+
+    private Task ToggleWithoutType()
+    {
+        withoutType = !withoutType;
         return ReloadAsync();
     }
 

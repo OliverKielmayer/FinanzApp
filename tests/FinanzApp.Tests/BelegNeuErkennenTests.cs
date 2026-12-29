@@ -241,6 +241,63 @@ public sealed class BelegNeuErkennenTests : IDisposable
         Assert.Equal("deutlich mehr Text als vorher".Length, ergebnis.ZeichenNachher);
     }
 
+    /// <summary>
+    /// Ein übernommener Fang schreibt den Änderungszeitpunkt fort.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="DocumentService.EnsureTextAsync"/> tut das nicht, und das ist dort richtig:
+    /// Es füllt eine Lücke, am Beleg selbst ändert sich nichts. Hier wird ersetzt — was vorher
+    /// dastand, ist weg. Wer später fragt, seit wann der Beleg so aussieht, bekäme sonst den
+    /// Tag seiner Ablage genannt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_uebernommener_Fang_schreibt_den_Aenderungszeitpunkt_fort()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        await using (var vorher = database.Context())
+        {
+            var alt = vorher.Documents.Single(d => d.Id == beleg);
+            alt.UpdatedAt = clock.Now.AddDays(-30);
+            await vorher.SaveChangesAsync();
+        }
+
+        leser.Fang = Inhalt(TextSource.Recognition, "Sehr geehrte Damen und Herren");
+
+        await Dienst().RereadTextAsync(beleg);
+
+        await using var context = database.Context();
+
+        Assert.Equal(clock.Now, context.Documents.Single(d => d.Id == beleg).UpdatedAt);
+    }
+
+    /// <summary>Ein Lauf, der nichts mitbringt, rührt auch den Zeitpunkt nicht an.</summary>
+    /// <remarks>
+    /// Sonst sähe ein Beleg nach jedem vergeblichen Druck frisch geändert aus, ohne dass sich
+    /// je etwas geändert hätte.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_leerer_Fang_laesst_auch_den_Zeitpunkt_stehen()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+        var frueher = clock.Now.AddDays(-30);
+
+        await using (var vorher = database.Context())
+        {
+            var alt = vorher.Documents.Single(d => d.Id == beleg);
+            alt.UpdatedAt = frueher;
+            await vorher.SaveChangesAsync();
+        }
+
+        leser.Fang = Inhalt(TextSource.Recognition);
+
+        await Dienst().RereadTextAsync(beleg);
+
+        await using var context = database.Context();
+
+        Assert.Equal(frueher, context.Documents.Single(d => d.Id == beleg).UpdatedAt);
+    }
+
     public void Dispose()
     {
         database.Dispose();

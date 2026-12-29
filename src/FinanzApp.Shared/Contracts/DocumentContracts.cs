@@ -101,6 +101,19 @@ public sealed record DocumentPageDto
     /// Grund, warum früher niemand ohne Objekt ablegen durfte.
     /// </remarks>
     public int WithoutLinkCount { get; init; }
+
+    /// <summary>
+    /// Wie viele Dokumente keine Art tragen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Eigene Zahl neben <see cref="WithoutLinkCount"/>, weil es zwei verschiedene
+    /// Lücken sind: Ein Beleg kann an einem Objekt hängen und trotzdem keine Art haben, und
+    /// umgekehrt. Zusammengezählt wäre keine der beiden mehr zu sehen.</para>
+    /// <para>Anders als die Objektlücke ist diese fast immer zu schließen: Die Art sagt, was
+    /// für ein Blatt es ist, und das weiß man am Beleg. Hängt an ihr doch der Bereich — und
+    /// damit, wo die Datei liegt —, ist sie die Angabe, die am meisten nach sich zieht.</para>
+    /// </remarks>
+    public int WithoutTypeCount { get; init; }
 }
 
 public sealed record DocumentDetailDto

@@ -48,6 +48,11 @@ public sealed class DocumentService(
     /// Nur Dokumente, die an keinem Objekt hängen. Der Filter für alles, was abgelegt wurde,
     /// bevor sein Objekt existierte.
     /// </param>
+    /// <param name="withoutType">
+    /// Nur Dokumente ohne Art. Die Gegenstueck-Sicht zu <paramref name="withoutLink"/> — und
+    /// die, nach der man beim Nacharbeiten des Bestandes sucht: Ohne Art kennt die Ablage
+    /// weder den Bereich noch die Leseregeln, die an der Art haengen.
+    /// </param>
     /// <param name="folderView">
     /// Ob die Ablage als Ordner gezeigt wird. Ist sie an, kommen nur die Belege der offenen
     /// Ebene — mit <paramref name="folderId"/> leer sind das die, die unmittelbar im Bereich
@@ -57,7 +62,7 @@ public sealed class DocumentService(
     public async Task<DocumentPageDto> GetPageAsync(
         DocumentArea? area = null, string? search = null, bool withoutLink = false,
         int? propertyId = null, int? folderId = null, bool folderView = false,
-        CancellationToken ct = default)
+        bool withoutType = false, CancellationToken ct = default)
     {
         var documents = await LoadAsync(ct);
         var teile = await ZerlegenAsync(search, ct);
@@ -78,6 +83,7 @@ public sealed class DocumentService(
         var filtered = documents
             .Where(d => area is null || d.Area == area)
             .Where(d => !withoutLink || d.LinkedLabel is null)
+            .Where(d => !withoutType || d.TypeName is null)
             .Where(d => teile.Count == 0 || Matches(d, teile))
             .Where(d => amObjekt is null || amObjekt.Contains(d.Id))
             .Where(d => !folderView || d.FolderId == folderId)
@@ -101,6 +107,7 @@ public sealed class DocumentService(
             WithoutTextCount = await db.Documents.CountAsync(
                 d => d.ContentText == null || d.ContentText == "", ct),
             WithoutLinkCount = documents.Count(d => d.LinkedLabel is null),
+            WithoutTypeCount = documents.Count(d => d.TypeName is null),
         };
     }
 
@@ -2171,6 +2178,14 @@ public sealed class DocumentService(
 
             document.ContentText = frisch;
             document.TextSource = inhalt.Source;
+
+            // Hier ja, in EnsureTextAsync nein — und das ist kein Versehen. Dort wird eine
+            // Lücke gefüllt: Der Beleg trug keinen Text und trägt jetzt einen; an ihm selbst
+            // hat sich nichts geändert. Hier wird ersetzt. Was vorher dastand, ist weg, und
+            // wer später fragt, seit wann der Beleg so aussieht, bekommt sonst den Tag seiner
+            // Ablage genannt.
+            document.UpdatedAt = clock.Now;
+
             await db.SaveChangesAsync(ct);
 
             return new TextRereadResultDto

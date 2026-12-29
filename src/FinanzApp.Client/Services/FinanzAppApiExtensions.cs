@@ -25,7 +25,8 @@ public static class FinanzAppApiExtensions
     public static Task<DocumentPageDto> GetDocumentsAsync(
         this FinanzAppApi api, DocumentArea? area = null, string? search = null,
         bool withoutLink = false, int? propertyId = null,
-        int? folderId = null, bool folderView = false, CancellationToken ct = default)
+        int? folderId = null, bool folderView = false, bool withoutType = false,
+        CancellationToken ct = default)
     {
         var query = new List<string>();
         if (propertyId is { } objekt)
@@ -41,6 +42,11 @@ public static class FinanzAppApiExtensions
         if (withoutLink)
         {
             query.Add("ohneObjekt=true");
+        }
+
+        if (withoutType)
+        {
+            query.Add("ohneArt=true");
         }
 
         if (!string.IsNullOrWhiteSpace(search))
