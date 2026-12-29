@@ -180,11 +180,17 @@
                                    stand ein erteilter Auftrag nirgends mehr -- am
                                    unangenehmsten der, dessen Antwort ausblieb: Ob er
                                    angekommen ist, weiss niemand, und niemand wusste, dass
-                                   es ihn gibt. *@
+                                   es ihn gibt.
+
+                                   Ohne Zeichen, anders als sonst an einer Handlung: Die
+                                   fuenf Knoepfe darueber tragen keins, und ihre
+                                   Beschriftungen stehen mittig. Ein einzelnes Zeichen
+                                   schob diese um dreizehn Pixel aus der Achse -- gemessen
+                                   am 29.12.2026, und am Schirm war genau das zu sehen. *@
                                 <button type="button" class="btn btn-secondary"
                                         @onclick="() => OpenTransferListAsync(konto.Id)"
                                         disabled="@(transfersBusy)">
-                                    <ActionIcon Name="verlauf" />Erteilte Aufträge
+                                    Erteilte Aufträge
                                 </button>
                             }
                         </div>
@@ -533,22 +539,48 @@
                                     }
                                     else
                                     {
+                                        @*
+                                            Zweispaltig und nicht dreispaltig: acct-bank-row
+                                            verteilt mit space-between und bricht nicht um --
+                                            sie ist fuer kurze Werte gebaut, "21.12." und einen
+                                            Betrag. Ein Empfaengername sprengt sie; am
+                                            29.12.2026 bei 375 Pixeln gemessen, da wurde aus
+                                            einer 20 Pixel hohen Zeile eine 40 Pixel hohe mit
+                                            zerrissenem Umbruch.
+
+                                            Also links gestapelt, rechts der Betrag. Der
+                                            Empfaenger steht oben: Er ist, was man sucht.
+                                        *@
                                         <div class="acct-bank-rows">
                                             @foreach (var auftrag in transfers)
                                             {
                                                 <div class="acct-bank-row">
-                                                    <span class="label-muted">
-                                                        @AuftragsZustand(auftrag.State) ·
-                                                        @auftrag.CreatedAt.ToString("dd.MM.yyyy")
+                                                    <span class="stack">
+                                                        <span>@auftrag.ReceiverName</span>
+                                                        <span class="label-muted">
+                                                            @AuftragsZustand(auftrag.State) ·
+                                                            @auftrag.CreatedAt.ToString("dd.MM.yyyy")
+                                                        </span>
+
+                                                        @*
+                                                            Was die Bank gesagt hat, gekuerzt.
+                                                            Sie verkettet ihre Meldungen; ganz
+                                                            ausgeschrieben nahm das Rohe
+                                                            dreiundsechzig Prozent der Liste
+                                                            ein und stand dreimal gleich da.
+                                                            Weglassen geht nicht -- es ist der
+                                                            einzige Satz, der sagt, warum der
+                                                            Auftrag nicht durchging. Ganz steht
+                                                            er darum am Zeiger.
+                                                        *@
+                                                        @if (auftrag.BankMessage is { Length: > 0 } wort)
+                                                        {
+                                                            <span class="meta" title="@wort">@Gekuerzt(wort)</span>
+                                                        }
                                                     </span>
-                                                    <span>@auftrag.ReceiverName</span>
+
                                                     <span class="num">@State.Euro(auftrag.Amount)</span>
                                                 </div>
-
-                                                @if (auftrag.BankMessage is { Length: > 0 } wort)
-                                                {
-                                                    <span class="meta">@wort</span>
-                                                }
                                             }
                                         </div>
                                     }
@@ -1013,6 +1045,57 @@ else if (sheetTransaction is { } sheet)
     private string transferPin = string.Empty;
     private string? transferProblem;
 
+    /// <summary>So viel einer Bankmeldung steht in der Zeile.</summary>
+    /// <remarks>
+    /// Rund zwei Zeilen bei der Breite eines Handys. Ganz ausgeschrieben nahm die Meldung
+    /// dreiundsechzig Prozent der Liste ein — gemessen am 29.12.2026, und am Schirm war genau
+    /// das zu sehen: vier Zeilen Fehlercode ueber einer Zeile Inhalt.
+    /// </remarks>
+    public const int BankwortLimit = 140;
+
+    /// <summary>
+    /// Kürzt eine Bankmeldung an der Grenze ihrer Teilmeldungen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nicht am Zeichen.</b> Was die Bank schickt, sind mehrere Meldungen mit je
+    /// eigenem Code, verkettet mit „; “. Ein Schnitt nach N Zeichen trennt mitten im Wort und
+    /// laesst einen halben Satz stehen, der etwas anderes behauptet als der ganze.</para>
+    /// <para><b>Und mit der Zahl dessen, was fehlt.</b> „… · 2 weitere“ sagt, dass noch etwas
+    /// kommt und wie viel. Drei Punkte allein sagten nur, dass abgeschnitten wurde.</para>
+    /// <para>Die erste Teilmeldung bleibt immer stehen, auch wenn sie allein schon ueber der
+    /// Grenze liegt: Eine Zeile ganz ohne Grund waere schlechter als eine zu lange.</para>
+    /// </remarks>
+    public static string Gekuerzt(string wort)
+    {
+        var teile = wort.Split("; ", StringSplitOptions.RemoveEmptyEntries);
+
+        // Die zweite Bedingung ist ein Kurzschluss und keine Schranke: Eine einzelne Meldung
+        // laeuft auch ohne sie unveraendert durch -- sie landet in gezeigt, der Rest ist null,
+        // und dann steht sie ganz da. Entsprechend faengt keine Pruefung ihr Fehlen; gemessen
+        // am 29.12.2026, nicht vermutet.
+        if (wort.Length <= BankwortLimit || teile.Length <= 1)
+        {
+            return wort;
+        }
+
+        var gezeigt = new List<string> { teile[0] };
+        var laenge = teile[0].Length;
+
+        foreach (var teil in teile.Skip(1))
+        {
+            if (laenge + 2 + teil.Length > BankwortLimit) { break; }
+
+            gezeigt.Add(teil);
+            laenge += 2 + teil.Length;
+        }
+
+        var rest = teile.Length - gezeigt.Count;
+
+        return rest == 0
+            ? wort
+            : $"{string.Join("; ", gezeigt)} · {rest} weitere";
+    }
+
     private bool transferList;
     private bool transfersBusy;
     private IReadOnlyList<TransferDto> transfers = [];
@@ -1025,7 +1108,7 @@ else if (sheetTransaction is { } sheet)
     /// die sich noch klärt. Tatsächlich ist es der einzige Zustand, bei dem ein Mensch im
     /// Kontoauszug nachsehen muss — ob das Geld unterwegs ist, weiß die App nicht.
     /// </remarks>
-    private static string AuftragsZustand(TransferState zustand) => zustand switch
+    public static string AuftragsZustand(TransferState zustand) => zustand switch
     {
         TransferState.Prepared => "eingetragen, Bank nicht gefragt",
         TransferState.Accepted => "angenommen",
