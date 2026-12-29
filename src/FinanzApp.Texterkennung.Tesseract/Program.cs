@@ -28,39 +28,34 @@ if (!File.Exists(bild))
 
 try
 {
-    var start = new ProcessStartInfo("tesseract")
+    // Erster Lauf, wie Tesseract von sich aus liest.
+    var (fehlschlag, ersterFang) = await Lesen(null);
+
+    if (ersterFang is null)
     {
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        UseShellExecute = false,
-        CreateNoWindow = true,
-    };
-
-    start.ArgumentList.Add(bild);
-    start.ArgumentList.Add("stdout");
-    start.ArgumentList.Add("-l");
-    start.ArgumentList.Add(sprache);
-    start.ArgumentList.Add("tsv");
-
-    using var lauf = Process.Start(start);
-
-    if (lauf is null)
-    {
-        Fertig(new { ok = false, grund = "Tesseract liess sich nicht starten." });
+        Fertig(fehlschlag ?? new { ok = false, grund = "Tesseract hat nichts gelesen." });
         return 1;
     }
 
-    var tabelle = await lauf.StandardOutput.ReadToEndAsync();
-    var klage = await lauf.StandardError.ReadToEndAsync();
-    await lauf.WaitForExitAsync();
+    var erkannt = ersterFang;
 
-    if (lauf.ExitCode != 0)
+    // Sieht der Fang nach einem Blatt aus, das auf dem Kopf stand, ein zweiter Lauf mit
+    // Ausrichtungserkennung (--psm 1). Nicht gleich beim ersten Mal: Was --psm 1 an
+    // geraden Blättern anders macht, ist hier nie gemessen worden, und ein Blatt, das
+    // heute richtig gelesen wird, darf dabei nichts verlieren.
+    //
+    // Der zweite Fang wird nur übernommen, wenn er die Verdrehtheit auch wirklich
+    // loswird. Scheitert er oder bleibt er Kauderwelsch, behält der erste das Feld —
+    // dann ist nichts gewonnen, aber auch nichts verloren.
+    if (TesseractAusgabe.WirktVerdreht(erkannt))
     {
-        Fertig(new { ok = false, grund = Kurz(klage) });
-        return 1;
-    }
+        var (_, zweiterFang) = await Lesen("1");
 
-    var erkannt = TesseractAusgabe.Lesen(tabelle);
+        if (zweiterFang is not null && !TesseractAusgabe.WirktVerdreht(zweiterFang))
+        {
+            erkannt = zweiterFang;
+        }
+    }
 
     Fertig(new
     {
@@ -80,6 +75,47 @@ try
     });
 
     return 0;
+
+    // Ein Lauf von Tesseract. Entweder ein Fehlschlag, den der Aufrufer bekommt, oder
+    // ein Fang — nie beides und nie keines.
+    async Task<(object? Fehlschlag, Erkanntes? Fang)> Lesen(string? seitenmodus)
+    {
+        var start = new ProcessStartInfo("tesseract")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+
+        start.ArgumentList.Add(bild);
+        start.ArgumentList.Add("stdout");
+        start.ArgumentList.Add("-l");
+        start.ArgumentList.Add(sprache);
+
+        if (seitenmodus is not null)
+        {
+            start.ArgumentList.Add("--psm");
+            start.ArgumentList.Add(seitenmodus);
+        }
+
+        start.ArgumentList.Add("tsv");
+
+        using var lauf = Process.Start(start);
+
+        if (lauf is null)
+        {
+            return (new { ok = false, grund = "Tesseract liess sich nicht starten." }, null);
+        }
+
+        var tabelle = await lauf.StandardOutput.ReadToEndAsync();
+        var klage = await lauf.StandardError.ReadToEndAsync();
+        await lauf.WaitForExitAsync();
+
+        return lauf.ExitCode == 0
+            ? (null, TesseractAusgabe.Lesen(tabelle))
+            : (new { ok = false, grund = Kurz(klage) }, null);
+    }
 }
 catch (Exception ex)
 {

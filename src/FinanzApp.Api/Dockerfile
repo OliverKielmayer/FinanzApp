@@ -45,8 +45,14 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 #
 # Das kostet rund hundert Megabyte im Abbild. Gemessen an einem Beleg, der stumm in der Ablage
 # liegt und den niemand wiederfindet, ist das billig.
+#
+# "osd" ist die Ausrichtungserkennung, und sie steht hier ausdruecklich. Bisher kam sie nur
+# als Beifang von tesseract-ocr mit; der zweite Lauf fuer verdrehte Blaetter (--psm 1) haengt
+# aber an ihr. Faellt sie bei einer kuenftigen Paketaenderung weg, liest Tesseract weiter und
+# meldet nichts - ein auf dem Kopf stehendes Blatt kaeme wieder als Kauderwelsch durch, und am
+# Verhalten waere nicht zu sehen, warum.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-osd \
  && rm -rf /var/lib/apt/lists/*
 
 # Zeitzonen und Sprachdaten liegen schon im Abbild - nachgemessen am 06.12.2026: Mit

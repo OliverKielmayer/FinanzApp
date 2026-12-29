@@ -68,6 +68,62 @@ public static class TesseractAusgabe
         return new Erkanntes(breite, hoehe, woerter);
     }
 
+    /// <summary>Wie viele Buchstaben der Fang mindestens braucht, bevor die Quote etwas heißt.</summary>
+    /// <remarks>
+    /// Drei Zeichen Kauderwelsch ergeben jede Quote, die man haben will. Unterhalb dieser Grenze
+    /// entscheidet die Regel nicht — lieber kein zweiter Lauf als einer auf Verdacht aus Rauschen.
+    /// </remarks>
+    private const int Mindestfang = 50;
+
+    /// <summary>Ab diesem Anteil gilt ein Fang als verdreht.</summary>
+    /// <remarks>
+    /// Über dem ganzen Belegbestand gemessen liegt der Anteil normalerweise weit darunter, und
+    /// die Blätter darüber waren durchweg verdreht; dazwischen klafft eine breite Lücke, in der
+    /// diese Grenze liegt. Sie ist bewusst nicht knapp gesetzt: Ein zweiter Lauf zu viel kostet
+    /// Zeit, ein zweiter Lauf zu wenig lässt ein Blatt für immer unlesbar.
+    /// </remarks>
+    private const double Verdrehtschwelle = 0.03;
+
+    /// <summary>
+    /// Ob dieser Fang nach einem Blatt aussieht, das auf dem Kopf stand.
+    /// </summary>
+    /// <remarks>
+    /// <para>Tesseract bekommt ohne weitere Angabe <c>--psm 3</c>: Seitenaufteilung ja,
+    /// Ausrichtungserkennung ausdrücklich nein. Ein um 180 Grad gedrehtes Blatt liest es
+    /// deshalb klaglos — und liefert Kauderwelsch, das wie Text aussieht. Kein Fehler, kein
+    /// leerer Strom, nichts, woran der Aufrufer es merkte.</para>
+    /// <para>Woran man es doch merkt: Beim Drehen wird aus <c>h</c> ein <c>y</c> und aus
+    /// <c>b</c> ein <c>q</c>. Beide sind im Deutschen selten, ihre Vorlagen häufig — der Anteil
+    /// von <c>y</c> und <c>q</c> an allen Buchstaben springt dadurch um eine Größenordnung.</para>
+    /// <para>Warum nicht der Anteil erkennbarer Wörter: Der schlägt bei Laborwerten,
+    /// Bestelltabellen und Nachträgen an, also überall dort, wo wenig zusammenhängender Text
+    /// steht. Er fand die verdrehten Blätter nicht und meldete stattdessen die magersten.</para>
+    /// </remarks>
+    public static bool WirktVerdreht(Erkanntes erkannt)
+    {
+        int buchstaben = 0, verdaechtig = 0;
+
+        foreach (var wort in erkannt.Woerter)
+        {
+            foreach (var z in wort.Text)
+            {
+                if (!char.IsLetter(z))
+                {
+                    continue;
+                }
+
+                buchstaben++;
+
+                if (z is 'y' or 'Y' or 'q' or 'Q')
+                {
+                    verdaechtig++;
+                }
+            }
+        }
+
+        return buchstaben >= Mindestfang && (double)verdaechtig / buchstaben > Verdrehtschwelle;
+    }
+
     /// <summary>
     /// Die Sprache, wie Tesseract sie nennt.
     /// </summary>
