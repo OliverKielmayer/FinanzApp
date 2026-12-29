@@ -177,6 +177,20 @@ internal static class FinTsDialog
     public static readonly TimeSpan Freigabefrist = TimeSpan.FromMinutes(3);
 
     /// <summary>
+    /// Was dem Benutzer zu sagen ist, wenn die Freigabefrist verstrich.
+    /// </summary>
+    /// <remarks>
+    /// Was die Bank in diesem Fall zurückmeldet, ist der Abbruch, den die Bibliothek selbst
+    /// auslöste — eine Nummer, die nichts darüber sagt, dass schlicht niemand hingesehen hat.
+    /// Diese Zeile sagt es, und sie sagt auch, wie lange gewartet wurde: Ohne die Dauer weiss
+    /// niemand, ob er zu langsam war oder die Anfrage nie ankam.
+    /// </remarks>
+    public static string Fristmeldung(string was)
+        => $"{was} wurde nicht freigegeben: Die Bank schickte die Anfrage in ihre eigene App, "
+            + $"und dort geschah {Freigabefrist.TotalMinutes:0} Minuten lang nichts. "
+            + "Noch einmal versuchen und die App dabei offen halten.";
+
+    /// <summary>
     /// Der Dialog für eine Freigabe, die <b>nicht</b> über eine eingetippte TAN läuft.
     /// </summary>
     /// <remarks>
@@ -196,8 +210,11 @@ internal static class FinTsDialog
     /// prüfen lässt, steht in <see cref="BankAccessReadiness"/> und den Diensten.</para>
     /// </remarks>
     public static TANDialog Freigabe(
-        int kontoId, ILogger log, CancellationToken ct, out IDisposable abbruch)
+        int kontoId, ILogger log, CancellationToken ct, out Freigabewarten abbruch,
+        TimeSpan? frist = null)
     {
+        var dauer = frist ?? Freigabefrist;
+
         var dialog = new TANDialog(
             _ =>
             {
@@ -223,23 +240,68 @@ internal static class FinTsDialog
         // Zwei Gründe zum Aufhören: die Frist und der Abbruch durch den Aufrufer. Die
         // Registrierung geht an den Aufrufer zurück, damit sie mit dem Abruf endet und nicht
         // am Token hängen bleibt.
-        var frist = new CancellationTokenSource(Freigabefrist);
-        var beide = CancellationTokenSource.CreateLinkedTokenSource(ct, frist.Token);
+        var fristQuelle = new CancellationTokenSource(dauer);
+        var beide = CancellationTokenSource.CreateLinkedTokenSource(ct, fristQuelle.Token);
 
         var registrierung = beide.Token.Register(() => dialog.IsCancelWaitForApproval = true);
 
-        abbruch = new Aufraeumen(registrierung, beide, frist);
+        abbruch = new Freigabewarten(kontoId, log, dauer, registrierung, beide, fristQuelle, ct);
         return dialog;
     }
 
-    /// <summary>Gibt beim Ende des Abrufs zusammen frei, was zur Frist gehört.</summary>
-    private sealed class Aufraeumen(
+    /// <summary>
+    /// Das Warten auf die Freigabe: Es kennt seinen Ausgang und gibt am Ende frei, was dazu
+    /// gehört.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum es den Ausgang festhält.</b> Am 29.12.2026 endete ein Abruf ohne jede
+    /// Spur: die Zeile „Die Bank wartet auf die Freigabe“ stand da, und danach nichts —
+    /// kein Erfolg, kein Fehler, keine offene Verbindung. Beide Wege hinaus schweigen von
+    /// sich aus. Läuft die Frist ab, ruft die Bibliothek ihren zweiten Rückruf nicht mehr
+    /// auf. Bricht der Aufrufer ab, ist das für ASP.NET kein Fehler, sondern eine beendete
+    /// Anfrage — vermerkt auf <c>Debug</c>, und die Anwendung läuft auf
+    /// <c>Information</c>.</para>
+    /// <para>Darum schreibt das Ende seine eigene Zeile. <c>Dispose</c> läuft in jedem Fall,
+    /// auch wenn eine Ausnahme fliegt; ein geglückter Abruf setzt keines der beiden Zeichen
+    /// und bleibt still.</para>
+    /// </remarks>
+    public sealed class Freigabewarten(
+        int kontoId,
+        ILogger log,
+        TimeSpan dauer,
         CancellationTokenRegistration registrierung,
         CancellationTokenSource beide,
-        CancellationTokenSource frist) : IDisposable
+        CancellationTokenSource frist,
+        CancellationToken aufrufer) : IDisposable
     {
+        /// <summary>Die Frist lief ab, ohne dass jemand in der App der Bank freigab.</summary>
+        /// <remarks>
+        /// Der Unterschied zum Abbruch durch den Aufrufer ist für den Benutzer der ganze
+        /// Unterschied: Hier hat er etwas übersehen, dort ist ihm der Schirm weggelaufen.
+        /// Die Meldung, die er zu sehen bekommt, hängt daran.
+        /// </remarks>
+        public bool FristAbgelaufen => frist.IsCancellationRequested;
+
+        /// <summary>Der Aufrufer brach ab — meist die geschlossene Seite.</summary>
+        public bool AufruferBrachAb => aufrufer.IsCancellationRequested;
+
         public void Dispose()
         {
+            if (FristAbgelaufen)
+            {
+                log.LogInformation(
+                    "Konto {Konto}: Die Freigabefrist von {Frist} lief ab — in der App der "
+                        + "Bank wurde nichts freigegeben.",
+                    kontoId, dauer);
+            }
+            else if (AufruferBrachAb)
+            {
+                log.LogInformation(
+                    "Konto {Konto}: Der Aufrufer brach ab, bevor die Freigabe kam. Meist ist "
+                        + "die Seite zu, das Telefon gesperrt oder das Netz gewechselt.",
+                    kontoId);
+            }
+
             registrierung.Dispose();
             beide.Dispose();
             frist.Dispose();

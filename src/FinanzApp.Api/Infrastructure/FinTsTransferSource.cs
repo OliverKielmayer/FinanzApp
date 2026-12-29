@@ -152,7 +152,14 @@ public sealed class FinTsTransferSource(
             "Konto {Konto}: Die Bank hat den Auftrag {Ergebnis}. Sie meldete: {Bank}",
             account.Id, ergebnis.IsSuccess ? "angenommen" : "abgelehnt", meldung);
 
-        return new TransferOutcome(ergebnis.IsSuccess, meldung);
+        // Im Protokoll steht, was die Bank sagte; dem Benutzer wird gesagt, was geschah.
+        // Bei einer verstrichenen Frist ist das nicht dasselbe: Die Bank meldet dann den
+        // Abbruch der Bibliothek, und niemand laese daraus, dass die App ungeoeffnet blieb.
+        return new TransferOutcome(
+            ergebnis.IsSuccess,
+            !ergebnis.IsSuccess && frist.FristAbgelaufen
+                ? FinTsDialog.Fristmeldung("Der Auftrag")
+                : meldung);
     }
 
     /// <summary>Der Empfänger im Protokoll: so viel, dass man ihn wiedererkennt.</summary>

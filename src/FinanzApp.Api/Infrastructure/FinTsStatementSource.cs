@@ -193,8 +193,12 @@ public sealed class FinTsStatementSource(
 
             if (!ergebnis.IsSuccess)
             {
+                // Die Frist zuerst: Was die Bank dann meldet, ist der Abbruch, den die
+                // Bibliothek selbst ausloeste — und der sagt nichts ueber den Grund.
                 throw new BankAccessException(
-                    FinTsDialog.Meldung(ergebnis.Messages, "Der Umsatzabruf"));
+                    frist.FristAbgelaufen
+                        ? FinTsDialog.Fristmeldung("Der Umsatzabruf")
+                        : FinTsDialog.Meldung(ergebnis.Messages, "Der Umsatzabruf"));
             }
 
             return await LesenAsync(ablage, account, from, to, ct);
