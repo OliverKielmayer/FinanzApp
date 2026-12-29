@@ -1525,6 +1525,45 @@ button.kpi-value:hover {
   font-size: 13px;
 }
 
+/*
+  Eine gestapelte Zeile steht links.
+
+  acct-sheet zentriert, was darin steht -- richtig fuer seinen Kopf, wo IBAN, Saldo und
+  Stand untereinander mittig stehen. Eine Liste erbt das mit, und am 29.12.2026 stand sie
+  so am Schirm: Empfaenger mittig ueber einer mittigen Meldung, darueber ein rechter
+  Betrag. Das liest sich wie ein Gedicht und nicht wie eine Liste. Keine Messung sah es --
+  der Text war weder zu breit noch zu hoch, er stand nur an der falschen Stelle.
+
+  Nur der Stapel, nicht die ganze Zeile: Die andere Liste in dieser Lade hat vier kurze
+  Spalten, die die Breite fuellen. Die will nicht angefasst werden.
+*/
+.acct-bank-row .stack {
+  text-align: left;
+}
+
+/*
+  Eine gestapelte Zeile wird von der naechsten getrennt.
+
+  Gemessen am 29.12.2026, nachdem die Ausrichtung stimmte: zwei Pixel zwischen den Teilen
+  einer Zeile, vier zwischen den Zeilen. Ein Verhaeltnis von eins zu zwei -- zu wenig, als
+  dass das Auge sieht, wo eine Zeile aufhoert. Bei der urspruenglichen, einzeiligen
+  Verwendung reichten die vier Pixel; eine Zeile mit Empfaenger, Zustand und Bankmeldung
+  laeuft damit in die naechste.
+
+  Strich statt Abstand, wie bei .row: Drei Zeilen mit je drei Teilen brauchen eine Kante
+  und nicht noch mehr Hoehe. Nur fuer die gestapelte Form -- die andere Liste in dieser
+  Lade bleibt, wie sie ist.
+*/
+.acct-bank-row:has(> .stack) {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.acct-bank-row:has(> .stack):last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
 /* Jeder fehlende Wert in einer eigenen Zeile. Wer drei Zeilen liest, trägt drei
    Dinge nach; wer einen Fließtext liest, überliest das zweite. */
 .acct-bank-problems {
