@@ -18,12 +18,18 @@
     @*
         Fehler und Folge bleiben: Ohne diese Zeile stuende jemand in der Auswahl und wuesste
         nicht, warum er nicht in der Maske ist, nach der er gefragt hat.
+
+        Hausform notice, nicht create-problem: Letzteres ist die Meldung *unter einem Feld* --
+        elf Pixel, sechs Pixel Abstand nach oben, kein Kasten. Am Schirm stand sie am
+        29.12.2026 oben ohne Rahmen und klebte mit null Pixeln an der Ueberschrift, waehrend
+        diese zehn zur Liste hielt. Gemessen gilt im Haus: keiner der notice-Titel traegt ein
+        Zeichen, und jeder hat einen notice-text.
     *@
     @if (TypUnbekannt)
     {
-        <div class="create-problem">
-            <span class="with-icon-flow"><ActionIcon Name="achtung" />„@Type“ ist keine
-            Objektart · hier ist, was es gibt</span>
+        <div class="notice">
+            <span class="notice-title">„@Type“ ist keine Objektart</span>
+            <span class="notice-text">Nichts angelegt · unten die Art wählen</span>
         </div>
     }
 

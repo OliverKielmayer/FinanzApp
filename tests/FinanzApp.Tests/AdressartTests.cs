@@ -112,7 +112,11 @@ public sealed class AdressartTests
 
         var block = text[ab..Math.Min(ab + 420, text.Length)];
 
-        Assert.Contains("create-problem", block, StringComparison.Ordinal);
+        // Hausform, nicht irgendein Kasten: notice traegt Polster, Hintergrund und
+        // Randstreifen; create-problem ist die Meldung unter einem Feld und zeichnet oben
+        // auf einem Schirm gar nichts.
+        Assert.Contains("notice-title", block, StringComparison.Ordinal);
+        Assert.Contains("notice-text", block, StringComparison.Ordinal);
         Assert.Contains("@Type", block, StringComparison.Ordinal);
     }
 }
