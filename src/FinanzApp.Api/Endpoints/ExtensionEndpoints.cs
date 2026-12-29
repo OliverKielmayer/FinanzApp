@@ -1141,12 +1141,6 @@ public static class ExtensionEndpoints
             }
         }).RequireAuthorization(AuthPolicies.Write).DisableAntiforgery();
 
-        // Übernahme bestätigen. Vorher verändert kein gelesener Wert irgendetwas.
-        api.MapPost("/extractions/{documentId:int}/confirm", async (
-                int documentId, CreateFormService service, CancellationToken ct)
-            => Results.Ok(await service.ConfirmExtractionsAsync(documentId, ct)))
-            .RequireAuthorization(AuthPolicies.Write);
-
         // documentId: derselbe Beleg wie beim Formular. Was aus ihm entsteht, hängt der Dienst
         // gleich an ihn — sonst stünde der neue Posten da, ohne das Schreiben zu kennen, aus
         // dem er stammt.

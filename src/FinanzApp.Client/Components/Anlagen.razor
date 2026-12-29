@@ -106,6 +106,36 @@
                         @onclick="Umschalten">Abbrechen</button>
             </AuthorizeView>
         </div>
+
+        @*
+            Wegnehmen, und nur an einer Anlage, die es schon gibt. Der Lebenslauf geht mit --
+            der Dienst raeumt die Wartungseintraege im selben Zug weg. Wie viele es sind,
+            steht am Knopf und nicht dahinter: Es ist die Zahl, die ueber das Druecken
+            entscheidet.
+        *@
+        @if (bearbeitet is { } zuLoeschen && Anlage(zuLoeschen) is { } gewaehlt)
+        {
+            <AuthorizeView Roles="Owner,Member" Context="wegnehmen">
+                <div class="actions">
+                    @if (scharf)
+                    {
+                        <button type="button" class="btn btn-danger" disabled="@busy"
+                                @onclick="() => LoeschenAsync(zuLoeschen)">
+                            <ActionIcon Name="loeschen" />Wirklich wegnehmen@(gewaehlt.MaintenanceCount > 0
+                                ? $" · mit {gewaehlt.MaintenanceCount} {(gewaehlt.MaintenanceCount == 1 ? "Eintrag" : "Eintraegen")} im Lebenslauf"
+                                : null)
+                        </button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="() => scharf = false">Behalten</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="field-drop" disabled="@busy"
+                                @onclick="() => scharf = true">Diese Anlage wegnehmen</button>
+                    }
+                </div>
+            </AuthorizeView>
+        }
     </div>
 }
 
@@ -266,10 +296,45 @@
         }
     }
 
+    private bool scharf;
+
+    /// <summary>Die Anlage mit dieser Nummer — oder <c>null</c>, wenn die Liste sie nicht kennt.</summary>
+    private BuildingComponentDto? Anlage(int id) => anlagen.FirstOrDefault(a => a.Id == id);
+
+    /// <summary>
+    /// Nimmt die Anlage weg, samt ihrem Lebenslauf.
+    /// </summary>
+    /// <remarks>
+    /// Keine zweite Rückfrage hinter dem scharfen Knopf: Was verschwindet, steht auf ihm.
+    /// Danach zu, nicht offen bleiben — die Form zeigte sonst eine Anlage, die es nicht
+    /// mehr gibt.
+    /// </remarks>
+    private async Task LoeschenAsync(int id)
+    {
+        busy = true;
+
+        try
+        {
+            await Api.DeleteBuildingComponentAsync(id);
+
+            scharf = false;
+            erfassen = false;
+            bearbeitet = null;
+            neu = new Eingabe();
+
+            await LadenAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
     private void Bearbeiten(BuildingComponentDto a)
     {
         bearbeitet = a.Id;
         erfassen = true;
+        scharf = false;
 
         neu = new Eingabe
         {

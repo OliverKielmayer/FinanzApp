@@ -313,8 +313,10 @@ public sealed class OpenValueTaskTests : IDisposable
                 .SetStateAsync(vorgang.Id, TaskState.Done));
         }
 
-        // Der Beleg hat unverändert offene Angaben — der nächste Durchgang legt ihn wieder an,
-        // wenn ihn nichts hält.
+        // Seit dem Abhaken hat der Beleg keine offenen Angaben mehr — der Schluss nimmt sie
+        // mit. Die Zeile bleibt trotzdem stehen und erledigt, und nur deshalb ist dieser
+        // Haken mehr als eine Geste: Käme sie durch einen zweiten Weg zurück, stünde sie
+        // beim nächsten Durchgang wieder offen.
         var danach = await VorgaengeAsync();
         var zeile = Assert.Single(danach);
 
@@ -323,6 +325,113 @@ public sealed class OpenValueTaskTests : IDisposable
 
         using var pruefung = database.Context();
         Assert.NotNull(pruefung.TaskItems.Single(t => t.Id == vorgang.Id).CompletedAt);
+    }
+
+    /// <summary>
+    /// <b>Wer „Nichts zu übernehmen" drückt, hakt die Werte mit ab.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis zum 29.12.2026 tat er das nicht, und das hinterließ eine Zahl, die niemand
+    /// mehr auf null bringen konnte: Am Beleg stand weiter „N gelesene Angaben stehen noch
+    /// nicht im Objekt", der Scaneingang zählte sie mit — und der einzige Weg, sie
+    /// abzuhaken, war derselbe Vorgang, den man gerade geschlossen hatte.</para>
+    /// <para>Es ist dieselbe Entscheidung: Der Knopf heißt an dieser Zeile nicht „Erledigt",
+    /// sondern „Nichts zu übernehmen". Wer ihn drückt, sagt, dass die Angaben nicht ins
+    /// Objekt gehören — damit ist gesagt, dass sie niemand mehr bestätigen wird.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_geschlossener_Werte_Vorgang_hakt_die_Werte_mit_ab()
+    {
+        var belegId = Beleg("Statusreport Lebensversicherung", offen: 3, uebernommen: 0);
+        var vorgang = await EinzigerVorgangAsync();
+
+        using (var context = database.Context())
+        {
+            await new TaskService(context, clock, new ObjectLabelService(context))
+                .SetStateAsync(vorgang.Id, TaskState.Done);
+        }
+
+        using var pruefung = database.Context();
+
+        Assert.Empty(pruefung.DocumentExtractions
+            .Where(x => x.DocumentId == belegId && !x.Confirmed));
+    }
+
+    /// <summary>
+    /// <b>Ein anderer Vorgang am selben Beleg lässt die Werte in Ruhe.</b>
+    /// </summary>
+    /// <remarks>
+    /// Ein abgehakter Zahlungsvorgang sagt nichts darüber, ob die am Beleg gelesenen Werte
+    /// irgendwo angekommen sind. Nähme der Schluss sie mit, verschwände die Zahl am Beleg,
+    /// weil jemand eine Rechnung bezahlt hat.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_anderer_Vorgang_am_selben_Beleg_laesst_die_Werte_stehen()
+    {
+        var belegId = Beleg("Statusreport Lebensversicherung", offen: 3, uebernommen: 0);
+
+        int fremderId;
+
+        using (var anlegen = database.Context())
+        {
+            var fremder = new TaskItem
+            {
+                HouseholdId = database.HouseholdId,
+                Title = "Rechnung bezahlen",
+                State = TaskState.Open,
+                Source = TaskSource.InvoiceDue,
+                SourceType = LinkTargetType.Document,
+                SourceId = belegId,
+                CreatedAt = clock.Now,
+            };
+
+            anlegen.TaskItems.Add(fremder);
+            anlegen.SaveChanges();
+            fremderId = fremder.Id;
+        }
+
+        using (var context = database.Context())
+        {
+            await new TaskService(context, clock, new ObjectLabelService(context))
+                .SetStateAsync(fremderId, TaskState.Done);
+        }
+
+        using var pruefung = database.Context();
+
+        Assert.Equal(
+            3,
+            pruefung.DocumentExtractions.Count(x => x.DocumentId == belegId && !x.Confirmed));
+    }
+
+    /// <summary>
+    /// <b>Schon bestätigte Werte bleiben bestätigt, und die anderen werden es.</b>
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Beleg trägt beides, damit der Schluss an einer gemischten Lage gemessen
+    /// wird und nicht nur an der einfachen.</para>
+    /// <para><b>Was diese Prüfung <em>nicht</em> leistet:</b> Die Schranke
+    /// <c>!x.Confirmed</c> im Dienst fängt sie nicht. Gemessen am 29.12.2026 — nimmt man sie
+    /// weg, bleibt die Prüfung grün, und zu Recht: Eine schon bestätigte Zeile noch einmal
+    /// auf bestätigt zu setzen ändert nichts. Die Schranke spart Zeilen, sie sichert nichts.
+    /// Wer hier eine Prüfung dafür sucht, sucht etwas, das es nicht geben kann.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_Schluss_greift_nur_die_offenen_Werte()
+    {
+        var belegId = Beleg("Statusreport Lebensversicherung", offen: 2, uebernommen: 3);
+        var vorgang = await EinzigerVorgangAsync();
+
+        using (var context = database.Context())
+        {
+            await new TaskService(context, clock, new ObjectLabelService(context))
+                .SetStateAsync(vorgang.Id, TaskState.Done);
+        }
+
+        using var pruefung = database.Context();
+
+        Assert.Equal(5, pruefung.DocumentExtractions.Count(x => x.DocumentId == belegId));
+        Assert.Empty(pruefung.DocumentExtractions
+            .Where(x => x.DocumentId == belegId && !x.Confirmed));
     }
 
     private int Beleg(

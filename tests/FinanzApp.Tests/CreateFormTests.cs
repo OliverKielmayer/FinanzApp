@@ -642,18 +642,6 @@ public sealed class CreateFormTests : IDisposable
         Assert.Empty(result.Fields);
     }
 
-    [Fact]
-    public async Task Bestätigen_ohne_gelesene_Werte_vermerkt_nichts()
-    {
-        using var content = new MemoryStream("x"u8.ToArray());
-        await Service().AnalyseAsync(CreateObjectType.Pension, content, "Police.pdf");
-
-        using var check = database.Context();
-        var documentId = check.Documents.Single().Id;
-
-        Assert.Equal(0, await Service().ConfirmExtractionsAsync(documentId));
-    }
-
     // ── Mehrere Verträge bei einem Anbieter ───────────────────────────────────────────────
 
     /// <summary>

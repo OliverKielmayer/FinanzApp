@@ -175,6 +175,17 @@
                                         disabled="@(transferBusy)">
                                     Überweisen
                                 </button>
+
+                                @* Was von hier aus schon zur Bank ging. Ohne diese Liste
+                                   stand ein erteilter Auftrag nirgends mehr -- am
+                                   unangenehmsten der, dessen Antwort ausblieb: Ob er
+                                   angekommen ist, weiss niemand, und niemand wusste, dass
+                                   es ihn gibt. *@
+                                <button type="button" class="btn btn-secondary"
+                                        @onclick="() => OpenTransferListAsync(konto.Id)"
+                                        disabled="@(transfersBusy)">
+                                    <ActionIcon Name="verlauf" />Erteilte Aufträge
+                                </button>
                             }
                         </div>
                     </AuthorizeView>
@@ -491,6 +502,60 @@
                                         <button type="button" class="btn btn-secondary"
                                                 disabled="@transferBusy"
                                                 @onclick="CloseTransfer">Abbrechen</button>
+                                    </div>
+                                </div>
+                            }
+
+                            @*
+                                Die erteilten Auftraege dieses Kontos.
+
+                                Der Zustand steht vor dem Empfaenger und nicht dahinter: Bei
+                                einem Auftrag, dessen Antwort ausblieb, ist er das Wichtigste
+                                an der Zeile -- wichtiger als an wen und wie viel.
+
+                                Was die Bank dazu gesagt hat, steht darunter, und nur wo sie
+                                etwas gesagt hat. Ein leeres Feld fuer "nichts gesagt" waere
+                                eine Zeile, die bei jedem angenommenen Auftrag ins Leere zeigt.
+                            *@
+                            @if (transferList && transferAccountId == konto.Id)
+                            {
+                                <div class="blueprint report-payees">
+                                    <span class="label-accent">Erteilte Aufträge</span>
+
+                                    @if (transfers.Count == 0)
+                                    {
+                                        <div class="empty-area">
+                                            <span class="empty-area-icon"><ActionIcon Name="betrag" /></span>
+                                            <span class="empty-area-title">
+                                                Von @konto.Name ging noch nichts zur Bank
+                                            </span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="acct-bank-rows">
+                                            @foreach (var auftrag in transfers)
+                                            {
+                                                <div class="acct-bank-row">
+                                                    <span class="label-muted">
+                                                        @AuftragsZustand(auftrag.State) ·
+                                                        @auftrag.CreatedAt.ToString("dd.MM.yyyy")
+                                                    </span>
+                                                    <span>@auftrag.ReceiverName</span>
+                                                    <span class="num">@State.Euro(auftrag.Amount)</span>
+                                                </div>
+
+                                                @if (auftrag.BankMessage is { Length: > 0 } wort)
+                                                {
+                                                    <span class="meta">@wort</span>
+                                                }
+                                            }
+                                        </div>
+                                    }
+
+                                    <div class="acct-sheet-actions">
+                                        <button type="button" class="btn btn-secondary"
+                                                @onclick="CloseTransferList">Schließen</button>
                                     </div>
                                 </div>
                             }
@@ -948,8 +1013,67 @@ else if (sheetTransaction is { } sheet)
     private string transferPin = string.Empty;
     private string? transferProblem;
 
+    private bool transferList;
+    private bool transfersBusy;
+    private IReadOnlyList<TransferDto> transfers = [];
+
+    /// <summary>
+    /// Wie ein Auftragszustand am Bildschirm heisst.
+    /// </summary>
+    /// <remarks>
+    /// „Antwort blieb aus“ und nicht „unbekannt“: Unbekannt klingt nach einer Kleinigkeit,
+    /// die sich noch klärt. Tatsächlich ist es der einzige Zustand, bei dem ein Mensch im
+    /// Kontoauszug nachsehen muss — ob das Geld unterwegs ist, weiß die App nicht.
+    /// </remarks>
+    private static string AuftragsZustand(TransferState zustand) => zustand switch
+    {
+        TransferState.Prepared => "eingetragen, Bank nicht gefragt",
+        TransferState.Accepted => "angenommen",
+        TransferState.Rejected => "abgelehnt",
+        TransferState.Unknown => "Antwort blieb aus · im Kontoauszug nachsehen",
+        _ => zustand.ToString(),
+    };
+
+    /// <summary>
+    /// Holt die erteilten Aufträge dieses Kontos.
+    /// </summary>
+    /// <remarks>
+    /// <para>Auf Druck und nicht beim Öffnen des Kontos: Eine Abfrage, die bei jedem
+    /// Kontowechsel mitläuft, kostet bei jedem Blick auf die Buchungen etwas und wird
+    /// meistens nicht gebraucht.</para>
+    /// <para>Neu geholt bei jedem Druck, nicht aufgehoben. Zwischen zwei Blicken kann ein
+    /// Auftrag erteilt worden sein, und eine Liste, die das verschweigt, ist schlimmer als
+    /// gar keine.</para>
+    /// </remarks>
+    private Task OpenTransferListAsync(int accountId) => RunAsync(async () =>
+    {
+        transfersBusy = true;
+
+        try
+        {
+            transfers = await Api.GetTransfersAsync(accountId) ?? [];
+            transferAccountId = accountId;
+            transferList = true;
+            transferOpen = false;
+        }
+        finally
+        {
+            transfersBusy = false;
+        }
+    });
+
+    private void CloseTransferList()
+    {
+        transferList = false;
+        transfers = [];
+        transferAccountId = null;
+    }
+
     private void OpenTransfer(int accountId)
     {
+        transferList = false;
+        transfers = [];
+
         transferOpen = true;
         transferAccountId = accountId;
         transferProblem = null;

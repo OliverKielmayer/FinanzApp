@@ -1324,25 +1324,6 @@ public sealed class CreateFormService(
         };
     }
 
-    /// <summary>
-    /// Vermerkt die gelesenen Werte eines Dokuments als bestätigt — das passiert erst, wenn ein
-    /// Mensch „Übernehmen“ gedrückt hat.
-    /// </summary>
-    public async Task<int> ConfirmExtractionsAsync(int documentId, CancellationToken ct = default)
-    {
-        var rows = await db.DocumentExtractions
-            .Where(x => x.DocumentId == documentId && !x.Confirmed)
-            .ToListAsync(ct);
-
-        foreach (var row in rows)
-        {
-            row.Confirmed = true;
-        }
-
-        await db.SaveChangesAsync(ct);
-        return rows.Count;
-    }
-
     // ── Konto ──────────────────────────────────────────────────────────────────────────────
 
     private async Task<CreateFormDto> AccountFormAsync(CancellationToken ct)

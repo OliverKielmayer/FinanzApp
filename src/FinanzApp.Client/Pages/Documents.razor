@@ -160,6 +160,61 @@
 
                 <p class="triage-hint">@Ortshinweis(offenerBereich, folderPath)</p>
             }
+            else if (renaming)
+            {
+                @*
+                    Dasselbe Feld wie beim Anlegen, nur mit dem Namen darin, der schon da ist.
+                    Ein leeres Feld hiesse: tipp alles noch einmal -- und wer umbenennt, will
+                    meistens ein Wort aendern, nicht den Namen neu erfinden.
+                *@
+                <div class="field-add folder-add">
+                    <input class="input folder-name" placeholder="Name des Ordners"
+                           aria-label="Neuer Name des Ordners" value="@freshFolder"
+                           @onkeydown="OnRenameKey"
+                           @oninput="e => freshFolder = e.Value?.ToString() ?? string.Empty" />
+                    <button type="button" class="btn btn-primary" disabled="@busyFolder"
+                            @onclick="RenameFolderAsync">Übernehmen</button>
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="CancelFolder">Abbrechen</button>
+                </div>
+            }
+            else if (moving)
+            {
+                @*
+                    Alle Faecher des Bereichs mit ihrem ganzen Weg, nicht nur die dieser Ebene:
+                    Verschoben wird quer durch den Bereich, und "Strom" unter zwei verschiedenen
+                    Eltern waere sonst nicht zu unterscheiden.
+
+                    Der offene Ordner selbst steht nicht in der Liste. Ihn in sich selbst zu
+                    haengen weist der Dienst ab -- aber ein Eintrag, der sicher abgewiesen wird,
+                    gehoert gar nicht erst angeboten.
+                *@
+                <div class="field-add folder-add">
+                    <select class="input" aria-label="Wohin der Ordner gehängt wird"
+                            disabled="@busyFolder" value="@(moveTarget?.ToString() ?? string.Empty)"
+                            @onchange="OnMoveTargetPicked">
+                        <option value="">unmittelbar in @DocumentAreaNames.Label(offenerBereich)</option>
+
+                        @foreach (var fach in moveChoices)
+                        {
+                            <option value="@fach.Id">@fach.Name</option>
+                        }
+                    </select>
+
+                    <button type="button" class="btn btn-primary" disabled="@busyFolder"
+                            @onclick="MoveFolderAsync">Übernehmen</button>
+                    <button type="button" class="btn btn-secondary"
+                            @onclick="CancelFolder">Abbrechen</button>
+                </div>
+
+                @if (moveChoices.Count == 0)
+                {
+                    <p class="triage-hint">
+                        Kein anderes Fach in @DocumentAreaNames.Label(offenerBereich) —
+                        übernehmen hängt den Ordner nach ganz oben.
+                    </p>
+                }
+            }
             else
             {
                 <div class="folder-actions">
@@ -171,8 +226,19 @@
                     <button type="button" class="btn btn-secondary"
                             @onclick="StartFolder">Ordner anlegen</button>
 
+                    @*
+                        Umbenennen und Verschieben nur am offenen Ordner: Was sie aendern, muss
+                        man vor sich haben. Ein Knopf, der irgendeinen Ordner meint, waere
+                        schlimmer als keiner.
+                    *@
                     @if (folder is not null)
                     {
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="StartRename"><ActionIcon Name="umbenennen" />Umbenennen</button>
+
+                        <button type="button" class="btn btn-secondary" disabled="@busyFolder"
+                                @onclick="StartMoveAsync"><ActionIcon Name="fach" />Woanders einhängen</button>
+
                         <button type="button" class="field-drop"
                                 @onclick="DeleteFolderAsync">Diesen Ordner wegnehmen</button>
                     }
@@ -685,6 +751,10 @@
     private IReadOnlyList<DocumentFolderDto> folders = [];
     private IReadOnlyList<DocumentFolderDto> folderPath = [];
     private bool creating;
+    private bool renaming;
+    private bool moving;
+    private int? moveTarget;
+    private IReadOnlyList<(int Id, string Name)> moveChoices = [];
     private bool busyFolder;
     private string freshFolder = string.Empty;
     private string? folderProblem;
@@ -1279,9 +1349,21 @@
         folderProblem = null;
     }
 
+    /// <summary>
+    /// Räumt alle drei Formen weg, nicht nur die offene.
+    /// </summary>
+    /// <remarks>
+    /// Es gibt einen Abbrechen-Knopf, und drei Zustände, aus denen er herausführt. Nur den
+    /// einen zurückzusetzen, den man gerade vermutet, ist die Art Fehler, die erst auffällt,
+    /// wenn zwei Formen übereinanderstehen.
+    /// </remarks>
     private void CancelFolder()
     {
         creating = false;
+        renaming = false;
+        moving = false;
+        moveTarget = null;
+        moveChoices = [];
         freshFolder = string.Empty;
         folderProblem = null;
     }
@@ -1291,6 +1373,124 @@
         if (e.Key == "Enter") { await CreateFolderAsync(); }
         else if (e.Key == "Escape") { CancelFolder(); }
     }
+
+    /// <summary>Öffnet das Feld zum Umbenennen, mit dem Namen darin, der schon da ist.</summary>
+    private void StartRename()
+    {
+        creating = false;
+        moving = false;
+        renaming = true;
+
+        // Der Name des offenen Ordners steht am Ende des Weges. Fehlt er -- was nur geht,
+        // wenn gar kein Ordner offen ist --, bleibt das Feld leer und das Übernehmen tut
+        // nichts; den Knopf gibt es dann ohnehin nicht.
+        freshFolder = folderPath.Count > 0 ? folderPath[^1].Name : string.Empty;
+        folderProblem = null;
+    }
+
+    private async Task OnRenameKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") { await RenameFolderAsync(); }
+        else if (e.Key == "Escape") { CancelFolder(); }
+    }
+
+    private Task RenameFolderAsync() => RunAsync(async () =>
+    {
+        if (folder is not { } offen || string.IsNullOrWhiteSpace(freshFolder)) { return; }
+
+        busyFolder = true;
+        folderProblem = null;
+
+        try
+        {
+            var name = freshFolder.Trim();
+            await Api.RenameDocumentFolderAsync(offen, name);
+            CancelFolder();
+
+            Toasts.Show($"Ordner heißt jetzt „{name}“", ToastKind.Saved);
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            folderProblem = ex.Message;
+        }
+        finally
+        {
+            busyFolder = false;
+        }
+    });
+
+    /// <summary>
+    /// Öffnet die Auswahl, wohin der offene Ordner gehängt wird.
+    /// </summary>
+    /// <remarks>
+    /// Alle Fächer des Bereichs, nicht nur die dieser Ebene — verschoben wird quer durch den
+    /// Bereich. Der offene Ordner selbst fällt heraus: Ihn in sich selbst zu hängen weist der
+    /// Dienst ab, und ein Eintrag, der sicher abgewiesen wird, gehört nicht angeboten.
+    ///
+    /// Seine eigenen Unterordner bleiben vorerst drin. Sie führten zu einem Ring, und auch den
+    /// weist der Dienst ab — aber sie hier auszusortieren hiesse, die Baumregel ein zweites Mal
+    /// zu schreiben. Wer es doch wählt, bekommt den Satz des Dienstes zu lesen.
+    /// </remarks>
+    private Task StartMoveAsync() => RunAsync(async () =>
+    {
+        if (area is not { } bereich || folder is not { } offen) { return; }
+
+        busyFolder = true;
+        folderProblem = null;
+
+        try
+        {
+            var alle = await Api.GetDocumentFoldersAsync(bereich) ?? [];
+
+            moveChoices = [.. DocumentPane.Faecherliste([.. alle]).Where(f => f.Id != offen)];
+            moveTarget = folderPath.Count >= 2 ? folderPath[^2].Id : null;
+            creating = false;
+            renaming = false;
+            moving = true;
+        }
+        catch (ApiException ex)
+        {
+            folderProblem = ex.Message;
+        }
+        finally
+        {
+            busyFolder = false;
+        }
+    });
+
+    private void OnMoveTargetPicked(ChangeEventArgs e)
+        => moveTarget = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private Task MoveFolderAsync() => RunAsync(async () =>
+    {
+        if (folder is not { } offen) { return; }
+
+        busyFolder = true;
+        folderProblem = null;
+
+        try
+        {
+            var ziel = moveTarget;
+            await Api.MoveDocumentFolderAsync(offen, ziel);
+            CancelFolder();
+
+            // Dem Ordner hinterher und nicht stehenbleiben: Der Weg oben stimmt sonst nicht
+            // mehr, und der Rückweg führte durch eine Ebene, in der der Ordner nicht liegt.
+            folder = offen;
+
+            Toasts.Show("Ordner umgehängt", ToastKind.Saved);
+            await ReloadAsync();
+        }
+        catch (ApiException ex)
+        {
+            folderProblem = ex.Message;
+        }
+        finally
+        {
+            busyFolder = false;
+        }
+    });
 
     private Task CreateFolderAsync() => RunAsync(async () =>
     {

@@ -908,11 +908,6 @@ public static class FinanzAppApiExtensions
         this FinanzAppApi api, int id, AssignScanInboxRequest request, CancellationToken ct = default)
         => api.SendWithoutResultAsync(HttpMethod.Post, $"api/scan-inbox/{id}/assign", request, ct);
 
-    /// <summary>Vermerkt die gelesenen Werte als übernommen.</summary>
-    public static Task<int> ConfirmExtractionsAsync(
-        this FinanzAppApi api, int documentId, CancellationToken ct = default)
-        => api.PostAsync<object?, int>($"api/create/extractions/{documentId}/confirm", null, ct);
-
     // ── Wohnen ─────────────────────────────────────────────────────────────────────────────
 
     public static Task<IReadOnlyList<PropertyListItemDto>> GetPropertiesAsync(

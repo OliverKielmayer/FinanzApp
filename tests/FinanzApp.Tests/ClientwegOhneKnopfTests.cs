@@ -22,21 +22,17 @@ namespace FinanzApp.Tests;
 public sealed class ClientwegOhneKnopfTests
 {
     /// <summary>
-    /// Wege, die der Client kennt und die kein Bildschirm geht — Stand 29.12.2026.
+    /// Wege, die der Client kennt und die kein Bildschirm geht — Stand 29.12.2026: keiner.
     /// </summary>
     /// <remarks>
-    /// Jede Zeile ist eine offene Frage, keine Festlegung: Entweder fehlt der Knopf, oder der
-    /// Weg kann weg. Beides entscheidet nicht diese Prüfung.
+    /// <para>Jede Zeile wäre eine offene Frage, keine Festlegung: Entweder fehlt der Knopf,
+    /// oder der Weg kann weg. Beides entscheidet nicht diese Prüfung.</para>
+    /// <para><b>Leer, und dafür gibt es den Mindestfang weiter unten.</b> Eine leere Liste
+    /// verträgt sich mit einer Suche, die gar nichts findet — dann wäre diese Prüfung still
+    /// grün und bewiese nichts. Gemessen: Mit gefüllter Liste fängt die Prüfung eine blinde
+    /// Suche auch ohne den Mindestfang; leer ist er der einzige Wächter.</para>
     /// </remarks>
-    private static readonly HashSet<string> OhneBildschirm =
-    [
-        "ConfirmExtractionsAsync",
-        "DeleteBuildingComponentAsync",
-        "GetTransfersAsync",
-        "MoveDocumentFolderAsync",
-        "RenameDocumentFolderAsync",
-        "SetTaskKindAsync",
-    ];
+    private static readonly HashSet<string> OhneBildschirm = [];
 
     /// <summary>Der Name jeder Erweiterungsmethode auf <c>FinanzAppApi</c>.</summary>
     /// <remarks>

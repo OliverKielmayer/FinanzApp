@@ -169,6 +169,21 @@
                 </AuthorizeView>
 
                 @*
+                    Was zu tun ist, nachtragen oder richtigstellen. Bis hierher fiel die
+                    Entscheidung nur am Pruefschirm, einmal, beim Anlegen -- wer dort
+                    danebengriff, blieb dabei. Und was die Anwendung selbst anlegt, bekommt
+                    gar keine: aus einer Mail wird ein Vorgang ohne Art.
+                *@
+                <AuthorizeView Roles="Owner,Member" Context="artsetzen">
+                    <button type="button" class="btn btn-ghost" disabled="@busy"
+                            title="@(item.Kind is TaskKind.None ? "Eintragen, was zu tun ist" : "Ändern, was zu tun ist")"
+                            @onclick="() => StartKind(item)">
+                        <ActionIcon Name="vorgang" />
+                        @(item.Kind is TaskKind.None ? "Was ist zu tun?" : "Anderes tun")
+                    </button>
+                </AuthorizeView>
+
+                @*
                     Die Frist nachtragen. Bis hierher ging das nur beim Anlegen: Wer einen
                     Vorgang ohne Frist hatte, konnte ihr keine geben — und ein Vorgang ohne
                     Frist steht in keinem Kalender. Im gewachsenen Bestand traf das auf fast
@@ -353,6 +368,47 @@
                                 @onclick="() => SaveDueAsync(item)">Speichern</button>
                         <button type="button" class="btn btn-secondary"
                                 @onclick="CancelDue">Abbrechen</button>
+                    </AuthorizeView>
+                </div>
+            }
+
+            @*
+                Dieselben Woerter wie am Pruefschirm, aus derselben Liste. Zwei Listen waeren
+                zwei Gelegenheiten, verschiedene Namen fuer dieselbe Sache zu schreiben.
+            *@
+            @if (settingKind == item.Id)
+            {
+                @* Gestapelt und nicht als Zeile: Die Auswahl zaehlt eine Liste auf und
+                   erzeugt damit selbst Zeilen. Rechts danebengesetzt schwebte die Aktion
+                   neben einem Feld, das hoeher ist als sie. *@
+                <div class="work-match stacked">
+                    <span class="work-match-text">
+                        <select class="input" aria-label="Was zu tun ist" disabled="@busy"
+                                value="@freshKind.ToString()"
+                                @onchange="e => freshKind = Enum.TryParse<TaskKind>(e.Value?.ToString(), out var k) ? k : TaskKind.None">
+                            @foreach (var wahl in ScanTriage.Arten)
+                            {
+                                <option value="@wahl.Wahl">@wahl.Name</option>
+                            }
+                        </select>
+
+                        @if (problem is { Length: > 0 } artfehler)
+                        {
+                            <span class="work-match-why multiline">@artfehler</span>
+                        }
+                        else if (freshKind is TaskKind.None)
+                        {
+                            <span class="work-match-why multiline">
+                                steht dann in keiner Zeile — der Vorgang bleibt, die Angabe fällt weg
+                            </span>
+                        }
+                    </span>
+
+                    <AuthorizeView Roles="Owner,Member" Context="artspeichern">
+                        <button type="button" class="btn btn-primary" disabled="@busy"
+                                @onclick="() => SaveKindAsync(item)">Speichern</button>
+                        <button type="button" class="btn btn-secondary"
+                                @onclick="CancelKind">Abbrechen</button>
                     </AuthorizeView>
                 </div>
             }
@@ -694,6 +750,62 @@
         renaming = null;
         problem = null;
     }
+
+    private int? settingKind;
+    private TaskKind freshKind = TaskKind.None;
+
+    /// <summary>Öffnet die Auswahl, mit dem Wert darin, der schon dasteht.</summary>
+    private void StartKind(TaskItemDto item)
+    {
+        renaming = null;
+        settingKind = item.Id;
+        freshKind = item.Kind;
+        problem = null;
+    }
+
+    private void CancelKind()
+    {
+        settingKind = null;
+        problem = null;
+    }
+
+    /// <summary>
+    /// Schreibt, was an diesem Vorgang zu tun ist.
+    /// </summary>
+    /// <remarks>
+    /// Auch <c>None</c> wird geschrieben und nicht abgewiesen: Eine Art zurücknehmen ist eine
+    /// Entscheidung wie jede andere. Wer am Prüfschirm „bezahlen“ gewählt hat und merkt, dass
+    /// nichts zu bezahlen ist, käme sonst nicht davon los.
+    /// </remarks>
+    private Task SaveKindAsync(TaskItemDto item) => RunAsync(async () =>
+    {
+        if (freshKind == item.Kind)
+        {
+            CancelKind();
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            await Api.SetTaskKindAsync(item.Id, freshKind);
+
+            settingKind = null;
+            problem = null;
+            await LoadAsync();
+
+            Toasts.Show(
+                freshKind is TaskKind.None
+                    ? "Keine Art mehr am Vorgang"
+                    : $"Zu tun: {Artname(freshKind)}",
+                ToastKind.Saved);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
 
     /// <summary>
     /// Schreibt den neuen Titel.

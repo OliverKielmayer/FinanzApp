@@ -580,10 +580,49 @@ public sealed class TaskService(
         if (state == TaskState.Done)
         {
             Nachruecken(item);
+            await WerteAbhakenAsync(item, ct);
         }
 
         await db.SaveChangesAsync(ct);
         return true;
+    }
+
+    /// <summary>
+    /// Hakt die gelesenen Werte mit ab, wenn ein Übernahme-Vorgang geschlossen wird.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Weil es dieselbe Entscheidung ist.</b> Der Knopf an so einer Zeile heißt nicht
+    /// „Erledigt“, sondern „Nichts zu übernehmen“ — wer ihn drückt, sagt, dass die gelesenen
+    /// Angaben nicht ins Objekt gehören. Damit ist auch gesagt, dass sie niemand mehr
+    /// bestätigen wird.</para>
+    /// <para><b>Was ohne diesen Schritt dastand.</b> Der Vorgang verschwand, der Vermerk am
+    /// Beleg blieb: Die Belegansicht zählte weiter „N gelesene Angaben stehen noch nicht im
+    /// Objekt“, der Scaneingang zählte sie mit — und der einzige Weg, sie abzuhaken, war
+    /// derselbe Vorgang, den man gerade geschlossen hatte. Eine Zahl, die niemand mehr auf
+    /// null bringen kann, ist schlimmer als keine.</para>
+    /// <para><b>Hier und nicht im Browser.</b> Zwei Rufe für eine Entscheidung liefen
+    /// auseinander, sobald einer von beiden scheitert. So fällt beides in dieselbe
+    /// Speicherung.</para>
+    /// <para>Nur bei dieser Quelle. Ein abgehakter Zahlungsvorgang sagt nichts darüber, ob die
+    /// an seinem Beleg gelesenen Werte irgendwo angekommen sind.</para>
+    /// </remarks>
+    private async Task WerteAbhakenAsync(TaskItem item, CancellationToken ct)
+    {
+        if (item.Source != TaskSource.DocumentValuesOpen || item.SourceId is not { } beleg)
+        {
+            return;
+        }
+
+        // Die Schranke spart nur Zeilen: Eine schon bestätigte noch einmal zu setzen änderte
+        // nichts. Entsprechend fängt keine Prüfung ihr Fehlen — gemessen, nicht vermutet.
+        var zeilen = await db.DocumentExtractions
+            .Where(x => x.DocumentId == beleg && !x.Confirmed)
+            .ToListAsync(ct);
+
+        foreach (var zeile in zeilen)
+        {
+            zeile.Confirmed = true;
+        }
     }
 
     /// <summary>
