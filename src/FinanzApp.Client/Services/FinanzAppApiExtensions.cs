@@ -182,6 +182,19 @@ public static class FinanzAppApiExtensions
         => api.SendAsync<object?, DocumentReadingDto?>(
             HttpMethod.Post, $"api/documents/{id}/lesen", null, ct);
 
+    /// <summary>
+    /// Schickt einen Beleg noch einmal durch die Texterkennung.
+    /// </summary>
+    /// <remarks>
+    /// Anders als <see cref="ReadDocumentAsync"/> verlässt dabei nichts den Rechner: Gelesen
+    /// wird die abgelegte Datei durch dieselbe Erkennung wie beim Einliefern, nur mit dem
+    /// Stand von heute.
+    /// </remarks>
+    public static Task<TextRereadResultDto?> RereadDocumentTextAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendAsync<object?, TextRereadResultDto?>(
+            HttpMethod.Post, $"api/documents/{id}/text-neu", null, ct);
+
     /// <summary>Stellt ein Dokument auf „nur ich“ oder zurück auf den Haushalt.</summary>
     public static Task SetDocumentSharingAsync(
         this FinanzAppApi api, int id, DocumentSharing sharing, CancellationToken ct = default)

@@ -1,0 +1,253 @@
+using System.Text;
+
+using FinanzApp.Api.Application;
+using FinanzApp.Api.Infrastructure;
+using FinanzApp.Shared.Contracts;
+
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace FinanzApp.Tests;
+
+/// <summary>
+/// Dass ein Beleg mit falschem Text noch einmal gelesen werden kann — und was das nicht darf.
+/// </summary>
+/// <remarks>
+/// <para><b>Der Anlass.</b> Tesseract bekam ohne weitere Angabe die Vorgabe
+/// <c>--psm 3</c>: Seitenaufteilung ja, Ausrichtungserkennung ausdrücklich nein. Ein Blatt,
+/// das auf dem Kopf im Scanner lag, wurde deshalb klaglos gelesen — und lieferte Kauderwelsch,
+/// das wie Text aussieht. Der Beleg bekam Text und war über seinen Inhalt trotzdem nie wieder
+/// zu finden.</para>
+/// <para><b>Warum der vorhandene Nachlauf nicht reicht.</b> Er nimmt nur Belege, deren Text
+/// leer ist. Ein verdreht gelesenes Blatt trägt aber Text, nur falschen — es fällt durch jedes
+/// Raster, das auf „nichts da“ prüft. Ohne einen eigenen Weg bliebe so ein Beleg für immer bei
+/// seinem Kauderwelsch, auch nachdem die Erkennung gelernt hat, ihn zu drehen.</para>
+/// <para><b>Und die Grenze.</b> Ein Lauf, der nichts mitbringt, darf den alten Text nicht
+/// wegnehmen. Sonst machte ein Fehlschlag — Datei gesperrt, Erkennung nicht eingerichtet, Bild
+/// ohne lesbare Stelle — aus einem Beleg mit falschem Text einen ohne jeden. Das ist der Fall,
+/// den die Regel in <see cref="DocumentService.EnsureTextAsync"/> allgemein verbietet; hier
+/// wird sie ausdrücklich durchbrochen, und dann muss genau diese eine Schranke stehen.</para>
+/// </remarks>
+public sealed class BelegNeuErkennenTests : IDisposable
+{
+    private readonly TestDatabase database = new();
+    private readonly IClock clock = TestDatabase.ClockAt(2026, 12, 29);
+
+    private readonly string root =
+        Path.Combine(Path.GetTempPath(), "finanzapp-tests", Guid.NewGuid().ToString("N"));
+
+    private readonly SteuerbarerLeser leser = new();
+
+    // ── Aufbau ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Ein Leser, dessen Fang die Prüfung selbst bestimmt.</summary>
+    /// <remarks>
+    /// Der echte Leser liest eine Datei. Hier geht es nicht darum, was er herausholt, sondern
+    /// darum, was der Dienst mit dem Herausgeholten macht — und das ist nur zu sehen, wenn
+    /// zweimal hintereinander verschiedenes herauskommt.
+    /// </remarks>
+    private sealed class SteuerbarerLeser : IPdfTextReader
+    {
+        public PdfContent Fang { get; set; } = Inhalt(TextSource.Recognition, "erster Fang");
+
+        public PdfContent Read(Stream stream) => Fang;
+    }
+
+    private static PdfContent Inhalt(TextSource quelle, params string[] zeilen) => new()
+    {
+        PageCount = zeilen.Length == 0 ? 0 : 1,
+        Lines = zeilen.Select(z => new PdfLine(1, [z])).ToList(),
+        TextIsInvisible = false,
+        ImageCount = 0,
+        Source = quelle,
+    };
+
+    private DocumentService Dienst()
+    {
+        var context = database.Context();
+
+        return new DocumentService(
+            context,
+            TestDatabase.PathService(root),
+            new ObjectLabelService(context),
+            clock,
+            leser,
+            NullLogger<DocumentService>.Instance);
+    }
+
+    /// <summary>Legt eine Datei ab und trägt einen Beleg dazu ein — mit dem Text, der dasteht.</summary>
+    private async Task<int> AbgelegtAsync(string text)
+    {
+        var relativ = Path.Combine("Sonstiges", $"{Guid.NewGuid():N}.pdf");
+        var ganz = Path.Combine(root, relativ);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(ganz)!);
+        await File.WriteAllTextAsync(ganz, "%PDF-1.4", Encoding.UTF8);
+
+        await using var context = database.Context();
+
+        var beleg = new FinanzApp.Api.Data.Entities.Document
+        {
+            FileName = Path.GetFileName(relativ),
+            RelativePath = relativ,
+            Title = "Ein Blatt",
+            Extension = ".pdf",
+            ContentText = text,
+            TextSource = TextSource.Recognition,
+            DocumentDate = new DateOnly(2026, 12, 1),
+            Status = DocumentStatus.Active,
+            CreatedAt = clock.Now,
+            UpdatedAt = clock.Now,
+        };
+
+        context.Documents.Add(beleg);
+        await context.SaveChangesAsync();
+
+        return beleg.Id;
+    }
+
+    // ── Dass der falsche Text weichen kann ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Ein_zweiter_Lauf_ersetzt_den_falschen_Text()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        leser.Fang = Inhalt(TextSource.Recognition, "Sehr geehrte Damen und Herren");
+
+        var ergebnis = await Dienst().RereadTextAsync(beleg);
+
+        Assert.NotNull(ergebnis);
+        Assert.True(ergebnis.Uebernommen);
+
+        await using var context = database.Context();
+        var text = context.Documents.Single(d => d.Id == beleg).ContentText;
+
+        Assert.Equal("Sehr geehrte Damen und Herren", text);
+    }
+
+    /// <summary>
+    /// Dass der Nachlauf über den Bestand genau diesen Beleg nicht anfasst.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Gegenprobe zur ganzen Datei: Gäbe es den Weg oben schon, bräuchte es den
+    /// hier geprüften nicht.</para>
+    /// <para><b>Was sie fängt, und was nicht — nachgemessen.</b> Zwei Schranken halten den
+    /// Nachlauf von einem Beleg mit Text fern: die Auswahl in
+    /// <see cref="DocumentService.BackfillTextAsync"/> und die Regel in
+    /// <see cref="DocumentService.EnsureTextAsync"/>. Beim Eichen fiel auf, dass diese Prüfung
+    /// erst rot wird, wenn <em>beide</em> fallen — jede hält allein. Sie bewacht also die
+    /// Aussage „der Bestandslauf fasst einen Beleg mit Text nicht an“, nicht eine einzelne
+    /// Zeile. Wer eine der beiden umbaut, bekommt von hier keine Warnung.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_Nachlauf_ueber_den_Bestand_laesst_ihn_in_Ruhe()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        leser.Fang = Inhalt(TextSource.Recognition, "Sehr geehrte Damen und Herren");
+
+        var gelesen = await Dienst().BackfillTextAsync();
+
+        Assert.Equal(0, gelesen);
+
+        await using var context = database.Context();
+        var text = context.Documents.Single(d => d.Id == beleg).ContentText;
+
+        Assert.Equal("09 9292 9910 LOSS LLIQ NvgI", text);
+    }
+
+    // ── Und was er nicht darf ─────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Ein_leerer_Fang_laesst_den_alten_Text_stehen()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        leser.Fang = Inhalt(TextSource.Recognition);
+
+        var ergebnis = await Dienst().RereadTextAsync(beleg);
+
+        Assert.NotNull(ergebnis);
+        Assert.False(ergebnis.Uebernommen);
+
+        await using var context = database.Context();
+        var text = context.Documents.Single(d => d.Id == beleg).ContentText;
+
+        Assert.Equal("09 9292 9910 LOSS LLIQ NvgI", text);
+    }
+
+    /// <summary>Ein Fang aus lauter Leerzeichen ist auch keiner.</summary>
+    /// <remarks>
+    /// Eine Erkennung, die ein leeres Blatt vor sich hat, gibt nicht nichts zurück, sondern
+    /// Zeilenumbrüche. Eine Prüfung auf <c>Length == 0</c> ließe die durchgehen und löschte
+    /// den alten Text gegen Weißraum.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_Fang_aus_Weissraum_zaehlt_als_leer()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        leser.Fang = Inhalt(TextSource.Recognition, "   ", "\t");
+
+        var ergebnis = await Dienst().RereadTextAsync(beleg);
+
+        Assert.NotNull(ergebnis);
+        Assert.False(ergebnis.Uebernommen);
+
+        await using var context = database.Context();
+        Assert.Equal(
+            "09 9292 9910 LOSS LLIQ NvgI",
+            context.Documents.Single(d => d.Id == beleg).ContentText);
+    }
+
+    /// <summary>Ohne Datei gibt es kein Ergebnis — und keinen leeren Eintrag.</summary>
+    [Fact]
+    public async Task Ohne_Datei_antwortet_der_Dienst_mit_nichts()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        File.Delete(Path.Combine(
+            root,
+            database.Context().Documents.Single(d => d.Id == beleg).RelativePath));
+
+        Assert.Null(await Dienst().RereadTextAsync(beleg));
+    }
+
+    [Fact]
+    public async Task Einen_Beleg_ohne_Nummer_gibt_es_nicht()
+        => Assert.Null(await Dienst().RereadTextAsync(999_999));
+
+    // ── Dass beide Zahlen etwas sagen ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Vorher und nachher stehen beide im Ergebnis.
+    /// </summary>
+    /// <remarks>
+    /// Ob ein Lauf etwas gebracht hat, sieht man erst am Vergleich: Ein verdreht gelesenes
+    /// Blatt trug vorher auch Text, nur falschen und ungefähr gleich viel. Die neue Zahl
+    /// allein sagte darüber nichts.
+    /// </remarks>
+    [Fact]
+    public async Task Das_Ergebnis_traegt_beide_Zeichenzahlen()
+    {
+        var beleg = await AbgelegtAsync("kurz");
+
+        leser.Fang = Inhalt(TextSource.Recognition, "deutlich mehr Text als vorher");
+
+        var ergebnis = await Dienst().RereadTextAsync(beleg);
+
+        Assert.NotNull(ergebnis);
+        Assert.Equal(4, ergebnis.ZeichenVorher);
+        Assert.Equal("deutlich mehr Text als vorher".Length, ergebnis.ZeichenNachher);
+    }
+
+    public void Dispose()
+    {
+        database.Dispose();
+
+        if (Directory.Exists(root))
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+}

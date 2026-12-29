@@ -161,6 +161,22 @@
                         </a>
                     </AuthorizeView>
                 }
+
+                @*
+                    Die Datei noch einmal durch die Texterkennung — etwas anderes als der
+                    Schalter darüber. Der liest Werte aus dem Text, dieser den Text selbst.
+
+                    Für ein Blatt, das verdreht im Scanner lag, ist es der einzige Weg zurück:
+                    Es trägt ja Text, nur falschen, und der Nachlauf über den Bestand fasst nur
+                    an, wo gar keiner steht.
+                *@
+                <AuthorizeView Roles="Owner,Member" Context="erkennen">
+                    <button type="button" class="btn btn-secondary" disabled="@busy"
+                            title="Liest die abgelegte Datei mit der Texterkennung von heute. Nichts verlässt dabei diesen Rechner."
+                            @onclick="RereadTextAsync">
+                        <ActionIcon Name="nochmal" />Text neu erkennen
+                    </button>
+                </AuthorizeView>
             </div>
 
             @*
@@ -1081,6 +1097,51 @@
             await ReloadAsync();
         }
     }
+
+    /// <summary>
+    /// Schickt die abgelegte Datei noch einmal durch die Texterkennung.
+    /// </summary>
+    /// <remarks>
+    /// <para>Danach wird neu geladen, nicht am Ort geändert: Am Text hängen Titel, Datum und
+    /// der Hinweis auf eine Forderung — was davon der Server jetzt anders sieht, soll die
+    /// Maske zeigen und nicht raten.</para>
+    /// <para>Drei Ausgänge und nicht zwei. „Nichts gelesen“ ist kein Erfolg mit leerem
+    /// Ergebnis: Der alte Text steht noch da, und wer das nicht erfährt, drückt denselben
+    /// Knopf gleich noch einmal.</para>
+    /// </remarks>
+    private Task RereadTextAsync() => RunAsync(async () =>
+    {
+        busy = true;
+        try
+        {
+            var ergebnis = await Api.RereadDocumentTextAsync(Id);
+
+            if (ergebnis is null)
+            {
+                Toasts.Show("Keine Datei zu diesem Beleg", ToastKind.Problem);
+                return;
+            }
+
+            if (!ergebnis.Uebernommen)
+            {
+                Toasts.Show("Nichts gelesen · der bisherige Text bleibt", ToastKind.Problem);
+                return;
+            }
+
+            data = await Api.GetDocumentAsync(Id);
+            Toasts.Show(
+                $"Neu erkannt · {ergebnis.ZeichenNachher} Zeichen statt {ergebnis.ZeichenVorher}",
+                ToastKind.Saved);
+        }
+        catch (ApiException ex)
+        {
+            Toasts.Show(ex.Message, ToastKind.Problem);
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
 
     private async Task DeleteAsync()
     {

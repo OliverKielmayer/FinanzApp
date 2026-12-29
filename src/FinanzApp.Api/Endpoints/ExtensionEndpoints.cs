@@ -168,6 +168,20 @@ public static class ExtensionEndpoints
             => Results.Ok(new BackfillResultDto { Gelesen = await service.BackfillTextAsync(limit ?? 50, ct) }))
             .RequireAuthorization(AuthPolicies.Write);
 
+        // Einen einzelnen Beleg noch einmal durch die Texterkennung schicken — auch wenn
+        // schon Text da ist. Der Nachlauf oben nimmt nur, wo gar nichts steht; ein Blatt, das
+        // verdreht gelesen wurde, trägt aber Text, nur falschen. Ohne diesen Weg bliebe es
+        // für immer dabei.
+        //
+        // Je Beleg und nicht über den Bestand: Jeder Lauf kostet die Erkennung Sekunden, und
+        // wer ihn drückt, hat den falschen Text vor sich.
+        api.MapPost("/{id:int}/text-neu", async (
+                int id, DocumentService service, CancellationToken ct)
+            => await service.RereadTextAsync(id, ct) is { } ergebnis
+                ? Results.Ok(ergebnis)
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         // Datum und Namen nachziehen, für alles, was vor dem Lesen des Datums abgelegt wurde.
         // Ohne Obergrenze: Gelesen wird der gespeicherte Text, nicht die Datei.
         api.MapPost("/nachziehen", async (DocumentService service, CancellationToken ct)

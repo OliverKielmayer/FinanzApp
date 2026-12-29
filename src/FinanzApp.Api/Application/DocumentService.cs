@@ -2118,6 +2118,84 @@ public sealed class DocumentService(
     }
 
     /// <summary>
+    /// Liest die abgelegte Datei noch einmal durch die Texterkennung — auch wenn schon Text da ist.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Ausnahme zu der Regel über <see cref="EnsureTextAsync"/>, und sie steht
+    /// absichtlich daneben statt als dritter Schalter darin: Dort gilt „steht Text da, bleibt
+    /// er stehen“, weil ein zweiter Lauf Sicheres gegen Wahrscheinliches tauscht. Hier verlangt
+    /// jemand genau das — weil der vorhandene Text falsch ist und er es sieht.</para>
+    /// <para><b>Wofür es das braucht:</b> Ein Blatt, das auf dem Kopf im Scanner lag, bekam
+    /// Kauderwelsch als Text. Das ist kein leerer Beleg, also fasst der Nachlauf hinter
+    /// <c>volltext</c> ihn nicht an — der nimmt nur, wo gar nichts steht. Ohne diesen Weg
+    /// bliebe so ein Beleg für immer bei seinem falschen Text, auch wenn die Erkennung
+    /// inzwischen gelernt hat, ihn zu drehen.</para>
+    /// <para><b>Leer ersetzt nichts.</b> Bringt der Lauf nichts mit, bleibt der alte Text
+    /// stehen. Sonst machte ein Fehlschlag — Datei gesperrt, Erkennung nicht eingerichtet,
+    /// Bild ohne lesbare Stelle — aus einem Beleg mit falschem Text einen ohne jeden.</para>
+    /// <para>Gibt <c>null</c> zurück, wenn es den Beleg nicht gibt oder keine Datei zu ihm.</para>
+    /// </remarks>
+    public async Task<TextRereadResultDto?> RereadTextAsync(
+        int documentId, CancellationToken ct = default)
+    {
+        var document = await db.Documents.FirstOrDefaultAsync(d => d.Id == documentId, ct);
+
+        if (document is null)
+        {
+            return null;
+        }
+
+        if (paths.Resolve(document.RelativePath) is not { } absolute || !File.Exists(absolute))
+        {
+            return null;
+        }
+
+        var vorher = document.ContentText?.Length ?? 0;
+
+        try
+        {
+            await using var strom = File.OpenRead(absolute);
+            var inhalt = reader.Read(strom);
+            var frisch = Shorten(string.Join("\n", inhalt.Lines.Select(z => z.Text)));
+
+            if (string.IsNullOrWhiteSpace(frisch))
+            {
+                return new TextRereadResultDto
+                {
+                    Uebernommen = false,
+                    ZeichenVorher = vorher,
+                    ZeichenNachher = vorher,
+                    Quelle = document.TextSource,
+                };
+            }
+
+            document.ContentText = frisch;
+            document.TextSource = inhalt.Source;
+            await db.SaveChangesAsync(ct);
+
+            return new TextRereadResultDto
+            {
+                Uebernommen = true,
+                ZeichenVorher = vorher,
+                ZeichenNachher = frisch.Length,
+                Quelle = inhalt.Source,
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            log.LogWarning(ex, "Dokument {Id} ließ sich nicht neu erkennen.", documentId);
+
+            return new TextRereadResultDto
+            {
+                Uebernommen = false,
+                ZeichenVorher = vorher,
+                ZeichenNachher = vorher,
+                Quelle = document.TextSource,
+            };
+        }
+    }
+
+    /// <summary>
     /// Der gelesene Text eines Belegs.
     /// </summary>
     /// <remarks>

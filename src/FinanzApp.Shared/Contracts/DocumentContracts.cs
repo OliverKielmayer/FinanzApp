@@ -563,6 +563,40 @@ public sealed record BackfillResultDto
 }
 
 /// <summary>
+/// Was ein neuer Erkennungslauf an einem Beleg ergeben hat.
+/// </summary>
+/// <remarks>
+/// <para>Beide Zeichenzahlen stehen da, nicht nur die neue: Ob ein Lauf etwas gebracht hat,
+/// sieht man erst am Vergleich. Ein Blatt, das verdreht gelesen wurde, trug vorher auch Text —
+/// nur falschen, und ungefähr gleich viel.</para>
+/// <para><c>Uebernommen</c> ist nicht dasselbe wie „gelaufen“. Der neue Fang ersetzt den alten
+/// nur, wenn überhaupt etwas herauskam; sonst bleibt der alte stehen und der Lauf hat nichts
+/// verändert. Ohne diese Unterscheidung sähe ein Fehlschlag aus wie ein Erfolg mit leerem
+/// Ergebnis — und der alte Text wäre weg.</para>
+/// </remarks>
+public sealed record TextRereadResultDto
+{
+    /// <summary>Ob der neue Fang den alten Text ersetzt hat.</summary>
+    public required bool Uebernommen { get; init; }
+
+    /// <summary>Zeichen, die vorher am Beleg standen.</summary>
+    public required int ZeichenVorher { get; init; }
+
+    /// <summary>Zeichen nach dem Lauf — bei <c>Uebernommen = false</c> dieselben wie vorher.</summary>
+    public required int ZeichenNachher { get; init; }
+
+    /// <summary>
+    /// Woher der Text jetzt stammt — <c>null</c>, wo noch nie einer gelesen wurde.
+    /// </summary>
+    /// <remarks>
+    /// Nicht <c>TextSource.PdfTextLayer</c> als Ersatz für „unbekannt“: Die ist der Wert
+    /// null im Zahlenraum, und ein Beleg, den nie jemand gelesen hat, sähe damit aus wie
+    /// einer mit einer sauberen Textebene.
+    /// </remarks>
+    public required TextSource? Quelle { get; init; }
+}
+
+/// <summary>
 /// Was das Durchsehen durch das Sprachmodell ergeben hat.
 /// </summary>
 /// <remarks>
