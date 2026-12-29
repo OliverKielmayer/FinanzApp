@@ -1090,6 +1090,38 @@ button.kpi-value:hover {
   display: none;
 }
 
+/* Die Kopfzeile mit dem Haken fuer alles -- und zwar bei JEDER Breite, anders als die
+   gleichnamige Zeile der Belegliste. Auf dem Telefon sind die Zeilenkaestchen aus (die Regel
+   gleich darueber); ohne diese Zeile gaebe es dort keinen Weg zur Stapelvergabe.
+
+   Zwei Klassen im Waehler und nicht eine: Mit blossem `.tx-line-head` haette die Tablet-Regel
+   `.tx-line { display: grid }` bei gleicher Spezifitaet und spaeterer Zeile das Gitter noch
+   einmal gesetzt -- hier dasselbe, dort aber die Falle, die bei der Belegliste schon
+   dokumentiert ist. */
+.tx-line.tx-line-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: stretch;
+  cursor: pointer;
+}
+
+/* Hoehere Spezifitaet als `.tx-check { display: none }` darueber: Damit entscheidet die
+   Reihenfolge im Blatt hier nichts, und die Zeilenkaestchen bleiben auf dem Telefon
+   trotzdem aus. Innenabstand und Ausrichtung muessen mit, denn auf dem Telefon traegt
+   `.tx-check` sonst nur das `display`. */
+.tx-line-head .tx-check {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 16px;
+}
+
+.tx-line-head .stack {
+  justify-content: center;
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+
 .tx-line.picked {
   background: var(--color-accent-100);
 }
@@ -5343,9 +5375,11 @@ button.kpi-value:hover {
 .doc-check input,
 
 /* Dasselbe Kaestchen, nur ueber die aeussere Marke erreicht: In der Kopfzeile ist die ganze
-   Zeile die Beschriftung, damit auch der Text den Haken setzt -- `doc-check` steht als Huelle
-   darin. Der Waehler ist darum keine zweite Zeichnung, sondern derselbe Weg von aussen. */
-.doc-line-head input {
+   Zeile die Beschriftung, damit auch der Text den Haken setzt -- `doc-check` beziehungsweise
+   `tx-check` steht als Huelle darin. Der Waehler ist darum keine zweite Zeichnung, sondern
+   derselbe Weg von aussen. */
+.doc-line-head input,
+.tx-line-head input {
   /* `flex: none`, weil die Kaestchenspalte eine Flex-Huelle ist: Ohne das gibt ein
      Kaestchen seine Breite auf, sobald die Spalte enger ist als es selbst -- und zwar
      lautlos. Die Hoehe bleibt dabei stehen, denn geschrumpft wird nur in der Laufrichtung.

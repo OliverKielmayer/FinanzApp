@@ -866,6 +866,40 @@
             }
             else
             {
+                @*
+                    Der Haken fuer alles. Er waehlt genau die Zeilen, die der Filter gerade
+                    zeigt — die Suche ist damit die Auswahl, und das ist hier der Zweck: Wer
+                    einen Empfaenger sucht und allen Treffern dieselbe Kategorie geben will,
+                    braucht kein einziges Zeilenkaestchen.
+
+                    Anders als bei der Belegliste steht die Zeile auch auf dem Telefon da. Dort
+                    sind die Zeilenkaestchen ausgeschaltet, und ohne sie waere die Stapelvergabe
+                    am Telefon gar nicht erreichbar. Die Begruendung drueben — ein Finger trifft
+                    keine Reihe von Kaestchen — gilt fuer Reihen, nicht fuer ein einzelnes.
+
+                    Was der Haken NICHT erreicht, steht darunter: Die Liste laedt in Seiten, und
+                    was noch nicht geladen ist, bleibt ungewaehlt. Diese Zahl gehoert vor den
+                    Griff, nicht hinterher in die Rueckmeldung.
+                *@
+                @if (list.Items.Count > 1)
+                {
+                    <AuthorizeView Roles="Owner,Member" Context="allewaehlen">
+                        <label class="tx-line tx-line-head">
+                            <span class="tx-check">
+                                <input type="checkbox" checked="@AllSelected" @onchange="ToggleAll" />
+                            </span>
+
+                            <span class="stack">
+                                <span class="more-label">Alle @list.Items.Count wählen</span>
+                                @if (NotLoaded > 0)
+                                {
+                                    <span class="meta">@NotLoadedNote</span>
+                                }
+                            </span>
+                        </label>
+                    </AuthorizeView>
+                }
+
                 <div class="tx-days">
                     @foreach (var tag in Days)
                     {
@@ -1738,6 +1772,17 @@ else if (sheetTransaction is { } sheet)
         => accountFilter is { } id ? joint.Where(j => j.AccountId == id) : joint;
 
     private bool AllSelected => list.Items.Count > 0 && list.Items.All(t => selected.Contains(t.Id));
+
+    /// <summary>Wie viele Treffer der Haken fuer alles nicht erreicht.</summary>
+    /// <remarks>
+    /// <c>ToggleAll</c> waehlt <c>list.Items</c> — das Geladene, nicht den ganzen Ausschnitt.
+    /// Ohne diese Zahl verspraeche „Alle wählen" mehr, als der Griff einloest.
+    /// </remarks>
+    private int NotLoaded => Math.Max(0, list.FilteredCount - list.Items.Count);
+
+    private string NotLoadedNote => NotLoaded == 1
+        ? "Eine weitere Buchung steht noch nicht in der Liste und bleibt ungewählt."
+        : $"{NotLoaded} weitere Buchungen stehen noch nicht in der Liste und bleiben ungewählt.";
 
     private decimal SelectedAmount => list.Items.Where(t => selected.Contains(t.Id)).Sum(t => t.Amount);
 

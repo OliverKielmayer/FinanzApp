@@ -29,13 +29,20 @@ public sealed class FormularzeileTests
     /// <c>switch-row</c> ist die Zeile mit Kaestchen und Beschriftung, <c>radio</c> der
     /// runde Punkt fuer eine Wahl unter mehreren, <c>sheet-rule</c> die abgesetzte Regel
     /// unter einem Formular, <c>tx-check</c>/<c>import-check</c>/<c>doc-check</c> das
-    /// Kaestchen in einer Buchungs-, Import- oder Belegzeile, <c>doc-line-head</c> die
-    /// Kopfzeile darueber, die alle waehlt, <c>report-entry</c> die Zeile einer Auswertung.
+    /// Kaestchen in einer Buchungs-, Import- oder Belegzeile, <c>doc-line-head</c> und
+    /// <c>tx-line-head</c> die Kopfzeile darueber, die alle waehlt, <c>report-entry</c> die
+    /// Zeile einer Auswertung.
+    ///
+    /// Die beiden Kopfzeilen stehen hier, weil dort die ganze Zeile die Beschriftung ist und
+    /// das Kaestchen in einer Huelle darin sitzt; gezeichnet wird es ueber diese Huelle
+    /// (<c>.doc-check input</c>, <c>.tx-check input</c>). Dass die Huelle fuer die
+    /// Buchungsliste wirklich zeichnet, prueft <c>AllesWaehlenTests</c> — ohne das waere der
+    /// Eintrag hier eine Erlaubnis ohne Deckung.
     /// </remarks>
     private static readonly string[] Hausklassen =
     [
         "switch-row", "radio", "sheet-rule", "tx-check", "import-check", "doc-check",
-        "doc-line-head", "report-entry",
+        "doc-line-head", "tx-line-head", "report-entry",
     ];
 
     /// <summary>
