@@ -175,7 +175,13 @@
     /// Buchung weiter und muss den Schalter dabei zurücksetzen. Bliebe er hier, hinge er am
     /// Lebenslauf des Sheets — und das bleibt beim Weiterschalten dasselbe.
     /// </remarks>
-    [Parameter] public bool RememberRule { get; set; } = true;
+    /// <remarks>
+    /// Aus als Vorgabe, damit der sichere Wert auch dann gilt, wenn jemand das Blatt künftig
+    /// ohne Bindung einsetzt. Die Stapelvergabe tut genau das: Sie bindet nichts, blendet den
+    /// Schalter aus und schreibt keine Regel — stünde hier „an", wäre sie eine geladene Waffe
+    /// für den Tag, an dem jemand den Wert dort doch ausliest.
+    /// </remarks>
+    [Parameter] public bool RememberRule { get; set; }
 
     [Parameter] public EventCallback<bool> RememberRuleChanged { get; set; }
 
