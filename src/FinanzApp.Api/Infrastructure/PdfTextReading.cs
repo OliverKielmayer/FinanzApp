@@ -1,6 +1,8 @@
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.AcroForms.Fields;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.WordExtractor;
+using UglyToad.PdfPig.Tokens;
 
 using FinanzApp.Shared.Contracts;
 
@@ -167,6 +169,12 @@ public sealed class PdfPigTextReader : IPdfTextReader
                 lines.AddRange(Lines(page));
             }
 
+            // Die ausgefuellten Felder eines Antragsformulars stehen nicht im Seiteninhalt,
+            // sondern im AcroForm daneben. Ohne diese Zeile liest die Anwendung den Fragebogen
+            // und uebersieht die Antworten -- am 29.12.2026 im Bestand nachgemessen: einige
+            // Antragsunterlagen trugen so Hunderte Zeichen, die kein Leser je sah.
+            lines.AddRange(Formularzeilen(pdf));
+
             return new PdfContent
             {
                 PageCount = pdf.NumberOfPages,
@@ -192,6 +200,95 @@ public sealed class PdfPigTextReader : IPdfTextReader
             // Ein unlesbares PDF ist kein Absturz, sondern eine leere Maske mit Begründung.
             return Leer();
         }
+    }
+
+    /// <summary>Die ausgefüllten Formularfelder, je Seite, als Beschriftung und Wert.</summary>
+    /// <remarks>
+    /// <para>Dieselbe Form wie eine gelesene Zeile: Beschriftung links, Wert rechts — das ist
+    /// die Struktur, an der die Zuordnung ohnehin hängt. Ein Feld ohne Antwort wird
+    /// weggelassen; ein leeres Kästchen ist kein Inhalt, sondern Rauschen, und ein
+    /// Formular hat davon mehr als ausgefüllte.</para>
+    /// <para>Die Seitennummer kommt aus dem Formular selbst. Wo sie fehlt — das Feld hängt an
+    /// keiner Seite —, steht es hinter der letzten; verloren geht so nichts, und jeder
+    /// übernommene Wert behält eine Herkunftsseite.</para>
+    /// </remarks>
+    private static IEnumerable<PdfLine> Formularzeilen(PdfDocument pdf)
+    {
+        if (!pdf.TryGetForm(out var form))
+        {
+            yield break;
+        }
+
+        // Seite je Feld, einmal aufgebaut: GetFieldsForPage je Feld zu fragen hiesse, das
+        // Formular so oft zu durchlaufen, wie es Seiten hat.
+        var seiten = new Dictionary<AcroFieldBase, int>();
+
+        for (var nummer = 1; nummer <= pdf.NumberOfPages; nummer++)
+        {
+            foreach (var feld in form.GetFieldsForPage(nummer))
+            {
+                seiten.TryAdd(feld, nummer);
+            }
+        }
+
+        foreach (var feld in form.Fields)
+        {
+            if (Feldwert(feld) is not { Length: > 0 } wert)
+            {
+                continue;
+            }
+
+            var seite = seiten.TryGetValue(feld, out var n) ? n : pdf.NumberOfPages;
+            var beschriftung = Feldname(feld);
+
+            yield return beschriftung is { Length: > 0 }
+                ? new PdfLine(seite, [beschriftung, wert])
+                : new PdfLine(seite, [wert]);
+        }
+    }
+
+    /// <summary>Die Antwort in einem Feld, als Text.</summary>
+    /// <remarks>
+    /// Ein Textfeld trägt sie als Zeichenkette, ein Kästchen als Namen (<c>/Ja</c>, <c>/Off</c>)
+    /// — beides ist eine Antwort. <c>/Off</c> ist keine: So heißt ein leeres Kästchen.
+    /// </remarks>
+    private static string? Feldwert(AcroFieldBase feld)
+    {
+        if (!feld.Dictionary.TryGet(NameToken.Create("V"), out var roh))
+        {
+            return null;
+        }
+
+        var wert = roh switch
+        {
+            StringToken s => s.Data,
+            HexToken h => h.Data,
+            NameToken n => n.Data,
+            NumericToken z => z.Data.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            _ => null,
+        };
+
+        return string.Equals(wert, "Off", StringComparison.OrdinalIgnoreCase) ? null : wert?.Trim();
+    }
+
+    /// <summary>Wie das Feld heißt — der sprechende Name, wo es einen gibt.</summary>
+    /// <remarks>
+    /// <c>TU</c> ist der Text, den ein Betrachter beim Überfahren zeigt, und er ist fast immer
+    /// die Frage selbst. <c>T</c> ist der technische Name und oft nur eine Nummer — besser als
+    /// nichts, aber nur als zweite Wahl.
+    /// </remarks>
+    private static string? Feldname(AcroFieldBase feld)
+    {
+        foreach (var schluessel in (string[])["TU", "T"])
+        {
+            if (feld.Dictionary.TryGet(NameToken.Create(schluessel), out var roh) &&
+                roh switch { StringToken s => s.Data, HexToken h => h.Data, _ => null } is { Length: > 0 } name)
+            {
+                return name.Trim();
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Nichts gelesen — die leere Maske, zu der eine Begründung gehört.</summary>

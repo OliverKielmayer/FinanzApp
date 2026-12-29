@@ -13,8 +13,20 @@
 
 <PageTitle>@(form?.Title ?? "Anlegen") — Privates Büro</PageTitle>
 
-@if (string.IsNullOrWhiteSpace(Type))
+@if (string.IsNullOrWhiteSpace(Type) || TypUnbekannt)
 {
+    @*
+        Fehler und Folge bleiben: Ohne diese Zeile stuende jemand in der Auswahl und wuesste
+        nicht, warum er nicht in der Maske ist, nach der er gefragt hat.
+    *@
+    @if (TypUnbekannt)
+    {
+        <div class="create-problem">
+            <span class="with-icon-flow"><ActionIcon Name="achtung" />„@Type“ ist keine
+            Objektart · hier ist, was es gibt</span>
+        </div>
+    }
+
     @* Der Sammeleintrag aus dem Erfassen-Sheet: erst fragen, was angelegt werden soll. *@
     <div class="section-head">
         <span class="label-strong">Was anlegen?</span>
@@ -244,12 +256,28 @@ else
         ("Werte gelesen", readStep > 3),
     ];
 
-    private CreateObjectType Parsed =>
-        Enum.TryParse<CreateObjectType>(Type, ignoreCase: true, out var type) ? type : CreateObjectType.Account;
+    /// <summary>Der Objekttyp aus der Adresse — oder nichts, wenn die Adresse keinen nennt.</summary>
+    /// <remarks>
+    /// <para><b>Vorher fiel ein unbekannter Typ still auf Konto.</b> Wer <c>/neu/vertrag</c>
+    /// tippte — deutsch statt <c>contract</c> — bekam kommentarlos die Kontomaske und füllte
+    /// sie aus. Alle Verweise der Anwendung nennen gültige Typen, getippte Adressen und alte
+    /// Lesezeichen nicht.</para>
+    /// <para>Jetzt führt ein unbekannter Typ auf dieselbe Auswahl wie <c>/neu</c> ohne Typ —
+    /// das ist der Ausweg, den es ohnehin gibt, und nicht eine Sackgasse mit einer Meldung.
+    /// Was nicht ging, steht darüber: Ohne das wüsste niemand, warum er hier steht statt in
+    /// der Maske, nach der er gefragt hat.</para>
+    /// </remarks>
+    private CreateObjectType? Gewaehlt =>
+        Enum.TryParse<CreateObjectType>(Type, ignoreCase: true, out var type) ? type : null;
+
+    private CreateObjectType Parsed => Gewaehlt ?? CreateObjectType.Account;
+
+    /// <summary>Die Adresse nennt einen Typ, den es nicht gibt.</summary>
+    private bool TypUnbekannt => !string.IsNullOrWhiteSpace(Type) && Gewaehlt is null;
 
     protected override async Task LoadAsync()
     {
-        if (string.IsNullOrWhiteSpace(Type))
+        if (string.IsNullOrWhiteSpace(Type) || TypUnbekannt)
         {
             return;
         }
