@@ -1,0 +1,156 @@
+@page "/verteiler"
+@attribute [Authorize]
+@inherits AppPage
+
+<PageTitle>Verteiler — Privates Büro</PageTitle>
+
+@*
+    Der Weg zurueck steht oben, wie am Scaneingang: Diese Liste ist eine Abzweigung des
+    Postfachs, kein eigener Ort. Wer hierherkommt, will meist gleich wieder dorthin.
+*@
+<div class="filter-chips">
+    <button type="button" class="chip"
+            @onclick="@(() => Navigation.NavigateTo("/postfach"))">Postfach</button>
+</div>
+
+<AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">
+    @if (verteiler.Count == 0)
+    {
+        @*
+            Der Grund steht im Kasten: Ohne ihn liest sich die leere Liste wie ein Fehler,
+            dabei ist sie der Normalfall, solange kein Rundbrief eintraf.
+        *@
+        <div class="empty-area">
+            <span class="empty-area-icon"><ActionIcon Name="mail" /></span>
+            <span class="empty-area-title">Noch kein Verteiler</span>
+            <span class="empty-area-text">Wird eingetragen, sobald ein Rundbrief eintrifft</span>
+        </div>
+    }
+    else
+    {
+        <div class="list-head">
+            <span class="label-strong">Verteiler</span>
+            <span class="list-count num">@verteiler.Count</span>
+        </div>
+
+        @foreach (var zeile in verteiler)
+        {
+            <div class="work-row">
+                @*
+                    Dieselbe Schachtelung wie im Postfach: work-open ist die Zeile,
+                    stack die Spalte darin. Beide auf einem Element ergaeben eine Spalte
+                    mit dem Abstand der Zeile — zwoelf Pixel zwischen Name und Zustand
+                    statt zwei, und nichts am Bau haette es gemeldet.
+                    Kein Knopf: Hinter einem Verteiler steht kein Schirm.
+                *@
+                <div class="work-open">
+                    <span class="stack">
+                        <span class="work-title">@zeile.SenderName</span>
+                        <span class="work-due">@Zustand(zeile)</span>
+                    </span>
+                </div>
+
+                <AuthorizeView Roles="Owner,Member" Context="handeln">
+                    @*
+                        Behalten ist ein Umschalter und traegt darum beide Zeichen: gesetzt
+                        das Erledigt-Zeichen, offen das zum Wegraeumen. Ein Knopf, der in
+                        beiden Zustaenden gleich aussieht, sagt nicht, was ein Druck tut.
+                    *@
+                    <button type="button" class="btn btn-ghost btn-sign" disabled="@busy"
+                            title="@(zeile.Keep ? "Nicht mehr behalten — Post von hier erzeugt dann keinen Vorgang" : "Behalten — Post von hier erzeugt wieder einen Vorgang")"
+                            aria-label="@(zeile.Keep ? "Nicht mehr behalten" : "Behalten")"
+                            @onclick="() => BehaltenAsync(zeile)">
+                        <ActionIcon Name="@(zeile.Keep ? "erledigt" : "vorgang")" />
+                    </button>
+
+                    @*
+                        Der Abmeldeknopf steht nur dort, wo ein Weg hinausfuehrt. Ohne ihn
+                        waere er einer, der sicher nichts tut.
+                    *@
+                    @if (zeile.HasUrl || zeile.HasMail)
+                    {
+                        <button type="button" class="btn btn-ghost btn-sign" disabled="@busy"
+                                title="@Abmeldehinweis(zeile)" aria-label="Abmelden"
+                                @onclick="() => AbmeldenAsync(zeile)">
+                            <ActionIcon Name="wegraeumen" />
+                        </button>
+                    }
+                </AuthorizeView>
+            </div>
+        }
+    }
+</AsyncView>
+
+@code {
+    private IReadOnlyList<NewsletterDto> verteiler = [];
+    private bool busy;
+
+    protected override async Task LoadAsync()
+        => verteiler = await Api.GetNewslettersAsync();
+
+    /// <summary>
+    /// Was von diesem Verteiler zu wissen ist — Zahl, Zeitpunkt, Entscheidung.
+    /// </summary>
+    /// <remarks>
+    /// Die Zahl steht vorn, weil sie den Verteiler einordnet: Einer, der viermal schrieb,
+    /// wiegt anders als einer mit dreissig. Das Abgemeldet-Datum steht zuletzt und bleibt
+    /// stehen — abgeschickt heisst nicht bestaetigt, und wenn doch wieder Post kommt, ist
+    /// das hier der einzige Ort, an dem man es sieht.
+    /// </remarks>
+    private static string Zustand(NewsletterDto n)
+    {
+        List<string> teile = [n.Seen == 1 ? "einmal" : $"{n.Seen}×", n.LastSeenAt.ToString("dd.MM.yyyy")];
+
+        if (n.Keep) { teile.Add("behalten"); }
+        if (n.UnsubscribedAt is { } ab) { teile.Add($"abgemeldet {ab:dd.MM.}"); }
+
+        return string.Join(" · ", teile);
+    }
+
+    /// <summary>Was ein Druck auf „Abmelden“ hier bewirkt — vor dem Druck, nicht danach.</summary>
+    private static string Abmeldehinweis(NewsletterDto n)
+        => n.OneClick
+            ? "Abmelden — geht sofort hinaus"
+            : n.HasUrl
+                ? "Abmelden — braucht einen Klick im Browser"
+                : "Abmelden — geht nur per Mail";
+
+    private Task BehaltenAsync(NewsletterDto zeile) => RunAsync(async () =>
+    {
+        busy = true;
+
+        try
+        {
+            await Api.KeepNewsletterAsync(zeile.Id, !zeile.Keep);
+            Toasts.Show(zeile.Keep ? "Nicht mehr behalten" : "Behalten");
+            await ReloadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+
+    private Task AbmeldenAsync(NewsletterDto zeile) => RunAsync(async () =>
+    {
+        busy = true;
+
+        try
+        {
+            var ergebnis = await Api.UnsubscribeNewsletterAsync(zeile.Id);
+
+            // Was nicht hinausging, meldet sich nicht als Erfolg. Ein Toast, der
+            // „abgeschickt" sagt, waehrend beim Verteiler nichts ankam, laesst die
+            // Sache als erledigt zurueck.
+            Toasts.Show(
+                ergebnis.Sent ? ergebnis.Message : ergebnis.Message,
+                ergebnis.Sent ? ToastKind.Saved : ToastKind.Notice);
+
+            await ReloadAsync();
+        }
+        finally
+        {
+            busy = false;
+        }
+    });
+}

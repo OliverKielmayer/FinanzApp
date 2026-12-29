@@ -314,6 +314,24 @@ public static class FinanzAppApiExtensions
         => api.SendAsync<SaveAiSettingsRequest, AiSettingsDto>(
             HttpMethod.Put, "api/ki", request, ct);
 
+    // ── Die Verteiler ──────────────────────────────────────────────────────────────────────
+
+    public static Task<List<NewsletterDto>> GetNewslettersAsync(
+        this FinanzAppApi api, CancellationToken ct = default)
+        => api.GetAsync<List<NewsletterDto>>("api/verteiler", ct);
+
+    /// <summary>Entscheidet, ob Post von diesem Verteiler weiter einen Vorgang erzeugt.</summary>
+    public static Task<NewsletterDto> KeepNewsletterAsync(
+        this FinanzAppApi api, int id, bool keep, CancellationToken ct = default)
+        => api.SendAsync<object?, NewsletterDto>(
+            HttpMethod.Post, $"api/verteiler/{id}/behalten?wert={(keep ? "true" : "false")}", null, ct);
+
+    /// <summary>Schickt die Abmeldung ab — nur dort, wo ein Druck sie erledigt.</summary>
+    public static Task<NewsletterUnsubscribeResultDto> UnsubscribeNewsletterAsync(
+        this FinanzAppApi api, int id, CancellationToken ct = default)
+        => api.SendAsync<object?, NewsletterUnsubscribeResultDto>(
+            HttpMethod.Post, $"api/verteiler/{id}/abmelden", null, ct);
+
     // ── Das Postfach ───────────────────────────────────────────────────────────────────────
 
     public static Task<List<MailAccountDto>> GetMailAccountsAsync(

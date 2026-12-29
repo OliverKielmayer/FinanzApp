@@ -169,6 +169,9 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
 
     public DbSet<MailAccount> MailAccounts => Set<MailAccount>();
 
+    /// <summary>Die Verteiler, von denen Post kommt — einer je Absender.</summary>
+    public DbSet<Newsletter> Newsletters => Set<Newsletter>();
+
     /// <summary>
     /// Die Anbindung an ein Sprachmodell — genau eine Zeile, oder keine.
     /// </summary>
@@ -673,6 +676,10 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
         // Mitbewohner sieht weder das Konto noch eine einzige Mail darin. Was daraus ein
         // Vorgang wird, ist danach gemeinsam — das ist die Grenze, und sie verläuft hier.
         s.Ressource<MailAccount>(k => k.OwnerUserId == CurrentUserId);
+
+        // Und der Verteiler mit ihm: Im Eintrag steht der Betreff einer Mail aus genau
+        // diesem Postfach. Haushaltsweit waere er eine Hintertuer in fremde Post.
+        s.Ressource<Newsletter>(n => n.OwnerUserId == CurrentUserId);
 
         // ── Stammdaten: Regeln und Einstellungen des Haushalts ─────────────────────────────
         s.Haushaltsweit<Budget>();
@@ -1714,6 +1721,22 @@ public class FinanzAppDbContext(DbContextOptions<FinanzAppDbContext> options) : 
             // Benutzer steht mit im Schlüssel: Zwei Menschen desselben Haushalts dürfen
             // sehr wohl dasselbe Postfach eintragen.
             e.HasIndex(x => new { x.OwnerUserId, x.Host, x.Username, x.Folder }).IsUnique();
+        });
+
+        b.Entity<Newsletter>(e =>
+        {
+            e.Property(x => x.Sender).HasMaxLength(300).IsRequired();
+            e.Property(x => x.SenderName).HasMaxLength(300).IsRequired();
+            e.Property(x => x.LastSubject).HasMaxLength(300).IsRequired();
+            e.Property(x => x.UnsubscribeUrl).HasMaxLength(1000);
+            e.Property(x => x.UnsubscribeMail).HasMaxLength(500);
+
+            // Ein Eintrag je Absender und Mensch. Ohne diesen Schluessel legte jede
+            // eintreffende Mail eine weitere Zeile an, und die Liste waere wieder das,
+            // wovor sie schuetzen soll. Der Benutzer steht mit darin: Zwei Menschen
+            // desselben Haushalts duerfen denselben Verteiler je eigen fuehren — der eine
+            // behaelt ihn, der andere meldet sich ab.
+            e.HasIndex(x => new { x.OwnerUserId, x.Sender }).IsUnique();
         });
 
         b.Entity<TaskMail>(e =>

@@ -1975,3 +1975,76 @@ public class AiSettings
     /// <summary>Wer zuletzt gespeichert hat.</summary>
     public int? ChangedByUserId { get; set; }
 }
+
+/// <summary>
+/// Ein Verteiler, von dem Post kommt — mit dem Weg hinaus und der Entscheidung, ob er bleibt.
+/// </summary>
+/// <remarks>
+/// <para><b>Ein Eintrag je Absender, nicht je Mail.</b> Ein Verteiler schickt im Jahr
+/// zwanzigmal; zwanzig Zeilen zu derselben Sache sind keine Übersicht, sondern dieselbe
+/// Flut eine Ebene tiefer. Darum wird beim Wiedersehen nachgetragen, nicht angelegt.</para>
+/// <para><b>Warum die Abmeldeangaben hier stehen und nicht am Vorgang.</b> Seit ein
+/// Newsletter gar keinen Vorgang mehr erzeugt, gäbe es sonst nichts mehr, woran der Knopf
+/// hinge — und abmelden kann man sich erst recht, wenn die Zeile nicht mehr stört.</para>
+/// </remarks>
+public class Newsletter : IHouseholdOwned
+{
+    public int Id { get; set; }
+    public int HouseholdId { get; set; }
+
+    /// <summary>Wem der Eintrag gehört — dem Besitzer des Postfachs, aus dem er stammt.</summary>
+    /// <remarks>
+    /// Dieselbe Grenze wie beim Postfach selbst, und aus demselben Grund: In
+    /// <see cref="LastSubject"/> steht der Betreff einer fremden Mail. Stünde der Eintrag dem
+    /// ganzen Haushalt offen, läse ein Mitbewohner mit, was im Postfach eines anderen liegt —
+    /// durch eine Hintertür, die niemand als solche erkennt.
+    /// </remarks>
+    public int OwnerUserId { get; set; }
+
+    /// <summary>Die Absenderadresse, klein geschrieben — der Schlüssel zum Wiedererkennen.</summary>
+    /// <remarks>
+    /// Klein geschrieben, weil der Teil hinter dem Klammeraffen nach RFC 5321 ohne Rücksicht
+    /// auf Groß und Klein gilt. Stünde er, wie er kam, legte derselbe Verteiler beim nächsten
+    /// Mal einen zweiten Eintrag an, sobald sein Server die Schreibweise ändert.
+    /// </remarks>
+    public string Sender { get; set; } = "";
+
+    /// <summary>Wie der Absender sich nennt. Für die Anzeige, nicht zum Wiedererkennen.</summary>
+    public string SenderName { get; set; } = "";
+
+    /// <summary>Die Abmelde-Adresse im Netz, falls der Verteiler eine nennt.</summary>
+    public string? UnsubscribeUrl { get; set; }
+
+    /// <summary>Die Abmelde-Mailadresse, falls der Verteiler eine nennt.</summary>
+    public string? UnsubscribeMail { get; set; }
+
+    /// <summary>Ob ein einziger Druck genügt (RFC 8058).</summary>
+    public bool OneClick { get; set; }
+
+    /// <summary>
+    /// Behalten: Von diesem Verteiler entsteht weiter ein Vorgang.
+    /// </summary>
+    /// <remarks>
+    /// An einem Verteiler kann beides hängen — der Weihnachtsgruß und die Änderung der
+    /// Geschäftsbedingungen. Der Kopf der Mail unterscheidet das nicht, und ein Programm,
+    /// das es zu unterscheiden vorgibt, verschluckt irgendwann das Falsche. Diese Zeile ist
+    /// die Stelle, an der ein Mensch es entscheidet.
+    /// </remarks>
+    public bool Keep { get; set; }
+
+    /// <summary>Der Betreff der zuletzt gesehenen Nachricht.</summary>
+    public string LastSubject { get; set; } = "";
+
+    /// <summary>Wann zuletzt Post von hier kam.</summary>
+    public DateTime LastSeenAt { get; set; }
+
+    /// <summary>Wie oft Post von hier kam, seit die App mitzählt.</summary>
+    public int Seen { get; set; }
+
+    /// <summary>Wann die Abmeldung abgeschickt wurde. Leer, solange niemand sie drückte.</summary>
+    /// <remarks>
+    /// Gesetzt heißt abgeschickt, nicht bestätigt: Ob der Verteiler sie befolgt, sagt erst
+    /// aus, dass keine Post mehr kommt. Die Zeile bleibt deshalb stehen.
+    /// </remarks>
+    public DateTime? UnsubscribedAt { get; set; }
+}

@@ -353,6 +353,67 @@ public sealed record MailIntakeResultDto
 
     /// <summary>Der Vorgang — nur, wenn die Mail ohne Anhang kam.</summary>
     public TaskItemDto? Task { get; init; }
+
+    /// <summary>
+    /// Der Verteiler, an dem die Mail vermerkt wurde, statt einen Vorgang zu erzeugen.
+    /// </summary>
+    /// <remarks>
+    /// Gesetzt heisst: Die Mail trug einen Abmeldekopf und steht nicht auf der Liste zum
+    /// Behalten. Ohne dieses Feld sähe der Aufrufer nur, dass nichts entstand — und könnte
+    /// einen stillen Fehlschlag nicht davon unterscheiden.
+    /// </remarks>
+    public string? NewsletterFrom { get; init; }
+}
+
+/// <summary>Ein Verteiler in der Liste.</summary>
+public sealed record NewsletterDto
+{
+    public required int Id { get; init; }
+
+    /// <summary>Die Absenderadresse, klein geschrieben.</summary>
+    public required string Sender { get; init; }
+
+    /// <summary>Wie der Absender sich nennt.</summary>
+    public required string SenderName { get; init; }
+
+    /// <summary>Der Betreff der zuletzt gesehenen Nachricht.</summary>
+    public required string LastSubject { get; init; }
+
+    public required DateTime LastSeenAt { get; init; }
+
+    /// <summary>Wie oft Post von hier kam.</summary>
+    public required int Seen { get; init; }
+
+    /// <summary>Ob Post von hier weiter einen Vorgang erzeugt.</summary>
+    public required bool Keep { get; init; }
+
+    /// <summary>Ob ein einziger Druck die Abmeldung erledigt.</summary>
+    public required bool OneClick { get; init; }
+
+    /// <summary>Ob eine Abmeldeadresse im Netz vorliegt.</summary>
+    public required bool HasUrl { get; init; }
+
+    /// <summary>Ob eine Abmelde-Mailadresse vorliegt.</summary>
+    public required bool HasMail { get; init; }
+
+    /// <summary>Wann die Abmeldung abgeschickt wurde.</summary>
+    public DateTime? UnsubscribedAt { get; init; }
+}
+
+/// <summary>Was ein Druck auf „Abmelden“ bewirkt hat.</summary>
+public sealed record NewsletterUnsubscribeResultDto
+{
+    /// <summary>Ob die Abmeldung wirklich hinausging.</summary>
+    public required bool Sent { get; init; }
+
+    /// <summary>Was dem Menschen dazu zu sagen ist.</summary>
+    public required string Message { get; init; }
+
+    /// <summary>Die Abmeldeadresse, damit sie jemand selbst öffnen kann.</summary>
+    public string? Url { get; init; }
+
+    /// <summary>Die Abmelde-Mailadresse, falls es nur diesen Weg gibt.</summary>
+    public string? Mailto { get; init; }
 }
 
 public sealed record MailOriginRequest

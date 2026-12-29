@@ -22,6 +22,7 @@ namespace FinanzApp.Api.Application;
 public sealed class MailIntakeService(
     TaskService vorgaenge,
     ScanIntakeService belege,
+    NewsletterService verteiler,
     ILogger<MailIntakeService> log)
 {
     public async Task<MailIntakeResultDto> UebernehmenAsync(
@@ -100,6 +101,30 @@ public sealed class MailIntakeService(
         if (abgelegt.Count > 0)
         {
             return new MailIntakeResultDto { Documents = abgelegt.Count };
+        }
+
+        // Ein Verteiler nennt im eigenen Kopf den Weg hinaus. Steht der da, ist die Mail
+        // keine Sache, die jemanden ruft, sondern eine, die an vielen zugleich geht —
+        // und sie gehoert in die Liste der Verteiler, nicht in die der Vorgaenge.
+        //
+        // Jede Mail ohne Anhang wurde ein Vorgang. Das war hier mit Bedacht so gebaut, als
+        // das Postfach von Hand abgerufen wurde, und erst falsch, als der Zeitplan es
+        // taeglich tat: Weihnachtsgruesse, Gewinnspiele und Anmeldecodes stehen seither in
+        // derselben Liste wie eine Kuendigungsfrist.
+        //
+        // Geprueft wird der Kopf und kein Wort im Betreff: Siehe NewsletterKopf. Und
+        // weggeworfen wird nichts — die Mail bleibt im Postfach liegen, wie jede andere.
+        if (NewsletterKopf.Lesen(nachricht) is { Gangbar: true } weg)
+        {
+            // Nachtragen in jedem Fall, auch beim Behalten: Sonst stuende ein Verteiler,
+            // den jemand behalten will, nirgends — und waere nicht abzumelden, wenn er
+            // es einmal nicht mehr sein soll.
+            var behalten = await verteiler.NachtragenAsync(von, betreff, weg, ct);
+
+            if (!behalten)
+            {
+                return new MailIntakeResultDto { Documents = 0, NewsletterFrom = von };
+            }
         }
 
         // Ohne Anhang ist die Mail selbst die Sache. Es gaebe nichts anzusehen, also

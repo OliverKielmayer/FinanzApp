@@ -271,6 +271,18 @@ builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<MailAccountService>();
 builder.Services.AddScoped<AiSettingsService>();
 builder.Services.AddScoped<MailIntakeService>();
+builder.Services.AddScoped<NewsletterService>();
+
+// Der Ausgang zum Abmelden. Eigener Name, damit er seine eigene Frist hat: Ein Verteiler,
+// der nicht antwortet, darf den Abruf nicht aufhalten.
+//
+// Keine Kennung im Kopf. Die Abmeldeadresse traegt die des Empfaengers ohnehin, und was
+// darueber hinausgeht, erfuehre der Verteiler nur von uns.
+builder.Services.AddHttpClient(NewsletterService.Ausgang, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(20);
+    client.DefaultRequestHeaders.Add("User-Agent", "FinanzApp/0.4 (privater Haushalt)");
+});
 builder.Services.AddScoped<CalendarService>();
 builder.Services.AddScoped<AnlagenService>();
 builder.Services.AddScoped<MedicalBillService>();

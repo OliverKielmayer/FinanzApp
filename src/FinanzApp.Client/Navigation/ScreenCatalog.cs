@@ -130,6 +130,15 @@ public static class ScreenCatalog
         // Lesezeichen und jeden Verweis, und zu sehen bekommt ihn ohnehin niemand.
         new("/scaneingang", "Eingang", "Posteingang", IsDetail: true,
             Group: NavGroup.Inbox, DetailTitle: "Beleg prüfen"),
+
+        // Die Verteiler, von denen Post kommt. Ohne Gruppe und darum nicht in der
+        // Seitenleiste: Es ist ein Nebenweg des Postfachs, erreichbar als Chip dort, wo
+        // die Mails stehen, aus denen er entsteht. Eine eigene Zelle neben „Postfach" und
+        // „Posteingang" waere ein dritter Eingang fuer dieselbe Post.
+        //
+        // Im Katalog steht er trotzdem: Sonst traegt der Schirm den Kopf der Uebersicht,
+        // und wer dort steht, weiss nicht mehr, wo er ist.
+        new("/verteiler", "Verteiler", "Verteiler", IsDetail: true),
         // ── Dokumente ─────────────────────────────────────────────────────────────────
         // Die Suche in der Kopfzeile fuehrt ebenfalls hierher.
         new("/dokumente", "Ablage", "Dokumente", IsDetail: true,

@@ -36,6 +36,14 @@
     *@
     <button type="button" class="chip"
             @onclick="@(() => Navigation.NavigateTo("/scaneingang"))">Belege</button>
+
+    @*
+        Und daneben die Verteiler. Sie stehen hier, weil sie aus diesem Eingang stammen:
+        Was einen Abmeldekopf traegt, wird kein Vorgang mehr, sondern eine Zeile dort.
+        Ohne diesen Weg waere die Liste gebaut und unerreichbar.
+    *@
+    <button type="button" class="chip"
+            @onclick="@(() => Navigation.NavigateTo("/verteiler"))">Verteiler</button>
 </div>
 
 <AsyncView Loading="Loading" Error="@Error" Stale="HasLoadedOnce" Retry="ReloadAsync">

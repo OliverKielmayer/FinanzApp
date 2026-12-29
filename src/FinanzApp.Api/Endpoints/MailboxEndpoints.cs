@@ -26,6 +26,30 @@ public static class MailboxEndpoints
         api.MapGet("/", async (MailAccountService service, CancellationToken ct)
             => Results.Ok(await service.GetListAsync(ct)));
 
+        // Die Verteiler stehen neben den Konten und nicht darunter: Sie gehoeren zum
+        // Postfach als Ganzem, nicht zu einem einzelnen Zugang. Wer zwei Konten fuehrt,
+        // meldet sich bei einem Verteiler trotzdem nur einmal ab.
+        var post = app.MapGroup("/api/verteiler").WithTags("Postfach").RequireAuthorization();
+
+        post.MapGet("/", async (NewsletterService service, CancellationToken ct)
+            => Results.Ok(await service.ListAsync(ct)));
+
+        post.MapPost("/{id:int}/behalten", async (
+                int id, bool wert, NewsletterService service, CancellationToken ct)
+            => await service.KeepAsync(id, wert, ct) is { } zeile
+                ? Results.Ok(zeile)
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
+        // Der einzige Aufruf dieser Anwendung, der etwas an einen fremden Server schickt,
+        // das dort bleibt. Deshalb steht er allein und wird nur von Hand ausgeloest.
+        post.MapPost("/{id:int}/abmelden", async (
+                int id, NewsletterService service, CancellationToken ct)
+            => await service.UnsubscribeAsync(id, ct) is { } ergebnis
+                ? Results.Ok(ergebnis)
+                : Results.NotFound())
+            .RequireAuthorization(AuthPolicies.Write);
+
         api.MapPost("/", async (
                 SaveMailAccountRequest request, MailAccountService service, CancellationToken ct)
             => await Beanstandet(async () => Results.Ok(await service.CreateAsync(request, ct))))

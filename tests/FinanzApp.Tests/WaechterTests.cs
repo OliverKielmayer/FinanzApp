@@ -457,6 +457,16 @@ public sealed class WaechterTests : IDisposable
         //                          ihm. Es gibt keinen Weg, eine Mail zu ändern. Ihr Lesen
         //                          folgt dem Beleg — abhängig eingeordnet, eine Zeile neben
         //                          den anderen Begleitern des Belegs.
+        //   Newsletter             seit dem 29.12.2026, und aus demselben Grund wie MailAccount:
+        //                          Der Eintrag gehört dem Besitzer des Postfachs, aus dem er
+        //                          stammt — in ihm steht der Betreff einer fremden Mail. Ein
+        //                          Mitbewohner sieht ihn nicht, und was der Lesefilter nicht
+        //                          herausgibt, kann kein Dienst laden und keiner ändern. Die
+        //                          Entscheidung, Post von einem Verteiler zu behalten, ist eine
+        //                          Einstellung ihres Eigners und kein Recht über andere.
+        //                          Käme je ein Weg dazu, den Verteiler eines anderen zu sehen
+        //                          oder abzumelden, gehört er in die Regierung und nicht mehr
+        //                          hierher.
         // Die Wartung zählt mit: Sie steht nicht in der Regierung, weil ihr Träger erst in der
         // Zeile steht — eine feste Spalte gibt es für sie nicht. Geprüft wird sie trotzdem, nur
         // über die zweite Liste. Sie hier zu vergessen hieße, eine dritte Ausnahme zu erfinden,
@@ -468,7 +478,8 @@ public sealed class WaechterTests : IDisposable
         Assert.Equal(
             [
                 typeof(Appointment), typeof(AuditEntry), typeof(DepotStatementPosition),
-                typeof(DocumentMail), typeof(MailAccount), typeof(ReportView), typeof(TaskMail),
+                typeof(DocumentMail), typeof(MailAccount), typeof(Newsletter),
+                typeof(ReportView), typeof(TaskMail),
             ],
             ausDerEinordnung.Except(geprueft)
                 .OrderBy(t => t.Name, StringComparer.Ordinal).ToList());
