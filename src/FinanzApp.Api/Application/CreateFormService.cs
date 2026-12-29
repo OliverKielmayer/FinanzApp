@@ -753,6 +753,8 @@ public sealed class CreateFormService(
                     ["asOf"] = Iso(x.ValuationDate),
                     ["maturesOn"] = Iso(x.MaturesOn),
                     ["endsOn"] = Iso(x.EndsOn),
+                    ["report"] = Iso(x.NoticeReminderOn?.AddYears(-1)),
+                    ["sumInsured"] = x.SumInsured is { } summe ? Money(summe) : null,
                     ["notice"] = x.NoticePeriodMonths == 0 ? null : x.NoticePeriodMonths.ToString(),
                     ["costGroup"] = x.CostGroup,
                     ["account"] = x.AccountId?.ToString(),
@@ -1044,6 +1046,15 @@ public sealed class CreateFormService(
                 return problem;
             }
 
+            // Dasselbe wie beim Anlegen -- und bis zum 29.12.2026 fehlte es hier. Das Feld
+            // "Statusbericht" stand im Bearbeiten-Formular, weil es aus demselben Bauer kommt,
+            // nur gelesen wurde es nicht: Wer ein Datum eintrug und speicherte, verlor es
+            // stillschweigend. Die Maske nahm die Eingabe an und warf sie weg.
+            if (ParseDate(Value(values, "report")) is { } bericht)
+            {
+                policy.NoticeReminderOn = bericht.AddYears(1);
+            }
+
             await RecordAsync(policy, ct);
         }
         else
@@ -1052,6 +1063,7 @@ public sealed class CreateFormService(
                 ? interval
                 : PremiumInterval.Yearly;
             policy.EndsOn = ParseDate(Value(values, "endsOn"));
+            policy.SumInsured = ParseMoney(Value(values, "sumInsured"));
             policy.NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0;
             policy.CostGroup = Value(values, "costGroup")?.Trim();
         }
@@ -1610,6 +1622,14 @@ public sealed class CreateFormService(
             ], defaultValue: nameof(PremiumInterval.Yearly)),
             Date("startsOn", "Vertragsbeginn", required: false, help: "Seit wann der Vertrag läuft. Öffnet im Steuerbericht die Jahre, für die Beiträge zu berichten sind."),
             Date("endsOn", "Vertragsende", required: false),
+
+            // Angezeigt wurde sie seit jeher -- an der Police steht "Versicherungssumme" --
+            // nur eintragen liess sie sich nirgends. Am 29.12.2026 nachgezaehlt: keine
+            // einzige Police im Bestand trug eine, und der einzige Schreiber im ganzen
+            // Server waren die Beispieldaten.
+            Money("sumInsured", "Versicherungssumme", required: false,
+                help: "Wofür die Versicherung im Schadensfall höchstens aufkommt."),
+
             Number("notice", "Kündigungsfrist in Monaten", required: false,
                 help: "Aus Vertragsende minus Frist entsteht der Kündigungstermin. Er wird nicht eingegeben."),
             Text("costGroup", "Kostenart", required: false,
@@ -1701,6 +1721,7 @@ public sealed class CreateFormService(
                 ? interval
                 : PremiumInterval.Yearly;
             policy.EndsOn = ParseDate(Value(values, "endsOn"));
+            policy.SumInsured = ParseMoney(Value(values, "sumInsured"));
             policy.NoticePeriodMonths = ParseInt(Value(values, "notice")) ?? 0;
             policy.CostGroup = Value(values, "costGroup")?.Trim();
         }
