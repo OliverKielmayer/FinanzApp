@@ -483,8 +483,9 @@ public sealed class TransactionService(FinanzAppDbContext db, IClock clock)
         if (request.CategoryId is not null && !BookingKinds.TakesCategory(entity.Kind))
         {
             // Eine zugeordnete Kategorie hebt die Umbuchung auf: die Buchung wird wieder
-            // Einnahme oder Ausgabe, je nach Vorzeichen.
-            entity.Kind = entity.Amount >= 0 ? TransactionKind.Income : TransactionKind.Expense;
+            // Einnahme oder Ausgabe. Wo die Grenze liegt, steht an einer Stelle — die Maske muss
+            // vorher genau die Kategorien anbieten, die hier gleich gelten.
+            entity.Kind = Categorization.KindOf(entity.Amount);
             entity.CounterAccountId = null;
         }
 

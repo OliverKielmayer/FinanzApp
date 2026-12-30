@@ -264,7 +264,7 @@ public sealed class ImportService(
             {
                 BookingDate = record.BookingDate!.Value,
                 Payee = record.Payee,
-                Kind = record.Amount!.Value >= 0 ? TransactionKind.Income : TransactionKind.Expense,
+                Kind = Categorization.KindOf(record.Amount!.Value),
                 Amount = record.Amount.Value,
                 AccountId = account.Id,
                 CategoryId = categoryId,

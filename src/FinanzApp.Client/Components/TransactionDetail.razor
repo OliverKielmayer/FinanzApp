@@ -109,7 +109,9 @@
 
                     <span class="tx-detail-note">
                         Eine gewählte Kategorie macht daraus wieder
-                        @(buchung.Amount >= 0m ? "eine Einnahme" : "eine Ausgabe").
+                        @(Categorization.KindOf(buchung.Amount) == TransactionKind.Income
+                            ? "eine Einnahme"
+                            : "eine Ausgabe").
                     </span>
                 }
                 else if (buchung.Kind == TransactionKind.Deposit)
@@ -262,10 +264,18 @@
         }
     }
 
-    /// <summary>Kategorien passend zum Vorzeichen — eine Ausgabe bekommt keine Einnahmekategorie.</summary>
+    /// <summary>
+    /// Kategorien, die zur Art der Buchung passen — eine Ausgabe bekommt keine Einnahmekategorie.
+    /// </summary>
+    /// <remarks>
+    /// Bei einer Umbuchung sagt die Art nichts, und dann entscheidet der Betrag: Angeboten wird,
+    /// was zur Art passt, zu der die Buchung durch die Zuordnung <em>wird</em>. Der Satz darunter
+    /// nennt dieselbe Art, und beide fragen dieselbe Regel — sonst verspricht die eine Hälfte des
+    /// Feldes, was die andere nicht anbietet.
+    /// </remarks>
     private IReadOnlyList<CategoryDto> Fitting(TransactionDto transaction)
     {
-        var richtung = transaction.Amount > 0 ? CategoryDirection.Income : CategoryDirection.Expense;
+        var richtung = Categorization.DirectionFor(transaction.Kind, transaction.Amount);
         return [.. Categories.Where(c => c.Direction == richtung)];
     }
 

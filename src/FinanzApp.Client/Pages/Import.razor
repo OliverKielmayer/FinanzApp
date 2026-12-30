@@ -365,7 +365,7 @@
                                                    Zuordnungen, und das ist Arbeitsverlust. *@
                                                 <div class="field">
                                                     <label for="neue-kat">
-                                                        @(group.Sum >= 0
+                                                        @(Categorization.DirectionOf(group.Sum) == CategoryDirection.Income
                                                             ? "Neue Einnahmekategorie"
                                                             : "Neue Ausgabenkategorie")
                                                     </label>
@@ -699,9 +699,7 @@
     /// Regel gelernt, und die greift dann bei jedem weiteren Import.
     /// </remarks>
     private IEnumerable<CategoryDto> ChipsFor(PayeeGroup group)
-        => categories.Where(c => c.Direction == (group.Sum >= 0
-            ? CategoryDirection.Income
-            : CategoryDirection.Expense));
+        => categories.Where(c => c.Direction == Categorization.DirectionOf(group.Sum));
 
     private void ToggleGroup(string key)
     {
@@ -741,7 +739,7 @@
 
         try
         {
-            var direction = group.Sum >= 0 ? CategoryDirection.Income : CategoryDirection.Expense;
+            var direction = Categorization.DirectionOf(group.Sum);
             var ergebnis = await Api.EnsureCategoryAsync(Draft.FreshCategory.Trim(), direction);
 
             // Die Chipliste kennt die neue Kategorie noch nicht.
@@ -835,7 +833,7 @@
 
         foreach (var group in betroffen)
         {
-            var direction = group.Sum >= 0 ? CategoryDirection.Income : CategoryDirection.Expense;
+            var direction = Categorization.DirectionOf(group.Sum);
             var misc = categories.FirstOrDefault(
                 c => c.Direction == direction && c.Name == "Sonstiges");
 

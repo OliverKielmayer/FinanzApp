@@ -7,9 +7,12 @@ namespace FinanzApp.Client.Services;
 /// </summary>
 /// <remarks>
 /// <para>Ein Haushalt darf „Sonstiges“ zweimal führen — einmal als Einnahme, einmal als Ausgabe.
-/// Im Zuordnungsfenster fällt das nicht auf, weil dort nur die passende Richtung steht. In der
-/// Filterzeile stehen beide nebeneinander, und dann sind es zwei Knöpfe mit demselben Wort: wer
-/// den falschen trifft, sieht eine leere Liste und keinen Grund dafür.</para>
+/// Im Zuordnungsfenster <em>einer</em> Buchung fällt das nicht auf, weil dort nur die passende
+/// Richtung steht. In der Filterzeile stehen beide nebeneinander, und dann sind es zwei Knöpfe mit
+/// demselben Wort: wer den falschen trifft, sieht eine leere Liste und keinen Grund dafür.</para>
+/// <para>Dasselbe bei der Stapelvergabe, sobald Einnahmen und Ausgaben zusammen gewählt sind:
+/// Dann gibt es keine passende Richtung, beide stehen da, und ein Tipp träfe den Zwilling nach
+/// Zufall.</para>
 /// <para>Die Richtung steht deshalb <b>nur an den doppelten</b> Namen. Sie an jeden zu schreiben
 /// wäre dieselbe Auskunft dreißigmal, und sie verschwände im Rauschen — gerade dort, wo sie
 /// gebraucht wird.</para>

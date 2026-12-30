@@ -208,7 +208,7 @@ public static class ExtensionSeedData
                 {
                     BookingDate = new DateOnly(2026, month.Month, day),
                     Payee = payee,
-                    Kind = amount >= 0 ? TransactionKind.Income : TransactionKind.Expense,
+                    Kind = Categorization.KindOf(amount),
                     Amount = amount,
                     AccountId = accountId,
                     CategoryId = Category(category, direction),
@@ -287,7 +287,7 @@ public static class ExtensionSeedData
                 {
                     BookingDate = new DateOnly(monat.Year, monat.Month, day),
                     Payee = payee,
-                    Kind = amount >= 0 ? TransactionKind.Income : TransactionKind.Expense,
+                    Kind = Categorization.KindOf(amount),
                     Amount = decimal.Round(amount, 2),
                     AccountId = accountId,
                     CategoryId = category(cat, direction),

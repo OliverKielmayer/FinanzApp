@@ -1000,7 +1000,7 @@
 {
     <CategorySheet BatchCount="selected.Count"
                    BatchAmount="SelectedAmount"
-                   Categories="categories"
+                   Categories="BatchCategories()"
                    OnPickCategory="AssignBatch"
                    OnPickTransfer="MarkBatchTransfer"
                    OnConfirm="@(_ => CloseBatch())"
@@ -2237,11 +2237,26 @@ else if (sheetTransaction is { } sheet)
         return -1;
     }
 
-    /// <summary>Kategorien passend zum Vorzeichen der Buchung.</summary>
+    /// <summary>Kategorien, die zur Art dieser Buchung passen.</summary>
     private IReadOnlyList<CategoryDto> SheetCategories(TransactionDto transaction)
     {
-        var direction = transaction.Amount > 0 ? CategoryDirection.Income : CategoryDirection.Expense;
+        var direction = Categorization.DirectionFor(transaction.Kind, transaction.Amount);
         return [.. categories.Where(c => c.Direction == direction)];
+    }
+
+    /// <summary>Kategorien, die zu allen gewählten Buchungen passen — sonst alle.</summary>
+    /// <remarks>
+    /// Einigen sich die gewählten Zeilen nicht auf eine Richtung, steht die volle Liste da. Darin
+    /// können Namen doppelt vorkommen, je einmal pro Richtung; dass sie dann ihre Richtung tragen,
+    /// besorgt <see cref="CategoryChips.Label"/> im Blatt.
+    /// </remarks>
+    private IReadOnlyList<CategoryDto> BatchCategories()
+    {
+        var arten = list.Items.Where(t => selected.Contains(t.Id)).Select(t => t.Kind);
+
+        return Categorization.CommonDirection(arten) is { } richtung
+            ? [.. categories.Where(c => c.Direction == richtung)]
+            : categories;
     }
 
     /// <summary>

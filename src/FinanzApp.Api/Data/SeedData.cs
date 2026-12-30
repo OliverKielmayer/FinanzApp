@@ -395,7 +395,7 @@ public static class SeedData
                 Payee = row.Payee,
                 Kind = isTransfer
                     ? TransactionKind.Transfer
-                    : row.Amount >= 0 ? TransactionKind.Income : TransactionKind.Expense,
+                    : Categorization.KindOf(row.Amount),
                 Amount = row.Amount,
                 AccountId = accounts[row.Account].Id,
                 CategoryId = row.Category is null ? null : categories[row.Category].Id,

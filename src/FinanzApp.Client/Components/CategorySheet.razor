@@ -47,7 +47,7 @@
                     {
                         <button type="button"
                                 class="chip @(!IsBatch && Transaction!.CategoryId == category.Id ? "active" : null)"
-                                @onclick="() => OnPickCategory.InvokeAsync(category)">@category.Name</button>
+                                @onclick="() => OnPickCategory.InvokeAsync(category)">@CategoryChips.Label(category, Categories)</button>
                     }
 
                     <button type="button"
