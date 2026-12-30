@@ -169,16 +169,37 @@ public sealed class ErstattungTests : IDisposable
         Assert.Equal(200m, fix.Range.MonthlyExpenseBase);
     }
 
+    /// <summary>
+    /// Eine Einnahmenkategorie bekommt in keiner Ausgabenauswertung eine Zeile — auch keine
+    /// stumme über null Euro.
+    /// </summary>
+    /// <remarks>
+    /// Die Nullzeile ist die heimtückischere Hälfte. Sie faellt beim Rechnen nicht auf, weil
+    /// sie nichts zur Summe beiträgt. Auf dem Schirm steht sie trotzdem — und weil zwei
+    /// Kategorien denselben Namen tragen dürfen, einmal für Zuflüsse und einmal für Abflüsse,
+    /// steht derselbe Name dann zweimal in der Liste: einmal mit Betrag, einmal ohne.
+    /// </remarks>
     [Fact]
     public async Task Ein_Gehalt_wird_keine_negative_Kostenzeile()
     {
         Ausgabe(new DateOnly(2026, 8, 3), versicherung, 300m);
-        Einnahme(new DateOnly(2026, 8, 28), gehalt, 3200m);
+        // Vor dem Stichtag der Uhr, sonst faellt die Buchung aus dem Zeitraum und die
+        // Pruefung ist gruen, ohne den Fall ueberhaupt anzusehen.
+        Einnahme(new DateOnly(2026, 8, 18), gehalt, 3200m);
 
         var trend = await TrendAsync();
 
+        // Keine Zeile, nicht einmal eine ueber null Euro: Zwei Kategorien duerfen gleich
+        // heissen, und eine stumme Nullzeile stuende dann als zweiter gleicher Name da.
         Assert.DoesNotContain(trend.Rows, z => z.CategoryId == gehalt);
         Assert.Equal(300m, trend.Total);
+
+        // Derselbe Schirm eine Tür weiter: „Wohin fließt es“ zählt nach denselben Regeln.
+        using var context = database.Context();
+        var fluss = await new LiquidityService(context, clock).GetCashFlowAsync(months: 1);
+
+        Assert.DoesNotContain(fluss.Categories, c => c.CategoryId == gehalt);
+        Assert.Equal(300m, fluss.Categories.Single().Amount);
     }
 
     /// <summary>

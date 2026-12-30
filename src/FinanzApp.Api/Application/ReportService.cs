@@ -66,6 +66,12 @@ public sealed class ReportService(
                 t.Kind, t.Category!.Direction, t.Amount))
             .ToListAsync(ct);
 
+        // Was nicht zu den Kosten zaehlt, faellt hier heraus und nicht erst beim Summieren.
+        // Bliebe es drin, baute die Schleife unten fuer jede Einnahmenkategorie eine Zeile
+        // ueber null Euro — und zwei Kategorien duerfen gleich heissen, also stuende derselbe
+        // Name zweimal in der Liste, einmal mit Betrag und einmal ohne.
+        alle = [.. alle.Where(e => Categorization.CountsTowardCost(e.Kind, e.Direction))];
+
         var gezaehlt = alle.Where(e => !excluded.Contains(e.Id)).ToList();
 
         // Alle Kategorien, nicht nur die der Ausgabenrichtung. Eine Ausgabe auf einer

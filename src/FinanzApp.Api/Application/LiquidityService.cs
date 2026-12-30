@@ -153,6 +153,10 @@ public sealed class LiquidityService(FinanzAppDbContext db, IClock clock)
             })
             .ToListAsync(ct);
 
+        // Dieselbe Grenze wie im Kostentrend: Ein Verdienst gehoert in keine Ausgabenzeile.
+        // Ohne das stuende hier je Einnahmenkategorie eine Zeile ueber null Euro.
+        rows = [.. rows.Where(r => Categorization.CountsTowardCost(r.Kind, r.Richtung))];
+
         var budgets = await db.Budgets.AsNoTracking()
             .ToDictionaryAsync(b => b.CategoryId, b => b.PlannedPerMonth, ct);
 
