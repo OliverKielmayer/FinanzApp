@@ -123,6 +123,60 @@ public static class Categorization
         };
     }
 
+    /// <summary>
+    /// Ob diese Buchung in die Kosten ihrer Kategorie eingeht.
+    /// </summary>
+    /// <remarks>
+    /// <para>Umbuchungen und Einlagen nicht: Sie sind weder Einnahme noch Ausgabe, sondern
+    /// dasselbe Geld an einem anderen Ort.</para>
+    /// <para>Eine Ausgabe immer — auch wenn sie an einer Einnahmenkategorie hängt. Das ist
+    /// nicht vorgesehen, entsteht aber über eine geerbte Regel, und sie fiele sonst aus den
+    /// Zeilen, während sie in der Monatsbasis steht: zwei Zahlen über dieselbe Menge.</para>
+    /// <para>Eine Einnahme nur an einer Ausgabenkategorie — dort ist sie eine Erstattung und
+    /// senkt die Kosten. An einer Einnahmenkategorie ist sie Verdienst; zöge die mit, stünde
+    /// ein Gehalt als große negative Kostenzeile da.</para>
+    /// </remarks>
+    public static bool CountsTowardCost(TransactionKind kind, CategoryDirection direction)
+        => kind switch
+        {
+            TransactionKind.Expense => true,
+            TransactionKind.Income => direction == CategoryDirection.Expense,
+            _ => false,
+        };
+
+    /// <summary>
+    /// Was eine Buchung zu den Kosten ihrer Kategorie beiträgt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ausgaben stehen negativ im Bestand, Einnahmen positiv. Das umgedrehte Vorzeichen
+    /// macht daraus beides auf einmal: Eine Ausgabe erhöht die Kosten, eine Erstattung senkt
+    /// sie. Es braucht dafür keine eigene Buchungsart und keine Fallunterscheidung.</para>
+    /// <para><b>Warum das eine Stelle sein muss.</b> Vorher rechneten vier Berichte über
+    /// dieselbe Kategorie: drei filterten auf die Buchungsart und sahen Erstattungen gar
+    /// nicht, einer filterte auf die Richtung der Kategorie und rechnete sie gegen. Dieselbe
+    /// Kategorie stand damit auf zwei Bildschirmen tausende Euro auseinander, und keiner der
+    /// beiden Schirme sagte, welche Menge er meint. Wer hier etwas ändert, ändert es für
+    /// alle.</para>
+    /// <para>Ein Ergebnis unter null heißt nicht „Fehler": Es kam mehr zurück, als in dem
+    /// Zeitraum ausgegeben wurde. Wer das als Kostenzeile zeigt, muss sich entscheiden, ob er
+    /// sie zeigt oder weglässt — rechnen lässt sie sich so oder so.</para>
+    /// </remarks>
+    public static decimal CostShare(TransactionKind kind, CategoryDirection direction, decimal amount)
+        => CountsTowardCost(kind, direction) ? -amount : 0m;
+
+    /// <summary>
+    /// Ob diese Buchung eine Erstattung ist: ein Zufluss, der an einer Ausgabenkategorie hängt.
+    /// </summary>
+    /// <remarks>
+    /// Die Form trägt die Bedeutung — eine eigene Buchungsart gibt es nicht. Eine Einnahme in
+    /// einer Einnahmenkategorie ist Verdienst, eine Einnahme in einer Ausgabenkategorie ist
+    /// zurückgeflossenes Geld. Andersherum gibt es nichts: Eine Ausgabe an einer
+    /// Einnahmenkategorie wäre sinnlos, und seit die Masken nach Richtung anbieten, entsteht
+    /// sie auch nicht mehr aus Versehen.
+    /// </remarks>
+    public static bool IsRefund(TransactionKind kind, CategoryDirection direction)
+        => kind == TransactionKind.Income && direction == CategoryDirection.Expense;
+
     /// <summary>Kleinschreibung, ein Leerzeichen, keine Satzzeichen.</summary>
     public static string Normalize(string text)
     {

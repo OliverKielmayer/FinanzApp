@@ -139,14 +139,16 @@ public sealed class LiquidityService(FinanzAppDbContext db, IClock clock)
 
         var rows = await db.Transactions.AsNoTracking()
             .Include(t => t.Category)
-            .Where(t => t.Kind == TransactionKind.Expense
-                        && t.CategoryId != null
+            .Where(BookingKinds.Counting)
+            .Where(t => t.CategoryId != null
                         && t.BookingDate >= from && t.BookingDate <= to)
             .Select(t => new
             {
                 CategoryId = t.CategoryId!.Value,
                 CategoryName = t.Category!.Name,
                 t.BookingDate,
+                t.Kind,
+                Richtung = t.Category!.Direction,
                 t.Amount,
             })
             .ToListAsync(ct);
@@ -154,16 +156,16 @@ public sealed class LiquidityService(FinanzAppDbContext db, IClock clock)
         var budgets = await db.Budgets.AsNoTracking()
             .ToDictionaryAsync(b => b.CategoryId, b => b.PlannedPerMonth, ct);
 
-        var total = rows.Sum(r => Math.Abs(r.Amount));
+        var total = rows.Sum(r => Categorization.CostShare(r.Kind, r.Richtung, r.Amount));
         var categories = new List<CashFlowCategoryDto>();
         var fixedShare = 0m;
 
         foreach (var group in rows.GroupBy(r => new { r.CategoryId, r.CategoryName }))
         {
-            var amount = group.Sum(r => Math.Abs(r.Amount));
+            var amount = group.Sum(r => Categorization.CostShare(r.Kind, r.Richtung, r.Amount));
             var perMonth = group
                 .GroupBy(r => new { r.BookingDate.Year, r.BookingDate.Month })
-                .Select(m => m.Sum(r => Math.Abs(r.Amount)))
+                .Select(m => m.Sum(r => Categorization.CostShare(r.Kind, r.Richtung, r.Amount)))
                 .ToList();
 
             var isFixed = IsFixed(perMonth, months);
@@ -215,11 +217,20 @@ public sealed class LiquidityService(FinanzAppDbContext db, IClock clock)
         // 1. Budgets, die im Schnitt gerissen werden.
         var budgets = await db.Budgets.AsNoTracking().Include(b => b.Category).ToListAsync(ct);
         var spend = (await db.Transactions.AsNoTracking()
-                .Where(t => t.Kind == TransactionKind.Expense && t.CategoryId != null && t.BookingDate >= from)
-                .Select(t => new { CategoryId = t.CategoryId!.Value, t.Amount })
+                .Where(BookingKinds.Counting)
+                .Where(t => t.CategoryId != null && t.BookingDate >= from)
+                .Select(t => new
+                {
+                    CategoryId = t.CategoryId!.Value,
+                    t.Kind,
+                    Richtung = t.Category!.Direction,
+                    t.Amount,
+                })
                 .ToListAsync(ct))
             .GroupBy(t => t.CategoryId)
-            .ToDictionary(g => g.Key, g => Math.Abs(g.Sum(t => t.Amount)) / window);
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(t => Categorization.CostShare(t.Kind, t.Richtung, t.Amount)) / window);
 
         foreach (var budget in budgets)
         {

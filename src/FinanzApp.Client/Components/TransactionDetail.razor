@@ -100,9 +100,9 @@
                         <select class="input" value=""
                                 @onchange="PickAsync" aria-label="Kategorie der Buchung">
                             <option value="">Umbuchung bleiben lassen</option>
-                            @foreach (var kategorie in Fitting(buchung))
+                            @foreach (var wahl in Choices(buchung))
                             {
-                                <option value="@kategorie.Id">@kategorie.Name</option>
+                                <option value="@wahl.Id">@wahl.Text</option>
                             }
                         </select>
                     </label>
@@ -128,9 +128,9 @@
                         <select class="input" value="@(buchung.CategoryId?.ToString() ?? string.Empty)"
                                 @onchange="PickAsync" aria-label="Kategorie der Buchung">
                             <option value="">Nicht zugeordnet</option>
-                            @foreach (var kategorie in Fitting(buchung))
+                            @foreach (var wahl in Choices(buchung))
                             {
-                                <option value="@kategorie.Id">@kategorie.Name</option>
+                                <option value="@wahl.Id">@wahl.Text</option>
                             }
                         </select>
                     </label>
@@ -273,10 +273,35 @@
     /// nennt dieselbe Art, und beide fragen dieselbe Regel — sonst verspricht die eine Hälfte des
     /// Feldes, was die andere nicht anbietet.
     /// </remarks>
-    private IReadOnlyList<CategoryDto> Fitting(TransactionDto transaction)
+    /// <summary>Was das Auswahlfeld anbietet — und wie die Zeilen heißen.</summary>
+    /// <remarks>
+    /// <para>Zuerst die Kategorien der passenden Richtung. Bei einem Zufluss danach die
+    /// Ausgabenkategorien: Ein Zufluss kann eine Ausgabe zurückzahlen, und dann gehört er an
+    /// deren Kategorie und senkt sie. Ohne diesen Weg bräuchte jede Rückzahlung eine eigene
+    /// Einnahmenkategorie, und die Kosten, um die es geht, blieben zu hoch stehen.</para>
+    /// <para>Der Zusatz steht an der Zeile und nicht über einer Gruppe: Ein
+    /// <c>optgroup</c> gibt es im ganzen Haus nicht, und seine Beschriftung zeichnet der
+    /// Browser nach eigenem Geschmack. Dieselbe Schreibweise trennt an anderer Stelle schon
+    /// zwei gleichnamige Kategorien.</para>
+    /// </remarks>
+    private IReadOnlyList<(int Id, string Text)> Choices(TransactionDto transaction)
     {
         var richtung = Categorization.DirectionFor(transaction.Kind, transaction.Amount);
-        return [.. Categories.Where(c => c.Direction == richtung)];
+
+        var passend = Categories
+            .Where(c => c.Direction == richtung)
+            .Select(c => (c.Id, Text: c.Name));
+
+        if (richtung != CategoryDirection.Income)
+        {
+            return [.. passend];
+        }
+
+        var erstattung = Categories
+            .Where(c => c.Direction == CategoryDirection.Expense)
+            .Select(c => (c.Id, Text: $"{c.Name} · Erstattung"));
+
+        return [.. passend, .. erstattung];
     }
 
     private async Task PickAsync(ChangeEventArgs e)

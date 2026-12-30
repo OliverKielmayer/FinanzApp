@@ -34,7 +34,18 @@ public sealed class ReportService(
     private const int NamedRisers = 3;
 
     /// <summary>Ein Satz aus der Datenbank, auf das Nötige verkürzt.</summary>
-    private sealed record Entry(int Id, DateOnly Day, int CategoryId, decimal Amount);
+    /// <remarks>
+    /// Art und Richtung reisen mit, weil <see cref="Sum"/> beide braucht: Eine Erstattung ist
+    /// eine Einnahme an einer Ausgabenkategorie und senkt deren Kosten. Ohne die zwei Felder
+    /// müsste jede Rechenstelle sie einzeln nachladen — und würde es verschieden tun.
+    /// </remarks>
+    private sealed record Entry(
+        int Id,
+        DateOnly Day,
+        int CategoryId,
+        TransactionKind Kind,
+        CategoryDirection Direction,
+        decimal Amount);
 
     public async Task<CostTrendDto> GetCostTrendAsync(
         CostTrendRequest request, CancellationToken ct = default)
@@ -46,11 +57,13 @@ public sealed class ReportService(
         // dieselben Sätze, nur über verschiedene Ausschnitte. Vier Abfragen für vier Ausschnitte
         // derselben Menge wären vier Gelegenheiten, sie verschieden zu filtern.
         var alle = await db.Transactions.AsNoTracking()
-            .Where(t => t.Kind == TransactionKind.Expense
-                        && t.CategoryId != null
+            .Where(BookingKinds.Counting)
+            .Where(t => t.CategoryId != null
                         && t.BookingDate >= fenster.WindowFrom
                         && t.BookingDate <= fenster.WindowTo)
-            .Select(t => new Entry(t.Id, t.BookingDate, t.CategoryId!.Value, t.Amount))
+            .Select(t => new Entry(
+                t.Id, t.BookingDate, t.CategoryId!.Value,
+                t.Kind, t.Category!.Direction, t.Amount))
             .ToListAsync(ct);
 
         var gezaehlt = alle.Where(e => !excluded.Contains(e.Id)).ToList();
@@ -238,14 +251,16 @@ public sealed class ReportService(
         Window fenster, HashSet<int> excluded, CancellationToken ct)
     {
         var saetze = await db.Transactions.AsNoTracking()
-            .Where(t => t.Kind == TransactionKind.Expense
-                        && t.CategoryId != null
+            .Where(BookingKinds.Counting)
+            .Where(t => t.CategoryId != null
                         && t.BookingDate >= fenster.From
                         && t.BookingDate <= fenster.To)
-            .Select(t => new { t.Id, t.Amount })
+            .Select(t => new { t.Id, t.Kind, Richtung = t.Category!.Direction, t.Amount })
             .ToListAsync(ct);
 
-        return Math.Abs(saetze.Where(t => !excluded.Contains(t.Id)).Sum(t => t.Amount));
+        return saetze
+            .Where(t => !excluded.Contains(t.Id))
+            .Sum(t => Categorization.CostShare(t.Kind, t.Richtung, t.Amount));
     }
 
     // ── Fixkosten & vertragliche Bindung ───────────────────────────────────────────────────
@@ -1071,22 +1086,43 @@ public sealed class ReportService(
     {
         var von = new DateOnly(clock.Today.Year, 1, 1);
 
-        var zeilen = await db.Transactions.AsNoTracking()
+        var roh = await db.Transactions.AsNoTracking()
             .Where(BookingKinds.Counting)
             .Where(t => t.Category != null
                         && !t.Category.PropertyRelated
-                        && t.Category.Direction == CategoryDirection.Expense
                         && t.BookingDate >= von
                         && t.BookingDate <= clock.Today)
-            .GroupBy(t => t.Category!.Name)
-            .Select(g => new { Name = g.Key, Summe = g.Sum(t => t.Amount) })
+            .Select(t => new
+            {
+                CategoryId = t.CategoryId!.Value,
+                t.Category!.Name,
+                t.Kind,
+                Richtung = t.Category.Direction,
+                t.Amount,
+            })
             .ToListAsync(ct);
 
-        var sortiert = zeilen
-            .Select(z => new PropertyExcludedDto
+        // Nach Kennung, nicht nach Namen. Zwei Kategorien dürfen gleich heißen — eine für
+        // Zuflüsse, eine für Abflüsse —, und eine Gruppierung über den Namen schiebt deren
+        // Geld in eine Zeile zusammen. Die Zahl sähe plausibel aus und wäre von keiner der
+        // beiden Kategorien. Wo der Name wirklich doppelt vorkommt, sagt die Zeile dazu,
+        // welche gemeint ist; dieselbe Form wie im Bericht über das Gemeinschaftskonto.
+        var doppelt = roh
+            .GroupBy(z => z.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Where(g => g.Select(z => z.CategoryId).Distinct().Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+
+        var sortiert = roh
+            .GroupBy(z => z.CategoryId)
+            .Select(g => new PropertyExcludedDto
             {
-                Name = z.Name,
-                YearAmount = decimal.Round(-z.Summe, 2),
+                Name = doppelt.Contains(g.First().Name)
+                    ? $"{g.First().Name} ({(g.First().Richtung == CategoryDirection.Income
+                        ? "Einnahmekategorie" : "Ausgabenkategorie")})"
+                    : g.First().Name,
+                YearAmount = decimal.Round(
+                    g.Sum(z => Categorization.CostShare(z.Kind, z.Richtung, z.Amount)), 2),
             })
             .Where(z => z.YearAmount > 0m)
             .OrderByDescending(z => z.YearAmount)
@@ -1395,7 +1431,14 @@ public sealed class ReportService(
 
     // ── Rechnen ────────────────────────────────────────────────────────────────────────────
 
-    private static decimal Sum(IEnumerable<Entry> entries) => Math.Abs(entries.Sum(e => e.Amount));
+    /// <summary>Was diese Sätze zusammen gekostet haben — Erstattungen abgezogen.</summary>
+    /// <remarks>
+    /// Die eine Stelle, an der der Kostentrend rechnet: Zeitraum, Vergleich, Zwölfmonatsmittel
+    /// und Sparkline laufen alle hier durch. Wer das Vorzeichen hier ändert, ändert es überall
+    /// — und genau darum steht die Regel selbst in <see cref="Categorization.CostShare"/>.
+    /// </remarks>
+    private static decimal Sum(IEnumerable<Entry> entries)
+        => entries.Sum(e => Categorization.CostShare(e.Kind, e.Direction, e.Amount));
 
     /// <summary>Monatsmittel einer Kategorie über ein Fenster.</summary>
     private static decimal Average(List<Entry> entries, int categoryId, DateOnly from, DateOnly to)
@@ -1508,15 +1551,31 @@ public sealed class ReportService(
             return rows;
         }
 
-        var saetze = await db.Transactions.AsNoTracking()
-            .Where(t => t.Kind == TransactionKind.Expense
-                        && t.CategoryId == categoryId
+        // Dieselbe Menge wie in der Zeile darüber, sonst erklärt die Liste die Zahl nicht,
+        // die sie aufklappt. Eine Erstattung steht darum mit darin — mit ihrem Pluszeichen.
+        var roh = await db.Transactions.AsNoTracking()
+            .Where(BookingKinds.Counting)
+            .Where(t => t.CategoryId == categoryId
                         && t.BookingDate >= fenster.From
                         && t.BookingDate <= fenster.To)
             .OrderByDescending(t => t.BookingDate).ThenBy(t => t.Id)
-            .Select(t => new CostTrendEntryDto(
-                t.Id, t.BookingDate, t.Payee, t.Amount, t.Account!.Name, false))
+            .Select(t => new
+            {
+                t.Id,
+                t.BookingDate,
+                t.Payee,
+                t.Kind,
+                Richtung = t.Category!.Direction,
+                t.Amount,
+                Konto = t.Account!.Name,
+            })
             .ToListAsync(ct);
+
+        var saetze = roh
+            .Where(t => Categorization.CountsTowardCost(t.Kind, t.Richtung))
+            .Select(t => new CostTrendEntryDto(
+                t.Id, t.BookingDate, t.Payee, t.Amount, t.Konto, false))
+            .ToList();
 
         var mitFlagge = saetze
             .Select(e => e with { Excluded = excluded.Contains(e.Id) })
@@ -1525,7 +1584,9 @@ public sealed class ReportService(
         var empfaenger = mitFlagge
             .Where(e => !e.Excluded)
             .GroupBy(e => e.Payee, StringComparer.CurrentCulture)
-            .Select(g => new CostTrendPayeeDto(g.Key, g.Count(), Math.Abs(g.Sum(e => e.Amount))))
+            // Die Sätze sind schon gefiltert; für die übrigen ist CostShare genau das
+            // umgedrehte Vorzeichen. Eine Erstattung zieht den Empfänger darum nach unten.
+            .Select(g => new CostTrendPayeeDto(g.Key, g.Count(), -g.Sum(e => e.Amount)))
             .OrderByDescending(p => p.Amount)
             .ToList();
 

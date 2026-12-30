@@ -43,17 +43,35 @@
         <AuthorizeView Roles="Owner,Member">
             <Authorized>
                 <div class="chipcloud">
-                    @foreach (var category in Categories)
+                    @foreach (var category in Gezeigt)
                     {
                         <button type="button"
                                 class="chip @(!IsBatch && Transaction!.CategoryId == category.Id ? "active" : null)"
-                                @onclick="() => OnPickCategory.InvokeAsync(category)">@CategoryChips.Label(category, Categories)</button>
+                                @onclick="() => OnPickCategory.InvokeAsync(category)">@CategoryChips.Label(category, Gezeigt)</button>
                     }
 
-                    <button type="button"
-                            class="chip @(!IsBatch && Transaction!.Kind == TransactionKind.Transfer ? "active" : null)"
-                            @onclick="OnPickTransfer">Umbuchung</button>
+                    @* Im Erstattungsfall nicht: Dort lautet die Frage, welche Ausgabe das Geld
+                       zurückzahlt, und „Umbuchung“ ist darauf keine Antwort. *@
+                    @if (!erstattung)
+                    {
+                        <button type="button"
+                                class="chip @(!IsBatch && Transaction!.Kind == TransactionKind.Transfer ? "active" : null)"
+                                @onclick="OnPickTransfer">Umbuchung</button>
+                    }
                 </div>
+
+                @* Nur bei einem Zufluss. Bei einer Ausgabe gäbe es nichts gegenzurechnen, und
+                   ein Schalter, der sicher nichts tut, ist schlimmer als keiner. *@
+                @if (RefundCategories.Count > 0)
+                {
+                    <div class="sheet-rule">
+                        <span class="sheet-rule-text">Erstattung — zieht von der Kategorie ab</span>
+                        <label class="radio">
+                            <input type="checkbox" checked="@erstattung" @onchange="ToggleRefund" />
+                            <span class="dot"></span>
+                        </label>
+                    </div>
+                }
 
                 @* Eine Regel hängt am Empfänger — bei vielen Buchungen gibt es den nicht. *@
                 @if (!IsBatch)
@@ -163,6 +181,23 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<CategoryDto> Categories { get; set; } = [];
 
+    /// <summary>
+    /// Ausgabenkategorien, gegen die dieser Zufluss gerechnet werden kann. Leer heißt: Hier
+    /// gibt es nichts zu erstatten, und der Schalter erscheint gar nicht.
+    /// </summary>
+    /// <remarks>
+    /// Eine Erstattung ist keine eigene Buchungsart, sondern eine Einnahme an einer
+    /// Ausgabenkategorie. Weil die Masken sonst nur Kategorien der passenden Richtung
+    /// anbieten, bräuchte es ohne diesen Weg für jede Rückzahlung eine Einnahmenkategorie —
+    /// und die Kosten der Kategorie, um die es wirklich geht, blieben zu hoch stehen.
+    /// </remarks>
+    [Parameter] public IReadOnlyList<CategoryDto> RefundCategories { get; set; } = [];
+
+    /// <summary>Welche Liste die Wolke gerade zeigt.</summary>
+    private IReadOnlyList<CategoryDto> Gezeigt => erstattung ? RefundCategories : Categories;
+
+    private bool erstattung;
+
     [Parameter] public EventCallback<CategoryDto> OnPickCategory { get; set; }
 
     [Parameter] public EventCallback OnPickTransfer { get; set; }
@@ -206,6 +241,10 @@
     protected override void OnParametersSet()
     {
         confirmingDelete = false;
+        // Wie beim Löschknopf: Beim Weiterschalten auf die nächste Buchung fällt der Zustand
+        // auf den harmlosen Wert zurück. Bliebe er stehen, böte das Blatt der nächsten Zeile
+        // stillschweigend die falsche Liste an.
+        erstattung = false;
         rulePattern = Transaction is null
             ? string.Empty
             : Categorization.RulePatternFor(Transaction.Payee);
@@ -225,6 +264,8 @@
         => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
 
     private Task ToggleRule(ChangeEventArgs e) => RememberRuleChanged.InvokeAsync(e.Value is true);
+
+    private void ToggleRefund(ChangeEventArgs e) => erstattung = e.Value is true;
 
     private Task Confirm() => OnConfirm.InvokeAsync(RememberRule);
 }

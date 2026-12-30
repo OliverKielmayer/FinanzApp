@@ -242,8 +242,25 @@ public sealed class ReportTests : IDisposable
 
     // ── Was nicht mitzaehlt ────────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Eine Umbuchung zählt nicht, eine Erstattung rechnet gegen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die zweite Hälfte stand bis zum 30.12.2026 andersherum.</b> Ein Zufluss an
+    /// einer Ausgabenkategorie wurde hier übergangen — er sei keine Ausgabe. Derselbe Zufluss
+    /// wurde im Bericht über die Ausgaben ohne Objektbezug gegengerechnet. Zwei Entscheidungen
+    /// in derselben Anwendung, beide bewusst, und einander entgegengesetzt: Dieselbe Kategorie
+    /// stand auf zwei Schirmen weit auseinander, und keiner der beiden sagte, welche Menge er
+    /// meint.</para>
+    /// <para>Aufgelöst wird das zugunsten des Gegenrechnens: Was eine Kategorie gekostet hat,
+    /// ist ausgegeben minus zurückgeflossen. Sonst bräuchte jede Rückzahlung eine eigene
+    /// Einnahmenkategorie, und die Kosten, um die es wirklich geht, blieben zu hoch stehen.
+    /// Die Regel liegt jetzt an einer Stelle; <c>ErstattungTests</c> hält sie fest.</para>
+    /// <para>Eine Umbuchung bleibt draußen. Sie ist dasselbe Geld an einem anderen Ort und
+    /// weder Ausgabe noch Rückfluss.</para>
+    /// </remarks>
     [Fact]
-    public async Task Umbuchungen_und_Einnahmen_zaehlen_in_keiner_Ausgabenauswertung()
+    public async Task Eine_Umbuchung_zaehlt_nicht_eine_Erstattung_rechnet_gegen()
     {
         Ausgabe(new DateOnly(2026, 8, 5), freizeit, 100m);
 
@@ -269,8 +286,12 @@ public sealed class ReportTests : IDisposable
 
         var trend = await TrendAsync();
 
-        Assert.Equal(100m, trend.Total);
-        Assert.Equal(1, trend.Rows.Single().TransactionCount);
+        // Hundert ausgegeben, vierzig zurück.
+        Assert.Equal(60m, trend.Total);
+
+        // Die Umbuchung ist in der Zählung nicht dabei, die Erstattung schon: Sie erklärt,
+        // warum die Zeile weniger ausweist, als die Ausgabe allein ergäbe.
+        Assert.Equal(2, trend.Rows.Single().TransactionCount);
     }
 
     /// <summary>

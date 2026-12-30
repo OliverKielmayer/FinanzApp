@@ -208,7 +208,10 @@ public sealed class RichtungDerKategorieTests : IDisposable
     {
         var blatt = Bildschirm("Components", "CategorySheet.razor");
 
-        Assert.Contains("CategoryChips.Label(category, Categories)", blatt, StringComparison.Ordinal);
+        // Gegen die gezeigte Liste, nicht gegen die gebundene: Seit es den Erstattungsweg
+        // gibt, sind das zwei verschiedene. Stünde hier weiter „Categories“, trüge ein
+        // doppelter Name im Erstattungsfall seine Richtung nicht.
+        Assert.Contains("CategoryChips.Label(category, Gezeigt)", blatt, StringComparison.Ordinal);
         Assert.DoesNotContain(">@category.Name<", blatt, StringComparison.Ordinal);
     }
 

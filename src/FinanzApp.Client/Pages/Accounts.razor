@@ -1001,6 +1001,7 @@
     <CategorySheet BatchCount="selected.Count"
                    BatchAmount="SelectedAmount"
                    Categories="BatchCategories()"
+                   RefundCategories="BatchRefundCategories()"
                    OnPickCategory="AssignBatch"
                    OnPickTransfer="MarkBatchTransfer"
                    OnConfirm="@(_ => CloseBatch())"
@@ -1015,6 +1016,7 @@ else if (sheetTransaction is { } sheet)
     <div class="sheet-narrow">
     <CategorySheet Transaction="sheet"
                    Categories="SheetCategories(sheet)"
+                   RefundCategories="RefundCategories(sheet)"
                    @bind-RememberRule="rememberRule"
                    OnPickCategory="PickCategory"
                    OnPickTransfer="PickTransfer"
@@ -2242,6 +2244,30 @@ else if (sheetTransaction is { } sheet)
     {
         var direction = Categorization.DirectionFor(transaction.Kind, transaction.Amount);
         return [.. categories.Where(c => c.Direction == direction)];
+    }
+
+    /// <summary>Ausgabenkategorien, gegen die dieser Zufluss gerechnet werden kann.</summary>
+    /// <remarks>
+    /// Leer bei einer Ausgabe: Dort gibt es nichts gegenzurechnen, und das Blatt lässt den
+    /// Schalter dann weg.
+    /// </remarks>
+    private IReadOnlyList<CategoryDto> RefundCategories(TransactionDto transaction)
+        => Categorization.DirectionFor(transaction.Kind, transaction.Amount) == CategoryDirection.Income
+            ? [.. categories.Where(c => c.Direction == CategoryDirection.Expense)]
+            : [];
+
+    /// <summary>Dasselbe für die Stapelvergabe — nur wenn alle Gewählten Zuflüsse sind.</summary>
+    /// <remarks>
+    /// Bei gemischter Auswahl leer: Eine Erstattung an einer Ausgabe wäre keine, und die
+    /// Zuordnung träfe beide Hälften gleich.
+    /// </remarks>
+    private IReadOnlyList<CategoryDto> BatchRefundCategories()
+    {
+        var arten = list.Items.Where(t => selected.Contains(t.Id)).Select(t => t.Kind);
+
+        return Categorization.CommonDirection(arten) == CategoryDirection.Income
+            ? [.. categories.Where(c => c.Direction == CategoryDirection.Expense)]
+            : [];
     }
 
     /// <summary>Kategorien, die zu allen gewählten Buchungen passen — sonst alle.</summary>

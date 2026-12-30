@@ -21,13 +21,21 @@ public sealed class BudgetService(FinanzAppDbContext db, IClock clock)
         var budgets = await db.Budgets.AsNoTracking().OrderBy(b => b.SortOrder).ToListAsync(ct);
 
         var spendByCategory = (await db.Transactions.AsNoTracking()
-                .Where(t => t.Kind == TransactionKind.Expense
-                            && t.CategoryId != null
+                .Where(BookingKinds.Counting)
+                .Where(t => t.CategoryId != null
                             && t.BookingDate >= from && t.BookingDate <= to)
-                .Select(t => new { CategoryId = t.CategoryId!.Value, t.Amount })
+                .Select(t => new
+                {
+                    CategoryId = t.CategoryId!.Value,
+                    t.Kind,
+                    Richtung = t.Category!.Direction,
+                    t.Amount,
+                })
                 .ToListAsync(ct))
             .GroupBy(t => t.CategoryId)
-            .ToDictionary(g => g.Key, g => Math.Abs(g.Sum(t => t.Amount)));
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(t => Categorization.CostShare(t.Kind, t.Richtung, t.Amount)));
 
         var items = budgets
             .Select(b => new BudgetDto
