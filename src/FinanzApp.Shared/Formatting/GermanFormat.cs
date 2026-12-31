@@ -123,6 +123,34 @@ public static class GermanFormat
         return char.IsUpper(wort[0]) ? char.ToLowerInvariant(wort[0]) + wort[1..] : wort;
     }
 
+    /// <summary>Eine Anzahl mit ihrem Hauptwort: „1 Tag", „5 Tage".</summary>
+    /// <remarks>
+    /// <para>Die Zahl kommt mit heraus. Gäbe die Methode nur das Wort zurück, stünde an jeder
+    /// Stelle dieselbe Zahl zweimal im Satz — einmal zum Beugen, einmal zum Anzeigen — und das
+    /// erste Versehen schriebe „noch Tage".</para>
+    /// <para><b>Zwei Fälle, zwei Namen.</b> Jede Methode heißt wie die Mehrzahl, die sie
+    /// liefert: <see cref="Tage"/> für „noch 5 Tage", <see cref="Tagen"/> für „in 5 Tagen".
+    /// Nach „in", „seit" und „vor" steht der Wemfall, sonst der Werfall. Eine einzige Methode
+    /// für beides schriebe an der Hälfte der Stellen falsches Deutsch — und zwar still, denn
+    /// bei jeder Zahl außer eins liest sich beides richtig.</para>
+    /// <para>Es gibt keine Methode für den Wemfall der Jahre und keine für Minuten oder
+    /// Stunden. Sie kämen an keiner Stelle vor, und eine Form, die niemand ruft, ist nicht
+    /// geprüft.</para>
+    /// </remarks>
+    public static string Tage(int anzahl) => anzahl == 1 ? "1 Tag" : $"{anzahl} Tage";
+
+    /// <summary>Wemfall dazu: „in 1 Tag", „in 5 Tagen".</summary>
+    public static string Tagen(int anzahl) => anzahl == 1 ? "1 Tag" : $"{anzahl} Tagen";
+
+    /// <summary>„1 Monat", „5 Monate".</summary>
+    public static string Monate(int anzahl) => anzahl == 1 ? "1 Monat" : $"{anzahl} Monate";
+
+    /// <summary>Wemfall dazu: „seit 1 Monat", „seit 5 Monaten".</summary>
+    public static string Monaten(int anzahl) => anzahl == 1 ? "1 Monat" : $"{anzahl} Monaten";
+
+    /// <summary>„1 Jahr", „5 Jahre".</summary>
+    public static string Jahre(int anzahl) => anzahl == 1 ? "1 Jahr" : $"{anzahl} Jahre";
+
     /// <summary>Monat <c>09/2026</c> für den Tilgungsplan.</summary>
     public static string MonthYear(DateOnly value) => value.ToString("MM/yyyy", CultureInfo.InvariantCulture);
 

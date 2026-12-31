@@ -84,6 +84,78 @@ public class MehrzahlTests
         Pruefe(regel, "Die Endung wird angehängt, das Zeitwort bleibt in der Einzahl");
     }
 
+    /// <summary>Zeiteinheiten, die nach einer Eins in die Einzahl gehören.</summary>
+    private static readonly string[] Zeiteinheiten =
+        ["Tage", "Tagen", "Monate", "Monaten", "Jahre", "Jahren", "Wochen"];
+
+    /// <summary>
+    /// Dritte Gestalt: Eine Zahl, dann eine Zeiteinheit in der Mehrzahl — und niemand hat
+    /// bedacht, dass die Zahl eins sein kann.
+    /// </summary>
+    /// <remarks>
+    /// <para>Der Anlass stand auf der Policenseite: „noch 1 Tage". Dieselbe Stelle gab es in
+    /// der Vorgangsliste als „fällig in 1 Tagen", und die Suche fand mehr als ein Dutzend
+    /// weitere. Alle waren jahrelang unsichtbar, denn bei jeder Zahl außer eins liest sich die
+    /// Mehrzahl richtig — und die Eins trifft eine Frist nur an einem einzigen Tag.</para>
+    /// <para>Die Hausform ist <see cref="GermanFormat.Tage"/> und ihre Geschwister. Sie geben
+    /// die Zahl mit heraus, weshalb nach der Berichtigung gar keine Einheit mehr hinter einem
+    /// Platzhalter steht und diese Prüfung von selbst schweigt.</para>
+    /// <para><b>Drei Ausnahmen, und warum sie keine Löcher sind.</b> Ein Platzhalter mit
+    /// Formatzusatz (<c>{… :0}</c>) ist eine Konstante oder eine Uhrzeit und zählt nichts.
+    /// Eine Dezimalzahl trägt immer die Mehrzahl, „1,0 Tage" ist richtig. Und wo eine
+    /// Hand-Verzweigung auf <c>== 1</c> steht, ist bereits gebeugt — auch wenn sie zwei
+    /// Zeilen höher beginnt, denn ein mehrzeiliger Bedingungsausdruck ist hier die Regel und
+    /// nicht die Ausnahme.</para>
+    /// <para><see cref="GermanFormat"/> selbst bleibt außen vor: Dort stehen die Formen, dort
+    /// werden sie gebeugt, und die Beispiele in den Erläuterungen sähen sonst wie Fehler aus.</para>
+    /// </remarks>
+    [Fact]
+    public void Eine_Zahl_vor_einer_Zeiteinheit_beugt_auch_die_Einheit()
+    {
+        var regel = new Regex(
+            @"(\{[^{}""]{1,80}\}|@[\w.()\[\]?]{1,60})\s+"
+            + "(" + string.Join("|", Zeiteinheiten) + @")\b",
+            RegexOptions.Compiled);
+
+        var funde = new List<string>();
+        foreach (var datei in Quelldateien())
+        {
+            if (Path.GetFileName(datei) == "GermanFormat.cs")
+            {
+                continue;
+            }
+
+            var zeilen = File.ReadAllLines(datei);
+            for (var i = 0; i < zeilen.Length; i++)
+            {
+                var treffer = regel.Match(zeilen[i]);
+                if (!treffer.Success)
+                {
+                    continue;
+                }
+
+                var platzhalter = treffer.Groups[1].Value;
+                if (platzhalter.Contains(':') || platzhalter.Contains("Quantity("))
+                {
+                    continue;
+                }
+
+                var fenster = string.Join(" ", zeilen[Math.Max(0, i - 2)..(i + 1)]);
+                if (fenster.Contains("== 1"))
+                {
+                    continue;
+                }
+
+                funde.Add($"{Path.GetFileName(datei)}:{i + 1} — „{treffer.Value.Trim()}“");
+            }
+        }
+
+        Assert.True(funde.Count == 0,
+            "Zahl vor einer Zeiteinheit, ohne Beugung — bei eins steht dort falsches Deutsch. "
+            + "Hausform: GermanFormat.Tage/Tagen/Monate/Monaten/Jahre:\n  "
+            + string.Join("\n  ", funde));
+    }
+
     /// <summary>Sucht die Regel in allen Quelldateien und meldet jeden Fund mit Ort.</summary>
     private static void Pruefe(Regex regel, string was)
     {

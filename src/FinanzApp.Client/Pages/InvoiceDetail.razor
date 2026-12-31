@@ -436,10 +436,10 @@
 
     private static string DueLabel(InvoiceDetailDto invoice) => invoice.DaysUntilDue switch
     {
-        < 0 => $"Überfällig seit {-invoice.DaysUntilDue} Tagen",
+        < 0 => $"Überfällig seit {GermanFormat.Tagen(-invoice.DaysUntilDue)}",
         0 => "Heute fällig",
         1 => "Fällig morgen",
-        var days => $"Fällig in {days} Tagen",
+        var days => $"Fällig in {GermanFormat.Tagen(days)}",
     };
 
     /// <summary>

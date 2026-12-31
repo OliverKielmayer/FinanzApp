@@ -125,6 +125,6 @@
     /// </remarks>
     private static string Zeitraum(PensionGrowthRowDto zeile)
         => zeile is { From: { } von, To: { } bis }
-            ? $"{GermanFormat.Date(von)} – {GermanFormat.Date(bis)} · {zeile.Months} Monate · {zeile.Provider}"
+            ? $"{GermanFormat.Date(von)} – {GermanFormat.Date(bis)} · {GermanFormat.Monate(zeile.Months)} · {zeile.Provider}"
             : zeile.Provider;
 }

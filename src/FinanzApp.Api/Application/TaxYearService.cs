@@ -505,7 +505,7 @@ public sealed class TaxYearService(FinanzAppDbContext db, HealthBalanceService h
             positionen.Add(new TaxPositionDto
             {
                 Section = TaxSectionKind.Werbungskosten,
-                Label = $"Fahrten zur Arbeit · {gefahren} Tage × {GermanFormat.Quantity(km)} km",
+                Label = $"Fahrten zur Arbeit · {GermanFormat.Tage(gefahren)} × {GermanFormat.Quantity(km)} km",
                 Amount = betrag,
                 Evidence = $"aus Entfernung und Arbeitstagen bei {arbeit.Employer} gerechnet",
                 Estimated = true,

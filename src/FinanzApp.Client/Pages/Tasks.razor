@@ -1037,7 +1037,9 @@
         else if (item.DueOn is { } due)
         {
             var days = -item.DaysOverdue;
-            parts.Add(days == 0 ? "heute fällig" : $"fällig in {days} Tagen · {GermanFormat.Date(due)}");
+            parts.Add(days == 0
+                ? "heute fällig"
+                : $"fällig in {GermanFormat.Tagen(days)} · {GermanFormat.Date(due)}");
         }
 
         // Warum der hier oben steht. Ohne diesen Zusatz rückt ein Vorgang ohne sichtbaren

@@ -37,7 +37,7 @@
         @if (bill.IsOverdue)
         {
             <div class="notice">
-                <span class="notice-title">Wartet seit @bill.DaysWaiting Tagen</span>
+                <span class="notice-title">@(bill.DaysWaiting is { } tage ? $"Wartet seit {GermanFormat.Tagen(tage)}" : "Wartet")</span>
                 <span class="notice-text">übliche Dauer @bill.UsualProcessingDays T</span>
             </div>
 

@@ -150,11 +150,13 @@
                 {
                     <= 0 => $"Kündigung bis {GermanFormat.Date(deadline)} · erinnert",
                     1 => $"Kündigung bis {GermanFormat.Date(deadline)} · morgen erinnern",
-                    _ => $"Kündigung bis {GermanFormat.Date(deadline)} · in {remind} Tagen erinnern",
+                    _ => $"Kündigung bis {GermanFormat.Date(deadline)} · in {GermanFormat.Tagen(remind)} erinnern",
                 }
                 : policy.DaysUntilNotice == 0
                     ? "Kündigung heute letzter Tag"
-                    : $"Kündigung bis {GermanFormat.Date(deadline)} — {policy.DaysUntilNotice} Tage";
+                    : policy.DaysUntilNotice is { } rest
+                        ? $"Kündigung bis {GermanFormat.Date(deadline)} — {GermanFormat.Tage(rest)}"
+                        : $"Kündigung bis {GermanFormat.Date(deadline)}";
 
             parts.Add(driver);
         }

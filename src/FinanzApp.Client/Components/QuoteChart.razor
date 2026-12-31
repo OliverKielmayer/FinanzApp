@@ -214,9 +214,9 @@
 
         var zeitraum = tage switch
         {
-            < 62 => $"{tage} Tage",
-            < 400 => $"{tage / 30} Monate",
-            _ => $"{tage / 365} Jahre",
+            < 62 => GermanFormat.Tage(tage),
+            < 400 => GermanFormat.Monate(tage / 30),
+            _ => GermanFormat.Jahre(tage / 365),
         };
 
         return $"{zahl} {(zahl == 1 ? "Kurs" : "Kurse")} über {zeitraum} — zwischen zwei Punkten "

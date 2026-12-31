@@ -99,8 +99,9 @@
                     <div class="notice">
                         <span class="notice-title">Kündigung bis @GermanFormat.Date(deadline)</span>
                         <span class="notice-text">
-                            noch @policy.DaysUntilNotice Tage ·
-                            @policy.NoticePeriodMonths Monate vor Ablauf
+                            @(policy.DaysUntilNotice is { } rest
+                                ? $"noch {GermanFormat.Tage(rest)} · "
+                                : string.Empty)@GermanFormat.Monate(policy.NoticePeriodMonths) vor Ablauf
                         </span>
                     </div>
                 }
@@ -109,7 +110,7 @@
                     <div class="detail-block">
                         <span class="detail-label">Kündigung möglich bis</span>
                         <span class="detail-value num">
-                            @GermanFormat.Date(deadline) · @policy.NoticePeriodMonths Monate vor Ablauf
+                            @GermanFormat.Date(deadline) · @GermanFormat.Monate(policy.NoticePeriodMonths) vor Ablauf
                         </span>
                     </div>
                 }

@@ -246,7 +246,7 @@ public sealed class LiquidityService(FinanzAppDbContext db, IClock clock)
             items.Add(new SavingsItemDto
             {
                 Title = budget.Name,
-                Detail = $"Budget seit {window} Monaten überschritten",
+                Detail = $"Budget seit {GermanFormat.Monaten(window)} überschritten",
                 AmountPerMonth = Math.Round(average - budget.PlannedPerMonth, 2, MidpointRounding.AwayFromZero),
                 CurrentCostPerMonth = Math.Round(average, 2, MidpointRounding.AwayFromZero),
                 IsUrgent = true,

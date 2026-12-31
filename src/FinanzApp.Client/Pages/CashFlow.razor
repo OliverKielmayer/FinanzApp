@@ -8,7 +8,7 @@
     @foreach (var option in Ranges)
     {
         <button type="button" class="segmented-opt @(months == option ? "active" : null)"
-                @onclick="() => SwitchRange(option)">@option Monate</button>
+                @onclick="() => SwitchRange(option)">@GermanFormat.Monate(option)</button>
     }
 </div>
 
@@ -39,7 +39,7 @@
 
             <div class="list-head">
                 <span class="label-strong">Kategorien</span>
-                <span class="list-count num">@flow.Months Monate</span>
+                <span class="list-count num">@GermanFormat.Monate(flow.Months)</span>
             </div>
 
             @foreach (var category in flow.Categories)

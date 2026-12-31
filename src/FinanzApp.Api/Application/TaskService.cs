@@ -2,6 +2,7 @@ using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Shared.Contracts;
+using FinanzApp.Shared.Formatting;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanzApp.Api.Application;
@@ -1061,7 +1062,7 @@ public sealed class TaskService(
             if (inSight && deadline >= today.AddDays(-30))
             {
                 var reason = reminderDays is > 0 and <= NoticeLeadDays
-                    ? $"{policy.Provider} · Kündigung bis {Format(deadline)} · in {reminderDays} Tagen erinnern"
+                    ? $"{policy.Provider} · Kündigung bis {Format(deadline)} · in {GermanFormat.Tagen(reminderDays)} erinnern"
                     : $"{policy.Provider} · Vertragsende {Format(policy.EndsOn)}";
 
                 Upsert(
