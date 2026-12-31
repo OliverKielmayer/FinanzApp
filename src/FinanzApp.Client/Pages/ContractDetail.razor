@@ -78,7 +78,7 @@
             <span class="detail-label">Abschlag · Konto</span>
             <span class="detail-value num">
                 @State.Euro(contract.Amount) @PaymentIntervals.Label(contract.PaymentInterval)@(
-                    contract.PaymentInterval == PremiumInterval.Monthly
+                    PaymentIntervals.MonthRepeatsPayment(contract.PaymentInterval)
                         ? string.Empty
                         : $" · {State.Euro(contract.MonthlyAmount)}/Monat")
                 @(contract.AccountName is { Length: > 0 } account ? " · " + account : string.Empty)

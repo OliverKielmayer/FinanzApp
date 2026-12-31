@@ -67,6 +67,48 @@ public sealed class ContractIntervalTests : IDisposable
         Assert.Equal(999.96m, PaymentIntervals.PerMonth(1000m, PremiumInterval.Yearly) * 12m);
     }
 
+    /// <summary>
+    /// Die zweite Zahl einer Beitragszeile steht nur da, wenn sie etwas Neues sagt.
+    /// </summary>
+    /// <remarks>
+    /// Geeicht an der Umrechnung selbst, nicht an einer zweiten Abschrift der Regel: Wo der
+    /// Riegel greift, muss die umgerechnete Zahl wirklich der Betrag sein, und wo er nicht
+    /// greift, muss sie sich unterscheiden. Eine Prüfung, die nur
+    /// <c>takt == PremiumInterval.Monthly</c> noch einmal hinschriebe, wäre bei jedem Fehler
+    /// genauso falsch wie die Stelle, die sie prüft.
+    /// </remarks>
+    [Theory]
+    [InlineData(PremiumInterval.Monthly, true, false)]
+    [InlineData(PremiumInterval.Quarterly, false, false)]
+    [InlineData(PremiumInterval.HalfYearly, false, false)]
+    [InlineData(PremiumInterval.Yearly, false, true)]
+    public void Die_zweite_Zahl_steht_nur_da_wenn_sie_etwas_Neues_sagt(
+        PremiumInterval takt, bool monatIstDerBetrag, bool jahrIstDerBetrag)
+    {
+        const decimal betrag = 240m;
+
+        Assert.Equal(monatIstDerBetrag, PaymentIntervals.MonthRepeatsPayment(takt));
+        Assert.Equal(jahrIstDerBetrag, PaymentIntervals.YearRepeatsPayment(takt));
+
+        if (monatIstDerBetrag)
+        {
+            Assert.Equal(betrag, PaymentIntervals.PerMonth(betrag, takt));
+        }
+        else
+        {
+            Assert.NotEqual(betrag, PaymentIntervals.PerMonth(betrag, takt));
+        }
+
+        if (jahrIstDerBetrag)
+        {
+            Assert.Equal(betrag, PaymentIntervals.PerYear(betrag, takt));
+        }
+        else
+        {
+            Assert.NotEqual(betrag, PaymentIntervals.PerYear(betrag, takt));
+        }
+    }
+
     // ── Am Vertrag ─────────────────────────────────────────────────────────────────────────
 
     [Fact]

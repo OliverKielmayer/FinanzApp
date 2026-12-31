@@ -32,8 +32,10 @@
                 <span class="hero-value medium">@policy.Provider</span>
                 <span class="loan-sub num">
                     @(policy.PolicyNumber is { Length: > 0 } number ? "Nr. " + number + " · " : string.Empty)
-                    @State.Euro0(policy.Premium) @IntervalLabel(policy.PremiumInterval) ·
-                    @State.Euro0(policy.AnnualPremium) im Jahr
+                    @State.Euro0(policy.Premium) @PaymentIntervals.Label(policy.PremiumInterval)@(
+                        PaymentIntervals.YearRepeatsPayment(policy.PremiumInterval)
+                            ? string.Empty
+                            : $" · {State.Euro0(policy.AnnualPremium)} im Jahr")
                 </span>
             }
         </section>
@@ -69,8 +71,10 @@
                 <div class="detail-block">
                     <span class="detail-label">Beitrag</span>
                     <span class="detail-value num">
-                        @State.Euro0(policy.Premium) @IntervalLabel(policy.PremiumInterval) ·
-                        @State.Euro(policy.MonthlyPremium) je Monat
+                        @State.Euro0(policy.Premium) @PaymentIntervals.Label(policy.PremiumInterval)@(
+                            PaymentIntervals.MonthRepeatsPayment(policy.PremiumInterval)
+                                ? string.Empty
+                                : $" · {State.Euro(policy.MonthlyPremium)} je Monat")
                     </span>
                 </div>
             }
@@ -775,18 +779,10 @@
         if (abweichend == 0)
         {
             return $"Jede Buchung entspricht {State.Euro(policy.Premium)} "
-                   + $"{IntervalLabel(policy.PremiumInterval).ToLowerInvariant()}";
+                   + $"{PaymentIntervals.Label(policy.PremiumInterval)}";
         }
 
         return $"{abweichend} {(abweichend == 1 ? "Buchung weicht" : "Buchungen weichen")} von "
                + $"{State.Euro(policy.Premium)} ab — die Zuordnung stimmt trotzdem";
     }
-
-    private static string IntervalLabel(PremiumInterval interval) => interval switch
-    {
-        PremiumInterval.Monthly => "monatlich",
-        PremiumInterval.Quarterly => "vierteljährlich",
-        PremiumInterval.HalfYearly => "halbjährlich",
-        _ => "jährlich",
-    };
 }

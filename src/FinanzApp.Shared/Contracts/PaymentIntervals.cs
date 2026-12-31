@@ -38,6 +38,25 @@ public static class PaymentIntervals
         _ => amount,
     };
 
+    /// <summary>
+    /// Wiederholt die Monatszahl bloß die Zahlung selbst? Dann ist sie keine zweite Angabe.
+    /// </summary>
+    /// <remarks>
+    /// <para>„450,00 € vierteljährlich · 150,00 €/Monat" sagt zweierlei. „240 € monatlich ·
+    /// 240,00 € je Monat" sagt einmal dasselbe — und weil die Kopfzahl gerundet steht und die
+    /// zweite auf den Cent, liest es sich wie zwei verschiedene Beträge. Genau so stand es
+    /// auf der Policenseite, während die Vertragsseite den Riegel von Anfang an hatte.</para>
+    /// <para><b>Zwei Namen statt eines Vergleichs.</b> Ein <c>Wiederholt(takt, bezug)</c>
+    /// nähme zwei Werte derselben Art, und ein Vertauschen der beiden fiele weder dem
+    /// Übersetzer noch dem Leser auf. Die benannten Formen lassen sich nicht vertauschen.</para>
+    /// </remarks>
+    public static bool MonthRepeatsPayment(PremiumInterval interval)
+        => interval == PremiumInterval.Monthly;
+
+    /// <summary>Dasselbe aufs Jahr: Bei jährlicher Zahlweise ist die Jahreszahl die Zahlung.</summary>
+    public static bool YearRepeatsPayment(PremiumInterval interval)
+        => interval == PremiumInterval.Yearly;
+
     /// <summary>Der Takt im Klartext, wie er hinter einem Betrag steht.</summary>
     public static string Label(PremiumInterval interval) => interval switch
     {
