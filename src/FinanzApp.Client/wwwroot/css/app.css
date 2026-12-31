@@ -4700,9 +4700,27 @@ button.kpi-value:hover {
   color: var(--color-accent-800);
 }
 
+/*
+  Die Zeile bricht um, statt den Text zu erdruecken.
+
+  Der Text ist das einzige nachgiebige Stueck -- die Knoepfe stehen auf „flex: 0 0 auto" und
+  geben nichts her. Ohne Umbruch nimmt er deshalb die ganze Differenz auf, und bei genug
+  Knoepfen wird er null Pixel breit: dann laeuft die Schrift senkrecht, ein Zeichen je Zeile,
+  und eine einzelne Zeile wird ueber zweitausend Pixel hoch.
+
+  Dagegen zwei Dinge zusammen: „flex-wrap: wrap" hier, und weiter unten eine Grundbreite am
+  Text statt „auto". Unter die faellt er nicht; was daneben keinen Platz mehr hat, rutscht in
+  die naechste Zeile. Das kommt ohne Schwelle aus -- jede Zeile bricht genau so weit um, wie
+  ihre eigenen Knoepfe es verlangen.
+
+  Rechtsbuendig und nicht „space-between": Die erste Zeile fuellt der Text ohnehin ganz aus,
+  dort wirkt beides gleich. Den Unterschied macht es erst auf der umgebrochenen Zeile, und
+  dort sollen die Knoepfe zusammenstehen -- rechts, wo der Daumen liegt.
+*/
 .work-row {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 12px;
   width: 100%;
@@ -4722,13 +4740,26 @@ button.kpi-value:hover {
 
   Alles außer dem Haken gehört zur weiterführenden Fläche, der Betrag eingeschlossen: Wer auf
   einem Telefon auf die Zahl tippt, meint die Zeile und nicht die Lücke daneben.
+
+  Die Grundbreite ist gemessen, nicht geraten: Mit ihr bleiben der Vorgangsliste bei 824
+  Pixeln Fensterbreite 262 Pixel fuer den Titel statt 176, und die ganze Liste wird dabei
+  kuerzer statt laenger -- eine kleinere Grundbreite laesst einen Knopf mehr neben den Text
+  rutschen, und der bricht dann selber um. Fuer Zeilen mit Zeichenknoepfen gilt weiter unten
+  ein kleinerer Wert.
+
+  min-width bleibt 0, damit die Grundbreite nur ein Wunsch ist. Auf einem Schirm, der selbst
+  schmaler ist, schrumpft der Text darunter, statt die Zeile ueber den Rand zu schieben.
+
+  Derselbe Wert steht weiter unten noch einmal an „.work-main", weil zwei Seiten diese Zeile
+  bauen: Die Vorgangsliste legt den Text in einen Knopf (work-open), der Kalender in einen
+  Bereich (work-main). Wer den einen aendert, muss den anderen mitnehmen.
 */
 .work-row > .work-open {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
@@ -4771,51 +4802,23 @@ button.kpi-value:hover {
    min-width: 0 faellt ein flex-Kind nie unter die Breite seines laengsten Wortes -- der
    Knopf daneben gibt dann nicht nach, und die Zeile laeuft ueber den Rand hinaus. */
 .work-row > .work-main {
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
 /*
-  Am Telefon stellen sich die Knöpfe unter den Text.
+  Zeichenknoepfe sind schmal, und eine Zeile mit ihnen passt am Telefon noch ganz auf eine
+  Zeile -- so soll es bleiben. Dem Text bleiben dort gemessen 177 Pixel; eine Grundbreite
+  darueber laesst ihn ohne Not umbrechen und macht die Liste um gut ein Fuenftel laenger
+  (gemessen im Postfach bei 375 Pixeln: 7509 statt 6209 Pixel ueber fuenfzig Zeilen).
 
-  Gemessen am 15.12.2026 bei 375 Pixeln Schirmbreite: Von 343 Pixeln Inhalt nahmen drei
-  Knöpfe 208, dem Text blieben 97 — und der längste Vorgang wurde 288 Pixel hoch, ein Drittel
-  des Schirms für eine Zeile. Die Knöpfe beschrifteten damit mehr Fläche als das, worauf sie
-  sich beziehen.
-
-  Rechtsbündig und nicht links: Dort standen sie vorher auch, und dort liegt der Daumen. Die
-  erste Zeile füllt der Text ganz aus, darum wirkt flex-end allein auf die zweite.
-
-  Erst ab dem zweiten Knopf, und darum heißt es „.btn ~ .btn": ein Knopf, der einen Knopf
-  neben sich hat. Mit einem einzigen bleiben dem Text 221 Pixel, und das Umbrechen kostete
-  dann mehr Höhe, als es Breite bringt. Der Kalender trägt genau einen und bleibt, wie er ist
-  — gemessen wurde die Enge bei zwei und bei drei, also gilt die Regel auch nur dort.
-
-  Beide Namen, weil zwei Seiten diese Zeile bauen: Die Vorgangsliste legt den Text in einen
-  Knopf (work-open), der Kalender in einen Bereich (work-main). Der Kalender fällt heute nicht
-  unter die Regel; stünde dort je ein zweiter Knopf, soll sie greifen, ohne dass jemand erst
-  diese Stelle wiederfinden muss.
-
-  Nachgemessen am 20.12.2026, als die Postfachzeile auf Zeichenknoepfe umgestellt wurde:
-  Drei davon nehmen 108 Pixel statt 208 -- und damit kehrt sich das Ergebnis um. Acht Zeilen
-  wurden mit dem Umbruch zusammen 1085 Pixel hoch, ohne ihn 951; jede einzelne war ohne
-  Umbruch kuerzer, die erste 86 statt 134. Dem Text bleiben dann 197 Pixel, und der Betreff
-  bricht darin ohnehin um.
-
-  Darum greift die Regel nur noch, wo die Knoepfe ihre Worte tragen. Das steht als
-  „:not(:has(> .btn-sign))" in der Bedingung selbst und nicht als Gegenregel darunter: Eine
-  Regel soll sagen, wann sie gilt, und nicht, wann sie zuruecktritt.
+  Dieselbe Unterscheidung stand frueher als „:not(:has(> .btn-sign))" in einer Regel unter
+  „@media (max-width: 767px)". Die Unterscheidung war richtig, das Mass nicht: eng wird es
+  nicht beim Fenster, sondern beim Platz neben der Seitenleiste.
 */
-@media (max-width: 767px) {
-  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) > .work-open,
-  .work-row:has(> .btn ~ .btn):not(:has(> .btn-sign)) > .work-main {
-    flex-basis: 100%;
-  }
+.work-row:has(> .btn-sign) > .work-open,
+.work-row:has(> .btn-sign) > .work-main {
+  flex-basis: 160px;
 }
 
 .work-title {
