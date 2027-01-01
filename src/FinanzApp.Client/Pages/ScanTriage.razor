@@ -1440,10 +1440,8 @@
     /// weiterhin im Lesefund, und die Wahl trifft ohnehin ein Mensch.</para>
     /// </remarks>
     public static int? TypNachWort(IReadOnlyList<DocumentTypeDto> arten, string? wort)
-        => wort?.Trim() is { Length: > 0 } gelesen
-            ? arten.FirstOrDefault(
-                t => string.Equals(t.Name, gelesen, StringComparison.OrdinalIgnoreCase))?.Id
-            : null;
+        => arten.FirstOrDefault(
+            t => Filing.TypeForWord([t.Name], wort) is not null)?.Id;
 
     /// <summary>Was am Knopf steht.</summary>
     /// <remarks>
@@ -1547,9 +1545,10 @@
             return;
         }
 
-        typeId = types
-            .FirstOrDefault(t => string.Equals(t.Name, geraten, StringComparison.OrdinalIgnoreCase))
-            ?.Id;
+        // Dieselbe Regel wie beim Lesefund, und bewusst dieselbe Stelle: Hier stand sie
+        // ein drittes Mal ausgeschrieben, und drei Abschriften einer Regel halten nur so
+        // lange zusammen, wie niemand eine davon anfasst.
+        typeId = TypNachWort(types, geraten);
 
         // Und die Faecher dazu. Ohne diese Zeile stuende die Art da und der Fachblock nicht
         // -- bei jedem Beleg, dessen Art die Erkennung richtig raet, also bei den meisten.

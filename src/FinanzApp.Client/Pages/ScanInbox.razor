@@ -110,7 +110,7 @@
                     @* Ohne Artikel — siehe ScanTriage: Das Geschlecht steckt im Namen, den der
                        Haushalt selbst vergibt, und „eine Kontoauszug“ ist schlechter als nichts. *@
                     <ActionIcon Name="lesen" />
-                    <strong>@geraten</strong> · @item.SuggestedArea
+                    <strong>@geraten</strong> · @item.SuggestedArea@(item.SuggestedByReading ? " · gelesen" : null)
                     @if (item.SuggestedTypeExists)
                     {
                         @*

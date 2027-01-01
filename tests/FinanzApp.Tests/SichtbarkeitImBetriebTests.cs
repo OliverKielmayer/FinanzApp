@@ -247,6 +247,13 @@ public sealed class SichtbarkeitImBetriebTests : IDisposable
                 ["Infrastructure/QuoteRefreshWorker.cs"] = 1,
                 ["Infrastructure/QuoteStartup.cs"] = 1,
 
+                // Das Vorablesen im Posteingang, aus demselben Grund und mit derselben
+                // Schranke wie der Kursabruf: Gelesen wird ohne Filter allein die Liste der
+                // Haushalte. Danach bekommt jeder seinen eigenen Kontext mit gesetztem
+                // Haushalt, und von da an gilt der Filter wieder. Stünde die Ausnahme eine
+                // Zeile weiter, schlüge ein Dienst ohne Anmeldung fremde Belege auf.
+                ["Infrastructure/InboxReadWorker.cs"] = 1,
+
                 // Der Postfachabruf, und hier liegt es anders als bei den Kursen: Ein
                 // Mailkonto <em>trägt</em> eine Einschränkung — es gehört einem Menschen,
                 // nicht dem Haushalt. Ohne Filter gelesen wird allein die Liste, und von

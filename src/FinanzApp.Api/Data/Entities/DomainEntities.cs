@@ -1517,6 +1517,28 @@ public class ScanInboxItem : IHouseholdOwned
     /// </remarks>
     public string? TargetName { get; set; }
 
+    /// <summary>
+    /// Die Belegart, die das Sprachmodell gelesen hat — als Name einer geführten Art.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nur ein genauer Namenstreffer steht hier.</b> Was das Modell sonst antwortet,
+    /// wird verworfen: Ein Wort, das auf kein Kästchen zeigt, ist kein Vorschlag, sondern eine
+    /// Auskunft zum Abtippen.</para>
+    /// <para><b>Geschrieben wird ohne Menschen</b> — deshalb das engere Maß. Abgelegt ist
+    /// der Beleg dadurch nicht: Hieraus wird der Vorschlag gefüllt, den ohnehin ein Mensch
+    /// bestätigt, und gelernt wird daraus nichts.</para>
+    /// </remarks>
+    public string? ReadType { get; set; }
+
+    /// <summary>
+    /// Wann das Sprachmodell den Beleg angesehen hat — oder nie.
+    /// </summary>
+    /// <remarks>
+    /// Trennt „noch nicht gelesen“ von „gelesen und nichts gefunden“. Ohne diese Trennung
+    /// liefe der Leser ewig über dieselben Belege, bei denen er nichts zu sagen hat.
+    /// </remarks>
+    public DateTime? ReadAt { get; set; }
+
     public int? PageCount { get; set; }
 
     /// <summary>Hat die Analyse etwas erkannt? Sonst muss ein Mensch hinsehen.</summary>

@@ -267,6 +267,7 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<DocumentFolderService>();
 builder.Services.AddScoped<DocumentActionService>();
 builder.Services.AddScoped<DocumentReadingService>();
+builder.Services.AddScoped<InboxReadService>();
 builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<MailAccountService>();
 builder.Services.AddScoped<AiSettingsService>();
@@ -382,6 +383,7 @@ var mailFetchOptions = builder.Configuration.GetSection(MailFetchOptions.Section
                            .Get<MailFetchOptions>() ?? new MailFetchOptions();
 builder.Services.AddSingleton(mailFetchOptions);
 builder.Services.AddHostedService<MailFetchWorker>();
+builder.Services.AddHostedService<InboxReadWorker>();
 
 var app = builder.Build();
 

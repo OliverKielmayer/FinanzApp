@@ -2867,6 +2867,12 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<int?>("PageCount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReadType")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("Recognised")
                         .HasColumnType("INTEGER");
 

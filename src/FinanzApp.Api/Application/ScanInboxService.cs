@@ -86,9 +86,24 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                     // zweihundertdreißigtausend Zeichen.
                     var geraten = Vorschlag(x.Document);
 
+                    // Wer den Namen sagt: die Leseregel oder das Sprachmodell.
+                    //
+                    // Die Reihenfolge ist gemessen und nicht geraten. Eine eigene Leseregel
+                    // steht vorn: Jede ist an echten Blättern geeicht, und ihre Wörter stehen
+                    // auf dem Blatt. Die Auffangregel steht hinten, denn sie greift per Bauart
+                    // genau dann, wenn nichts Genaueres passte — sie sagt nicht „das ist eine
+                    // Rechnung“, sondern „ich weiß es nicht“.
+                    //
+                    // Dazwischen das Modell. Die Regeln kennen eine Handvoll Arten; der
+                    // Haushalt führt ein Vielfaches, und die deutliche Mehrheit der schon
+                    // abgelegten Belege trägt eine Art, die keine Regel je nennen könnte.
+                    var artname = geraten is { IsFallback: false } eigen
+                        ? eigen.TypeName
+                        : x.ReadType ?? geraten?.TypeName;
+
                     // Der gepflegte Typ, falls der Haushalt ihn führt. Er entscheidet beides:
                     // ob sich der Vorschlag eintragen lässt, und wohin der Beleg dabei wandert.
-                    var gepflegt = geraten is { } g && typen.TryGetValue(g.TypeName, out var art)
+                    var gepflegt = artname is { } g && typen.TryGetValue(g, out var art)
                         ? art
                         : default((int Id, DocumentArea Area)?);
 
@@ -115,7 +130,13 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
 
                         // Nur für das Unerkannte. Wo eine Leseregel gegriffen hat, steht der Typ
                         // schon fest, und ein zweiter Vorschlag daneben wäre ein Widerspruch.
-                        SuggestedType = geraten?.TypeName,
+                        SuggestedType = artname,
+
+                        // Die Herkunft des Namens, der gewonnen hat — nicht, ob eine Lesung
+                        // vorliegt. Wo eine eigene Regel sprach, steht ihr Name da, auch wenn
+                        // das Modell danebenstand und etwas anderes sagte.
+                        SuggestedByReading =
+                            geraten is not { IsFallback: false } && x.ReadType is { Length: > 0 },
 
                         // Der Bereich des gepflegten Typs, nicht der der Regel. „Ablage unter
                         // Wohnen“ ist eine Zusage darüber, wo der Beleg gleich liegt — und
@@ -126,9 +147,12 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         // Ohne gepflegten Typ bleibt der Bereich der Regel stehen. Dann ist er
                         // keine Zusage mehr, sondern der Vorschlag für den Typ, den es erst
                         // anzulegen gilt.
-                        SuggestedArea = geraten is { } v
-                            ? DocumentPathService.FolderFor(gepflegt?.Area ?? v.Area)
-                            : null,
+                        // Der Bereich folgt dem Namen, der gewonnen hat. Würde er an der
+                        // Regel hängen, sagte die Zeile „Ablage unter Sonstiges“, während der
+                        // Beleg nach der gelesenen Art unter Wohnen landet.
+                        SuggestedArea = gepflegt is { } gf
+                            ? DocumentPathService.FolderFor(gf.Area)
+                            : geraten is { } v ? DocumentPathService.FolderFor(v.Area) : null,
 
                         // Ob es den Typ gibt, sagt die Kennung selbst — „vorhanden“ und
                         // „eintragbar“ sind sonst zwei Wahrheiten über dasselbe, und die eine

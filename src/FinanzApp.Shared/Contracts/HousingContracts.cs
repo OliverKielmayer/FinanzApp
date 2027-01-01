@@ -870,6 +870,21 @@ public sealed record ScanInboxItemDto
     public bool SuggestedTypeExists => SuggestedTypeId is not null;
 
     /// <summary>
+    /// Ob der vorgeschlagene Typ aus der Lesung stammt und nicht aus einer Leseregel.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine Herkunft, und die ist eine Folge.</b> Einer Leseregel darf man anders
+    /// trauen als einem Sprachmodell: Jede Regel ist an echten Blättern geeicht und ihre
+    /// Wörter stehen auf dem Blatt. Das Modell rät — gut, aber es rät, und zwar auch dort,
+    /// wo es nichts erkennt. Wer das nicht unterscheiden kann, prüft entweder jeden Vorschlag
+    /// oder keinen.</para>
+    /// <para>Mitgeführt und nicht abgeleitet, anders als <see cref="SuggestedTypeExists"/>:
+    /// Hier liegt die Antwort beim Server, der die Reihenfolge entscheidet. Sie hier noch
+    /// einmal herzuleiten hieße, dieselbe Entscheidung zweimal zu treffen.</para>
+    /// </remarks>
+    public bool SuggestedByReading { get; init; }
+
+    /// <summary>
     /// Gelesene Werte, die noch niemand übernommen hat.
     /// </summary>
     /// <remarks>

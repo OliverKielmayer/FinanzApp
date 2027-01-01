@@ -37,4 +37,25 @@ public static class Filing
     /// </remarks>
     public static bool Matches(string sender, string pattern)
         => Categorization.Matches(sender, pattern);
+
+    /// <summary>
+    /// Die geführte Belegart, die ein gelesenes Wort genau trifft — oder keine.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Genau und sonst gar nicht.</b> Ein Vergleich am Wortanfang wäre im Deutschen
+    /// die falsche Richtung: Der Kopf steht hinten, und „Rechnungskorrektur“ ist keine
+    /// Rechnung. Am Wortende wäre er grammatisch richtig und fände trotzdem nichts, was
+    /// fehlt — dafür fände er „Rechnung“ in „Gehaltsabrechnung“, rein als Buchstabenfolge.
+    /// Beides gemessen, beides verworfen.</para>
+    /// <para>Dass ein Wort trifft, bewirkt das Modell selbst: Ihm liegen die Namen des
+    /// Haushalts vor, und es nimmt einen davon, wenn einer passt. Die näheren Fälle sind
+    /// darum keine Schreibvarianten, sondern Synonyme — und die fängt keine Zeichenregel.</para>
+    /// <para>Groß- und Kleinschreibung bleibt unbeachtet: Sie unterscheidet keine zwei Arten,
+    /// und ein Modell, das den Satzanfang groß schreibt, meint dieselbe.</para>
+    /// </remarks>
+    public static string? TypeForWord(IEnumerable<string> arten, string? wort)
+        => wort?.Trim() is { Length: > 0 } gelesen
+            ? arten.FirstOrDefault(
+                n => string.Equals(n, gelesen, StringComparison.OrdinalIgnoreCase))
+            : null;
 }
