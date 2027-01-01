@@ -20,6 +20,21 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Die Schrift fuer die unsichtbare Textebene eines aus einem Foto gemachten PDF.
+
+      Eingebettet und nicht vom Betriebssystem geholt: Eine Schrift, die im Behaelter
+      liegt und auf dem Entwicklungsrechner nicht, faellt erst im Betrieb auf - und dann
+      als fehlendes PDF ohne Fehlermeldung. Warum es die Grundschriften nicht tun und
+      welche Moeglichkeiten gemessen wurden, steht in der Lizenzdatei daneben.
+
+      Die Lizenz wird mitgeliefert, weil sie das verlangt.
+    -->
+    <EmbeddedResource Include="Schriften\DejaVuSans.ttf" />
+    <EmbeddedResource Include="Schriften\DejaVuSans.LIZENZ.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.20.0" />
     <PackageReference Include="libfintx.FinTS" Version="1.4.0" />
     <PackageReference Include="MailKit" Version="4.17.0" />

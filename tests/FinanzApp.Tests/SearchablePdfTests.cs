@@ -50,9 +50,16 @@ public sealed class SearchablePdfTests
         => new(true, null, breite, hoehe, "de", woerter, drehung);
 
     /// <summary>Zwei Zeilen eines geraden Blattes.</summary>
+    /// <remarks>
+    /// <b>Mit Umlaut, und das ist kein Beiwerk.</b> Die Vorlage war erst durchweg ASCII, und
+    /// genau das ließ den Fehler durch, der am ersten echten Beleg zuschlug: Die vierzehn
+    /// Grundschriften tragen kein „ü“, PdfPig bricht daran ab, und ein einziges solches
+    /// Zeichen riß das ganze PDF mit. Sechsundzwanzig Prüfungen blieben grün. In einer
+    /// deutschen Belegablage gibt es kaum ein Blatt ohne Umlaut.
+    /// </remarks>
     private static readonly OcrWord[] Gerade =
     [
-        new(1, "Bruttoarbeitslohn", 100, 520, 300, 30),
+        new(1, "Bezüge", 100, 520, 300, 30),
         new(1, "45.678,90", 1600, 1820, 300, 30),
         new(2, "Lohnsteuer", 100, 440, 400, 30),
         new(2, "7.654,32", 1600, 1800, 400, 30),
@@ -439,6 +446,41 @@ public sealed class SearchablePdfTests
         Assert.True(ergebnis.Ok);
         Assert.Equal(1, ergebnis.Words);
         Assert.Equal(1, ergebnis.Skipped);
+    }
+
+    /// <summary>
+    /// Ein Zeichen, das die Schrift nicht trägt, reißt das Blatt nicht mit.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Genau das geschah am ersten echten Beleg.</b> Die Abfangliste war eng gefaßt,
+    /// PdfPig warf eine Art, die nicht darin stand, und aus einem einzigen Zeichen wurde ein
+    /// Foto ohne PDF — stumm, denn die Einlieferung lief weiter.</para>
+    /// <para>Was das Wort kostet, ist das Wort. Was es nicht kosten darf, ist das Blatt: Ein
+    /// verrauschter Rand liefert regelmäßig Einzelstücke aus fremden Alphabeten, und ein Beleg
+    /// mit tausend Zeilen hätte sonst wegen einer davon keine Textebene.</para>
+    /// </remarks>
+    [Fact]
+    public void Ein_unmoegliches_Zeichen_uebergeht_nur_sein_Wort()
+    {
+        var ergebnis = SearchablePdf.Build(
+            Jpeg(2000, 1000),
+            Antwort(2000, 1000, 0,
+                new OcrWord(1, "Bezüge", 100, 440, 300, 30),
+                new OcrWord(1, "漢字", 500, 700, 400, 30),
+                new OcrWord(1, "Abzüge", 800, 1100, 500, 30)));
+
+        Assert.True(ergebnis.Ok);
+        Assert.Equal(2, ergebnis.Words);
+        Assert.Equal(1, ergebnis.Skipped);
+
+        // Das Blatt muss sich danach noch öffnen lassen, und die übrigen Wörter müssen
+        // darin stehen: Ein PDF, das zwar entsteht und dann zerrissen ist, wäre schlimmer
+        // als gar keines.
+        using var pdf = PdfDocument.Open(ergebnis.Bytes!);
+        var text = pdf.GetPage(1).Text;
+
+        Assert.Contains("Bezüge", text, StringComparison.Ordinal);
+        Assert.Contains("Abzüge", text, StringComparison.Ordinal);
     }
 
     /// <summary>Ein leeres Wort zählt ebenso wenig mit.</summary>

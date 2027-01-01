@@ -1,0 +1,11 @@
+# Schriftdateien sind binaer, und das muss dastehen.
+#
+# Dieses Arbeitsverzeichnis laeuft mit core.autocrlf=true: Git setzt beim Auschecken
+# Zeilenenden um. Bei einer Schriftdatei zerstoert das die Datei - lautlos, denn sie
+# laedt danach einfach nicht mehr, und das faellt erst auf, wenn aus einem Foto kein
+# durchsuchbares PDF mehr wird.
+#
+# Git erkennt Binaerdateien von selbst an ihren Nullbytes und truebe wahrscheinlich
+# nie. "Wahrscheinlich" ist hier zu wenig.
+*.ttf binary
+*.otf binary

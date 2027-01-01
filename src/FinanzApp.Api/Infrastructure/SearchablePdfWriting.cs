@@ -1,5 +1,4 @@
 using UglyToad.PdfPig.Core;
-using UglyToad.PdfPig.Fonts.Standard14Fonts;
 using UglyToad.PdfPig.Graphics.Operations.SpecialGraphicsState;
 using UglyToad.PdfPig.Writer;
 
@@ -86,6 +85,36 @@ public static class SearchablePdf
     /// </remarks>
     private const double Winzig = 0.01;
 
+    /// <summary>Die Schrift der unsichtbaren Textebene.</summary>
+    /// <remarks>
+    /// <para><b>Nicht aus den vierzehn Grundschriften</b>, die jedes PDF-Programm mitbringt:
+    /// Die tragen keine deutschen Umlaute. PdfPig bricht dort an einem „ü“ mit
+    /// <c>The font does not contain a character</c> ab — und ein einziges solches Zeichen
+    /// riß das ganze PDF mit. In einer deutschen Belegablage trifft das fast jeden Beleg.</para>
+    /// <para><b>Eingebettet und nicht vom Betriebssystem geholt.</b> Eine Schrift, die im
+    /// Behälter liegt und auf dem Entwicklungsrechner nicht, fällt erst im Betrieb auf —
+    /// und dann als fehlendes PDF ohne Fehlermeldung.</para>
+    /// <para><b>Einmal geladen.</b> Die Datei mißt dreiviertel Megabyte; sie bei jedem Beleg
+    /// neu aus dem Ressourcenstrom zu lesen wäre Arbeit ohne Ertrag. Ins fertige PDF kommt
+    /// ohnehin nur ein Auszug: PdfPig setzt die benutzten Zeichen ein, nicht die Datei.</para>
+    /// </remarks>
+    private static readonly byte[] Schrift = Geladen();
+
+    private static byte[] Geladen()
+    {
+        const string name = "FinanzApp.Api.Schriften.DejaVuSans.ttf";
+
+        using var strom = typeof(SearchablePdf).Assembly.GetManifestResourceStream(name)
+            ?? throw new InvalidOperationException(
+                $"Die eingebettete Schrift {name} fehlt. Ohne sie entsteht aus keinem Foto "
+                + "ein durchsuchbares PDF.");
+
+        using var puffer = new MemoryStream();
+        strom.CopyTo(puffer);
+
+        return puffer.ToArray();
+    }
+
     /// <summary>
     /// Schreibt das Bild als PDF, mit dem erkannten Text unsichtbar darüber.
     /// </summary>
@@ -117,7 +146,7 @@ public static class SearchablePdf
         var seiteHoch = recognised.Height * mass;
 
         using var bau = new PdfDocumentBuilder();
-        var schrift = bau.AddStandard14Font(Standard14Font.Helvetica);
+        var schrift = bau.AddTrueTypeFont(Schrift);
         var seite = bau.AddPage(seiteBreit, seiteHoch);
 
         Bild(seite, image, jpeg, recognised.Rotation, seiteBreit, seiteHoch);
@@ -238,11 +267,21 @@ public static class SearchablePdf
             seite.AddText(wort.Text, groesse, stelle, schrift);
             return true;
         }
-        catch (Exception ex) when (ex is NotSupportedException or ArgumentException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Die Erkennung liefert auch Zeichen, die in keiner der vierzehn Grundschriften
-            // stehen — fremde Alphabete, Kastenzeichen aus einem verrauschten Rand. Ein solches
-            // Wort fällt aus der Textebene; das Bild selbst bleibt davon unberührt.
+            // Ein Wort darf das ganze PDF nicht mitreißen.
+            //
+            // Die Erkennung liefert auch Zeichen, die keine Schrift trägt — fremde Alphabete,
+            // Kastenzeichen aus einem verrauschten Rand, Einzelstücke aus zerschlagenen
+            // Buchstaben. Ein solches Wort fällt aus der Textebene; das Bild bleibt unberührt,
+            // und die übrigen Wörter stehen weiter.
+            //
+            // Die Liste war erst eng gefaßt — <c>NotSupportedException</c> und
+            // <c>ArgumentException</c> — und das ging am ersten echten Beleg schief: PdfPig
+            // wirft an einem Zeichen, das die Schrift nicht kennt, eine
+            // <c>InvalidOperationException</c>. Sie flog durch, und aus einem einzigen Umlaut
+            // wurde ein Beleg ohne PDF. Welche Arten hier noch auftauchen können, weiß diese
+            // Stelle nicht — und der Preis, es falsch zu raten, ist jedesmal das ganze Blatt.
             return false;
         }
     }
