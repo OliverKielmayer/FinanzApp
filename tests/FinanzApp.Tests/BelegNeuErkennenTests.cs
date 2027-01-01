@@ -156,6 +156,86 @@ public sealed class BelegNeuErkennenTests : IDisposable
         Assert.Equal("09 9292 9910 LOSS LLIQ NvgI", text);
     }
 
+    // ── Und der zweite Text dazu ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Der aufgehobene Spaltentext geht mit.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Es gibt zwei Texte je Beleg</b>, und dieser Knopf schrieb nur einen neu. Den
+    /// anderen — den Spaltentext, aus dem der Prüfschirm seine Werte liest — ließ er stehen,
+    /// weil der an Größe und Änderungszeit der Datei hängt und die sich hier nicht ändert.</para>
+    /// <para><b>Was das anrichtete</b>, ist an einer fotografierten Gehaltsabrechnung gemessen:
+    /// Der Prüfschirm las weiter die verworfene Lesung, fand darin nichts, holte die Werte
+    /// über die zweite Lesung herein und stempelte sie als unsicher. Richtig gelesen waren sie
+    /// längst — nur sagte das niemand.</para>
+    /// <para>Der Knopf heißt „Text neu erkennen“ und nicht „einen der beiden Texte neu
+    /// erkennen“. Wer ihn drückt, hat die alte Lesung verworfen; sie darf danach nirgends
+    /// mehr gelten.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_aufgehobene_Spaltentext_wird_verworfen()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        await using (var vorher = database.Context())
+        {
+            vorher.DocumentTextCaches.Add(new FinanzApp.Api.Data.Entities.DocumentTextCache
+            {
+                DocumentId = beleg,
+                Content = "{\"Seiten\":1,\"Zeilen\":[]}",
+                FileSize = 8,
+                FileWrittenAt = clock.Now,
+                CreatedAt = clock.Now,
+            });
+
+            await vorher.SaveChangesAsync();
+        }
+
+        leser.Fang = Inhalt(TextSource.Recognition, "Sehr geehrte Damen und Herren");
+
+        Assert.True((await Dienst().RereadTextAsync(beleg))?.Uebernommen);
+
+        await using var context = database.Context();
+        Assert.Empty(context.DocumentTextCaches.Where(t => t.DocumentId == beleg));
+    }
+
+    /// <summary>
+    /// Ein Fehlschlag lässt auch den Spaltentext stehen.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Schranke wie beim Text daneben, aus demselben Grund: Ein Lauf, der nichts
+    /// mitbringt, hat nichts verworfen. Nähme er den Spaltentext trotzdem mit, köstete eine
+    /// gesperrte Datei den Prüfschirm seine Werte — und der nächste Lauf über dieselbe
+    /// unlesbare Datei brächte sie nicht zurück.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_leerer_Fang_laesst_auch_den_Spaltentext_stehen()
+    {
+        var beleg = await AbgelegtAsync("09 9292 9910 LOSS LLIQ NvgI");
+
+        await using (var vorher = database.Context())
+        {
+            vorher.DocumentTextCaches.Add(new FinanzApp.Api.Data.Entities.DocumentTextCache
+            {
+                DocumentId = beleg,
+                Content = "{\"Seiten\":1,\"Zeilen\":[]}",
+                FileSize = 8,
+                FileWrittenAt = clock.Now,
+                CreatedAt = clock.Now,
+            });
+
+            await vorher.SaveChangesAsync();
+        }
+
+        leser.Fang = Inhalt(TextSource.Recognition);
+
+        Assert.False((await Dienst().RereadTextAsync(beleg))?.Uebernommen);
+
+        await using var context = database.Context();
+        Assert.Single(context.DocumentTextCaches.Where(t => t.DocumentId == beleg));
+    }
+
     // ── Und was er nicht darf ─────────────────────────────────────────────────────────────
 
     [Fact]

@@ -2192,6 +2192,29 @@ public sealed class DocumentService(
             // Ablage genannt.
             document.UpdatedAt = clock.Now;
 
+            // Der aufgehobene Spaltentext muss weg, sonst wirkt dieser Knopf nur halb.
+            //
+            // Es gibt zwei Texte je Beleg: diesen flachen und den Spaltentext, den der
+            // Prüfschirm liest. Der hängt an Größe und Änderungszeit der Datei — und die
+            // ändert sich hier nicht. Er galte also weiter, obwohl er aus genau der Lesung
+            // stammt, die jemand gerade verworfen hat.
+            //
+            // Was das anrichtet, ist an einer fotografierten Gehaltsabrechnung gemessen: Im
+            // alten Spaltentext standen die Beschriftungen losgerissen von ihren Beträgen,
+            // die Leseregeln fanden nichts, und die Werte kamen nur über die zweite Lesung
+            // herein — mit „nur in der zweiten Lesung" gestempelt und auf unsicher gesetzt.
+            // Richtig gelesen waren sie längst. Siehe <see cref="DocumentScanService"/>.
+            //
+            // Nur gelöscht und nicht neu geschrieben: Den Spaltentext schreibt eine einzige
+            // Stelle, und die liegt im Prüfschritt. Von hier aus ist sie nicht erreichbar,
+            // und eine zweite Schreibstelle wäre der schlechtere Tausch — sie hielte beim
+            // ersten Zusatzfeld nicht mehr Schritt. Die nächste Nachschau liest neu.
+            var aufgehoben = await db.DocumentTextCaches
+                .Where(t => t.DocumentId == document.Id)
+                .ToListAsync(ct);
+
+            db.DocumentTextCaches.RemoveRange(aufgehoben);
+
             await db.SaveChangesAsync(ct);
 
             return new TextRereadResultDto
