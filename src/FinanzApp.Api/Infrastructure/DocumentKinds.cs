@@ -29,6 +29,28 @@ public enum DocumentLocator
 
     /// <summary>Der Wert steht in der Zeile <em>nach</em> einer Beschriftung.</summary>
     NextLine,
+
+    /// <summary>
+    /// Der Wert steht in derselben Spalte, ein oder zwei Zeilen unter der Spaltenüberschrift.
+    /// </summary>
+    /// <remarks>
+    /// <para>Für die Tabelle, die nicht als Tabelle ankommt. Ein PDF mit eigener Textebene
+    /// setzt Kopf und Wert in <em>eine</em> Zeile; eine Texterkennung am Foto bricht dieselbe
+    /// Tabelle anders um — erst die Reihe der Überschriften, darunter die Reihe der Beträge.
+    /// Ein Muster, das beides in einer Zeile erwartet, findet dort nichts.</para>
+    /// <para>Gesucht wird die Zeile, deren <b>letzte</b> Zelle auf die Beschriftung <em>endet</em>.
+    /// Beides trägt, und jedes etwas anderes.</para>
+    /// <para><em>Enden</em> statt enthalten: In der echten Ablage steht dasselbe Wort auch mitten
+    /// in einem Satz („Der Auszahlungsbetrag wird mit der Abrechnung verrechnet“). Das ist keine
+    /// Spaltenüberschrift.</para>
+    /// <para><em>Letzte</em> Zelle, weil der Wert aus der letzten Zelle der Wertzeile kommt:
+    /// Beide müssen in derselben Spalte stehen. Steht die Beschriftung in der Mitte und eine
+    /// weitere dahinter, gehört der Betrag ganz rechts jener anderen.</para>
+    /// <para>Genommen wird die letzte Zelle der Wertzeile, und sie muss <em>ganz</em> eine Zahl
+    /// sein. Ein Bruchstück aus einer zerlesenen Zelle wäre ein falscher Betrag, der sich als
+    /// sicherer Wert ausgibt.</para>
+    /// </remarks>
+    ColumnBelow,
 }
 
 /// <summary>Womit eine Rechenprobe prüft.</summary>
@@ -114,6 +136,29 @@ public sealed record DocumentFieldRule
 
     /// <summary>Ohne Garantie — nie Teil einer Vermögenssumme.</summary>
     public bool Soft { get; init; }
+
+    /// <summary>Der zweite Weg, wenn der erste nichts findet.</summary>
+    /// <remarks>
+    /// Dasselbe Feld steht je nach Herkunft des Belegs anders auf dem Blatt. Ein Weg mehr ist
+    /// kein Ersatz für den ersten: In der echten Ablage liest jeder der beiden Belege, die der
+    /// andere nicht findet.
+    /// </remarks>
+    public DocumentLocator? Fallback { get; init; }
+
+    /// <summary>
+    /// Der Schlüssel eines Feldes, gegen das dieser Wert auf Plausibilität geprüft wird.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Riegel gegen die Zahl aus der falschen Spalte. Er greift nur nach <em>unten</em>
+    /// und mit reichlich Luft: Was deutlich kleiner ist als ein Zehntel des Bezugswerts, war nie
+    /// der gesuchte Betrag, sondern stammt von nebenan oder ist zerlesen.</para>
+    /// <para><b>Verhältnis statt Grenze.</b> Eine feste Untergrenze in Euro wäre eine Zahl aus
+    /// einem bestimmten Bestand und würde anderswo falsch liegen. Das Verhältnis zwischen
+    /// Auszahlung und Brutto ist dagegen eine Eigenschaft der Lohnabrechnung selbst.</para>
+    /// <para>Das Bezugsfeld muss <b>vor</b> diesem stehen, sonst ist es beim Lesen noch nicht da.
+    /// Fehlt es, greift der Riegel nicht — er soll nichts verwerfen, was er nicht prüfen kann.</para>
+    /// </remarks>
+    public string? PlausibleAgainst { get; init; }
 
     /// <summary>
     /// Eine nackte Jahreszahl gilt als Datum — der letzte Tag dieses Jahres.
@@ -1486,6 +1531,24 @@ public static class DocumentKindLibrary
                 // Die letzte Zahl der Zeile, die die IBAN trägt. Daneben steht nur noch die
                 // Kontonummer des Arbeitgebers, und die trägt keine Nachkommastellen.
                 Pattern = @"DE\d\d[\d\s]{8,}.*?(\d{1,3}(?:[.\s]\d{3})*,\d{2})\s*$",
+                // Der zweite Weg, für die Abrechnung, die als Foto hereinkommt. Die
+                // Texterkennung bricht dieselbe Tabelle anders um: erst die Reihe der
+                // Spaltenüberschriften, darunter die Reihe der Beträge, und die Kontozeile
+                // trägt dann gar keine Zahl mehr. Das Muster oben findet dort nichts.
+                //
+                // Beide Wege stehen nebeneinander, weil jeder eine Abrechnung liest, die der
+                // andere nicht findet. An allen Abrechnungen des echten Bestands gemessen:
+                // zwei mehr gelesen, und keine einzige Zahl verändert, die vorher schon
+                // dastand.
+                //
+                // Der Riegel gegen das Brutto fängt drei Belege ab, an denen die zweite
+                // Lesart sonst eine Zahl aus der Nachbarspalte genommen hätte — darunter
+                // einer, dessen Auszahlung laut eigenem Satz mit einem anderen Monat
+                // verrechnet wurde und der deshalb gar keine nennt.
+                Fallback = DocumentLocator.ColumnBelow,
+                Labels = ["Auszahlungsbetrag"],
+                PlausibleAgainst = "brutto",
+
                 Lead = true, Optional = true,
             },
             new()
@@ -2637,7 +2700,7 @@ public sealed class DocumentFieldExtractor
                 continue;
             }
 
-            if (Find(regel, abschnitte, content, basis) is { } wert)
+            if (Find(regel, abschnitte, content, basis, werte) is { } wert)
             {
                 werte[regel.Key] = wert;
             }
@@ -2704,7 +2767,7 @@ public sealed class DocumentFieldExtractor
 
             foreach (var regel in gruppe.Fields)
             {
-                if (Find(regel, [], BlockOf(block), basis) is { } wert)
+                if (Find(regel, [], BlockOf(block), basis, werte) is { } wert)
                 {
                     werte[regel.Key] = wert;
                 }
@@ -2886,18 +2949,91 @@ public sealed class DocumentFieldExtractor
         DocumentFieldRule regel,
         Dictionary<string, List<PdfLine>> abschnitte,
         PdfContent content,
-        double basis)
+        double basis,
+        IReadOnlyDictionary<string, ReadValue> gelesen)
     {
         var zeilen = Zeilen(regel, abschnitte, content);
 
-        return regel.Locator switch
+        var wert = Suchen(regel, regel.Locator, zeilen, basis)
+                   ?? (regel.Fallback is { } zweiter ? Suchen(regel, zweiter, zeilen, basis) : null);
+
+        return Plausibel(regel, wert, gelesen) ? wert : null;
+    }
+
+    private ReadValue? Suchen(
+        DocumentFieldRule regel,
+        DocumentLocator ort,
+        IReadOnlyList<PdfLine> zeilen,
+        double basis)
+        => ort switch
         {
             DocumentLocator.Label => ByLabel(regel, zeilen, basis),
             DocumentLocator.Pattern => ByPattern(regel, zeilen, basis),
             DocumentLocator.NextLine => ByNextLine(regel, zeilen, basis),
+            DocumentLocator.ColumnBelow => ByColumnBelow(regel, zeilen, basis),
             _ => null,
         };
+
+    /// <summary>Wie viel kleiner als sein Bezugswert ein Wert noch sein darf.</summary>
+    /// <remarks>
+    /// Reichlich Luft mit Absicht. Der Riegel soll die Zahl aus der Nachbarspalte abfangen, und
+    /// die liegt um Größenordnungen daneben, nicht um ein Viertel. Ein knapper Wert wäre eine
+    /// Behauptung darüber, wie ein Beleg auszusehen hat.
+    /// </remarks>
+    private const decimal Mindestanteil = 0.1m;
+
+    /// <summary>Ob ein Wert neben seinem Bezugsfeld bestehen kann.</summary>
+    private static bool Plausibel(
+        DocumentFieldRule regel,
+        ReadValue? wert,
+        IReadOnlyDictionary<string, ReadValue> gelesen)
+    {
+        if (wert?.Number is not { } zahl || regel.PlausibleAgainst is not { } schluessel)
+        {
+            return true;
+        }
+
+        // Ohne Bezugswert wird nicht geprüft und nichts verworfen: Ein Riegel, der mangels
+        // Vergleich zuschlägt, nimmt mehr weg als er abhält.
+        return !gelesen.TryGetValue(schluessel, out var bezug)
+               || bezug.Number is not { } grundlage
+               || grundlage <= 0
+               || zahl >= grundlage * Mindestanteil;
     }
+
+    /// <summary>
+    /// Der Wert steht in derselben Spalte, ein oder zwei Zeilen unter der Überschrift.
+    /// </summary>
+    private ReadValue? ByColumnBelow(
+        DocumentFieldRule regel, IReadOnlyList<PdfLine> zeilen, double basis)
+    {
+        for (var i = 0; i < zeilen.Count - 1; i++)
+        {
+            // Die LETZTE Zelle muss auf die Beschriftung enden. Eine, die das Wort nur
+            // enthält, steht mitten in einem Satz — und darunter beginnt keine Wertspalte.
+            if (zeilen[i].Cells is not [.., var kopf]
+                || !regel.Labels.Any(
+                    l => kopf.TrimEnd().EndsWith(l, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            // Eine Zeile weiter, höchstens zwei: Dazwischen steht mitunter eine Zeile, die
+            // die Texterkennung aus der Nachbarspalte eingeschoben hat.
+            for (var n = 1; n <= Spaltentiefe && i + n < zeilen.Count; n++)
+            {
+                if (zeilen[i + n].Cells is [.., var zelle] && Read(regel, zelle) is { } wert)
+                {
+                    return wert with { Page = zeilen[i + n].Page, Confidence = basis };
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Wie viele Zeilen unter der Überschrift noch als ihre Wertzeile gelten.</summary>
+    private const int Spaltentiefe = 2;
 
     /// <summary>
     /// Die Zeilen, in denen ein Feld gesucht wird.
