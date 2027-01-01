@@ -246,6 +246,34 @@ public sealed class IncomeTaxCertificateApplyTests : IDisposable
             pruef.Documents.Single(d => d.Id == eingang.DocumentId).DocumentDate);
     }
 
+    // ── Der Prüfschritt ist der Schirm davor ───────────────────────────────────
+
+    /// <summary>
+    /// <b>Der Prüfschritt führt keine Werteliste — und liest den Stichtag trotzdem.</b>
+    /// </summary>
+    /// <remarks>
+    /// Das ist die Ursache eines Fehlers, den erst der Blick auf den laufenden Schirm zeigte:
+    /// Die Werteliste lässt Kopfwerte — Stichtag, Absender, Vertragsnummer — bewusst weg,
+    /// weil sie oben im Vorschlag stehen. Eine Art, die NUR einen Kopfwert führt, hat damit
+    /// null Zeilen, und der Werteschirm stand leer da: Schrittleiste, ein scharfes
+    /// „Werte übernehmen“, darunter nichts. Geradegezogen wurde es am Schirm — er steigt
+    /// jetzt beim Vorschlag ein. Die Zahl hier ist der Grund dafür und gehört gemessen,
+    /// damit niemand sie später für einen Lesefehler hält.
+    /// </remarks>
+    [Fact]
+    public async Task Der_Pruefschritt_fuehrt_keine_Werteliste()
+    {
+        var eingang = await EinliefernAsync(Bescheinigung());
+
+        using var context = database.Context();
+
+        var pruefung = await Scans(Bescheinigung(), context).ReviewAsync(eingang.DocumentId);
+
+        Assert.Empty(pruefung.Fields);
+        Assert.Equal(new DateOnly(2026, 12, 31), pruefung.AsOf);
+        Assert.Null(pruefung.Blocker);
+    }
+
     public void Dispose()
     {
         database.Dispose();

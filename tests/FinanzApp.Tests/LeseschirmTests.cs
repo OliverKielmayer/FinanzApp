@@ -185,4 +185,47 @@ public sealed class LeseschirmTests
         Assert.Contains("NeuAusAdresse is \"true\"", quelle, StringComparison.Ordinal);
         Assert.Contains("GetScanReviewAsync(beleg, neu: Neu)", quelle, StringComparison.Ordinal);
     }
+
+    // ── Wenn es nichts zu prüfen gibt ─────────────────────────────────────────
+
+    /// <summary>
+    /// Ohne Werte steigt die Seite beim Vorschlag ein und nicht im Werteschritt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Der Anlass.</b> Die Werteliste lässt Kopfwerte — Stichtag, Absender,
+    /// Vertragsnummer — bewusst weg, weil sie oben im Vorschlag stehen. Eine Art, die nur
+    /// einen Kopfwert führt, hat damit null Zeilen, und der Werteschirm stand leer da:
+    /// Schrittleiste, Knopfreihe, darunter nichts — und darüber ein scharfes
+    /// „Werte übernehmen“. Es trifft nicht nur diese eine Art, sondern jeden Beleg, dessen
+    /// Erkennung gar nichts hergab.</para>
+    /// <para><b>Was der Vorschlag dafür trägt:</b> Art, Ziel, Ablageweg, Dokumentdatum und
+    /// den Stichtag — den sogar zum Eintippen, und das ist genau der Fall, in dem die
+    /// Erkennung ihn nicht hergab.</para>
+    /// </remarks>
+    [Fact]
+    public void Ohne_Werte_steigt_die_Seite_beim_Vorschlag_ein()
+        => Assert.Contains(
+            "step = analysis.Fields.Count > 0 ? Step.Values : Step.Proposal;",
+            Scanschirm(),
+            StringComparison.Ordinal);
+
+    /// <summary>
+    /// Und es gibt keinen Knopf dorthin, wo nichts steht.
+    /// </summary>
+    /// <remarks>
+    /// Der Knopf trägt seine Anzahl im Namen — „Werte prüfen (0)“ sagte also sogar, dass er
+    /// nichts zeigen wird, und führte trotzdem hin. Ein Knopf, der sicher nichts tut, ist
+    /// schlimmer als keiner.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Werte_gibt_es_keinen_Knopf_zum_Werteschirm()
+    {
+        var quelle = Scanschirm();
+
+        var bedingung = quelle.IndexOf("@if (vorschlag.Fields.Count > 0)", StringComparison.Ordinal);
+        var knopf = quelle.IndexOf("Werte pr\u00fcfen (@vorschlag.Fields.Count)", StringComparison.Ordinal);
+
+        Assert.True(bedingung > 0, "Der Knopf zum Werteschirm steht ohne Bedingung da.");
+        Assert.True(knopf > bedingung, "Die Bedingung steht nicht vor dem Knopf.");
+    }
 }

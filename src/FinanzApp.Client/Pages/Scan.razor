@@ -263,9 +263,19 @@ else if (step == Step.Proposal && analysis is { } vorschlag)
                 @onclick="ConfirmAsync">
             <ActionIcon Name="ablegen" />@(vorschlag.ReplacesNote is null ? "Übernehmen" : "Übernehmen und ersetzen")
         </button>
-        <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Values)">
-            <ActionIcon Name="betrag" />Werte prüfen (@vorschlag.Fields.Count)
-        </button>
+        @*
+            Kein Knopf, wo es nichts zu prüfen gibt. Die Werteliste lässt Kopfwerte — Stichtag,
+            Absender, Vertragsnummer — bewusst weg, weil sie oben stehen; bei einer Art, die
+            NUR Kopfwerte führt, bleibt sie damit leer. Der Knopf führte dann auf einen
+            Schirm, der nichts zeigt: Schrittleiste, Knopfreihe, und darunter nichts. Ein
+            Knopf, der sicher nichts tut, ist schlimmer als keiner.
+        *@
+        @if (vorschlag.Fields.Count > 0)
+        {
+            <button type="button" class="btn btn-secondary" @onclick="@(() => step = Step.Values)">
+                <ActionIcon Name="betrag" />Werte prüfen (@vorschlag.Fields.Count)
+            </button>
+        }
     </div>
 }
 else if (step == Step.Values && analysis is { } geprueft)
@@ -698,7 +708,15 @@ else if (step == Step.Done && result is { } fertig)
         try
         {
             analysis = await Api.GetScanReviewAsync(beleg, neu: Neu);
-            step = Step.Values;
+
+            // In den Werteschritt nur, wenn es Werte zu prüfen gibt. Sonst in den Vorschlag:
+            // Der trägt Art, Ziel, Ablage und Stichtag — und den Stichtag sogar zum
+            // Eintippen, was genau der Fall ist, in dem die Erkennung ihn nicht hergab.
+            //
+            // Gefunden an der ersten Art, die nur einen Kopfwert führt: Der Schirm stand
+            // leer da, mit einem scharfen „Werte übernehmen“ darüber. Es trifft aber
+            // nicht nur sie — auch einen Beleg, dessen Erkennung gar nichts hergegeben hat.
+            step = analysis.Fields.Count > 0 ? Step.Values : Step.Proposal;
         }
         catch (ApiException ex)
         {
