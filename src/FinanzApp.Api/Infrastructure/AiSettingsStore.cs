@@ -151,8 +151,9 @@ public sealed class SettingsDocumentReader(
 
     /// <summary>Legt das Blatt dem vor, der es lesen kann.</summary>
     public Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
-        => For(text).ReadAsync(inhalt, medientyp, text, ct);
+        byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default)
+        => For(text).ReadAsync(inhalt, medientyp, text, arten, ct);
 }
 
 /// <summary>

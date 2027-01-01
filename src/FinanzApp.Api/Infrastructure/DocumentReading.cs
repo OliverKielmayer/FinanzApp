@@ -138,8 +138,12 @@ public interface IDocumentReader
     /// selbst ansieht, braucht ihn nicht; einer, der nur Text verarbeitet, hat ohne ihn nichts
     /// zu lesen.
     /// </param>
+    /// <param name="arten">
+    /// Wie der Haushalt seine Belegarten nennt.
+    /// </param>
     Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default);
+        byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -192,7 +196,8 @@ public sealed class NoDocumentReader : IDocumentReader
     public bool Local => true;
 
     public Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+        byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default)
         => Task.FromResult<DocumentFacts?>(null);
 }
 
@@ -237,6 +242,50 @@ public static class DocumentFactsJson
     /// um, folgt der eine Leser und der andere nicht — und auffallen würde es nur bei dem,
     /// den gerade jemand benutzt.
     /// </remarks>
+    /// <summary>
+    /// Die Feldliste — mit den Artnamen des Haushalts, wenn es welche gibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne sie antwortet das Modell mit einem eigenen Wort, und das ist oft dasselbe
+    /// in anderen Worten: „Versicherungsschein“, wo der Haushalt „Versicherungspolice“
+    /// führt, „Abrechnung“ für eine Gehaltsabrechnung, „Arztbericht“ für einen Arztbrief.
+    /// Nicht falsch — nur anders benannt, und damit unbrauchbar für einen Vergleich.</para>
+    /// <para>Am 01.01.2027 an Belegen gemessen, deren Art ein Mensch selbst gesetzt hatte:
+    /// Mit der Liste trifft das Modell gut dreimal so oft genau diese Art, und es antwortet
+    /// dann <em>immer</em> mit einem Namen, den der Haushalt auch führt. Die Zahl der
+    /// Fehlgriffe blieb dabei gleich — es nennt nicht mehr Falsches, sondern weniger
+    /// Unbrauchbares.</para>
+    /// <para><b>Ein Vorschlag bleibt es trotzdem.</b> Die Liste sagt, wie der Haushalt
+    /// spricht, nicht was auf dem Blatt steht. Passt keiner der Namen, soll das Modell
+    /// seinen eigenen schreiben — ein hineingezwungener Name wäre eine Erfindung, und die
+    /// sieht aus wie eine Lesung.</para>
+    /// </remarks>
+    /// <summary>
+    /// Die Artnamen als eigener Absatz — für einen Leser, dem die Feldliste nicht vorliegt.
+    /// </summary>
+    /// <remarks>
+    /// Claude bekommt die Felder über ein Schema und nicht über <see cref="Felder"/>; der
+    /// Hinweis muss dort also anders andocken. <b>Gemessen wurde nur die andere Form</b>, die
+    /// in der Feldliste. Dass derselbe Satz auch hier wirkt, ist naheliegend und ungeprüft
+    /// — wer es wissen will, misst es.
+    /// </remarks>
+    public static string Artenwahl(IReadOnlyList<string>? arten)
+        => arten is not { Count: > 0 }
+            ? string.Empty
+            : "\n\nFür \"art\": Passt eines dieser Wörter, nimm genau dieses: "
+              + string.Join(", ", arten)
+              + ". Passt keines, schreibe ein eigenes Wort.";
+
+    public static string FelderMit(IReadOnlyList<string>? arten)
+        => arten is not { Count: > 0 }
+            ? Felder
+            : Felder.Replace(
+                "\"art\" — was für ein Schreiben es ist, in einem Wort",
+                "\"art\" — was für ein Schreiben es ist, in einem Wort. Passt eines dieser\n"
+                + "        Wörter, nimm genau dieses: " + string.Join(", ", arten) + ".\n"
+                + "        Passt keines, schreibe ein eigenes Wort",
+                StringComparison.Ordinal);
+
     public const string Felder = """
         "datum" — das Datum des Schreibens
         "betrag" — der geforderte Betrag als Zahl

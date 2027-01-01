@@ -54,7 +54,7 @@ public sealed class ClaudeDocumentReader(
     /// heraussucht, hat beim Heraussuchen etwas vor sich; wer erst die Felder füllt, rät sie
     /// aus dem Gesamteindruck.</para>
     /// </remarks>
-    private static readonly string Frage = """
+    private static readonly string Grundfrage = """
         Dies ist ein Beleg aus einer privaten Ablage — eine Rechnung, ein Schreiben einer
         Behörde, einer Versicherung oder eines Anbieters.
 
@@ -62,6 +62,10 @@ public sealed class ClaudeDocumentReader(
         Lies danach die Felder aus diesem abgeschriebenen Text heraus.
 
         """ + DocumentFactsJson.Felderregeln;
+
+    /// <summary>Die Frage — mit den Artnamen des Haushalts, wenn es welche gibt.</summary>
+    private static string Frage(IReadOnlyList<string>? arten)
+        => Grundfrage + DocumentFactsJson.Artenwahl(arten);
 
     private static readonly JsonSerializerOptions Lesart = new(JsonSerializerDefaults.Web);
 
@@ -71,7 +75,8 @@ public sealed class ClaudeDocumentReader(
     /// soll — und bei einem Blatt ohne Textebene gäbe es ihn gar nicht.
     /// </remarks>
     public async Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+        byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default)
     {
         if (!Available)
         {
@@ -114,7 +119,7 @@ public sealed class ClaudeDocumentReader(
                             Content = new List<ContentBlockParam>
                             {
                                 blatt,
-                                new TextBlockParam { Text = Frage },
+                                new TextBlockParam { Text = Frage(arten) },
                             },
                         },
                     ],

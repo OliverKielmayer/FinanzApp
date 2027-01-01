@@ -189,9 +189,20 @@ public sealed class DocumentReadingService(
             inhalt = speicher.ToArray();
         }
 
+        // Wie der Haushalt seine Belegarten nennt. Ohne diese Liste antwortet das Modell in
+        // eigenen Worten -- und das ist oft dieselbe Sache anders benannt, also unbrauchbar
+        // fuer einen Vergleich. Ausgemusterte bleiben draussen: Ein Name, den niemand mehr
+        // fuehrt, waere ein Vorschlag auf ein Kaestchen, das es nicht mehr gibt.
+        var arten = await db.DocumentTypes
+            .AsNoTracking()
+            .Where(t => !t.IsRetired)
+            .OrderBy(t => t.Name)
+            .Select(t => t.Name)
+            .ToListAsync(ct);
+
         // Der schon vorhandene Text geht mit. Wer das Blatt selbst ansieht, lässt ihn liegen;
         // wer nur Text verarbeitet, hätte ohne ihn nichts zu lesen.
-        if (await leser.ReadAsync(inhalt, datei.ContentType, beleg.ContentText, ct)
+        if (await leser.ReadAsync(inhalt, datei.ContentType, beleg.ContentText, arten, ct)
                 is not { } gelesen)
         {
             return null;

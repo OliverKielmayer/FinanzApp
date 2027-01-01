@@ -795,7 +795,8 @@ public sealed class BelegLesenTests : IDisposable
         public string? Bekam { get; private set; }
 
         public Task<DocumentFacts?> ReadAsync(
-            byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+            byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default)
         {
             Bekam = text;
 

@@ -88,7 +88,8 @@ public sealed class OllamaDocumentReader(
 
     /// <inheritdoc />
     public async Task<DocumentFacts?> ReadAsync(
-        byte[] inhalt, string medientyp, string? text = null, CancellationToken ct = default)
+        byte[] inhalt, string medientyp, string? text = null,
+        IReadOnlyList<string>? arten = null, CancellationToken ct = default)
     {
         if (!Available)
         {
@@ -112,7 +113,7 @@ public sealed class OllamaDocumentReader(
                 new OllamaRequest
                 {
                     Model = ModelName,
-                    Prompt = Frage(beleg),
+                    Prompt = Frage(beleg, arten),
                     Format = "json",
                     Stream = false,
                     Think = false,
@@ -400,7 +401,7 @@ public sealed class OllamaDocumentReader(
     }
 
     /// <summary>Die Frage — dieselben Feldregeln wie draußen, anderer Anfang.</summary>
-    public static string Frage(string beleg) => $"""
+    public static string Frage(string beleg, IReadOnlyList<string>? arten = null) => $"""
         Dies ist der Text eines Belegs aus einer privaten Ablage — eine Rechnung, ein Schreiben
         einer Behörde, einer Versicherung oder eines Anbieters.
 
@@ -410,7 +411,7 @@ public sealed class OllamaDocumentReader(
         {DocumentFactsJson.Felderregeln}
 
         Antworte mit einem JSON-Objekt und sonst nichts. Die Felder:
-        {DocumentFactsJson.Felder}
+        {DocumentFactsJson.FelderMit(arten)}
 
         Der Beleg:
         ---

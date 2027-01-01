@@ -119,6 +119,75 @@ public class OllamaLeserTests
         Assert.DoesNotContain("Schreibe zuerst", frage, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Die Artnamen des Haushalts stehen in der Frage — bei der Art und nirgends sonst.
+    /// </summary>
+    /// <remarks>
+    /// Ohne sie antwortet das Modell in eigenen Worten, und das ist oft dieselbe Sache anders
+    /// benannt: „Versicherungsschein“, wo der Haushalt „Versicherungspolice“ führt. Nicht
+    /// falsch — nur unbrauchbar für einen Vergleich.
+    /// </remarks>
+    [Fact]
+    public void Die_Frage_traegt_die_Artnamen_des_Haushalts()
+    {
+        var frage = OllamaDocumentReader.Frage(
+            "Beleg", ["Versicherungspolice", "Gehaltsabrechnung"]);
+
+        Assert.Contains("Versicherungspolice, Gehaltsabrechnung", frage, StringComparison.Ordinal);
+        Assert.Contains("nimm genau dieses", frage, StringComparison.Ordinal);
+
+        // Bei der Art und nicht irgendwo: Sonst stuenden die Namen als Aufzaehlung im Raum,
+        // und das Modell bezoege sie auf das naechstbeste Feld.
+        var beiDerArt = frage.IndexOf("nimm genau dieses", StringComparison.Ordinal);
+        var beiDerTitelzeile = frage.IndexOf("\"titel\"", StringComparison.Ordinal);
+
+        Assert.True(beiDerArt > frage.IndexOf("\"art\"", StringComparison.Ordinal));
+        Assert.True(beiDerArt < beiDerTitelzeile);
+    }
+
+    /// <summary>
+    /// Ohne Artnamen bleibt die Feldliste, wie sie war.
+    /// </summary>
+    /// <remarks>
+    /// Ein leerer Haushalt und eine leere Liste sind dasselbe: Es gibt nichts vorzuschlagen.
+    /// Ein angehängtes „nimm genau dieses:“ ohne Namen dahinter wäre eine Anweisung ins
+    /// Leere, und das Modell beantwortet sie trotzdem.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Artnamen_bleibt_die_Feldliste_unveraendert()
+    {
+        foreach (var arten in new[] { null, Array.Empty<string>() })
+        {
+            Assert.Equal(DocumentFactsJson.Felder, DocumentFactsJson.FelderMit(arten));
+            Assert.Equal(string.Empty, DocumentFactsJson.Artenwahl(arten));
+        }
+    }
+
+    /// <summary>
+    /// Die Artnamen landen wirklich in der Feldliste.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Prüfung gegen die stille Wirkungslosigkeit.</b> Die Namen werden in die
+    /// Zeile der Art hineingesetzt, und gefunden wird diese Zeile an ihrem Wortlaut. Formuliert
+    /// sie jemand um, findet das nichts mehr — und gibt klaglos die unveränderte Liste
+    /// zurück. Der Bau bliebe grün, die Frage sähe richtig aus, und die ganze Sache wäre
+    /// weg, ohne dass irgendwo etwas bricht.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Artnamen_veraendern_die_Feldliste_wirklich()
+    {
+        var mit = DocumentFactsJson.FelderMit(["Musterart"]);
+
+        Assert.NotEqual(DocumentFactsJson.Felder, mit);
+        Assert.Contains("Musterart", mit, StringComparison.Ordinal);
+
+        // Und die übrigen Felder stehen unversehrt daneben.
+        foreach (var feld in new[] { "datum", "betrag", "faellig", "absender", "nummer", "titel" })
+        {
+            Assert.Contains($"\"{feld}\"", mit, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>Ohne eigenes Lesemodell nimmt er das der Forderungssuche.</summary>
     [Theory]
     [InlineData("", "qwen2.5:7b")]
