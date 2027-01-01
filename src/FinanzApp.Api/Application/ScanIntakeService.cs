@@ -483,11 +483,42 @@ public sealed class ScanIntakeService(
         }
     }
 
-    /// <summary>Setzt Dokumenttyp und Herkunft am frisch abgelegten Dokument.</summary>
+    /// <summary>Der Weg von Hand: lesen und in den Posteingang legen, sonst nichts.</summary>
     /// <remarks>
-    /// Die Herkunft steht als Beschreibung dort, wo sie hingehört: am Dokument. Wer im Eingang
-    /// eine Datei findet, die er nicht erwartet hat, sieht damit, aus welchem Ordner sie kam.
+    /// <para><b>Warum ein Eintrag, wo doch ein Mensch gerade auf den Prüfschritt sieht:</b> Er
+    /// sieht ihn nur, solange er hinsieht. Am Telefon wird man unterbrochen, wechselt die App,
+    /// legt sie weg — und danach existiert der Beleg, ohne dass irgendetwas auf ihn zeigt.
+    /// Nicht im Posteingang, nicht an einer Art, und auf dem Belegschirm steht „Noch einmal
+    /// einlesen“ nur, wenn eine Leseregel greift. Für den nicht erkannten Zettel gab es
+    /// damit gar keinen Weg zurück.</para>
+    /// <para>Im gewöhnlichen Fall sieht den Eintrag trotzdem niemand: Geht der Prüfschritt
+    /// zu Ende, hakt die Übernahme ihn im selben Atemzug ab.</para>
+    /// <para><b>Nur lesen und eintragen.</b> Der Weg aus dem überwachten Ordner ordnet daneben
+    /// Typ und Ziel zu, weil dort niemand steht. Hier tut das gleich ein Mensch, auf dem
+    /// Schirm, der schon offen ist.</para>
     /// </remarks>
+    public async Task<ScanAnalysisDto> ByHandAsync(
+        Stream content, string fileName, CancellationToken ct = default)
+    {
+        var analyse = await scans.AnalyseAsync(content, fileName, IntakeSource.Camera, ct: ct);
+
+        // Eine Dublette liegt schon in der Ablage und womoeglich laengst an ihrem Platz. Sie ein
+        // zweites Mal in die Arbeitsliste zu legen hiesse, Arbeit zu erfinden.
+        if (analyse.DuplicateOfDocumentId is null)
+        {
+            await EingangAsync(
+                IntakeSource.Camera, analyse.DocumentId, analyse.TargetName, analyse.PageCount,
+
+                // Keine Aussage ueber die Leseregeln, sondern ueber die Arbeit: Der Eingang
+                // schreibt daneben "erkannt" oder "pruefen", und zu pruefen ist hier noch
+                // alles -- zugeordnet hat dieser Weg nichts.
+                recognised: false,
+                analyse.SameFilingDocumentId, ct);
+        }
+
+        return analyse;
+    }
+
     /// <summary>
     /// Der Eintrag im Posteingang — für den nachgezogenen Bestand keiner.
     /// </summary>
@@ -510,6 +541,11 @@ public sealed class ScanIntakeService(
             ? null
             : await inbox.AddAsync(documentId, sender, pageCount, recognised, duplicateOf, ct);
 
+    /// <summary>Setzt Dokumenttyp und Herkunft am frisch abgelegten Dokument.</summary>
+    /// <remarks>
+    /// Die Herkunft steht als Beschreibung dort, wo sie hingehört: am Dokument. Wer im Eingang
+    /// eine Datei findet, die er nicht erwartet hat, sieht damit, aus welchem Ordner sie kam.
+    /// </remarks>
     private async Task StampAsync(
         int documentId, int? typeId, string? typeName, string? source, IntakeSource via,
         CancellationToken ct)

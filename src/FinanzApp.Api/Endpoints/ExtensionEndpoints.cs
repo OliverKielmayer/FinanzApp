@@ -958,15 +958,19 @@ public static class ExtensionEndpoints
         // Der Weg von Hand: Hier hat jemand die Kamera gehalten oder eine Datei gewählt.
         // Das steht fest, weil nur die Oberfläche diesen Endpunkt ruft — der Dienst nimmt
         // „/intake“ und sagt dort selbst, woher er kommt.
+        //
+        // Er geht über den Einlieferungsdienst und nicht geradewegs in die Analyse, weil dort
+        // die Regel steht, wer in den Posteingang kommt. Ohne ihn lag ein von Hand eingelesener
+        // Beleg in der Ablage, ohne dass irgendetwas auf ihn zeigte, sobald jemand den
+        // Prüfschritt verließ — am Telefon der Normalfall.
         api.MapPost("/analyse", async (
-            IFormFile file, DocumentScanService service, CancellationToken ct) =>
+            IFormFile file, ScanIntakeService service, CancellationToken ct) =>
         {
             await using var content = file.OpenReadStream();
 
             try
             {
-                return Results.Ok(
-                    await service.AnalyseAsync(content, file.FileName, IntakeSource.Camera, ct: ct));
+                return Results.Ok(await service.ByHandAsync(content, file.FileName, ct));
             }
             catch (ArgumentException ex)
             {
