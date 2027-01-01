@@ -166,7 +166,12 @@ public sealed class DocumentScanService(
                       "Aus dieser Datei ist auch mit den heutigen Leseregeln keine Art zu "
                       + "erkennen — übernehmen lässt sich daraus nichts.");
 
-        var gelesen = Gegengelesen(art, extractor.Read(art, inhalt, rowValues, values), dokument);
+        // Was frueher jemand eingetragen hat, steht wieder da. Es kommt denselben Weg herein
+        // wie eine frische Eingabe aus der Maske: So gilt fuer beide dieselbe Leseregel, und
+        // der Pruefschritt zeigt es als das, was es ist -- von Hand und nicht gelesen.
+        var eingaben = await MitEingetragenemAsync(art, dokument.Id, values, ct);
+
+        var gelesen = Gegengelesen(art, extractor.Read(art, inhalt, rowValues, eingaben), dokument);
 
         // Eine Berichtigung für eine Zeile, die es nicht gibt, ist kein Grund weiterzumachen.
         // Sie käme aus einem Schirm, der eine andere Tabelle gesehen hat als diese — und still
@@ -186,6 +191,56 @@ public sealed class DocumentScanService(
         }
 
         return await DescribeAsync(art, inhalt, gelesen, dokument, dokument.FileName, ct);
+    }
+
+    /// <summary>Legt frühere Eintragungen unter die Korrekturen aus der Maske.</summary>
+    /// <remarks>
+    /// <para>Was die Maske diesmal schickt, gilt davor: Wer gerade tippt, berichtigt damit
+    /// auch seine eigene frühere Eingabe.</para>
+    /// <para>Nur Felder dieser Art. Eingetragene Paare ohne Regel gehören nicht in den
+    /// Prüfschritt — sie stehen am Beleg und haben dort ihren eigenen Platz.</para>
+    /// <para>Es kann nur treffen, wo nichts gelesen wurde: Die Übernahme schreibt einen
+    /// Eintrag nur dann, wenn das Feld keine Lesung hat. Eine Lesung wird hier also nie
+    /// verdeckt.</para>
+    /// </remarks>
+    private async Task<IReadOnlyDictionary<string, string>?> MitEingetragenemAsync(
+        DocumentKind art,
+        int documentId,
+        IReadOnlyDictionary<string, string>? ausDerMaske,
+        CancellationToken ct)
+    {
+        var frueher = await db.DocumentExtractions
+            .Where(x => x.DocumentId == documentId && x.ByHand)
+            .ToListAsync(ct);
+
+        if (frueher.Count == 0)
+        {
+            return ausDerMaske;
+        }
+
+        Dictionary<string, string>? zusammen = null;
+
+        foreach (var regel in art.Fields)
+        {
+            if (ausDerMaske?.ContainsKey(regel.Key) == true)
+            {
+                continue;
+            }
+
+            if (frueher.FirstOrDefault(x => x.FieldKey == regel.Key)?.Value
+                is not { Length: > 0 } wert)
+            {
+                continue;
+            }
+
+            zusammen ??= ausDerMaske is null
+                ? new Dictionary<string, string>(StringComparer.Ordinal)
+                : new Dictionary<string, string>(ausDerMaske, StringComparer.Ordinal);
+
+            zusammen[regel.Key] = wert;
+        }
+
+        return zusammen ?? ausDerMaske;
     }
 
     /// <summary>Unsicher genug, dass die Maske die Zeile hervorhebt.</summary>
@@ -694,6 +749,61 @@ public sealed class DocumentScanService(
         foreach (var zeile in rohwerte)
         {
             zeile.Confirmed = true;
+        }
+
+        // Eine getippte Zahl, fuer die es keine Lesung gibt, bleibt am Beleg stehen.
+        //
+        // Ohne diese Schleife lebte sie nur im Zielobjekt. Der Pruefschritt sagte beim
+        // naechsten Oeffnen wieder "nicht gelesen", und eine zweite Uebernahme griffe zum
+        // Rueckfall -- bei einer Abrechnung auf das Netto. Daneben stuende "wird
+        // uebernommen", und uebernommen wuerde etwas anderes, lautlos.
+        //
+        // Nur wo nichts gelesen wurde. Steht eine Lesung da, ist die Eingabe ein Widerspruch
+        // zu ihr, und beide nebeneinander zu behalten ist der Sinn des Abdrucks: Sonst
+        // verloere er genau die Zahl, gegen die sich die Eingabe vergleichen laesst. Die
+        // Eingabe kommt dann weiter bei jeder Uebernahme aus der Maske mit, wie bisher.
+        foreach (var regel in art.Fields)
+        {
+            if (request.Values?.ContainsKey(regel.Key) != true
+                || !werte.TryGetValue(regel.Key, out var eingetragen))
+            {
+                continue;
+            }
+
+            var vorhanden = rohwerte.FirstOrDefault(x => x.FieldKey == regel.Key);
+
+            // Eine Lesung bleibt unberuehrt -- der Grund steht oben.
+            if (vorhanden is { ByHand: false })
+            {
+                continue;
+            }
+
+            // Eine zweite Eingabe ersetzt die erste. Ohne diesen Zweig stuende beim naechsten
+            // Oeffnen die alte Zahl, waehrend im Ziel laengst die neue steht -- derselbe
+            // Widerspruch wie vorher, nur eine Runde spaeter.
+            if (vorhanden is not null)
+            {
+                vorhanden.Value = eingetragen.Text;
+                continue;
+            }
+
+            db.DocumentExtractions.Add(new DocumentExtraction
+            {
+                DocumentId = dokument.Id,
+                FieldKey = regel.Key,
+                Label = regel.Label,
+
+                // Dieselbe Schreibweise wie eine Lesung: Values hat sie mit derselben Regel
+                // gelesen. Sonst stuende hier "4800" und dort "4.800,00".
+                Value = eingetragen.Text,
+
+                // Keine Seite: Sie stand auf keiner.
+                SourcePage = null,
+                Confidence = 1,
+                Confirmed = true,
+                ByHand = true,
+                CreatedAt = clock.Now,
+            });
         }
 
         // Übernommen ist mehr als weggeräumt: wartet der Beleg noch im Scaneingang, ist er damit
