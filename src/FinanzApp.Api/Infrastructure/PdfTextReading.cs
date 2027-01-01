@@ -97,6 +97,23 @@ public sealed record PdfContent
     /// </remarks>
     public bool IsEncrypted { get; init; }
 
+    /// <summary>
+    /// Das durchsuchbare PDF, falls aus einem Bild eines gemacht wurde.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ein Handyfoto ist in der Ablage eine Sackgasse: nicht durchsuchbar, nicht mit
+    /// anderen Unterlagen in einem Zug zu drucken, und wer es weitergibt, gibt ein Bild weiter
+    /// statt eines Schreibens. Deshalb macht der Bildleser beim Lesen gleich ein PDF daraus —
+    /// das Foto unverändert eingebettet, der erkannte Text unsichtbar darüber.</para>
+    /// <para>Er macht es <em>hier</em> und nicht später auf Knopfdruck, weil nur hier die
+    /// Wortkästen vorliegen. Sie werden nirgends aufgehoben — aus ihnen entstehen Zeilen, und
+    /// danach sind sie fort. Ein Knopf müsste die ganze Erkennung ein zweites Mal laufen
+    /// lassen.</para>
+    /// <para>Steht hier nichts, bleibt die eingelieferte Datei, wie sie ist: bei jedem PDF,
+    /// jeder Textdatei, und auch bei einem Bild, aus dem kein PDF wurde.</para>
+    /// </remarks>
+    public byte[]? SearchableCopy { get; init; }
+
     /// <summary>Woher der Text kommt. Vorgabe ist die Textebene eines PDF.</summary>
     public TextSource Source { get; init; } = TextSource.PdfTextLayer;
 

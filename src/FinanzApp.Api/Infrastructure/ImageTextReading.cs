@@ -99,7 +99,16 @@ public sealed record OcrResponse(
     [property: JsonPropertyName("breite")] int Width,
     [property: JsonPropertyName("hoehe")] int Height,
     [property: JsonPropertyName("sprache")] string? Language,
-    [property: JsonPropertyName("woerter")] IReadOnlyList<OcrWord>? Words);
+    [property: JsonPropertyName("woerter")] IReadOnlyList<OcrWord>? Words,
+    /// <summary>
+    /// Um wie viel Grad im Uhrzeigersinn das Bild zu drehen ist, damit es aufrecht steht.
+    /// </summary>
+    /// <remarks>
+    /// Die Wörter kommen gerade an — das Erkennungsprogramm dreht sie mit. Das Bild selbst
+    /// dreht es nicht, und bei einer quer gehaltenen Handyaufnahme stehen beide deshalb um
+    /// 90 Grad zueinander verdreht. Wer sie wieder zusammenlegt, braucht diese Zahl.
+    /// </remarks>
+    [property: JsonPropertyName("drehung")] int Rotation = 0);
 
 /// <summary>
 /// Macht aus den Wörtern einer Erkennung dieselben Zeilen, die ein PDF liefert.
@@ -230,10 +239,18 @@ public static class ImageFormats
         => IsJpeg(start) || IsPng(start) || IsGif(start) || IsBmp(start)
            || IsTiff(start) || IsWebp(start) || IsHeif(start) || IsJpeg2000(start);
 
-    private static bool IsJpeg(ReadOnlySpan<byte> b)
+    /// <summary>
+    /// JPEG und PNG sind die beiden Kodierungen, die sich unverändert in ein PDF legen lassen.
+    /// </summary>
+    /// <remarks>
+    /// Deshalb sind gerade diese zwei von außen zu sehen: Der PDF-Erzeuger muss zwischen ihnen
+    /// wählen, und er soll dieselbe Prüfung benutzen wie der Leser, nicht eine zweite eigene.
+    /// </remarks>
+    public static bool IsJpeg(ReadOnlySpan<byte> b)
         => b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF;
 
-    private static bool IsPng(ReadOnlySpan<byte> b)
+    /// <inheritdoc cref="IsJpeg"/>
+    public static bool IsPng(ReadOnlySpan<byte> b)
         => b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47;
 
     private static bool IsGif(ReadOnlySpan<byte> b)
@@ -332,6 +349,11 @@ public sealed class ImageTextReader(OcrOptions options, ILogger<ImageTextReader>
 
             var woerter = OcrLayout.Words(antwort.Words ?? []);
 
+            // Aus der Zwischendatei und nicht aus dem Strom: Der ist an dieser Stelle gelesen,
+            // und ob er sich zurückspulen lässt, weiß hier niemand. Die Datei liegt noch —
+            // weggeräumt wird sie erst, wenn dieser Zweig vorbei ist.
+            var durchsuchbar = Durchsuchbar(temp, antwort);
+
             return new PdfContent
             {
                 // Ein Bild ist eine Seite. Mehrseitige Aufnahmen gibt es nicht — wer zwei Seiten
@@ -341,6 +363,7 @@ public sealed class ImageTextReader(OcrOptions options, ILogger<ImageTextReader>
                 TextIsInvisible = false,
                 ImageCount = 1,
                 Source = TextSource.Recognition,
+                SearchableCopy = durchsuchbar,
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -359,6 +382,45 @@ public sealed class ImageTextReader(OcrOptions options, ILogger<ImageTextReader>
                 // Eine Datei im Temp-Ordner, die stehen bleibt, ist kein Grund, die Analyse
                 // scheitern zu lassen. Das Betriebssystem räumt sie ohnehin weg.
             }
+        }
+    }
+
+    /// <summary>
+    /// Macht aus dem Bild ein durchsuchbares PDF — oder nichts, wenn das nicht geht.
+    /// </summary>
+    /// <remarks>
+    /// Misslingt es, bleibt die Datei das Bild, das sie war. Das ist kein stiller Ausfall,
+    /// sondern der Normalfall für jedes Format außer JPEG und PNG: Die Anwendung nimmt acht
+    /// Bildformate an, unverändert in eine Seite legen lassen sich zwei. Ein HEIC-Foto vom
+    /// iPhone bleibt also ein Foto — gelesen wird es trotzdem.
+    /// </remarks>
+    private byte[]? Durchsuchbar(string bild, OcrResponse antwort)
+    {
+        try
+        {
+            var ergebnis = SearchablePdf.Build(File.ReadAllBytes(bild), antwort);
+
+            if (ergebnis.Bytes is null)
+            {
+                log.LogDebug("Kein durchsuchbares PDF: {Grund}", ergebnis.Refusal);
+                return null;
+            }
+
+            if (ergebnis.Skipped > 0)
+            {
+                log.LogDebug(
+                    "Durchsuchbares PDF: {Gesetzt} Wörter gesetzt, {Uebergangen} übergangen.",
+                    ergebnis.Words, ergebnis.Skipped);
+            }
+
+            return ergebnis.Bytes;
+        }
+        catch (Exception ex)
+        {
+            // Ein Bild, aus dem kein PDF wird, ist immer noch ein gelesenes Bild. Die ganze
+            // Einlieferung daran scheitern zu lassen wäre der schlechtere Tausch.
+            log.LogWarning(ex, "Das durchsuchbare PDF ließ sich nicht schreiben.");
+            return null;
         }
     }
 
@@ -542,7 +604,11 @@ public sealed class ScanTextReader(
         // hier auf der Textebene stehen, meldete der Beleg „nur Bild — ohne Texterkennung
         // nichts auszulesen“, und das wäre falsch: Sie lief, die Seite gab nichts her. Dasselbe
         // Bild als lose Datei sagt das längst richtig; im PDF sagte es dasselbe Haus anders.
-        return inhalt with { Lines = zeilen, Source = TextSource.Recognition };
+        // Ausdrücklich ohne Ersatzfassung, obwohl der Bildleser für jede Seite eine gemacht
+        // hat: Die wäre das Bild EINER Seite. Sie hier durchzureichen hieße, ein gescanntes
+        // Schreiben durch sein erstes Blatt zu ersetzen — und die übrigen wären fort, ohne
+        // dass jemand es an der Ablage sähe.
+        return inhalt with { Lines = zeilen, Source = TextSource.Recognition, SearchableCopy = null };
     }
 
     /// <summary>

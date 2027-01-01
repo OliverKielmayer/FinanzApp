@@ -72,7 +72,7 @@ public sealed class DocumentScanService(
 
         if (art is null)
         {
-            return await UnknownAsync(buffer, fileName, inhalt, via, bereich, titel, ct);
+            return await UnknownAsync(buffer, fileName, abdruck, inhalt, via, bereich, titel, ct);
         }
 
         var gelesen = extractor.Read(art, inhalt);
@@ -81,9 +81,10 @@ public sealed class DocumentScanService(
         var schreiben = Date(werte, art.DocumentDateField);
         var ziel = await TargetAsync(art, Text(werte, art.TargetNumberField), inhalt, ct);
 
-        buffer.Position = 0;
+        var (abzulegen, ablageName) = Abzulegen(buffer, fileName, inhalt);
+
         var ablage = await documents.UploadAsync(
-            buffer, fileName, art.Area,
+            abzulegen, ablageName, art.Area,
             title: art.Label,
             documentTypeId: null,
             documentDate: schreiben,
@@ -91,6 +92,7 @@ public sealed class DocumentScanService(
             preferredName: FileName(art, stichtag),
             contentText: inhalt.PlainText,
             textSource: inhalt.Source,
+            contentHash: abdruck,
             ct: ct);
 
         // Der Text ist eine Zeile weiter oben gelesen und die Datei liegt an ihrem Platz — also
@@ -537,23 +539,25 @@ public sealed class DocumentScanService(
     /// <see cref="Schublade"/>.
     /// </remarks>
     private async Task<ScanAnalysisDto> UnknownAsync(
-        MemoryStream buffer, string fileName, PdfContent inhalt, IntakeSource via,
+        MemoryStream buffer, string fileName, string abdruck, PdfContent inhalt, IntakeSource via,
         DocumentArea? bereich, string? titel, CancellationToken ct)
     {
-        buffer.Position = 0;
 
         // Keine Leseregel hat gegriffen - aber der Text liegt vor, und daraus laesst sich die
         // Schublade raten. Abgelegt wird trotzdem unter "Sonstiges": Ein Vorschlag, der die
         // Datei gleich verschiebt, waere keiner mehr.
         var vorschlag = FilingSuggestions.For(inhalt.PlainText);
 
+        var (abzulegen, ablageName) = Abzulegen(buffer, fileName, inhalt);
+
         var ablage = await documents.UploadAsync(
-            buffer, fileName, Schublade(via, vorschlag, bereich),
+            abzulegen, ablageName, Schublade(via, vorschlag, bereich),
             // Der Titel, falls der Einliefernde einen besseren weiss als den Dateinamen.
             // Bei einer uebernommenen Mail ist das ihr Betreff; sonst steht hier null, und
             // die Ablage setzt den Dateinamen ein wie eh und je.
             title: titel, documentTypeId: null, documentDate: null,
-            contentText: inhalt.PlainText, textSource: inhalt.Source, ct: ct);
+            contentText: inhalt.PlainText, textSource: inhalt.Source,
+            contentHash: abdruck, ct: ct);
 
         // Gerade für den nicht erkannten Zettel: Der Prüfschritt bestimmt die Art aus der Datei
         // und nicht aus dem Abdruck, also ist genau dieser hier der Beleg, den eine spätere
@@ -1982,6 +1986,29 @@ public sealed class DocumentScanService(
         => art.FolderTemplate
             .Replace("{ziel}", ziel?.Name ?? DocumentKind.UnknownTarget, StringComparison.Ordinal)
             .Replace("{jahr}", (stichtag?.Year)?.ToString() ?? "Ohne Jahr", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Was wirklich abgelegt wird — und unter welchem Namen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Aus einem Handyfoto hat der Bildleser beim Lesen ein durchsuchbares PDF gemacht.
+    /// Abgelegt wird dann dieses, und das Foto ist als Foto fort. So ist es gewollt: Ein Bild
+    /// in der Ablage ist eine Sackgasse — nicht durchsuchbar, nicht mit anderen Unterlagen in
+    /// einem Zug zu drucken. Das PDF trägt dasselbe Bild und den erkannten Text dazu.</para>
+    /// <para>Die Endung wird am Namen gewechselt und nicht am Wunschnamen: Die Ablage setzt den
+    /// Wunschnamen ein und hängt die Endung des übergebenen Namens an.</para>
+    /// <para>Entstand keines — bei jedem PDF, jeder Textdatei, und bei jedem Bildformat außer
+    /// JPEG und PNG —, bleibt die eingelieferte Datei, wie sie ist.</para>
+    /// </remarks>
+    private static (Stream Inhalt, string Name) Abzulegen(
+        MemoryStream buffer, string fileName, PdfContent inhalt)
+    {
+        buffer.Position = 0;
+
+        return inhalt.SearchableCopy is { Length: > 0 } pdf
+            ? (new MemoryStream(pdf), Path.ChangeExtension(fileName, ".pdf"))
+            : (buffer, fileName);
+    }
 
     /// <summary>
     /// Der Dateiname aus der Vorlage der Art.

@@ -6,7 +6,17 @@ namespace FinanzApp.Texterkennung.Tesseract;
 public sealed record Wort(int Zeile, string Text, double Links, double Rechts, double Oben, double Hoehe);
 
 /// <summary>Was aus einer Tesseract-Tabelle zu holen war.</summary>
-public sealed record Erkanntes(int Breite, int Hoehe, IReadOnlyList<Wort> Woerter);
+/// <param name="Drehung">
+/// Um wie viel Grad im Uhrzeigersinn das <em>Bild</em> zu drehen ist, damit es aufrecht steht:
+/// 0, 90 oder 270. Die Wörter sind bereits gerade; diese Zahl sagt, was dem Bild dazu noch
+/// fehlt. Wer beides wieder zusammenbringen will — etwa um ein PDF mit unsichtbarer
+/// Textebene zu schreiben —, braucht sie, sonst stünde der Text quer zum Blatt.
+/// </param>
+public sealed record Erkanntes(
+    int Breite,
+    int Hoehe,
+    IReadOnlyList<Wort> Woerter,
+    int Drehung = 0);
 
 /// <summary>
 /// Liest die Tabelle, die Tesseract ausgibt.
@@ -211,7 +221,12 @@ public static class TesseractAusgabe
                 Hoehe = wort.Rechts - wort.Links,
             }).ToList();
 
-        return new Erkanntes(h, w, gedreht);
+        // Liegt das Blatt auf der linken Seite, läuft die Leserichtung im Bild nach oben; das
+        // Bild muss im Uhrzeigersinn gedreht werden. Auf der rechten Seite gegen ihn, was ein
+        // Anzeigeprogramm als 270 liest — PDF kennt keine negativen Winkel.
+        var drehung = lage == BoxOrientation.ReadsUp ? 90 : 270;
+
+        return new Erkanntes(h, w, gedreht, drehung);
     }
 
     /// <summary>Wie viele Buchstaben der Fang mindestens braucht, bevor die Quote etwas heißt.</summary>

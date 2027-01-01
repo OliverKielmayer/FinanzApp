@@ -1,7 +1,7 @@
 // Texterkennung fuer den Container.
 //
 // Aufruf:  FinanzApp.Texterkennung <bild> [sprache]
-// Antwort: { "ok": true, "breite": .., "hoehe": .., "sprache": "..", "woerter": [ { "zeile",
+// Antwort: { "ok": true, "breite": .., "hoehe": .., "drehung": .., "sprache": "..", "woerter": [ { "zeile",
 //            "text", "links", "rechts", "oben", "hoehe" } ] }   oder   { "ok": false, "grund": ".." }
 //
 // Dieselbe Verabredung wie beim Windows-Programm. Die API ruft ein Programm auf, uebergibt
@@ -89,6 +89,7 @@ try
         ok = true,
         breite = erkannt.Breite,
         hoehe = erkannt.Hoehe,
+        drehung = erkannt.Drehung,
         sprache,
         woerter = erkannt.Woerter.Select(w => new
         {

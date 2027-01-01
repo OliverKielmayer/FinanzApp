@@ -719,6 +719,7 @@ public sealed class DocumentService(
         string? preferredName = null,
         string? contentText = null,
         TextSource? textSource = null,
+        string? contentHash = null,
         CancellationToken ct = default)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
@@ -744,7 +745,12 @@ public sealed class DocumentService(
                 // Aus der abgelegten Datei und nicht aus dem übergebenen Strom: der ist an
                 // dieser Stelle gelesen, und ob er sich zurückspulen lässt, weiß hier niemand.
                 // Was zählt, ist ohnehin, was auf der Platte liegt.
-                ContentHash = await FingerprintAsync(relativePath, ct),
+                //
+                // Es sei denn, der Aufrufer bringt einen mit. Das tut die Einlieferung, wenn sie
+                // statt des Fotos ein daraus gemachtes PDF ablegt: Die Dublettenprüfung fragt
+                // mit dem Abdruck der <em>eingelieferten</em> Datei, und fände den der abgelegten
+                // nie wieder. Dasselbe Foto käme beim zweiten Mal als neuer Beleg herein.
+                ContentHash = contentHash ?? await FingerprintAsync(relativePath, ct),
 
                 // Der Text, falls der Aufrufer ihn ohnehin gelesen hat — die Einlieferung und
                 // der Prüfschritt tun das. Wer ihn nicht mitbringt, bekommt ihn später über
