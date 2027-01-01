@@ -49,6 +49,23 @@
     </label>
 
     @*
+        Nur am Telefon. Die Flaeche darueber fuehrt dort wegen capture="environment" zwingend
+        in die Kamera-App -- wer ein fertiges PDF im Telefon liegen hat, kam ueber sie nicht
+        herein. Derselbe Waehler ohne capture oeffnet die Dateien.
+
+        Am Rechner steht der Weg nicht, weil die Flaeche darueber dort schon genau dieser Weg
+        ist: Er stuende zweimal auf demselben Schirm.
+    *@
+    <div class="picker last touch-only">
+        <span class="label-strong">Datei</span>
+        <label class="btn btn-secondary">
+            <ActionIcon Name="beleg" />Aus den Dateien wählen
+            <InputFile class="visually-hidden" accept=".pdf,image/*"
+                       OnChange="OnFileSelected" aria-label="Aus den Dateien wählen" />
+        </label>
+    </div>
+
+    @*
         Am Rechner führt dasselbe Dateifeld nur in den Dateiwähler — eine Webcam ist darüber
         nicht zu erreichen. Dieser Weg öffnet sie mit Vorschau, und er ist auf beiden Geräten
         derselbe.

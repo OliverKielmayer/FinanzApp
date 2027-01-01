@@ -44,6 +44,23 @@
             <span class="capture-word"><span class="pointer-only">Datei</span><span class="touch-only">Foto</span></span>
         </label>
 
+        @*
+            Nur am Telefon. Die Flaeche darueber fuehrt dort wegen capture="environment"
+            zwingend in die Kamera-App -- eine Rechnung, die als PDF im Telefon liegt, kam
+            ueber sie nicht herein. Derselbe Waehler ohne capture oeffnet die Dateien.
+
+            Am Rechner steht der Weg nicht, weil die Flaeche darueber dort schon genau dieser
+            Weg ist: Er stuende zweimal auf demselben Schirm.
+        *@
+        <div class="picker last touch-only">
+            <span class="label-strong">Datei</span>
+            <label class="btn btn-secondary">
+                <ActionIcon Name="beleg" />Aus den Dateien wählen
+                <InputFile class="visually-hidden" accept=".pdf,image/*"
+                           OnChange="OnFileSelected" aria-label="Aus den Dateien wählen" />
+            </label>
+        </div>
+
         @if (uploading)
         {
             <div class="state" aria-busy="true">Beleg wird abgelegt …</div>
