@@ -368,7 +368,7 @@
                     {
                         @* Das Gewählte steht statt der Suche da: es ist die Antwort auf die Frage,
                            und die Suchtreffer darunter wären nur noch Ablenkung. *@
-                        <button type="button" class="tap more-row open" @onclick="Reset">
+                        <button type="button" class="tap more-row open" @onclick="ResetObject">
                             <span class="stack">
                                 <span class="more-label">@gewaehlt.Label</span>
                                 <span class="meta">@gewaehlt.TargetLabel · @gewaehlt.Subtitle</span>
@@ -1206,6 +1206,8 @@
                 data = await Api.GetScanInboxAsync();
 
                 leseTyp = TypNachWort(types, lesefund.Kind);
+
+                await ZielAusAbsenderAsync(beleg, lesefund.Sender);
             }
         }
         catch
@@ -1343,6 +1345,74 @@
             felder = [];
         }
     }
+
+    /// <summary>
+    /// Sucht zum gelesenen Absender ein Objekt und schlägt es vor.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum das überhaupt nötig ist:</b> Zum Objekt führten bisher zwei Wege —
+    /// eine Bestellnummer, die Beleg und Buchung gemeinsam nennen, und eine gelernte
+    /// Absenderregel. Ein Name wurde dabei nie mit einem Objekt verglichen. Am 01.01.2027
+    /// gemessen: Eine Police, deren Anbietername wortwörtlich auf dem Beleg stand, wurde
+    /// nicht vorgeschlagen — während dieselbe Suche, die das Objektfeld darunter benutzt,
+    /// sie auf Anhieb fand. Die Antwort lag in der Anwendung; es stellte nur niemand die
+    /// Frage.</para>
+    /// <para><b>Nur in ein leeres Feld.</b> Hängt schon etwas am Beleg, steht dort eine
+    /// Tatsache, und daneben gehört keine Vermutung. Hat jemand selbst gewählt, erst recht
+    /// nicht — er sieht gerade hin.</para>
+    /// <para><b>Und nur bei genau einem Treffer.</b> Zwei Treffer sind keine Zuordnung,
+    /// sondern eine Frage, und die stellt das Suchfeld darunter besser. Eine falsche Ablage
+    /// kostet mehr als eine falsche Kategorie: Sie legt einen Beleg still an ein fremdes
+    /// Objekt.</para>
+    /// <para>Ein Fehlschlag der Suche fällt still aus. Gelesen wurde trotzdem, und der
+    /// Lesefund steht — daran darf eine Zusatzfrage nichts ändern.</para>
+    /// </remarks>
+    private async Task ZielAusAbsenderAsync(ScanInboxItemDto beleg, string? absender)
+    {
+        // Eine angefangene Suche zählt wie eine Wahl: Wer getippt hat, sucht gerade selbst,
+        // und ihm das Feld unter den Fingern wegzunehmen ist schlimmer als kein Vorschlag.
+        if (picked is not null || beleg.LinkedTargets.Count > 0
+            || term.Trim().Length > 0 || absender is not { Length: > 0 })
+        {
+            return;
+        }
+
+        try
+        {
+            var gefunden = await Api.SearchDocumentsAsync(absender.Trim());
+
+            picked = ZielAusAbsender(absender, gefunden.Objects);
+        }
+        catch (Exception)
+        {
+            // Jede Art von Fehlschlag, und das mit Bedacht: Diese Methode steht im Versuch
+            // des Lesens. Was hier hinausfliegt, faengt der Fang darum herum und schreibt
+            // „Der Beleg liess sich nicht lesen“ auf den Schirm — waehrend er gelesen wurde
+            // und der Lesefund danebensteht. Ein Satz, der dem widerspricht, was daneben zu
+            // sehen ist, ist schlimmer als ein fehlender Vorschlag.
+        }
+    }
+
+    /// <summary>
+    /// Das eine Objekt, das der Absender trifft — oder keines.
+    /// </summary>
+    /// <remarks>
+    /// Die Begründung wandert mit, in derselben Form wie bei den beiden älteren Herkünften:
+    /// Wer den Vorschlag nicht nachprüfen kann, prüft ihn gar nicht — oder alle gleich
+    /// flüchtig. Sie nennt den gelesenen Absender, denn genau der ist zu beurteilen.
+    /// </remarks>
+    public static ObjectHitDto? ZielAusAbsender(
+        string? absender, IReadOnlyList<ObjectHitDto> treffer)
+        => absender?.Trim() is { Length: > 0 } gelesen && treffer.Count == 1
+            ? new ObjectHitDto
+            {
+                TargetType = treffer[0].TargetType,
+                TargetId = treffer[0].TargetId,
+                Label = treffer[0].Label,
+                TargetLabel = treffer[0].TargetLabel,
+                Subtitle = $"vorgeschlagen · gelesener Absender „{gelesen}“ trifft nur dieses",
+            }
+            : null;
 
     /// <summary>Schliesst den Lesefund -- samt der Markierung, die aus ihm kam.</summary>
     /// <remarks>
@@ -1561,12 +1631,31 @@
         fach = string.IsNullOrEmpty(gewaehlt) ? null : int.Parse(gewaehlt);
     }
 
-    private void Reset()
+    /// <summary>
+    /// Nimmt die Objektwahl zurück — und nur sie.
+    /// </summary>
+    /// <remarks>
+    /// <para>Hinter dem „ändern“ am gewählten Objekt. Wer das drückt, will ein anderes
+    /// Objekt und sonst nichts: Der Lesefund, die Werte am Beleg, die Felder und der
+    /// begonnene Vorgang gehören zum Blatt, nicht zu dieser einen Wahl.</para>
+    /// <para>Bis zum 01.01.2027 hing hier <see cref="Reset"/>, das alles davon mitnahm. Es
+    /// fiel kaum auf, weil beim Lesen selten schon ein Objekt stand. Seit der Absender eines
+    /// vorschlägt, ist genau das der Regelfall — und damit wäre der Weg, einen falschen
+    /// Vorschlag zu berichtigen, derselbe, der die Lesung wegwirft, aus der er kam.</para>
+    /// </remarks>
+    private void ResetObject()
     {
         picked = null;
         term = string.Empty;
         hits = [];
         anlegen = false;
+
+        CancelObject();
+    }
+
+    private void Reset()
+    {
+        ResetObject();
         gelesen = null;
 
         art = TaskKind.None;
@@ -1589,8 +1678,6 @@
         // -- der Dienst wiese es ab, und der Schirm saehe aus, als waere alles gewaehlt.
         fach = null;
         faecher = [];
-
-        CancelObject();
     }
 
     /// <summary>

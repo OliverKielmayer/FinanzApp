@@ -508,6 +508,77 @@ public sealed class BelegLesenTests : IDisposable
     public void Ohne_Typen_kein_Vorschlag()
         => Assert.Null(ScanTriage.TypNachWort([], "Rechnung"));
 
+    // ── Das Objekt aus dem gelesenen Absender ─────────────────────────────────────────────
+
+    private static ObjectHitDto Treffer(string name) => new()
+    {
+        TargetType = LinkTargetType.Policy,
+        TargetId = 4711,
+        Label = name,
+        TargetLabel = "Vertrag",
+        Subtitle = "aus der Suche",
+    };
+
+    /// <summary>Genau ein Treffer wird vorgeschlagen — mit seiner Begründung.</summary>
+    [Fact]
+    public void Ein_einziger_Treffer_wird_vorgeschlagen()
+    {
+        var ziel = ScanTriage.ZielAusAbsender(
+            "Musterversicherung AG", [Treffer("Haftpflicht")]);
+
+        Assert.NotNull(ziel);
+        Assert.Equal("Haftpflicht", ziel.Label);
+        Assert.Equal(LinkTargetType.Policy, ziel.TargetType);
+        Assert.Equal(4711, ziel.TargetId);
+    }
+
+    /// <summary>
+    /// Die Begründung nennt den gelesenen Absender.
+    /// </summary>
+    /// <remarks>
+    /// Ein Vorschlag ohne Begründung zwingt zum Nachsehen und hat dann nichts gespart. Zu
+    /// beurteilen ist hier genau der gelesene Absender: Steht dort etwas anderes, als auf dem
+    /// Blatt zu lesen ist, fällt der Vorschlag sofort auf. Die älteren Herkünfte —
+    /// Bestellnummer und gelernte Regel — tun dasselbe.
+    /// </remarks>
+    [Fact]
+    public void Die_Begruendung_nennt_den_gelesenen_Absender()
+    {
+        var ziel = ScanTriage.ZielAusAbsender(
+            "Musterversicherung AG", [Treffer("Haftpflicht")]);
+
+        Assert.NotNull(ziel);
+        Assert.Contains("Musterversicherung AG", ziel.Subtitle, StringComparison.Ordinal);
+        Assert.Contains("Absender", ziel.Subtitle, StringComparison.Ordinal);
+        Assert.DoesNotContain("aus der Suche", ziel.Subtitle, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Zwei Treffer schlagen nichts vor.
+    /// </summary>
+    /// <remarks>
+    /// Zwei sind keine Zuordnung, sondern eine Frage — und die stellt das Suchfeld darunter
+    /// besser. Eine falsche Ablage legt einen Beleg still an ein fremdes Objekt und kostet
+    /// damit mehr als eine falsche Kategorie.
+    /// </remarks>
+    [Fact]
+    public void Zwei_Treffer_schlagen_nichts_vor()
+        => Assert.Null(ScanTriage.ZielAusAbsender(
+            "Musterbank", [Treffer("Girokonto"), Treffer("Tagesgeld")]));
+
+    /// <summary>Kein Treffer, kein Vorschlag.</summary>
+    [Fact]
+    public void Ohne_Treffer_kein_Vorschlag()
+        => Assert.Null(ScanTriage.ZielAusAbsender("Musterwerke", []));
+
+    /// <summary>Und ohne gelesenen Absender erst recht nicht.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Ohne_Absender_kein_Vorschlag(string? absender)
+        => Assert.Null(ScanTriage.ZielAusAbsender(absender, [Treffer("Haftpflicht")]));
+
     /// <summary>Ohne Modellnamen bleibt der Hinweis ein ganzer Satz.</summary>
     /// <remarks>
     /// Der eingebaute Leser meldet einen leeren Namen. Stünde der ungeprüft im Satz, läse
