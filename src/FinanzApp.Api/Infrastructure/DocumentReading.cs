@@ -335,7 +335,9 @@ public static class DocumentFactsJson
 
         [JsonPropertyName("datum")] public string? Datum { get; init; }
 
-        [JsonPropertyName("betrag")] public decimal? Betrag { get; init; }
+        [JsonPropertyName("betrag")]
+        [JsonConverter(typeof(ZahlOderNichts))]
+        public decimal? Betrag { get; init; }
 
         [JsonPropertyName("faellig")] public string? Faellig { get; init; }
 
@@ -346,5 +348,68 @@ public static class DocumentFactsJson
         [JsonPropertyName("art")] public string? Art { get; init; }
 
         [JsonPropertyName("titel")] public string? Titel { get; init; }
+    }
+
+    /// <summary>Eine Zahl, die auch als Zeichenkette und auch leer ankommen darf.</summary>
+    /// <remarks>
+    /// <para>Ein Sprachmodell antwortet nicht in Typen, sondern in Zeichen. Gefragt ist eine
+    /// Zahl, und die Feldregeln sagen daneben „Was nicht dasteht, bleibt leer“ — das
+    /// Modell nimmt das wörtlich und schreibt <c>""</c>.</para>
+    /// <para>Ohne diesen Umwandler wirft der Auswerter daran, und mit ihm fällt die ganze
+    /// Lesung weg: Absender, Datum, Nummer, Art und Titelvorschlag sind gelesen und landen
+    /// trotzdem im Papierkorb. Am 01.01.2027 an einem echten Beleg gemessen — auf dem
+    /// Schirm stand „Der Beleg ließ sich nicht lesen“, und richtig gelesen war alles
+    /// außer diesem einen Feld.</para>
+    /// <para>Er ersetzt die Nachsicht, die <see cref="JsonSerializerDefaults.Web"/>
+    /// mitbringt: Eine Zahl in Anführungszeichen wurde auch bisher gelesen, und das muss
+    /// so bleiben.</para>
+    /// </remarks>
+    private sealed class ZahlOderNichts : JsonConverter<decimal?>
+    {
+        public override decimal? Read(
+            ref Utf8JsonReader leser, Type typ, JsonSerializerOptions einstellungen)
+            => leser.TokenType switch
+            {
+                JsonTokenType.Null => null,
+                JsonTokenType.Number => leser.GetDecimal(),
+                JsonTokenType.String => Zahl(leser.GetString()),
+
+                // Ein Objekt oder eine Liste heißt, dass das Modell die Frage nicht
+                // verstanden hat. Dann ist die Antwort als Ganzes fraglich, und der alte
+                // Weg — verwerfen — ist der richtige.
+                _ => throw new JsonException(
+                    $"Ein Betrag kam als {leser.TokenType} und nicht als Zahl."),
+            };
+
+        public override void Write(
+            Utf8JsonWriter schreiber, decimal? wert, JsonSerializerOptions einstellungen)
+        {
+            if (wert is { } zahl) { schreiber.WriteNumberValue(zahl); }
+            else { schreiber.WriteNullValue(); }
+        }
+
+        /// <summary>Was in der Zeichenkette steht — oder nichts.</summary>
+        private static decimal? Zahl(string? roh)
+        {
+            if (string.IsNullOrWhiteSpace(roh)) { return null; }
+
+            // Das Komma wird zum Punkt, weil das Modell beides schreibt, obwohl der Punkt
+            // verlangt war. Ein zweites Trennzeichen überlebt das nicht: Aus "1.234,56"
+            // wird "1.234.56", und daran scheitert die Umwandlung. Das ist hier richtig
+            // herum — stehen Punkt und Komma nebeneinander, ist gar nicht zu entscheiden,
+            // welches die Nachkommastellen abtrennt, und ein falscher Betrag sieht aus wie
+            // ein gelesener, während ein fehlender auffällt.
+            var text = roh.Trim().Replace(',', '.');
+
+            // Ohne AllowThousands, und nicht aus Umständlichkeit: Wer hier NumberStyles.Number
+            // einsetzt und dabei den Tausch oben weglässt, liest "249,60" als 24960. Die
+            // Laufzeit zählt beim Lesen nicht nach, ob eine Gruppe drei Ziffern hat.
+            const NumberStyles art =
+                NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+
+            return decimal.TryParse(text, art, CultureInfo.InvariantCulture, out var zahl)
+                ? zahl
+                : null;
+        }
     }
 }

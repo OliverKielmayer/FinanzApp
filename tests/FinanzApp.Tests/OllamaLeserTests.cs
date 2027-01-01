@@ -211,6 +211,125 @@ public class OllamaLeserTests
     }
 
     /// <summary>
+    /// Ein leeres Betragsfeld kostet nicht die ganze Lesung.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Feldregeln sagen dem Modell „Was nicht dasteht, bleibt leer“. Es nimmt
+    /// das wörtlich und schreibt <c>""</c> statt <c>null</c> — eine Zeichenkette, wo eine
+    /// Zahl stehen sollte.</para>
+    /// <para>Am 01.01.2027 an einem echten Beleg gemessen: sieben Felder richtig, dieses
+    /// eine leer, und die Anwendung zeigte „Der Beleg ließ sich nicht lesen“. Der Satz
+    /// stimmte sogar — nur war der Beleg lesbar gewesen.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("\"\"")]
+    [InlineData("\"   \"")]
+    [InlineData("null")]
+    public void Ein_leeres_Betragsfeld_kostet_nicht_die_Lesung(string betrag)
+    {
+        var fund = DocumentFactsJson.Lesen(
+            $$"""
+              {"betrag": {{betrag}}, "absender": "Musterwerke", "datum": "2027-01-15"}
+              """,
+            "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+        Assert.Null(fund.Amount);
+        Assert.Equal("Musterwerke", fund.Sender);
+        Assert.Equal(new DateOnly(2027, 1, 15), fund.DocumentDate);
+    }
+
+    /// <summary>
+    /// Eine Zahl in Anführungszeichen bleibt eine Zahl.
+    /// </summary>
+    /// <remarks>
+    /// Die Nachsicht kam bis zum 01.01.2027 von <c>JsonSerializerDefaults.Web</c>. Der
+    /// eigene Umwandler tritt an deren Stelle, also muss er sie mitbringen — sonst
+    /// repariert er das eine und zerbricht das andere.
+    /// </remarks>
+    [Theory]
+    [InlineData("44.90")]
+    [InlineData("44,90")]
+    [InlineData("-44.90")]
+    public void Eine_Zahl_in_Anfuehrungszeichen_wird_gelesen(string geschrieben)
+    {
+        var fund = DocumentFactsJson.Lesen(
+            $$"""{"betrag": "{{geschrieben}}"}""", "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+
+        // Das Minus wird verworfen wie bei einer echten Zahl auch — geprüft wird hier,
+        // dass die Schreibweise ankommt, nicht was danach mit ihr geschieht.
+        Assert.Equal(geschrieben.StartsWith('-') ? null : 44.90m, fund.Amount);
+    }
+
+    /// <summary>
+    /// Ein Komma trennt die Nachkommastellen und nicht die Tausender.
+    /// </summary>
+    /// <remarks>
+    /// Die eigene Prüfung dieser Zeile: Mit <c>NumberStyles.Number</c> läse sich dieselbe
+    /// Zeichenkette als das Hundertfache, weil die Laufzeit beim Lesen nicht nachzählt, ob
+    /// eine Gruppe drei Ziffern hat. Das wäre kein Lesefehler, sondern ein stiller.
+    /// </remarks>
+    [Fact]
+    public void Ein_Komma_ist_keine_Tausendertrennung()
+    {
+        var fund = DocumentFactsJson.Lesen(
+            """{"betrag": "249,60"}""", "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+        Assert.Equal(249.60m, fund.Amount);
+    }
+
+    /// <summary>
+    /// Was zweideutig geschrieben ist, wird kein Betrag.
+    /// </summary>
+    /// <remarks>
+    /// Stehen Punkt und Komma nebeneinander, ist nicht zu entscheiden, welches die
+    /// Nachkommastellen abtrennt. Ein fehlender Betrag fällt auf dem Schirm auf; ein
+    /// falscher sieht aus wie ein gelesener. Die anderen Felder bleiben dabei stehen.
+    /// </remarks>
+    [Theory]
+    [InlineData("1.234,56")]
+    [InlineData("1,234.56")]
+    [InlineData("44,90 EUR")]
+    [InlineData("ungefaehr vierzig")]
+    public void Ein_zweideutiger_Betrag_bleibt_leer(string geschrieben)
+    {
+        var fund = DocumentFactsJson.Lesen(
+            $$"""{"betrag": "{{geschrieben}}", "absender": "Musterwerke"}""",
+            "testmodell", NullLogger.Instance);
+
+        Assert.NotNull(fund);
+        Assert.Null(fund.Amount);
+        Assert.Equal("Musterwerke", fund.Sender);
+    }
+
+    /// <summary>
+    /// Ein Betrag, der gar keiner sein will, verwirft die Antwort — wie bisher.
+    /// </summary>
+    /// <remarks>
+    /// Eine Liste oder ein Objekt an dieser Stelle heißt, dass das Modell die Frage nicht
+    /// verstanden hat. Dann ist auch der Rest der Antwort fraglich, und den alten Weg zu
+    /// gehen ist richtig. Der Unterschied zum leeren Feld ist genau der: Dort hat das Modell
+    /// geantwortet, hier hat es etwas anderes getan.
+    /// </remarks>
+    [Theory]
+    [InlineData("[44.90]")]
+    [InlineData("{\"wert\": 44.90}")]
+    public void Ein_Betrag_in_fremder_Form_ist_kein_Befund(string betrag)
+    {
+        var protokoll = new Mitschrift();
+
+        var fund = DocumentFactsJson.Lesen(
+            $$"""{"betrag": {{betrag}}, "absender": "Musterwerke"}""",
+            "testmodell", protokoll);
+
+        Assert.Null(fund);
+        Assert.Single(protokoll.Zeilen);
+    }
+
+    /// <summary>
     /// Die Regeln sagen, dass ein Vorzeichen nichts über die Richtung aussagt.
     /// </summary>
     /// <remarks>
