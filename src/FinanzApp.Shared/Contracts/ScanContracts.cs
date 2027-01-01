@@ -57,6 +57,16 @@ public sealed record ScanAnalysisDto
     public string? TargetSub { get; init; }
     public int? TargetId { get; init; }
 
+    /// <summary>
+    /// Der gelesene Absender — wer das Schreiben geschickt hat.
+    /// </summary>
+    /// <remarks>
+    /// Nicht dasselbe wie <see cref="TargetName"/>, auch wenn beide oft gleich lauten: Der
+    /// Absender steht auf dem Papier, das Zielobjekt ist das, was die Leseregeln daraus
+    /// geschlossen haben. Aus dem einen darf gelernt werden, aus dem anderen nicht.
+    /// </remarks>
+    public string? SenderName { get; init; }
+
     /// <summary>Wie das Zielobjekt heißt („Vertrag“, „Depot“) und wohin der Knopf führt.</summary>
     public string? TargetNoun { get; init; }
     public string? TargetLink { get; init; }

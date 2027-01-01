@@ -156,8 +156,8 @@ public sealed class ScanIntakeService(
         var erkannt = art is not null && verknuepft;
 
         var eingang = await EingangAsync(
-            via, analyse.DocumentId, analyse.TargetName, analyse.PageCount, erkannt,
-            analyse.SameFilingDocumentId, ct);
+            via, analyse.DocumentId, analyse.SenderName, analyse.TargetName, analyse.PageCount,
+            erkannt, analyse.SameFilingDocumentId, ct);
 
         var fehlt = Missing(art, verknuepft, typ is not null, analyse);
 
@@ -300,8 +300,8 @@ public sealed class ScanIntakeService(
         // „prüfen“ und nicht „erkannt“: erkannt hieße im Eingang, dass nur noch das Ja fehlt.
         // Hier fehlt mehr — Kategorie, Konto und die Dublettenprüfung gegen den Bestand.
         var eingang = await EingangAsync(
-            via, ablage.DocumentId, sender: auszug.BankName, pageCount: null, recognised: false,
-            duplicateOf: doppelt?.Id, ct: ct);
+            via, ablage.DocumentId, sender: auszug.BankName, targetName: auszug.BankName,
+            pageCount: null, recognised: false, duplicateOf: doppelt?.Id, ct: ct);
 
         return new ScanIntakeResultDto
         {
@@ -412,8 +412,10 @@ public sealed class ScanIntakeService(
         var doppelt = await documents.FindSameFilingAsync(ablage.DocumentId, ct);
 
         var eingang = await EingangAsync(
-            via, ablage.DocumentId, sender: AssetSheetKind.Label, pageCount: null,
-            recognised: false, duplicateOf: doppelt?.Id, ct: ct);
+            // Kein Absender: Die Beschriftung sagt, was fuer ein Blatt es ist, nicht wer es
+            // geschickt hat. Als Absender gelernt traefe sie jedes Blatt derselben Art.
+            via, ablage.DocumentId, sender: null, targetName: AssetSheetKind.Label,
+            pageCount: null, recognised: false, duplicateOf: doppelt?.Id, ct: ct);
 
         return new ScanIntakeResultDto
         {
@@ -507,7 +509,8 @@ public sealed class ScanIntakeService(
         if (analyse.DuplicateOfDocumentId is null)
         {
             await EingangAsync(
-                IntakeSource.Camera, analyse.DocumentId, analyse.TargetName, analyse.PageCount,
+                IntakeSource.Camera, analyse.DocumentId, analyse.SenderName, analyse.TargetName,
+                analyse.PageCount,
 
                 // Keine Aussage ueber die Leseregeln, sondern ueber die Arbeit: Der Eingang
                 // schreibt daneben "erkannt" oder "pruefen", und zu pruefen ist hier noch
@@ -535,11 +538,12 @@ public sealed class ScanIntakeService(
     /// drei Gelegenheiten, die Regel beim nächsten Mal an einer davon zu vergessen.</para>
     /// </remarks>
     private async Task<int?> EingangAsync(
-        IntakeSource via, int documentId, string? sender, int? pageCount, bool recognised,
-        int? duplicateOf, CancellationToken ct)
+        IntakeSource via, int documentId, string? sender, string? targetName, int? pageCount,
+        bool recognised, int? duplicateOf, CancellationToken ct)
         => via == IntakeSource.Archive
             ? null
-            : await inbox.AddAsync(documentId, sender, pageCount, recognised, duplicateOf, ct);
+            : await inbox.AddAsync(
+                documentId, sender, targetName, pageCount, recognised, duplicateOf, ct);
 
     /// <summary>Setzt Dokumenttyp und Herkunft am frisch abgelegten Dokument.</summary>
     /// <remarks>

@@ -1490,8 +1490,32 @@ public class ScanInboxItem : IHouseholdOwned
     public int DocumentId { get; set; }
     public Document? Document { get; set; }
 
-    /// <summary>Absender, soweit erkannt.</summary>
+    /// <summary>
+    /// Absender, soweit erkannt — wer das Schreiben geschickt hat.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Bis zum 01.01.2027 stand hier etwas anderes drin:</b> der Name des Objekts,
+    /// das die Leseregeln schon gefunden hatten. Die Spalte diente zwei Zwecken zugleich —
+    /// der Anzeige im Posteingang, wo der Objektname das Nützlichere ist, und den
+    /// Ablageregeln, die einen Absender brauchen.</para>
+    /// <para>Die Folge war still und vollständig: <see cref="FilingRule"/> lernt aus diesem
+    /// Feld, wohin Post eines Absenders gehört. Stand darin der Objektname, lernte die App
+    /// nur dort, wo sie das Objekt ohnehin schon kannte — also nirgends, wo es geholfen
+    /// hätte. Keine einzige Regel ist auf diesem Weg je entstanden.</para>
+    /// <para>Der Objektname steht jetzt in <see cref="TargetName"/>. Die Anzeige nimmt den,
+    /// die Regeln diesen hier.</para>
+    /// </remarks>
     public string? Sender { get; set; }
+
+    /// <summary>
+    /// Das Objekt, das die Leseregeln vermutet haben — für die Zeile im Posteingang.
+    /// </summary>
+    /// <remarks>
+    /// Eine Auskunft und keine Zuordnung: Abgelegt ist der Beleg erst, wenn ein Mensch
+    /// bestätigt hat. Hieraus wird deshalb nichts gelernt — wer aus einer Vermutung eine
+    /// Regel macht, befestigt den ersten Irrtum.
+    /// </remarks>
+    public string? TargetName { get; set; }
 
     public int? PageCount { get; set; }
 

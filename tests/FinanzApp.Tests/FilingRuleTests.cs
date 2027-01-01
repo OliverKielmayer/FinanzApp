@@ -79,7 +79,7 @@ public sealed class FilingRuleTests : IDisposable
         }
 
         using var ctx = database.Context();
-        return await Eingang(ctx).AddAsync(dokumentId, absender, pageCount: 1, recognised: false);
+        return await Eingang(ctx).AddAsync(dokumentId, absender, targetName: null, pageCount: 1, recognised: false);
     }
 
     private async Task<bool> Zuordnen(int eingangId, int artId, LinkTargetType? art, int? ziel)

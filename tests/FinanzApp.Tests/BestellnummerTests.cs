@@ -97,7 +97,7 @@ public sealed class BestellnummerTests : IDisposable
         }
 
         using var ctx = database.Context();
-        var eingang = await Eingang(ctx).AddAsync(dokumentId, absender, pageCount: 1, recognised: false);
+        var eingang = await Eingang(ctx).AddAsync(dokumentId, absender, targetName: null, pageCount: 1, recognised: false);
         return (eingang, dokumentId);
     }
 

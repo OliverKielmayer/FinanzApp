@@ -498,6 +498,10 @@ public sealed class DocumentScanService(
             TargetName = ziel?.Name,
             TargetSub = ziel?.Sub,
             TargetId = ziel?.Id,
+
+            // Der gelesene Absender, nicht das geschlossene Ziel. Aus ihm lernt der Eingang
+            // seine Ablageregeln, und eine Regel aus einem Schluss befestigte den Irrtum.
+            SenderName = werte.FirstOrDefault(w => w.Rule.Key == "absender")?.Raw,
             TargetNoun = art.TargetNoun,
             TargetLink = art.TargetLink,
             TargetHref = ziel?.Href,

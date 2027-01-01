@@ -99,6 +99,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         FileName = x.Document?.FileName ?? "Beleg",
                         Title = x.Document?.Title ?? x.Document?.FileName ?? "Beleg",
                         Sender = x.Sender,
+                        TargetName = x.TargetName,
                         PageCount = x.PageCount,
                         Source = x.Document?.Source ?? IntakeSource.None,
                         Recognised = x.Recognised,
@@ -437,13 +438,14 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
     /// davon gilt, entscheidet kein Dienst.
     /// </param>
     public async Task<int> AddAsync(
-        int documentId, string? sender, int? pageCount, bool recognised,
+        int documentId, string? sender, string? targetName, int? pageCount, bool recognised,
         int? duplicateOf = null, CancellationToken ct = default)
     {
         var item = new ScanInboxItem
         {
             DocumentId = documentId,
             Sender = sender,
+            TargetName = targetName,
             PageCount = pageCount,
             Recognised = recognised,
             DuplicateOfDocumentId = duplicateOf,

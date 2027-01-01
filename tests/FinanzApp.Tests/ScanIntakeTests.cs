@@ -300,7 +300,15 @@ public sealed class ScanIntakeTests : IDisposable
         Assert.Equal(1, eingang.WaitingCount);
         Assert.Equal(ergebnis.DocumentId, eintrag.DocumentId);
         Assert.True(eintrag.Recognised);
-        Assert.Equal("Nordmuster Leben", eintrag.Sender);
+
+        // Die Zeile zeigt das vermutete Objekt — das will sehen, wer vor der Liste steht.
+        Assert.Equal("Nordmuster Leben", eintrag.TargetName);
+
+        // Und das Absenderfeld trägt, was auf dem Blatt steht. Bis zum 01.01.2027 stand in
+        // beiden derselbe Wert, weil es nur eine Spalte gab: Die Zeile war damit richtig,
+        // die Ablageregeln dahinter lernten aber aus einem Objektnamen statt aus einem
+        // Absender — also nur dort, wo das Objekt ohnehin schon feststand.
+        Assert.Equal("Nordmuster Lebensversicherung AG", eintrag.Sender);
     }
 
     // ── Was nicht geht, wartet sichtbar ────────────────────────────────────────────────────
@@ -775,6 +783,45 @@ public sealed class ScanIntakeTests : IDisposable
 
         Assert.False(await eingang.FileAsync(ergebnis.InboxId!.Value));
         Assert.Equal(1, (await eingang.GetAsync()).WaitingCount);
+    }
+
+    /// <summary>
+    /// Aus der Einlieferung entsteht eine Ablageregel — aus dem Absender, nicht aus dem Ziel.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Prüfung, die den Fehler vom 01.01.2027 gefangen hätte. Die Spalte, aus der
+    /// gelernt wird, hiess Absender und trug den Namen des Objekts, das die Leseregeln schon
+    /// gefunden hatten. Die Folge war still und vollständig: Gelernt wurde nur dort, wo das
+    /// Objekt ohnehin feststand — also nirgends, wo eine Regel geholfen hätte.</para>
+    /// <para>Sichtbar wird der Unterschied nur, weil hier zwei verschiedene Namen im Spiel
+    /// sind: Auf dem Blatt steht die volle Firma, der Vertrag trägt die kurze Form. Waeren
+    /// sie gleich, bestünde diese Prüfung auch mit dem Fehler.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Gelernt_wird_aus_dem_Absender_und_nicht_aus_dem_Ziel()
+    {
+        var typId = TypeForStatusreport();
+        var ergebnis = await TakeInAsync(Statusreport());
+
+        using var context = database.Context();
+
+        Assert.True(await Inbox(context).AssignAsync(
+            ergebnis.InboxId!.Value,
+            new AssignScanInboxRequest
+            {
+                DocumentTypeId = typId,
+                TargetType = LinkTargetType.Policy,
+                TargetId = vertragId,
+            }));
+
+        var regel = Assert.Single(context.FilingRules);
+
+        Assert.Equal(
+            Filing.RulePatternFor("Nordmuster Lebensversicherung AG"), regel.SenderPattern);
+        Assert.NotEqual(Filing.RulePatternFor("Nordmuster Leben"), regel.SenderPattern);
+
+        Assert.Equal(LinkTargetType.Policy, regel.TargetType);
+        Assert.Equal(vertragId, regel.TargetId);
     }
 
     private ScanInboxService Inbox(FinanzAppDbContext context)

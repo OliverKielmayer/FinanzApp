@@ -399,9 +399,12 @@
     {
         var parts = new List<string>();
 
-        if (item.Sender is { Length: > 0 } sender)
+        // Das vermutete Objekt und nicht der Absender: Wer vor der Liste steht, will wissen,
+        // worum es geht. Beide standen bis zum 01.01.2027 in derselben Spalte -- angezeigt
+        // wurde schon immer dieser Wert hier, nur hiess das Feld anders.
+        if (item.TargetName is { Length: > 0 } ziel)
         {
-            parts.Add(sender);
+            parts.Add(ziel);
         }
 
         if (item.PageCount is { } pages)

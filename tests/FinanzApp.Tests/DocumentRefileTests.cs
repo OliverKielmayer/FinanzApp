@@ -386,7 +386,7 @@ public sealed class DocumentRefileTests : IDisposable
         using (var context = database.Context())
         {
             eingangId = await new ScanInboxService(context, Documents(context), clock)
-                .AddAsync(id, sender: null, pageCount: 2, recognised: false);
+                .AddAsync(id, sender: null, targetName: null, pageCount: 2, recognised: false);
         }
 
         using (var context = database.Context())

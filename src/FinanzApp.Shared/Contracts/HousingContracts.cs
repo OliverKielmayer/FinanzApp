@@ -750,7 +750,19 @@ public sealed record ScanInboxItemDto
     /// </remarks>
     public required string Title { get; init; }
 
+    /// <summary>Wer das Schreiben geschickt hat, soweit gelesen.</summary>
     public string? Sender { get; init; }
+
+    /// <summary>
+    /// Das Objekt, das die Leseregeln vermutet haben — die Auskunft in der Zeile.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="Sender"/> seit dem 01.01.2027. Vorher trug das Absenderfeld
+    /// diesen Wert, und die Zeile war damit richtig, die Ablageregeln dahinter aber lernten
+    /// aus einer Vermutung statt aus einem Absender — und damit nie.
+    /// </remarks>
+    public string? TargetName { get; init; }
+
     public int? PageCount { get; init; }
 
     /// <summary>Auf welchem Weg der Beleg hereinkam — Ordner, Postfach oder von Hand.</summary>
