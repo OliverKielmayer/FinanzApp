@@ -47,10 +47,12 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 # liegt und den niemand wiederfindet, ist das billig.
 #
 # "osd" ist die Ausrichtungserkennung, und sie steht hier ausdruecklich. Bisher kam sie nur
-# als Beifang von tesseract-ocr mit; der zweite Lauf fuer verdrehte Blaetter (--psm 1) haengt
-# aber an ihr. Faellt sie bei einer kuenftigen Paketaenderung weg, liest Tesseract weiter und
-# meldet nichts - ein auf dem Kopf stehendes Blatt kaeme wieder als Kauderwelsch durch, und am
-# Verhalten waere nicht zu sehen, warum.
+# als Beifang von tesseract-ocr mit.
+#
+# Seit sie im ERSTEN Lauf steht (--psm 1), haengt nicht mehr bloss ein verdrehtes Blatt an ihr,
+# sondern jeder Beleg: Ohne die Datei scheitert der Lauf. Das Programm faellt dann auf den Lauf
+# ohne Seitenmodus zurueck und liest weiter - still, und ein quer liegendes Blatt kaeme wieder
+# als Kauderwelsch durch. Am Verhalten waere nicht zu sehen, warum.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-deu tesseract-ocr-osd \
  && rm -rf /var/lib/apt/lists/*

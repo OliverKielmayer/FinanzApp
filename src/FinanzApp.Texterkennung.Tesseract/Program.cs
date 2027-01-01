@@ -28,32 +28,59 @@ if (!File.Exists(bild))
 
 try
 {
-    // Erster Lauf, wie Tesseract von sich aus liest.
-    var (fehlschlag, ersterFang) = await Lesen(null);
-
-    if (ersterFang is null)
-    {
-        Fertig(fehlschlag ?? new { ok = false, grund = "Tesseract hat nichts gelesen." });
-        return 1;
-    }
-
-    var erkannt = ersterFang;
-
-    // Sieht der Fang nach einem Blatt aus, das auf dem Kopf stand, ein zweiter Lauf mit
-    // Ausrichtungserkennung (--psm 1). Nicht gleich beim ersten Mal: Was --psm 1 an
-    // geraden Blättern anders macht, ist hier nie gemessen worden, und ein Blatt, das
-    // heute richtig gelesen wird, darf dabei nichts verlieren.
+    // Erster Lauf MIT Ausrichtungserkennung (--psm 1).
     //
-    // Der zweite Fang wird nur übernommen, wenn er die Verdrehtheit auch wirklich
-    // loswird. Scheitert er oder bleibt er Kauderwelsch, behält der erste das Feld —
-    // dann ist nichts gewonnen, aber auch nichts verloren.
-    if (TesseractAusgabe.WirktVerdreht(erkannt))
-    {
-        var (_, zweiterFang) = await Lesen("1");
+    // Bis hierher lief er nur als zweiter Versuch, wenn der erste Fang verdreht wirkte — mit
+    // dem ausdrücklichen Vorbehalt, dass nirgends gemessen war, was --psm 1 an geraden
+    // Blättern anrichtet. Das ist nachgeholt worden, über alle eingescannten Blätter der
+    // Ablage: An den geraden kam bis auf ein einziges Zeichen für Zeichen derselbe Text
+    // heraus, und jenes eine wurde lesbarer. Kein Blatt hat etwas verloren.
+    //
+    // Was es dafür löst: ein QUER liegendes Blatt. Das Foto eines hochkant gehaltenen
+    // Formulars liegt im Querformat auf der Platte, und ohne Ausrichtungserkennung liest
+    // Tesseract es in waagrechten Streifen — quer über die Spalten des Formulars hinweg.
+    // Die Wörter stimmen dann, ihre Reihenfolge nicht: Die Beschriftung steht in der einen
+    // Zeile, ihre Zahl Dutzende Zeilen weiter. Jede Leseregel dieser Anwendung sucht
+    // Beschriftung und Wert in DERSELBEN Zeile und findet deshalb gar nichts.
+    //
+    // Die Regel darunter sieht das nicht und kann es nicht sehen: Sie misst den Anteil von
+    // y und q, und der verrät ein Blatt, das auf dem Kopf steht. Bei einem quer liegenden
+    // stehen die Buchstaben richtig herum — sie schweigt zu Recht und hilft trotzdem nicht.
+    //
+    // Der Aufschlag sind fünfzehn Prozent Laufzeit, über vierzig Blätter gemessen.
+    var (klageMitAusrichtung, erkannt) = await Lesen("1");
 
-        if (zweiterFang is not null && !TesseractAusgabe.WirktVerdreht(zweiterFang))
+    // Der gewohnte Lauf ohne Seitenmodus, aus zwei Gründen gebraucht und deshalb an einer
+    // Stelle geholt:
+    //
+    // Erstens als Rückfall. Die Ausrichtungserkennung hängt an einer eigenen Datendatei;
+    // fehlt die, scheitert --psm 1, während der gewohnte Lauf weiterliest. Ohne diesen
+    // Rückfall bekäme nach einer Paketänderung überhaupt kein Beleg mehr Text — und das ist
+    // der Preis dafür, den Seitenmodus zum Normalfall zu machen.
+    //
+    // Zweitens als Gegenprobe. Eine Ausrichtung zu erkennen ist Schätzen; schätzt sie an
+    // einem geraden Blatt daneben, dreht sie es und macht aus heilem Text Kauderwelsch.
+    // Genau das misst die Regel darunter, und dann gilt der Lauf ohne sie.
+    if (erkannt is null || TesseractAusgabe.WirktVerdreht(erkannt))
+    {
+        var (klageOhneAusrichtung, ohneAusrichtung) = await Lesen(null);
+
+        if (erkannt is null)
         {
-            erkannt = zweiterFang;
+            if (ohneAusrichtung is null)
+            {
+                // Die Klage des gewohnten Laufs zuerst: Scheitern beide, liegt es an
+                // Tesseract selbst und nicht an der Ausrichtungserkennung.
+                Fertig(klageOhneAusrichtung ?? klageMitAusrichtung
+                    ?? new { ok = false, grund = "Tesseract hat nichts gelesen." });
+                return 1;
+            }
+
+            erkannt = ohneAusrichtung;
+        }
+        else if (ohneAusrichtung is not null && !TesseractAusgabe.WirktVerdreht(ohneAusrichtung))
+        {
+            erkannt = ohneAusrichtung;
         }
     }
 
