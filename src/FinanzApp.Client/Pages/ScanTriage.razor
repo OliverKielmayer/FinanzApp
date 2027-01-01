@@ -114,8 +114,28 @@
                         <div class="chipcloud">
                             @foreach (var type in types)
                             {
-                                <button type="button" class="chip @(typeId == type.Id ? "active" : null)"
-                                        @onclick="() => TypWaehlenAsync(type.Id)">@type.Name</button>
+                                @*
+                                    Vorgeschlagen, nicht gesetzt. Die geratene Art oben setzt
+                                    den Typ, weil sie beim Aufschlagen schon dasteht und
+                                    niemand hinsieht. Hier ist es umgekehrt: Wer gerade auf
+                                    den Leseknopf gedrückt hat, steht davor und liest mit.
+                                    Ein Wort still gegen ein anderes zu tauschen, während er
+                                    hinsieht, wäre das Gegenteil von hilfreich.
+
+                                    Nur wo es nicht ohnehin gewählt ist -- sonst stünde
+                                    dasselbe Kästchen gefüllt und gestrichelt zugleich da.
+                                *@
+                                var vorgeschlagen = leseTyp == type.Id && typeId != type.Id;
+
+                                <button type="button"
+                                        class="chip @(typeId == type.Id ? "active" : null) @(vorgeschlagen ? "chip-read" : null)"
+                                        @onclick="() => TypWaehlenAsync(type.Id)">
+                                    @type.Name
+                                    @if (vorgeschlagen)
+                                    {
+                                        <span class="chip-hint">gelesen</span>
+                                    }
+                                </button>
                             }
                         </div>
                     }
@@ -681,7 +701,7 @@
                     <div class="reading-head">
                         <strong>Gelesen von @fund.Model</strong>
                         <button type="button" class="btn btn-ghost"
-                                @onclick="@(() => lesefund = null)">Schließen</button>
+                                @onclick="Lesefund_schliessen">Schließen</button>
                     </div>
 
                     <dl class="reading-grid">
@@ -810,6 +830,9 @@
     private IReadOnlyList<DocumentTypeDto> types = [];
 
     private int? typeId;
+
+    /// <summary>Der Typ, den das gelesene Art-Wort genau trifft.</summary>
+    private int? leseTyp;
     private int? fach;
     private IReadOnlyList<(int Id, string Name)> faecher = [];
     private ObjectHitDto? picked;
@@ -1160,6 +1183,7 @@
         liestGerade = true;
         lesefund = null;
         lesefehler = null;
+        leseTyp = null;
 
         try
         {
@@ -1180,6 +1204,8 @@
             {
                 // Der abgeschriebene Text steht jetzt am Beleg — die Liste zeigt ihn an.
                 data = await Api.GetScanInboxAsync();
+
+                leseTyp = TypNachWort(types, lesefund.Kind);
             }
         }
         catch
@@ -1317,6 +1343,37 @@
             felder = [];
         }
     }
+
+    /// <summary>Schliesst den Lesefund -- samt der Markierung, die aus ihm kam.</summary>
+    /// <remarks>
+    /// Beides zusammen, sonst bliebe ein gestricheltes Kaestchen stehen, dessen Begruendung
+    /// der Schirm nicht mehr zeigt. Eine Markierung ohne Grund ist schlimmer als keine.
+    /// </remarks>
+    private void Lesefund_schliessen()
+    {
+        lesefund = null;
+        leseTyp = null;
+    }
+
+    /// <summary>
+    /// Der Typ, dessen Name das gelesene Wort <b>genau</b> trifft — oder keiner.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum genau und nicht enthalten:</b> „Rechnung“ steckt auch in
+    /// Handwerkerrechnung, Arztrechnung, Beitragsrechnung und Stromrechnung. Ein
+    /// Teiltreffer waere gerade dort mehrdeutig, wo das Modell am sichersten ist — und
+    /// eine Markierung, die auf das falsche Kaestchen zeigt, ist schlechter als keine.</para>
+    /// <para>Am 01.01.2027 an einer Stichprobe echter Belege gemessen: Knapp ein Drittel
+    /// traf einen Typnamen genau. Der Rest lag nicht falsch, sondern anders benannt — das
+    /// Modell sagte mehrfach „Versicherungsschein“, wo der Haushalt „Versicherungspolice“
+    /// fuehrt. Darum faellt nichts weg, wenn nichts trifft: Das gelesene Wort steht
+    /// weiterhin im Lesefund, und die Wahl trifft ohnehin ein Mensch.</para>
+    /// </remarks>
+    public static int? TypNachWort(IReadOnlyList<DocumentTypeDto> arten, string? wort)
+        => wort?.Trim() is { Length: > 0 } gelesen
+            ? arten.FirstOrDefault(
+                t => string.Equals(t.Name, gelesen, StringComparison.OrdinalIgnoreCase))?.Id
+            : null;
 
     /// <summary>Was am Knopf steht.</summary>
     /// <remarks>
@@ -1521,6 +1578,11 @@
         feldfehler = null;
         lesefund = null;
         lesefehler = null;
+
+        // Und die Markierung dazu. Ohne diese Zeile traegt der naechste Beleg ein
+        // gestricheltes Kaestchen aus der Lesung des vorigen -- dieselbe Typenliste, dieselbe
+        // Nummer, und kein Lesefund mehr, der es erklaert.
+        leseTyp = null;
 
         // Das Fach gehoert zu einem Bereich, und der Bereich zur gewaehlten Art. Bliebe es
         // stehen, haenge am naechsten Beleg ein Fach aus einem Bereich, den er gar nicht hat

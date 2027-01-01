@@ -458,6 +458,56 @@ public sealed class BelegLesenTests : IDisposable
         Assert.Equal("Liest …", ScanTriage.Leseknopf(Leser(hier: false), laeuft: true));
     }
 
+    // ── Der Typ, den das gelesene Wort vorschlägt ─────────────────────────────────────────
+
+    private static readonly DocumentTypeDto[] Arten =
+    [
+        new() { Id = 7, Name = "Rechnung", Area = DocumentArea.Other },
+        new() { Id = 8, Name = "Handwerkerrechnung", Area = DocumentArea.Housing },
+        new() { Id = 9, Name = "Versicherungspolice", Area = DocumentArea.Insurance },
+    ];
+
+    /// <summary>Trifft das gelesene Wort einen Typnamen genau, ist es der Vorschlag.</summary>
+    [Theory]
+    [InlineData("Rechnung", 7)]
+    [InlineData("rechnung", 7)]
+    [InlineData("  Rechnung  ", 7)]
+    [InlineData("Handwerkerrechnung", 8)]
+    public void Ein_genauer_Namenstreffer_wird_vorgeschlagen(string gelesen, int erwartet)
+        => Assert.Equal(erwartet, ScanTriage.TypNachWort(Arten, gelesen));
+
+    /// <summary>
+    /// Ein Teiltreffer schlägt nichts vor.
+    /// </summary>
+    /// <remarks>
+    /// <para>„Rechnung“ steckt in „Handwerkerrechnung“ — und in der echten Ablage noch in
+    /// Arztrechnung, Beitragsrechnung und Stromrechnung. Würde enthalten statt genau
+    /// verglichen, zeigte die Markierung gerade dort auf ein beliebiges dieser Kästchen, wo
+    /// das Modell am sichersten ist.</para>
+    /// <para>Umgekehrt genauso: „Versicherungsschein“ ist kein „Versicherungspolice“. Das
+    /// Modell sagt das oft, und es meint das Richtige — aber raten darf die Markierung
+    /// nicht. Das gelesene Wort steht daneben im Lesefund; wählen tut ein Mensch.</para>
+    /// </remarks>
+    [Theory]
+    [InlineData("Beitragsrechnung")]
+    [InlineData("Versicherungsschein")]
+    [InlineData("Entgeltbescheinigung")]
+    public void Ein_Teiltreffer_schlaegt_nichts_vor(string gelesen)
+        => Assert.Null(ScanTriage.TypNachWort(Arten, gelesen));
+
+    /// <summary>Ohne gelesenes Wort gibt es keinen Vorschlag.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Ohne_gelesenes_Wort_kein_Vorschlag(string? gelesen)
+        => Assert.Null(ScanTriage.TypNachWort(Arten, gelesen));
+
+    /// <summary>Und ohne Typen im Haushalt auch nicht.</summary>
+    [Fact]
+    public void Ohne_Typen_kein_Vorschlag()
+        => Assert.Null(ScanTriage.TypNachWort([], "Rechnung"));
+
     /// <summary>Ohne Modellnamen bleibt der Hinweis ein ganzer Satz.</summary>
     /// <remarks>
     /// Der eingebaute Leser meldet einen leeren Namen. Stünde der ungeprüft im Satz, läse
