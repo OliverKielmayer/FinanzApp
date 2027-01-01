@@ -632,7 +632,16 @@ public sealed class DocumentScanService(
 
         try
         {
-            ergebnis = art.Target switch
+            // Eine Art OHNE Leitwert schreibt nichts in ein Objekt — sie legt ab. Das ist
+            // keine Ausnahme für ein bestimmtes Papier, sondern die Regel dahinter: Der
+            // Leitwert IST das, was eine Übernahme in den Bestand trägt. Gibt es keinen, gibt
+            // es nichts zu tragen, und die Wege darunter würden alle an derselben Stelle
+            // scheitern — die für Arbeitsverhältnisse mit der Meldung, das Gesamt-Brutto sei
+            // nicht lesbar gewesen. Was irreführend wäre: Auf einer Lohnsteuerbescheinigung
+            // steht gar keins.
+            ergebnis = art.Fields.All(feld => !feld.Lead)
+                ? await FileOnlyAsync(art, dokument, werte, ct)
+                : art.Target switch
             {
                 DocumentTargetKind.Policy =>
                     await ApplyPolicyAsync(art, dokument, werte, request.Replace, ct),
@@ -1243,6 +1252,69 @@ public sealed class DocumentScanService(
             TargetLink = art.TargetLink,
             TargetHref = "/arbeit",
             Replaces = verdraengt,
+        };
+    }
+
+    /// <summary>
+    /// Ablegen und verknüpfen — ohne etwas in den Bestand zu schreiben.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Was dieser Weg leistet.</b> Er setzt die Art, den Bereich, den Ablageordner
+    /// und den Dateinamen und hängt den Beleg an das Objekt, von dem er kommt. Was er nicht
+    /// tut: eine Zahl in eine Tabelle schreiben, denn es gibt keine. Genau deshalb ist er ein
+    /// eigener Weg und kein Sonderfall im Weg der Gehaltsabrechnung — der verlangt ein
+    /// Gesamt-Brutto und sähe auf diesem Papier keines.</para>
+    /// <para><b>Und er verspricht nicht mehr, als er tut.</b> Die Meldung hinterher heißt
+    /// „abgelegt“ und nicht „erfasst“, und sie nennt keinen Leitwert. Ein Knopf, der
+    /// „übernommen“ meldet, während im Bestand nichts steht, wäre genau der Knopf, den
+    /// diese Anwendung an anderer Stelle schon einmal abgeschafft hat.</para>
+    /// </remarks>
+    private async Task<ScanResultDto> FileOnlyAsync(
+        DocumentKind art, Document dokument, Dictionary<string, ScanValue> werte,
+        CancellationToken ct)
+    {
+        if (art.Target != DocumentTargetKind.Employment)
+        {
+            // Erreichbar erst, wenn jemand eine zweite Art ohne Leitwert anlegt — und dann
+            // soll sie hier scheitern und nicht still nichts tun.
+            throw new RuleViolationException(
+                $"Für {art.Label} ist kein Ablageweg gebaut.");
+        }
+
+        var stelle = await db.Employments.FirstOrDefaultAsync(e => e.IsActive, ct)
+                     ?? throw new RuleViolationException(
+                         "Es ist kein laufendes Arbeitsverhältnis erfasst. Die Bescheinigung "
+                         + "gehört zu einer Stelle, und die trägt jemand unter „Arbeit“ ein.");
+
+        // Verknüpfen und ablegen in derselben Reihenfolge wie überall hier: erst die
+        // Verknüpfung, dann die Datei.
+        await documents.LinkAsync(dokument.Id, LinkTargetType.Employer, stelle.Id, ct);
+
+        // Der Bereich kommt aus der ERKANNTEN Art und nicht aus dem, was beim Einliefern
+        // gespeichert wurde: Die Bescheinigungen, die vor dieser Leseregel hereinkamen,
+        // liegen unter ihrem damaligen Bereich, und die Nachschau soll sie mitnehmen.
+        dokument.Area = art.Area;
+        await documents.RefileAsync(dokument.Id, art.Area, stelle.Employer, ct);
+        await db.SaveChangesAsync(ct);
+
+        var jahr = werte.GetValueOrDefault(art.AsOfField)?.Date;
+
+        return new ScanResultDto
+        {
+            Saved = true,
+            Title = art.Label + " abgelegt",
+            Subtitle = jahr is { } j
+                ? $"{j.Year} · {stelle.Employer}"
+                : stelle.Employer,
+
+            // Was geschehen ist, und nichts darüber hinaus. Kein Betrag, weil keiner gelesen
+            // wurde, und kein Leitwert, weil die Art keinen führt.
+            Effect =
+            [
+                new() { Text = "Bei den Steuerunterlagen abgelegt und mit der Stelle verknüpft" },
+            ],
+            TargetLink = art.TargetLink,
+            TargetHref = "/arbeit",
         };
     }
 
@@ -1911,11 +1983,25 @@ public sealed class DocumentScanService(
             .Replace("{ziel}", ziel?.Name ?? DocumentKind.UnknownTarget, StringComparison.Ordinal)
             .Replace("{jahr}", (stichtag?.Year)?.ToString() ?? "Ohne Jahr", StringComparison.Ordinal);
 
+    /// <summary>
+    /// Der Dateiname aus der Vorlage der Art.
+    /// </summary>
+    /// <remarks>
+    /// Zwei Platzhalter, und welcher paßt, entscheidet die Art. Der Stichtag für alles, was
+    /// mehrmals im Jahr kommt — sonst lieferten zwölf Gehaltsabrechnungen zwölfmal denselben
+    /// Namen. Das bloße Jahr für das, was einmal im Jahr kommt: Eine Datei namens
+    /// „Lohnsteuerbescheinigung_2026-12-31“ nennt einen Tag, an dem nichts geschehen ist.
+    /// </remarks>
     private static string FileName(DocumentKind art, DateOnly? stichtag)
-        => art.FileTemplate.Replace(
-            "{stichtag}",
-            stichtag?.ToString("yyyy-MM-dd") ?? "ohne-Stichtag",
-            StringComparison.Ordinal);
+        => art.FileTemplate
+            .Replace(
+                "{stichtag}",
+                stichtag?.ToString("yyyy-MM-dd") ?? "ohne-Stichtag",
+                StringComparison.Ordinal)
+            .Replace(
+                "{jahr}",
+                (stichtag?.Year)?.ToString() ?? "ohne-Jahr",
+                StringComparison.Ordinal);
 
     /// <summary>Die Analyseschritte mit dem, was tatsächlich gefunden wurde.</summary>
     private static List<string> Steps(

@@ -115,6 +115,21 @@ public sealed record DocumentFieldRule
     /// <summary>Ohne Garantie — nie Teil einer Vermögenssumme.</summary>
     public bool Soft { get; init; }
 
+    /// <summary>
+    /// Eine nackte Jahreszahl gilt als Datum — der letzte Tag dieses Jahres.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Nur wo die Regel es sagt</b>, und das ist der Punkt: „2026“ ist sonst jede
+    /// beliebige Zahl. Stünde die Lesart allgemein im Datumsleser, machte jede vierstellige
+    /// Zahl neben einer Datumsbeschriftung still einen Jahrestag daraus — eine Belegnummer,
+    /// eine Postleitzahl, ein Betrag ohne Komma.</para>
+    /// <para><b>Der letzte Tag und nicht der erste.</b> Dieselbe Entscheidung wie bei den
+    /// Statusberichten: Ein Papier, das über einen abgeschlossenen Zeitraum berichtet, trägt
+    /// dessen Ende und nicht seinen Anfang. Die Lohnsteuerbescheinigung für ein Jahr gehört
+    /// neben die Dezemberabrechnung und nicht vor die vom Januar.</para>
+    /// </remarks>
+    public bool YearEnd { get; init; }
+
 
     /// <summary>
     /// Ein zweites Feld, das in derselben Zeile mit angezeigt wird.
@@ -1584,6 +1599,102 @@ public static class DocumentKindLibrary
         ],
     };
 
+    /// <summary>
+    /// Ausdruck der elektronischen Lohnsteuerbescheinigung.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Sie liest ein Jahr und sonst nichts — und das ist gemessen, nicht gespart.</b>
+    /// Das amtliche Formular setzt jeden Betrag in eine schmale Spalte am rechten Blattrand,
+    /// Euro und Cent in getrennten Kästchen. Von dieser Spalte gibt die Texterkennung nichts
+    /// her: Über die Bescheinigungen der Ablage gerechnet — zwei Flachbettscans und eine
+    /// Handyaufnahme — stand auf keiner einzigen auch nur ein geldförmiger Betrag. Nicht ein
+    /// verlesener, sondern gar keiner. Ein Feld für den Bruttoarbeitslohn wäre deshalb ein
+    /// Versprechen, das die Regel nie einlöst.</para>
+    /// <para><b>Was sie dafür leistet.</b> Ohne sie liegt so ein Blatt unter „Sonstiges“, heißt
+    /// nach seiner Datei und trägt den Tag seines Einlesens. Mit ihr heißt es nach seinem Jahr,
+    /// liegt bei den Steuerunterlagen und hängt an der Stelle, von der es kommt. Das ist der
+    /// ganze Unterschied zwischen einem Beleg, den man wiederfindet, und einem, den man hat.</para>
+    /// <para><b>Der Bereich ist Finanzen und nicht Arbeit.</b> Die beiden Bescheinigungen, die
+    /// schon in der Ablage lagen, hat der Inhaber selbst dorthin gelegt — zu den
+    /// Steuerunterlagen, wo sie gebraucht werden. Eine Leseregel, die sie nach „Arbeit“
+    /// räumte, zerschlüge eine Entscheidung, die jemand bewusst getroffen hat.</para>
+    /// <para><b>Die Kennzeichen sind gegen den ganzen Bestand gemessen.</b> Beide zusammen
+    /// treffen genau die Bescheinigungen darin und keinen anderen Beleg. „Bescheinigungszeitraum“
+    /// steht dabei nicht zum Schmück: Eine Steuererklärung der Ablage führt ebenfalls das Wort
+    /// „Lohnsteuerbescheinigung“ samt einem Bruttoarbeitslohn und wäre ohne das zweite
+    /// Kennzeichen hier hereingelaufen — samt Betrag, samt falschem Bereich.</para>
+    /// <para><b>Gegen die Gehaltsabrechnung entscheidet die Reihenfolge nichts.</b> Deren
+    /// Kennzeichen sind „Brutto/Netto“ und „Lohnsteuer“; das erste steht auf keiner
+    /// Bescheinigung, „Bescheinigungszeitraum“ auf keiner Abrechnung. Die beiden Arten können
+    /// einander nichts wegnehmen.</para>
+    /// </remarks>
+    public static readonly DocumentKind IncomeTaxCertificate = new()
+    {
+        Key = "lohnsteuerbescheinigung",
+
+        // Sie berichtet über ein abgelaufenes Jahr und verlangt nichts. Dasselbe wie bei der
+        // Gehaltsabrechnung, und aus demselben Grund: Das hält auch das Sprachmodell davon ab,
+        // in ihr eine Forderung zu sehen.
+        IsNotice = true,
+        Label = "Lohnsteuerbescheinigung",
+        TypeName = "Lohnsteuerbescheinigung",
+        Area = DocumentArea.Finance,
+        Target = DocumentTargetKind.Employment,
+        TargetNoun = "Arbeitsverhältnis",
+        TargetLink = "Zur Arbeit",
+
+        // Ein Blatt im Jahr — ein Ordner je Jahr trüge jeweils genau eine Datei. Der Name
+        // nennt das Jahr, und damit liegt die Reihe von selbst in der richtigen Ordnung.
+        FolderTemplate = "Lohnsteuer",
+        FileTemplate = "Lohnsteuerbescheinigung_{jahr}",
+
+        Markers = [new("Lohnsteuerbescheinigung"), new("Bescheinigungszeitraum")],
+
+        AsOfField = "jahr",
+        DocumentDateField = "jahr",
+
+        // Wie bei der Gehaltsabrechnung: Das Papier nennt eine Personalnummer, der Bestand
+        // kennt sie nicht. Der Feldname zeigt bewusst ins Leere — gesucht wird das laufende
+        // Verhältnis.
+        TargetNumberField = "personalnummer",
+
+        Fields =
+        [
+            new()
+            {
+                Key = "jahr", Label = "Bescheinigtes Jahr",
+                Kind = DocumentValueKind.Date,
+                Locator = DocumentLocator.Pattern,
+                YearEnd = true,
+
+                // Aus der Überschrift: „Ausdruck der elektronischen Lohnsteuerbescheinigung
+                // für 2026“. Das ist die einzige Jahresangabe, die das Blatt lesbar hergibt —
+                // der Bescheinigungszeitraum darunter steht als „01.01.-31.12.“ ohne Jahr da,
+                // und das Datum des Ausdrucks fällt ins FOLGENDE Jahr. Wer danach ginge,
+                // legte die Bescheinigung für ein Jahr unter das nächste.
+                //
+                // Das Wörtchen davor wird nur an seiner Form genommen und nicht an seiner
+                // Rechtschreibung — dieselbe Lehre wie bei den Beschriftungen der
+                // Gehaltsabrechnung. Der Anker ist ohnehin das lange Wort davor.
+                //
+                // Was es NICHT liest: eine Überschrift, die die Erkennung hinter „für“
+                // umgebrochen hat. Das kommt in der Ablage vor, und dann bleibt das Jahr leer;
+                // die Datei heißt dann „ohne-Jahr“ und wartet auf eine Hand. Ein Muster über
+                // die Zeilengrenze hinweg gibt es hier nicht, und eines zu erfinden hieße,
+                // die zweite Zeile zu lesen, ohne zu wissen, was darin steht.
+                Pattern = @"Lohnsteuerbescheinigung\s+f\wr\s+((?:19|20)\d{2})",
+            },
+        ],
+
+        Steps =
+        [
+            "Text gelesen ({seiten} Seiten)",
+            "Typ: Lohnsteuerbescheinigung",
+            "{ziel}",
+            "{werte} Werte gelesen",
+        ],
+    };
+
     /// <summary>Die Zahl eines Preises, deutsch geschrieben.</summary>
     /// <remarks>
     /// Nachkommastellen dürfen fehlen und dürfen bis zu vier sein: Ein Grundpreis steht mit
@@ -2320,6 +2431,13 @@ public static class DocumentKindLibrary
         // Steht hinten und kann niemandem etwas wegnehmen: Ihre beiden Kennzeichen kommen in
         // keinem der Berichte vor.
         Payslip,
+
+        // Und gleich dahinter die Jahresbescheinigung derselben Stelle. Die Reihenfolge
+        // entscheidet auch hier nichts: Gemessen am ganzen Bestand trägt keine Abrechnung das
+        // Wort „Bescheinigungszeitraum“ und keine Bescheinigung die Überschrift
+        // „Brutto/Netto“. Sie steht trotzdem an einer festen Stelle, damit die Zuordnung nicht
+        // davon abhängt, welche Art zufällig zuerst dasteht.
+        IncomeTaxCertificate,
 
         // Dasselbe gilt hier: „Lieferstelle“ steht in keinem Bericht und in keiner
         // Gehaltsabrechnung. Gegen die Berichte entscheidet die Reihenfolge also nichts.
@@ -3145,6 +3263,14 @@ public sealed class DocumentFieldExtractor
     private static readonly Regex MonatUndJahr = new(
         $@"^({DocumentKindLibrary.Monatsnamen})\s+(\d{{4}})$", RegexOptions.Compiled);
 
+    /// <summary>Eine nackte Jahreszahl — nur diese beiden Jahrhunderte.</summary>
+    /// <remarks>
+    /// Die Eingrenzung hält Belegnummern und Beträge ohne Komma heraus. Ein Papier aus dem
+    /// Jahr 1899 oder 2100 liest diese Anwendung nicht; eine vierstellige Zahl, die keines von
+    /// beiden ist, liest sie dafür auch nicht versehentlich als Jahr.
+    /// </remarks>
+    private static readonly Regex Jahreszahl = new(@"^(?:19|20)\d{2}$", RegexOptions.Compiled);
+
     /// <summary>
     /// Macht aus dem Rohtext einen Wert der erwarteten Art — oder nichts.
     /// </summary>
@@ -3194,6 +3320,17 @@ public sealed class DocumentFieldExtractor
                         Raw = text,
                         Date = new DateOnly(int.Parse(monatJahr.Groups[2].Value, German), monat.Nummer, 1),
                     };
+            }
+
+            // Eine nackte Jahreszahl — aber nur, wo die Regel sie ausdrücklich erwartet.
+            if (regel.YearEnd && Jahreszahl.Match(datum) is { Success: true } jahr)
+            {
+                return new ReadValue
+                {
+                    Rule = regel,
+                    Raw = text,
+                    Date = new DateOnly(int.Parse(jahr.Value, German), 12, 31),
+                };
             }
 
             return DateOnly.TryParseExact(datum, Datumsformate, German, DateTimeStyles.None, out var tag)
