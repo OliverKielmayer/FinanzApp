@@ -88,6 +88,21 @@ public sealed class ArtOhneBereichTests : IDisposable
         return eingang.Id;
     }
 
+    /// <summary>Ein Objekt zum Anhängen.</summary>
+    private static int Police(FinanzAppDbContext context)
+    {
+        var police = new Policy
+        {
+            Name = "Musterversicherung",
+            Provider = "Musterversicherung AG",
+            Kind = PolicyKind.Liability,
+        };
+
+        context.Policies.Add(police);
+        context.SaveChanges();
+        return police.Id;
+    }
+
     private static Document Dokument(FinanzAppDbContext context, int eingangId)
     {
         var eingang = context.ScanInbox.Single(x => x.Id == eingangId);
@@ -548,6 +563,85 @@ public sealed class ArtOhneBereichTests : IDisposable
         }
 
         return treffer;
+    }
+
+    // ── Ein Fehlschlag darf nichts hinterlassen ────────────────────────────────────────────
+
+    /// <summary>
+    /// Scheitert die Ablage am fehlenden Bereich, bleibt die Verknüpfung ungeschrieben.
+    /// </summary>
+    /// <remarks>
+    /// <para>Am 02.01.2027 an einem echten Beleg aufgelaufen: Das Verknüpfen stand vor der
+    /// Bereichsprüfung. Die Ablage scheiterte, die Verknüpfung aber war schon geschrieben.
+    /// Danach hing der Beleg an seinem Vertrag, lag aber noch im Eingang — ohne Art, ohne
+    /// Bereich, ohne Fach.</para>
+    /// <para>Und der nächste Versuch war schwerer als der erste: Weil nun etwas an dem
+    /// Beleg hing, nahm der Prüfschirm seinen Objektvorschlag zurück — wo eine Tatsache
+    /// steht, gehört keine Vermutung daneben —, und ohne Objekt gab es auch keinen
+    /// Bereichsvorschlag mehr. Ein gescheiterter Versuch hatte den nächsten verbaut.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Eine_gescheiterte_Ablage_verknuepft_nicht()
+    {
+        using var context = database.Context();
+        var art = Art(context, "Musterart", null);
+        var police = Police(context);
+        var eingang = Wartend(context);
+
+        await Assert.ThrowsAsync<RuleViolationException>(
+            () => Inbox(context).AssignAsync(
+                eingang,
+                new AssignScanInboxRequest
+                {
+                    DocumentTypeId = art,
+                    TargetType = LinkTargetType.Policy,
+                    TargetId = police,
+                }));
+
+        Assert.Empty(await context.DocumentLinks.AsNoTracking().ToListAsync());
+
+        var beleg = Dokument(context, eingang);
+
+        Assert.Null(beleg.DocumentTypeId);
+        Assert.Null(beleg.FolderId);
+        Assert.Null(context.ScanInbox.Single(x => x.Id == eingang).FiledAt);
+    }
+
+    /// <summary>
+    /// Auch das falsche Fach lässt nichts zurück.
+    /// </summary>
+    /// <remarks>
+    /// Dieselbe Prüfung einen Schritt später: Sie stand ebenfalls hinter dem Verknüpfen.
+    /// Zwei Prüfungen, ein Fehler — darum wird auch diese gefragt.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_fremdes_Fach_verknuepft_nicht()
+    {
+        using var context = database.Context();
+        var art = Art(context, "Musterart", DocumentArea.Housing);
+        var police = Police(context);
+        var eingang = Wartend(context);
+
+        var fach = new DocumentFolder
+        {
+            HouseholdId = 1, Name = "Musterfach", Area = DocumentArea.Finance,
+        };
+
+        context.DocumentFolders.Add(fach);
+        context.SaveChanges();
+
+        await Assert.ThrowsAsync<RuleViolationException>(
+            () => Inbox(context).AssignAsync(
+                eingang,
+                new AssignScanInboxRequest
+                {
+                    DocumentTypeId = art,
+                    FolderId = fach.Id,
+                    TargetType = LinkTargetType.Policy,
+                    TargetId = police,
+                }));
+
+        Assert.Empty(await context.DocumentLinks.AsNoTracking().ToListAsync());
     }
 
     public void Dispose()

@@ -595,12 +595,6 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             return false;
         }
 
-        // Erst verknüpfen, dann den Typ setzen: die Verknüpfung ist die Prüfung, ob es das Ziel
-        // überhaupt gibt. Andersherum stünde nach einem falschen Ziel ein geänderter Typ da.
-        var verknuepfung = request.TargetType is { } art && request.TargetId is { } ziel
-            ? await documents.LinkAsync(item.DocumentId, art, ziel, ct)
-            : null;
-
         // Der Bereich, in den der Beleg wirklich geht. Gewaehlt schlaegt vorgeschlagen:
         // Die Art sagt, was das Blatt ist, nicht wo es liegt. Wo nichts gewaehlt wurde,
         // gilt weiter ihr Vorschlag -- so legt der Einklick im Posteingang genau das ab,
@@ -615,9 +609,6 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             throw new RuleViolationException(
                 "Diese Art nennt keinen Bereich. Wähle einen.");
         }
-
-        dokument.DocumentTypeId = typ.Id;
-        dokument.Area = bereich;
 
         // Das Fach muss im gewaehlten Bereich haengen. Sonst laege der Beleg in einem
         // Fach, das sein eigener Bereichsfilter nie zeigt -- unerreichbar ausser ueber die
@@ -635,6 +626,28 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             }
         }
 
+        // Von hier an wird geschrieben, und vorher war nichts davon geschrieben.
+        //
+        // Das Verknuepfen stand bis zum 02.01.2027 vor diesen beiden Pruefungen, mit dem
+        // Grund: Die Verknuepfung ist selbst die Pruefung, ob es das Ziel ueberhaupt gibt,
+        // und andersherum stuende nach einem falschen Ziel ein geaenderter Typ da. Der
+        // Grund stimmt -- aber er ordnet Schreibvorgaenge untereinander und sagt nichts
+        // darueber, wo die Pruefungen stehen. Sie standen dahinter.
+        //
+        // Was das kostete, zeigte sich am selben Tag an einem echten Beleg: Die Ablage
+        // scheiterte an der Bereichspruefung, die Verknuepfung aber war schon geschrieben.
+        // Danach hing der Beleg an seinem Vertrag, lag aber noch im Eingang, ohne Art, ohne
+        // Bereich, ohne Fach -- und weil an ihm nun etwas hing, nahm der Pruefschirm seinen
+        // Vorschlag zurueck. Ein gescheiterter Versuch hatte den naechsten schwerer gemacht.
+        //
+        // Die Regel dahinter gilt ueberall: Was werfen kann, wirft, bevor irgendetwas
+        // geschrieben ist. Ein Fehlschlag darf nichts hinterlassen.
+        var verknuepfung = request.TargetType is { } art && request.TargetId is { } ziel
+            ? await documents.LinkAsync(item.DocumentId, art, ziel, ct)
+            : null;
+
+        dokument.DocumentTypeId = typ.Id;
+        dokument.Area = bereich;
         dokument.FolderId = request.FolderId;
         dokument.UpdatedAt = clock.Now;
         await db.SaveChangesAsync(ct);
