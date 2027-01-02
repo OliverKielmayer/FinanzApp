@@ -99,16 +99,21 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
     /// <para>Der Bereich stand bisher seit dem Anlegen fest. Beim Anlegen setzt ihn aber der
     /// Filter, der gerade oben steht, und wer danach merkt, dass eine Art woanders hingehört,
     /// hatte nur die Wahl zwischen Stilllegen und Leben damit.</para>
-    /// <para><b>Die Dokumente ziehen mit, Eintrag und Datei.</b> Ein Typ, dessen Bereich sich
-    /// ändert, ohne dass seine Belege umziehen, erzeugt genau den Widerspruch, gegen den das
-    /// Umlegen gebaut ist: Der Eintrag sagt Wohnen, der Ordner sagt Sonstiges, und im
-    /// Dateimanager traut man dem Ordner.</para>
-    /// <para><b>Das wirkt auf alle Belege dieser Art</b> — auch auf die, die jemand nicht im
-    /// Sinn hatte. Eine Art ist eine Schublade und kein Einzelfall; wer nur einen Beleg
-    /// anderswo haben will, braucht eine eigene Art für ihn.</para>
+    /// <para><b>Die Belege ziehen nur mit, wenn es jemand sagt.</b> Bis zum 02.01.2027 zogen
+    /// sie immer, und das war richtig, solange die Art den Bereich bestimmte. Seit er am
+    /// Beleg gewählt wird, schlägt die Art ihn nur noch vor — und einen Vorschlag zu ändern
+    /// darf keine Datei anfassen. Wer eine Art umwidmet, meint meistens die nächsten Belege
+    /// und nicht die schon einsortierten.</para>
+    /// <para><b>Mitziehen wirkt auf alle Belege dieser Art</b>, auch auf die, die jemand
+    /// nicht im Sinn hatte — darum nennt der Schirm ihre Zahl, bevor jemand drückt. Wer nur
+    /// einen Beleg anderswo haben will, ändert ihn am Beleg.</para>
+    /// <para><b>Die gemeldete Zahl ist die der bewegten Belege</b>, nicht die der getragenen.
+    /// Ohne Mitziehen ist sie null, und die Meldung sagt dann nichts über Belege aus, weil
+    /// sich an ihnen nichts geändert hat.</para>
     /// </remarks>
     public async Task<DocumentTypeChangeResultDto> MoveAsync(
-        int id, DocumentArea area, CancellationToken ct = default)
+        int id, DocumentArea area, bool moveDocuments = false,
+        CancellationToken ct = default)
     {
         var typ = await Load(id, ct);
 
@@ -118,6 +123,12 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
         }
 
         typ.Area = area;
+
+        if (!moveDocuments)
+        {
+            await db.SaveChangesAsync(ct);
+            return new DocumentTypeChangeResultDto(typ.Name, 0);
+        }
 
         foreach (var dokument in typ.Documents)
         {

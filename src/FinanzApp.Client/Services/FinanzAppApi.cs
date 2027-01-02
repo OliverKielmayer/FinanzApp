@@ -536,12 +536,14 @@ public sealed class FinanzAppApi(HttpClient http)
         => SendAsync<DocumentTypeNameRequest, DocumentTypeChangeResultDto>(
             HttpMethod.Patch, $"api/document-types/{id}", new DocumentTypeNameRequest(name), ct);
 
-    /// <summary>Schiebt einen Typ in einen anderen Bereich — und seine Dokumente mit.</summary>
+    /// <summary>
+    /// Schiebt einen Typ in einen anderen Bereich — und seine Belege nur, wenn es jemand sagt.
+    /// </summary>
     public Task<DocumentTypeChangeResultDto> MoveDocumentTypeAsync(
-        int id, DocumentArea area, CancellationToken ct = default)
+        int id, DocumentArea area, bool mitBelegen, CancellationToken ct = default)
         => SendAsync<DocumentTypeAreaRequest, DocumentTypeChangeResultDto>(
             HttpMethod.Patch, $"api/document-types/{id}/area",
-            new DocumentTypeAreaRequest(area), ct);
+            new DocumentTypeAreaRequest(area, mitBelegen), ct);
 
     public Task<DocumentTypeChangeResultDto> DeleteDocumentTypeAsync(
         int id, CancellationToken ct = default)

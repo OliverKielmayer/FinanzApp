@@ -294,20 +294,19 @@ public sealed class DocumentTypeTests : IDisposable
     }
 
     /// <summary>
-    /// Die Belege ziehen mit — Eintrag <em>und</em> Datei.
+    /// Auf Ansage ziehen die Belege mit — Eintrag <em>und</em> Datei.
     /// </summary>
     /// <remarks>
-    /// Das ist der ganze Punkt. Ein Typ, dessen Bereich sich ändert, ohne dass seine Belege
-    /// umziehen, erzeugt genau den Widerspruch, gegen den das Umlegen gebaut ist: Der Eintrag
-    /// sagt Wohnen, der Ordner sagt Sonstiges, und im Dateimanager traut man dem Ordner.
+    /// Zieht der Eintrag um und die Datei nicht, sagt der eine Wohnen und der andere
+    /// Sonstiges — und im Dateimanager traut man dem Ordner. Darum beides oder nichts.
     /// </remarks>
     [Fact]
-    public async Task Die_Belege_ziehen_mit()
+    public async Task Auf_Ansage_ziehen_die_Belege_mit()
     {
         var id = Typ("Lieferschein");
         var beleg = Beleg(id, "Sonstiges/Lieferschein_Holz.pdf");
 
-        var ergebnis = await Service().MoveAsync(id, DocumentArea.Housing);
+        var ergebnis = await Service().MoveAsync(id, DocumentArea.Housing, true);
 
         Assert.Equal(1, ergebnis.DocumentCount);
 
@@ -321,24 +320,56 @@ public sealed class DocumentTypeTests : IDisposable
     }
 
     /// <summary>
-    /// Alle Belege der Art ziehen mit, auch die, die niemand im Sinn hatte.
+    /// Mitziehen nimmt jeden Beleg der Art, auch den, den niemand im Sinn hatte.
     /// </summary>
     /// <remarks>
-    /// Eine Art ist eine Schublade und kein Einzelfall. Die Meldung nennt deshalb die Zahl —
-    /// wer nur einen Beleg anderswo haben will, braucht eine eigene Art für ihn.
+    /// Eine Art ist eine Schublade und kein Einzelfall. Darum nennt der Schirm die Zahl,
+    /// bevor jemand drückt — wer nur einen Beleg anderswo haben will, ändert ihn am Beleg.
     /// </remarks>
     [Fact]
-    public async Task Der_Bereichswechsel_nimmt_jeden_Beleg_der_Art_mit()
+    public async Task Mitziehen_nimmt_jeden_Beleg_der_Art()
     {
         var id = Typ("Lieferschein");
         var haus = Beleg(id, "Sonstiges/Lieferschein_Holz.pdf");
         var geraet = Beleg(id, "Sonstiges/Lieferschein_Geraet.pdf");
 
-        var ergebnis = await Service().MoveAsync(id, DocumentArea.Housing);
+        var ergebnis = await Service().MoveAsync(id, DocumentArea.Housing, true);
 
         Assert.Equal(2, ergebnis.DocumentCount);
         Assert.StartsWith("Wohnen/", Stand(haus).Path, StringComparison.Ordinal);
         Assert.StartsWith("Wohnen/", Stand(geraet).Path, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Ohne Ansage bewegt sich kein Beleg — nur der Vorschlag der Art.
+    /// </summary>
+    /// <remarks>
+    /// <para>Die Gegenprobe, und seit dem 02.01.2027 der Regelfall. Die Art bestimmt nicht
+    /// mehr, wo ein Beleg liegt; sie schlägt es vor. Einen Vorschlag zu ändern darf keine
+    /// Datei anfassen — wer eine Art umwidmet, meint meistens die nächsten Belege und nicht
+    /// die schon einsortierten.</para>
+    /// <para>Und die Meldung sagt dann nichts über Belege: An ihnen hat sich nichts
+    /// geändert, und eine Zahl daneben läse sich wie eine Folge.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ohne_Ansage_bleibt_jeder_Beleg_liegen()
+    {
+        var id = Typ("Lieferschein");
+        var beleg = Beleg(id, "Sonstiges/Lieferschein_Holz.pdf");
+
+        var ergebnis = await Service().MoveAsync(id, DocumentArea.Housing, false);
+
+        Assert.Equal(0, ergebnis.DocumentCount);
+
+        using var context = database.Context();
+        Assert.Equal(DocumentArea.Housing, context.DocumentTypes.Single(t => t.Id == id).Area);
+
+        var (area, pfad) = Stand(beleg);
+        Assert.Equal(DocumentArea.Other, area);
+        Assert.Equal("Sonstiges/Lieferschein_Holz.pdf", pfad);
+        Assert.True(
+            File.Exists(Path.Combine(root, "Sonstiges", "Lieferschein_Holz.pdf")),
+            "Die Datei ist gewandert, obwohl niemand es gesagt hat.");
     }
 
     /// <summary>Derselbe Bereich ist keine Änderung — und rührt keine Datei an.</summary>

@@ -45,7 +45,20 @@ public sealed record DocumentTypeNameRequest(string Name, DocumentArea Area = Do
 /// Vorgabe, und ein Umbenennen, das sie mitschickt, schöbe den Typ stillschweigend nach
 /// „Sonstiges“. Zwei Absichten, zwei Verträge.
 /// </remarks>
-public sealed record DocumentTypeAreaRequest(DocumentArea Area);
+/// <param name="Area">Der Bereich, den die Art künftig vorschlägt.</param>
+/// <param name="MoveDocuments">
+/// Ob die Belege dieser Art mitziehen sollen — Eintrag und Datei.
+/// </param>
+/// <remarks>
+/// <para><b>Zwei Dinge und darum zwei Angaben.</b> Bis zum 02.01.2027 war es eines: Der
+/// Bereich einer Art zu ändern verschob jeden Beleg, den sie trug. Das war richtig, solange
+/// die Art den Bereich bestimmte; seit er am Beleg gewählt wird, ist es falsch — die Art
+/// schlägt nur noch vor, und einen Vorschlag zu ändern darf keine Datei anfassen.</para>
+/// <para><b>Vorgabe <c>false</c>.</b> Das Verschieben ist der schwerer rückgängig zu machende
+/// der beiden Wege; wer ihn will, sagt es. Ein vergessenes Feld soll nicht Dateien bewegen.
+/// </para>
+/// </remarks>
+public sealed record DocumentTypeAreaRequest(DocumentArea Area, bool MoveDocuments = false);
 
 /// <summary>Was eine Änderung angerichtet hat — die Meldung nennt die Zahl.</summary>
 /// <param name="Name">Der betroffene Typ, nach der Änderung.</param>

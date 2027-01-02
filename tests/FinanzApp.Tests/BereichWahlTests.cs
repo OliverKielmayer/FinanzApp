@@ -427,4 +427,97 @@ public sealed class BereichWahlTests : IDisposable
         database.Dispose();
         if (Directory.Exists(root)) { Directory.Delete(root, true); }
     }
+
+    // ── Der Bereich einer Art ist ein Vorschlag ────────────────────────────
+
+    /// <summary>
+    /// Die Zahl der betroffenen Belege steht <em>vor</em> dem Knopf, der sie bewegt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Mitziehen fasst Eintrag und Datei jedes Belegs dieser Art an, auch der, die
+    /// niemand im Sinn hatte. Eine Zahl, die erst in der Rückmeldung auftaucht, ist eine
+    /// Auskunft über etwas, das schon geschehen ist — und damit keine Entscheidungshilfe.</para>
+    /// <para>Gemessen wird die Reihenfolge im Quelltext, weil sie hier die Reihenfolge am
+    /// Schirm ist: beides steht in derselben Zeilengruppe untereinander.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Zahl_steht_vor_dem_Knopf()
+    {
+        var maske = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "DocumentTypes.razor"));
+
+        var zahl = maske.IndexOf("Mitzaehlung(typ)", StringComparison.Ordinal);
+        var knopf = maske.IndexOf(">Mitnehmen<", StringComparison.Ordinal);
+
+        Assert.True(zahl >= 0, "Die Zahl der mitziehenden Belege steht nirgends.");
+        Assert.True(knopf >= 0, "Den Knopf zum Mitnehmen gibt es nicht.");
+        Assert.True(zahl < knopf, "Die Zahl steht hinter dem Knopf, der sie bewegt.");
+    }
+
+    /// <summary>
+    /// Ein angetippter Bereich verschiebt nichts von selbst — er führt zur Frage.
+    /// </summary>
+    /// <remarks>
+    /// Bis zum 02.01.2027 rief das Kästchen unmittelbar das Verschieben. Die Art bestimmte
+    /// damals, wo ein Beleg liegt; seit sie es nur vorschlägt, darf ein geänderter Vorschlag
+    /// keine Datei anfassen, ohne dass jemand es gesagt hat.
+    /// </remarks>
+    [Fact]
+    public void Ein_angetippter_Bereich_fuehrt_zur_Frage()
+    {
+        var maske = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "DocumentTypes.razor"));
+
+        Assert.Contains("PickAreaAsync(id, ziel, typ)", maske, StringComparison.Ordinal);
+        Assert.DoesNotContain("@onclick=\"() => MoveAsync(id, ziel)\"", maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Beide Ausgänge stehen nebeneinander, und beide sind benannt.</summary>
+    /// <remarks>
+    /// Mitnehmen und Liegenlassen sind zwei gültige Ergebnisse, kein Ja und kein Abbruch.
+    /// Stünde nur einer da, wäre der andere ein Weg, den niemand findet.
+    /// </remarks>
+    [Fact]
+    public void Beide_Ausgaenge_stehen_am_Schirm()
+    {
+        var maske = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "DocumentTypes.razor"));
+
+        Assert.Contains("MoveAsync(id, gewaehlt, true)", maske, StringComparison.Ordinal);
+        Assert.Contains("MoveAsync(id, gewaehlt, false)", maske, StringComparison.Ordinal);
+        Assert.Contains(">Liegen lassen<", maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ohne Belege wird nicht gefragt — die Frage hätte nur eine Antwort.</summary>
+    /// <remarks>
+    /// Beide Knöpfe bewirkten dasselbe, und ein Knopf, der sicher nichts tut, ist schlimmer
+    /// als keiner: Er lässt den, der ihn drückt, glauben, er habe etwas entschieden.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Belege_wird_nicht_gefragt()
+    {
+        var maske = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Bildschirme", "Pages", "DocumentTypes.razor"));
+
+        var stelle = maske.IndexOf("private Task PickAreaAsync", StringComparison.Ordinal);
+        Assert.True(stelle >= 0, "Den Weg über die Frage gibt es nicht.");
+
+        var rumpf = maske[stelle..(stelle + 400)];
+        Assert.Contains("typ.DocumentCount == 0", rumpf, StringComparison.Ordinal);
+        Assert.Contains("MoveAsync(id, ziel, false)", rumpf, StringComparison.Ordinal);
+    }
+
+    /// <summary>Die Zahl steht in der Mehrzahl, wenn es mehrere sind.</summary>
+    [Theory]
+    [InlineData(1, "ein Beleg zieht mit")]
+    [InlineData(2, "2 Belege ziehen mit")]
+    [InlineData(17, "17 Belege ziehen mit")]
+    public void Die_Mitzaehlung_spricht_richtig(int wie_viele, string erwartet)
+        => Assert.Equal(erwartet, DocumentTypes.Mitzaehlung(new DocumentTypeUsageDto
+        {
+            Id = 4711,
+            Name = "Musterart",
+            Area = DocumentArea.Other,
+            DocumentCount = wie_viele,
+        }));
 }

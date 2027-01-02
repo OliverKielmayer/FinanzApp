@@ -364,7 +364,8 @@ public static class ApiEndpoints
         {
             try
             {
-                return Results.Ok(await service.MoveAsync(id, request.Area, ct));
+                return Results.Ok(
+                    await service.MoveAsync(id, request.Area, request.MoveDocuments, ct));
             }
             catch (RuleViolationException ex)
             {
