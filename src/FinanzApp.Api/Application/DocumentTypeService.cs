@@ -41,11 +41,17 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
                 .. DocumentAreaNames.All.Select(a =>
                     new DocumentAreaCountDto(a, Label(a), typen.Count(t => t.Area == a))),
 
-                // Und die Arten ohne Bereich — aber nur, wenn es welche gibt. Ein Filter, der
-                // auf nichts zeigt, ist ein Knopf, der sicher nichts tut.
-                .. typen.Count(t => t.Area is null) is > 0 and var ohne
-                    ? new[] { new DocumentAreaCountDto(null, "ohne Bereich", ohne, true) }
-                    : [],
+                // Und die Arten ohne Bereich. Ob das Kaestchen erscheint, entscheidet die
+                // Maske: Ein Filter, der auf nichts zeigt, ist ein Knopf, der sicher nichts
+                // tut — aber das gilt fuer alle neun gleich, und wer gerade darauf steht,
+                // soll sehen, warum seine Liste leer ist. Das weiss nur die Maske.
+                //
+                // Bis zum 02.01.2027 stand die Regel hier und galt nur fuer dieses eine
+                // Kaestchen. Sichtbar wurde das erst, als ein Haushalt einen Bereich leer
+                // raeumte: Daneben standen "Fahrzeuge 0" und "Sonstiges 0" — zwei Knoepfe,
+                // die sicher nichts tun, direkt neben der Begruendung, warum es sie nicht
+                // geben darf.
+                new DocumentAreaCountDto(null, "ohne Bereich", typen.Count(t => t.Area is null), true),
             ],
             Types = typen,
         };

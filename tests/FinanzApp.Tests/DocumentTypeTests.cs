@@ -255,7 +255,14 @@ public sealed class DocumentTypeTests : IDisposable
         var uebersicht = await Service().GetAsync();
 
         Assert.Equal(4, uebersicht.TotalCount);
-        Assert.Equal(4, uebersicht.Areas.Single(a => a.Area is null).Count);
+
+        // Zwei Kästchen nennen keinen Bereich, und sie meinen Verschiedenes: „Alle“ zählt
+        // jede Art, „ohne Bereich“ nur die, die keinen nennen. Bis zum 02.01.2027 stand hier
+        // ein blosses `a.Area is null` — das traf, solange es das zweite nur gab, wo es etwas
+        // zu zählen hatte. Seit der Dienst es immer meldet, trifft es zwei.
+        Assert.Equal(4, uebersicht.Areas.Single(a => a.Area is null && !a.Unassigned).Count);
+        Assert.Equal(0, uebersicht.Areas.Single(a => a.Unassigned).Count);
+
         Assert.Equal(1, uebersicht.Areas.Single(a => a.Area == DocumentArea.Insurance).Count);
         Assert.Equal(0, uebersicht.Areas.Single(a => a.Area == DocumentArea.Finance).Count);
     }

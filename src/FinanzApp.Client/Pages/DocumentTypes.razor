@@ -21,7 +21,7 @@
         </section>
 
         <div class="holdings-filter">
-            @foreach (var bereich in overview.Areas)
+            @foreach (var bereich in Kaestchen(overview))
             {
                 var wahl = bereich;
                 <button type="button" class="chip @(Gewaehlt(bereich) ? "active" : null)"
@@ -249,7 +249,41 @@
 
     /// <summary>Ob dieses Kästchen der Filterreihe gerade das gewählte ist.</summary>
     private bool Gewaehlt(DocumentAreaCountDto bereich)
+        => Gewaehlt(bereich, area, ohneBereich);
+
+    /// <summary>Dasselbe, ohne den Zustand der Maske — damit es sich prüfen lässt.</summary>
+    public static bool Gewaehlt(
+        DocumentAreaCountDto bereich, DocumentArea? area, bool ohneBereich)
         => area == bereich.Area && ohneBereich == bereich.Unassigned;
+
+    /// <summary>
+    /// Die Kästchen, die die Filterreihe wirklich zeigt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ein Filter, der auf nichts zeigt, ist ein Knopf, der sicher nichts tut.</b>
+    /// Ein Kästchen mit leerer Zahl führt zuverlässig auf eine leere Liste, und das ist
+    /// schlimmer als kein Kästchen: Wer darauf tippt, hat die Arbeit eines Griffs gehabt
+    /// und nichts dafür bekommen.</para>
+    /// <para><b>Das gewählte bleibt trotzdem stehen, auch leer.</b> Wer auf einem Bereich
+    /// steht und die letzte Art daraus wegnimmt, sieht sonst eine leere Liste, während das
+    /// Kästchen unter dem Daumen verschwindet — und dann ist nicht mehr zu erkennen, warum
+    /// nichts dasteht. Die Null ist hier die Antwort und kein toter Knopf.</para>
+    /// <para><b>„Alle“ bleibt immer.</b> Es ist der Weg zurück, und ein Weg zurück, der
+    /// verschwindet, sobald man ihn braucht, ist keiner.</para>
+    /// </remarks>
+    public static IEnumerable<DocumentAreaCountDto> Kaestchen(
+        DocumentTypeOverviewDto overview, DocumentArea? area, bool ohneBereich)
+        => overview.Areas.Where(
+            k => k.Count > 0 || Gewaehlt(k, area, ohneBereich) || Alles(k));
+
+    private IEnumerable<DocumentAreaCountDto> Kaestchen(DocumentTypeOverviewDto overview)
+        => Kaestchen(overview, area, ohneBereich);
+
+    /// <summary>
+    /// Das Kästchen „Alle“: Es nennt keinen Bereich und meint auch nicht die ohne einen.
+    /// </summary>
+    private static bool Alles(DocumentAreaCountDto kaestchen)
+        => kaestchen.Area is null && !kaestchen.Unassigned;
 
     private static string Usage(DocumentTypeUsageDto typ)
         => typ.DocumentCount == 0

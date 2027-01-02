@@ -2,6 +2,7 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Client.Pages;
 using FinanzApp.Shared.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -295,17 +296,108 @@ public sealed class ArtOhneBereichTests : IDisposable
         Assert.Equal(1, ohne.Count);
     }
 
-    /// <summary>Gibt es keine solche Art, gibt es das Kästchen nicht.</summary>
-    /// <remarks>Ein Filter, der auf nichts zeigt, ist ein Knopf, der sicher nichts tut.</remarks>
+    /// <summary>Gibt es keine solche Art, steht das Kästchen auf null.</summary>
+    /// <remarks>
+    /// Der Dienst meldet die Zahl und entscheidet nicht über die Anzeige — ob ein leeres
+    /// Kästchen erscheint, weiss nur die Maske, denn dort steht, worauf gerade gefiltert wird.
+    /// </remarks>
     [Fact]
-    public async Task Ohne_solche_Arten_fehlt_das_Kaestchen()
+    public async Task Ohne_solche_Arten_steht_das_Kaestchen_auf_null()
     {
         using var context = database.Context();
         Art(context, "Musterart", DocumentArea.Housing);
 
         var uebersicht = await Arten(context).GetAsync();
 
-        Assert.DoesNotContain(uebersicht.Areas, a => a.Unassigned);
+        Assert.Equal(0, uebersicht.Areas.Single(a => a.Unassigned).Count);
+    }
+
+    // ── Welche Kästchen die Filterreihe zeigt ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Ein Kästchen mit leerer Zahl erscheint nicht.
+    /// </summary>
+    /// <remarks>
+    /// Es führt zuverlässig auf eine leere Liste. Wer darauf tippt, hat die Arbeit eines
+    /// Griffs gehabt und nichts dafür bekommen — das ist schlimmer als kein Kästchen.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_leeres_Kaestchen_erscheint_nicht()
+    {
+        using var context = database.Context();
+        Art(context, "Musterart", DocumentArea.Housing);
+
+        var uebersicht = await Arten(context).GetAsync();
+        var gezeigt = DocumentTypes.Kaestchen(uebersicht, null, false).ToList();
+
+        Assert.Contains(gezeigt, k => k.Area == DocumentArea.Housing);
+        Assert.DoesNotContain(gezeigt, k => k.Area == DocumentArea.Work);
+        Assert.DoesNotContain(gezeigt, k => k.Unassigned);
+    }
+
+    /// <summary>
+    /// Das gewählte Kästchen bleibt stehen, auch leer.
+    /// </summary>
+    /// <remarks>
+    /// Wer auf einem Bereich steht und die letzte Art daraus wegnimmt, sieht sonst eine leere
+    /// Liste, während das Kästchen unter dem Daumen verschwindet — und dann ist nicht mehr
+    /// zu erkennen, warum nichts dasteht. Die Null ist hier die Antwort und kein toter Knopf.
+    /// </remarks>
+    [Fact]
+    public async Task Das_gewaehlte_Kaestchen_bleibt_stehen()
+    {
+        using var context = database.Context();
+        Art(context, "Musterart", DocumentArea.Housing);
+
+        var uebersicht = await Arten(context).GetAsync();
+
+        Assert.Contains(
+            DocumentTypes.Kaestchen(uebersicht, DocumentArea.Work, false),
+            k => k.Area == DocumentArea.Work);
+
+        Assert.Contains(
+            DocumentTypes.Kaestchen(uebersicht, null, true),
+            k => k.Unassigned);
+    }
+
+    /// <summary>
+    /// „Alle“ bleibt immer, auch wenn es nichts gibt.
+    /// </summary>
+    /// <remarks>
+    /// <para>Es ist der Weg zurück, und ein Weg zurück, der verschwindet, sobald man ihn
+    /// braucht, ist keiner.</para>
+    /// <para><b>Gefragt wird aus einem anderen Kästchen heraus.</b> Bis zum 02.01.2027
+    /// fragte diese Prüfung ohne Filter — da ist „Alle“ selbst das gewählte Kästchen und
+    /// bleibt schon deshalb stehen. Ein Eichlauf, der die Regel für „Alle“ herausnahm, lief
+    /// grün durch. Eine Prüfung muss in dem Zustand fragen, in dem die Regel das Einzige
+    /// ist, was trägt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Alle_bleibt_auch_ohne_eine_einzige_Art()
+    {
+        using var context = database.Context();
+
+        var uebersicht = await Arten(context).GetAsync();
+        var gezeigt = DocumentTypes.Kaestchen(uebersicht, DocumentArea.Housing, false).ToList();
+
+        var alle = Assert.Single(gezeigt, k => k.Area is null && !k.Unassigned);
+        Assert.Equal("Alle", alle.Label);
+        Assert.Equal(0, alle.Count);
+    }
+
+    /// <summary>Die Filterreihe nimmt die gefilterten Kästchen und nicht die rohe Liste.</summary>
+    /// <remarks>
+    /// <b>Gefragt ist die Rufstelle.</b> Eine Regel, die nur in einer Methode steht, die
+    /// niemand ruft, belegt nichts — und über Typen fällt das nicht auf, weil beide Listen
+    /// denselben Typ haben und fehlerfrei übersetzen.
+    /// </remarks>
+    [Fact]
+    public void Die_Filterreihe_nimmt_die_gefilterten_Kaestchen()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "DocumentTypes.razor"));
+
+        Assert.Contains(
+            "@foreach (var bereich in Kaestchen(overview))", maske, StringComparison.Ordinal);
     }
 
     public void Dispose()
