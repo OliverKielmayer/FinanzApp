@@ -1531,6 +1531,40 @@ public class ScanInboxItem : IHouseholdOwned
     public string? ReadType { get; set; }
 
     /// <summary>
+    /// Das Objekt, das der gelesene Absender trifft — Art und Kennung.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Warum das hier steht und nicht jedes Mal gesucht wird.</b> Die Objektsuche
+    /// lädt Policen, Verträge, Immobilien, Fahrzeuge und mehr; sie einmal je Zeile und
+    /// Aufruf zu fragen hieße, den Posteingang mit jedem wartenden Beleg langsamer zu
+    /// machen. Gelesen wird einmal, gesucht wird einmal, und das Ergebnis steht.</para>
+    /// <para><b>Nur ein einziger Treffer steht hier.</b> Trifft der Absender zwei Objekte,
+    /// ist er kein Hinweis, sondern eine Frage — und die beantwortet ein Mensch. Das ist
+    /// dasselbe enge Maß wie bei <see cref="ReadType"/>: Hier wird ohne Aufsicht
+    /// geschrieben.</para>
+    /// <para><b>Es ist eine Auskunft, keine Zuordnung.</b> Gelernt wird daraus nichts — wer
+    /// aus einer Vermutung eine Regel macht, befestigt den ersten Irrtum.</para>
+    /// </remarks>
+    public LinkTargetType? ReadTargetType { get; set; }
+
+    /// <summary>Die Kennung des Objekts aus <see cref="ReadTargetType"/>.</summary>
+    public int? ReadTargetId { get; set; }
+
+    /// <summary>
+    /// Wann nach dem Objekt gesucht wurde — oder nie.
+    /// </summary>
+    /// <remarks>
+    /// <para>Trennt „noch nicht gesucht“ von „gesucht und nichts Eindeutiges gefunden“ —
+    /// dieselbe Trennung wie bei <see cref="ReadAt"/> und aus demselben Grund. Ohne sie
+    /// liefe der Hintergrunddienst in jeder Runde erneut über dieselben Belege, bei denen
+    /// die Suche nichts zu sagen hat, und jede dieser Suchen kostet spürbar Zeit.</para>
+    /// <para><b>Warum das Datum und nicht der Treffer genügt.</b> Ein Absender, der zwei
+    /// Objekte trifft, hinterlässt keine Kennung; ohne ein Datum wäre er von einem, der nie
+    /// gesucht wurde, nicht zu unterscheiden.</para>
+    /// </remarks>
+    public DateTime? ReadTargetAt { get; set; }
+
+    /// <summary>
     /// Wann das Sprachmodell den Beleg angesehen hat — oder nie.
     /// </summary>
     /// <remarks>

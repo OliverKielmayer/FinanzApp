@@ -2,7 +2,9 @@ using FinanzApp.Api.Application;
 using FinanzApp.Api.Data;
 using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
+using FinanzApp.Client.Pages;
 using FinanzApp.Shared.Contracts;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace FinanzApp.Tests;
@@ -159,7 +161,7 @@ public sealed class PosteingangVorablesenTests : IDisposable
         Assert.Null(context.ScanInbox.Single(x => x.Id == eingang).ReadAt);
     }
 
-    // ── Wer den Namen sagt ──────────────────────────────────────────────────────────────
+    // ── Wer den Namen sagt ─────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Gegen die Auffangregel gewinnt die Lesung.
@@ -260,6 +262,438 @@ public sealed class PosteingangVorablesenTests : IDisposable
 
     // ── Gerüst ─────────────────────────────────────────────────────────────────────────────
 
+
+    // ── Der gelesene Absender findet sein Objekt ───────────────────────────────────────────
+
+    /// <summary>
+    /// Der gelesene Absender wird gegen die Objektsuche gehalten.
+    /// </summary>
+    /// <remarks>
+    /// <para>Bis zum 02.01.2027 wurde er hingeschrieben und von niemandem mehr angesehen. Es
+    /// gab drei Wege von einem Beleg zu seinem Objekt, und alle drei waren für einen Beleg
+    /// ohne passende Leseregel zu: Die Einlieferung braucht eine erkannte Belegart, die
+    /// Ablageregeln brauchen eine gelernte Regel, und der dritte läuft nur, wenn ein Mensch
+    /// den Leseknopf drückt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Der_gelesene_Absender_findet_sein_Objekt()
+    {
+        using var context = database.Context();
+        var police = Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        var zeile = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Equal(LinkTargetType.Policy, zeile.ReadTargetType);
+        Assert.Equal(police, zeile.ReadTargetId);
+    }
+
+    /// <summary>
+    /// Zwei Treffer sind keine Auskunft, sondern eine Frage.
+    /// </summary>
+    /// <remarks>
+    /// Hier wird ohne Menschen geschrieben, und was ohne Aufsicht schreibt, hält sich an das
+    /// engere Maß — dieselbe Regel wie bei der gelesenen Belegart.
+    /// </remarks>
+    [Fact]
+    public async Task Zwei_Treffer_sind_keine_Auskunft()
+    {
+        using var context = database.Context();
+        Police(context, "Musterversicherung AG");
+        Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        var zeile = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Null(zeile.ReadTargetType);
+        Assert.Null(zeile.ReadTargetId);
+    }
+
+    /// <summary>Ohne Absender wird nicht gesucht.</summary>
+    [Fact]
+    public async Task Ohne_Absender_wird_nicht_gesucht()
+    {
+        using var context = database.Context();
+        Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: null).VorablesenAsync(eingang);
+
+        Assert.Null(context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang).ReadTargetType);
+    }
+
+    /// <summary>
+    /// Ein gemerktes Ziel wird nicht überschrieben.
+    /// </summary>
+    /// <remarks>
+    /// Das Lesen kann sich wiederholen, und der Mensch dazwischen kann etwas getan haben.
+    /// </remarks>
+    [Fact]
+    public async Task Ein_gemerktes_Ziel_wird_nicht_ueberschrieben()
+    {
+        using var context = database.Context();
+        Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        context.ScanInbox.Single(x => x.Id == eingang).ReadTargetType = LinkTargetType.Property;
+        context.ScanInbox.Single(x => x.Id == eingang).ReadTargetId = 4711;
+        context.SaveChanges();
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        var zeile = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Equal(LinkTargetType.Property, zeile.ReadTargetType);
+        Assert.Equal(4711, zeile.ReadTargetId);
+    }
+
+    // ── Was der Posteingang daraus macht ───────────────────────────────────────────────────
+
+    /// <summary>Die Zeile schlägt das gelesene Ziel vor — und sagt, woher es kommt.</summary>
+    [Fact]
+    public async Task Die_Zeile_schlaegt_das_gelesene_Ziel_vor()
+    {
+        using var context = database.Context();
+        var police = Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        var vorschlag = Zeile(context, eingang).SuggestedTarget;
+
+        Assert.NotNull(vorschlag);
+        Assert.Equal(LinkTargetType.Policy, vorschlag.TargetType);
+        Assert.Equal(police, vorschlag.TargetId);
+        Assert.Equal("Musterversicherung AG", vorschlag.ReadSender);
+        Assert.Null(vorschlag.LearnedOn);
+    }
+
+    /// <summary>
+    /// Ein Objekt, das es nicht mehr gibt, wird nicht vorgeschlagen.
+    /// </summary>
+    /// <remarks>
+    /// Eine Zeile, die ein Objekt nennt, das es nicht gibt, ist schlimmer als eine ohne
+    /// Vorschlag: Wer darauf drückt, hat etwas bestaetigt, das ins Leere zeigt.
+    /// </remarks>
+    [Fact]
+    public void Ein_geloeschtes_Objekt_wird_nicht_vorgeschlagen()
+    {
+        using var context = database.Context();
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        zeile.ReadTargetType = LinkTargetType.Policy;
+        zeile.ReadTargetId = 4711;
+        context.SaveChanges();
+
+        Assert.Null(Zeile(context, eingang).SuggestedTarget);
+    }
+
+    /// <summary>
+    /// Eine gelernte Regel schlägt den gelesenen Absender.
+    /// </summary>
+    /// <remarks>
+    /// Eine Regel ist eine Entscheidung, die ein Mensch schon einmal getroffen hat. Der
+    /// gelesene Absender sagt nur, dass ein Name in der Ablage genau ein Objekt trifft — das
+    /// ist eine Aussage über den Bestand und keine über diesen Beleg.
+    /// </remarks>
+    [Fact]
+    public void Eine_gelernte_Regel_schlaegt_den_gelesenen_Absender()
+    {
+        using var context = database.Context();
+        var police = Police(context, "Musterversicherung AG");
+        var zweite = Police(context, "Musterleben Lebensversicherung AG");
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        zeile.ReadTargetType = LinkTargetType.Policy;
+        zeile.ReadTargetId = police;
+
+        context.FilingRules.Add(new FilingRule
+        {
+            SenderPattern = "Musterversicherung AG",
+            TargetType = LinkTargetType.Policy,
+            TargetId = zweite,
+            LearnedAt = clock.Now,
+        });
+
+        context.SaveChanges();
+
+        var vorschlag = Zeile(context, eingang).SuggestedTarget;
+
+        Assert.NotNull(vorschlag);
+        Assert.Equal(zweite, vorschlag.TargetId);
+        Assert.NotNull(vorschlag.LearnedOn);
+        Assert.Null(vorschlag.ReadSender);
+    }
+
+    /// <summary>Die Begründung nennt den gelesenen Namen.</summary>
+    /// <remarks>
+    /// Ohne ihn hieße es nur „trifft nur dieses“, und wer nachsehen will, ob der Name
+    /// überhaupt zum Blatt passt, müsste raten, welcher gemeint ist.
+    /// </remarks>
+    [Fact]
+    public void Die_Begruendung_nennt_den_gelesenen_Namen()
+    {
+        var satz = ScanTriage.Begruendung(new SuggestedTargetDto
+        {
+            TargetType = LinkTargetType.Policy,
+            TargetId = 4711,
+            Label = "Musterversicherung AG",
+            TargetLabel = "Versicherung",
+            ReadSender = "Musterwerke GmbH",
+        });
+
+        Assert.Contains("Musterwerke GmbH", satz, StringComparison.Ordinal);
+        Assert.StartsWith("vorgeschlagen · ", satz, StringComparison.Ordinal);
+    }
+
+
+    /// <summary>
+    /// Eine Buchung zählt nicht mit, wenn der Name gezählt wird.
+    /// </summary>
+    /// <remarks>
+    /// <para>Am echten Bestand gemessen, nicht vermutet: Zählten Buchungen mit, trafen die
+    /// meisten Anbieternamen mehr als ein Objekt, und der Vorschlag blieb aus. Ohne sie fasst
+    /// die Regel bei mehr als doppelt so vielen.</para>
+    /// <para>Der Grund, der schwerer wiegt als die Zahl: Die Zahl gleichnamiger Buchungen
+    /// wächst mit jedem Monat Kontoauszug. Würden sie mitzählen, würde die Regel umso
+    /// seltener fassen, je länger der Haushalt die Anwendung benutzt.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Eine_Buchung_zaehlt_nicht_mit()
+    {
+        using var context = database.Context();
+        var police = Police(context, "Musterversicherung AG");
+        Abbuchung(context, "Musterversicherung AG");
+        Abbuchung(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        var zeile = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Equal(LinkTargetType.Policy, zeile.ReadTargetType);
+        Assert.Equal(police, zeile.ReadTargetId);
+    }
+
+    /// <summary>
+    /// Treffen nur Buchungen, bleibt es bei nichts.
+    /// </summary>
+    /// <remarks>
+    /// Wo ein Beleg wirklich an eine Buchung gehört, findet sie die Bestellnummer, die auf
+    /// beiden steht — ein Beweis und kein Namenstreffer.
+    /// </remarks>
+    [Fact]
+    public async Task Treffen_nur_Buchungen_bleibt_es_bei_nichts()
+    {
+        using var context = database.Context();
+        Abbuchung(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        await Dienst(context, kind: null, sender: "Musterversicherung AG")
+            .VorablesenAsync(eingang);
+
+        Assert.Null(context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang).ReadTargetType);
+    }
+
+
+    /// <summary>Die Eingangsliste nennt das gefundene Objekt und seine Herkunft.</summary>
+    /// <remarks>
+    /// Ein Vorschlag, den man nur im Prüfschirm sieht, spart nichts: Wer wissen will, ob
+    /// etwas gefunden wurde, muss dann jeden Beleg einzeln aufschlagen.
+    /// </remarks>
+    [Fact]
+    public void Die_Eingangsliste_nennt_das_gefundene_Objekt()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanInbox.razor"));
+
+        var block = maske[maske.IndexOf("item.SuggestedTarget is { } ziel", StringComparison.Ordinal)..];
+        block = block[..block.IndexOf("</div>", StringComparison.Ordinal)];
+
+        Assert.Contains("ziel.Label", block, StringComparison.Ordinal);
+        Assert.Contains("ziel.TargetLabel", block, StringComparison.Ordinal);
+
+        // Derselbe Satz wie am Pruefschirm, nicht ein zweiter danebengeschriebener.
+        Assert.Contains("ScanTriage.Begruendung(ziel)", block, StringComparison.Ordinal);
+    }
+
+
+    // ── Der Nachtrag, fuer Belege die laengst gelesen sind ─────────────────────────────────
+
+    /// <summary>
+    /// Ein Beleg, der schon gelesen ist, bekommt sein Objekt nachgetragen.
+    /// </summary>
+    /// <remarks>
+    /// <para>Ohne diesen Weg hätte die Objektsuche nur neuen Belegen geholfen. Der
+    /// Hintergrunddienst greift beim Lesen nur Zeilen ohne Lesezeitpunkt — ein Beleg, der
+    /// vorher gelesen wurde, trägt seinen Absender längst und wird nie wieder gelesen.</para>
+    /// <para>Am echten Bestand geprüft: Jeder wartende Beleg war bereits gelesen. Die
+    /// Neuerung hätte für genau die Belege nichts getan, um die es ging.</para>
+    /// </remarks>
+    [Fact]
+    public async Task Ein_gelesener_Beleg_bekommt_sein_Objekt_nachgetragen()
+    {
+        using var context = database.Context();
+        var police = Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        zeile.ReadAt = clock.Now;
+        context.SaveChanges();
+
+        Assert.True(await Dienst(context, kind: null).ZielNachtragenAsync(eingang));
+
+        var danach = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Equal(LinkTargetType.Policy, danach.ReadTargetType);
+        Assert.Equal(police, danach.ReadTargetId);
+    }
+
+    /// <summary>
+    /// Auch wo nichts herauskommt, ist der Beleg danach angesehen.
+    /// </summary>
+    /// <remarks>
+    /// Der Riegel gegen den Dauerlauf. Ohne den Zeitpunkt wären „nie gesucht“ und „gesucht
+    /// und nichts Eindeutiges gefunden“ nicht zu unterscheiden, und der Hintergrunddienst
+    /// liefe in jeder Runde erneut über dieselben Belege — jede dieser Suchen kostet
+    /// spürbar Zeit.
+    /// </remarks>
+    [Fact]
+    public async Task Auch_ohne_Treffer_ist_der_Beleg_danach_angesehen()
+    {
+        using var context = database.Context();
+        Police(context, "Musterversicherung AG");
+        Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        context.SaveChanges();
+
+        Assert.False(await Dienst(context, kind: null).ZielNachtragenAsync(eingang));
+
+        var danach = context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang);
+        Assert.Null(danach.ReadTargetType);
+        Assert.NotNull(danach.ReadTargetAt);
+    }
+
+    /// <summary>Ein zweiter Nachtrag sucht nicht noch einmal.</summary>
+    [Fact]
+    public async Task Ein_zweiter_Nachtrag_sucht_nicht_noch_einmal()
+    {
+        using var context = database.Context();
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        context.SaveChanges();
+
+        await Dienst(context, kind: null).ZielNachtragenAsync(eingang);
+
+        // Erst jetzt gaebe es etwas zu finden. Wer trotzdem sucht, hat den Riegel nicht.
+        Police(context, "Musterversicherung AG");
+
+        Assert.False(await Dienst(context, kind: null).ZielNachtragenAsync(eingang));
+        Assert.Null(context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang).ReadTargetType);
+    }
+
+    /// <summary>Ein abgelegter Beleg wird nicht mehr nachgetragen.</summary>
+    [Fact]
+    public async Task Ein_abgelegter_Beleg_wird_nicht_nachgetragen()
+    {
+        using var context = database.Context();
+        Police(context, "Musterversicherung AG");
+        var eingang = Wartend(context);
+
+        var zeile = context.ScanInbox.Single(x => x.Id == eingang);
+        zeile.Sender = "Musterversicherung AG";
+        zeile.FiledAt = clock.Now;
+        context.SaveChanges();
+
+        Assert.False(await Dienst(context, kind: null).ZielNachtragenAsync(eingang));
+        Assert.Null(context.ScanInbox.AsNoTracking().Single(x => x.Id == eingang).ReadTargetAt);
+    }
+
+    /// <summary>Der Hintergrunddienst hat den zweiten Durchgang.</summary>
+    /// <remarks>
+    /// <para>Die Bedingung entscheidet alles: Er muss Zeilen greifen, die schon gelesen
+    /// sind. Stuende dort <c>ReadAt == null</c> wie im ersten Durchgang, liefe er auf
+    /// derselben Menge und traegt nie etwas nach.</para>
+    /// <para><b>Gefragt ist die Rufstelle, nicht die Methode.</b> Bis zum 02.01.2027 stand
+    /// hier der blosse Name: Ein Eichlauf, der den Aufruf herausnahm, lief gruen durch, weil
+    /// die Methode ja noch dastand — sie wurde nur von niemandem mehr gerufen. Eine
+    /// Pruefung, die das nicht trennt, belegt, dass etwas existiert, und nicht, dass es
+    /// laeuft.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Hintergrunddienst_traegt_Ziele_nach()
+    {
+        var quelle = File.ReadAllText(Path.Combine("Quelltext", "InboxReadWorker.cs"));
+
+        Assert.Contains(
+            "await ZieleNachtragenAsync(db, dienst, haushalt, ct);",
+            quelle, StringComparison.Ordinal);
+
+        Assert.Contains(
+            "x.FiledAt == null && x.ReadTargetAt == null && x.Sender != null",
+            quelle, StringComparison.Ordinal);
+    }
+
+    /// <summary>Eine Police, die die Objektsuche findet.</summary>
+    private static int Police(FinanzAppDbContext context, string anbieter)
+    {
+        var police = new Policy
+        {
+            Name = "Muster bestpartner classic",
+            Provider = anbieter,
+            Kind = PolicyKind.Liability,
+            PolicyNumber = "10020030-01",
+        };
+
+        context.Policies.Add(police);
+        context.SaveChanges();
+        return police.Id;
+    }
+
+/// <summary>Eine Buchung, die die Objektsuche unter demselben Namen findet.</summary>
+    private void Abbuchung(FinanzAppDbContext context, string empfaenger)
+    {
+        var konto = context.Accounts.FirstOrDefault();
+
+        if (konto is null)
+        {
+            konto = new Account
+            {
+                Name = "Musterbank",
+                ShortName = "Muster",
+                BankName = "Musterbank",
+                Kind = AccountKind.Checking,
+            };
+            context.Accounts.Add(konto);
+            context.SaveChanges();
+        }
+
+        context.Transactions.Add(new Transaction
+        {
+            AccountId = konto.Id,
+            BookingDate = DateOnly.FromDateTime(clock.Now),
+            Payee = empfaenger,
+            Kind = TransactionKind.Expense,
+            Amount = -42m,
+            CreatedAt = clock.Now,
+        });
+
+        context.SaveChanges();
+    }
+
     private static int Art(FinanzAppDbContext context, string name, DocumentArea bereich)
     {
         var typ = new DocumentType { Name = name, Area = bereich };
@@ -315,18 +749,21 @@ public sealed class PosteingangVorablesenTests : IDisposable
         => Dienst(context, new FesterLeser(kind, sender));
 
     private InboxReadService Dienst(FinanzAppDbContext context, IDocumentReader leser)
-        => new(
+    {
+        // Ein einziger Dokumentdienst fuer beide Stellen: Der Leser braucht ihn zum Lesen,
+        // der Leser danach zum Suchen des Objekts. Zwei eigene haetten zwei Zustaende.
+        var dokumente = new DocumentService(
+            context, TestDatabase.PathService(root), new ObjectLabelService(context),
+            clock, new PdfPigTextReader(), NullLogger<DocumentService>.Instance);
+
+        return new InboxReadService(
             context,
             new DocumentReadingService(
-                context,
-                new DocumentService(
-                    context, TestDatabase.PathService(root), new ObjectLabelService(context),
-                    clock, new PdfPigTextReader(), NullLogger<DocumentService>.Instance),
-                new FesteWahl(leser),
-                new StummerDatumsleser(),
-                clock),
+                context, dokumente, new FesteWahl(leser), new StummerDatumsleser(), clock),
+            dokumente,
             clock,
             NullLogger<InboxReadService>.Instance);
+    }
 
     /// <summary>Immer derselbe Leser — die Weiche prüft <see cref="LeserwahlTests"/>.</summary>
     private sealed class FesteWahl(IDocumentReader leser) : IDocumentReaderChoice

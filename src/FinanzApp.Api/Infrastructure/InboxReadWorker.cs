@@ -109,11 +109,6 @@ public sealed class InboxReadWorker(
             .Select(x => x.Id)
             .ToListAsync(ct);
 
-        if (wartend.Count == 0)
-        {
-            return;
-        }
-
         var dienst = scope.ServiceProvider.GetRequiredService<InboxReadService>();
 
         foreach (var id in wartend)
@@ -137,6 +132,49 @@ public sealed class InboxReadWorker(
             {
                 return;
             }
+        }
+
+        await ZieleNachtragenAsync(db, dienst, haushalt, ct);
+    }
+
+    /// <summary>
+    /// Sucht die Objekte zu Absendern nach, die schon dastehen.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Ein zweiter Durchgang und nicht derselbe.</b> Der erste greift Belege, die
+    /// noch niemand gelesen hat; dieser greift Belege, deren Absender längst dasteht und zu
+    /// denen nie jemand ein Objekt gesucht hat — weil es den Weg dorthin noch nicht gab.
+    /// Ohne ihn würde die Suche nur neuen Belegen helfen, und die liegengebliebenen, um die
+    /// es eigentlich geht, blieben liegen.</para>
+    /// <para><b>Das Modell wird dabei nicht gefragt</b>, der Name steht schon da. Deshalb
+    /// auch keine Atempause zwischen den Belegen: Die gilt dem fremden Dienst auf dem
+    /// anderen Rechner, und der ist hier nicht beteiligt.</para>
+    /// <para><b>Er läuft sich leer.</b> Jeder angesehene Beleg bekommt ein Datum, auch wo
+    /// nichts Eindeutiges herauskam. Sonst liefe diese Runde für immer über dieselben
+    /// Belege.</para>
+    /// </remarks>
+    private async Task ZieleNachtragenAsync(
+        FinanzAppDbContext db, InboxReadService dienst, int haushalt, CancellationToken ct)
+    {
+        var ohneZiel = await db.ScanInbox
+            .Where(x => x.FiledAt == null && x.ReadTargetAt == null && x.Sender != null)
+            .OrderBy(x => x.Id)
+            .Take(ProRunde)
+            .Select(x => x.Id)
+            .ToListAsync(ct);
+
+        foreach (var id in ohneZiel)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var gefunden = await dienst.ZielNachtragenAsync(id, ct);
+
+            log.LogInformation(
+                "Objektsuche Haushalt {Haushalt}, Eingang {Eingang}: {Befund}",
+                haushalt, id, gefunden ? "ein Objekt" : "nichts Eindeutiges");
         }
     }
 }

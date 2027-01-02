@@ -171,6 +171,31 @@
                 </div>
             }
 
+            @*
+                Das vorgeschlagene Objekt, eigener Block und nicht an den Typ gehängt: Es kann
+                eines geben, wo keine Art geraten wurde, und eine Art, zu der kein Objekt
+                gefunden ist. Zusammengelegt zeigte die Zeile keines von beiden, sobald eines
+                der beiden fehlt.
+
+                Warum hier kein Knopf steht. Den Typ in einem Griff zu nehmen ist vertretbar,
+                er steht im Text des Belegs selbst; das Objekt ist aus anderen Belegen
+                geschlossen. Beides hinter einer Fläche versteckte die schwächere Vermutung
+                hinter der stärkeren. Der Weg bleibt „Zuordnen“ darunter, und dort steht der
+                Vorschlag schon gesetzt.
+
+                Warum die Herkunft dabeisteht: Drei Wege führen zu diesem Vorschlag, und sie
+                wiegen verschieden schwer. Ohne den Satz prüft man alle drei gleich flüchtig.
+                Es ist derselbe Satz wie am Prüfschirm, nicht ein zweiter danebengeschriebener.
+            *@
+            @if (item.SuggestedTarget is { } ziel)
+            {
+                <div class="doc-duplicate">
+                    <ActionIcon Name="objekt" />
+                    <strong>@ziel.Label</strong> · @ziel.TargetLabel
+                    <span class="meta">@ScanTriage.Begruendung(ziel)</span>
+                </div>
+            }
+
             @if (item.DuplicateOfDocumentId is { } vorhanden)
             {
                 @* Woran der Verdacht haengt, bleibt stehen — in der Fussnotenform des

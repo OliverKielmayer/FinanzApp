@@ -2870,6 +2870,15 @@ namespace FinanzApp.Api.Data.Migrations
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("ReadTargetAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ReadTargetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReadTargetType")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ReadType")
                         .HasColumnType("TEXT");
 

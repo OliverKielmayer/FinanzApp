@@ -1539,18 +1539,25 @@
     /// <para>Der Satz bleibt stehen, auch wenn er Länge kostet: Ein Vorschlag ohne Begründung
     /// zwingt zum Nachsehen, und dann hat er nichts gespart. Er ist keine Erklärung der Maske,
     /// sondern die Folge, aus der die Vorauswahl entstand.</para>
-    /// <para>Zwei Herkünfte, und sie wiegen verschieden schwer. Eine Bestellnummer, die auf
+    /// <para>Drei Herkünfte, und sie wiegen verschieden schwer. Eine Bestellnummer, die auf
     /// dem Beleg <em>und</em> im Verwendungszweck steht, ist ein Beweis. Dass Post von einem
-    /// Absender schon einmal irgendwohin ging, ist eine Vermutung. Wer das nicht
-    /// auseinanderhalten kann, prüft beides gleich genau — oder beides gleich flüchtig.</para>
+    /// Absender schon einmal irgendwohin ging, ist eine Vermutung. Dass ein gelesener Name in
+    /// der Ablage nur ein Objekt trifft, ist die schwächste von dreien — sie sagt etwas über
+    /// den Bestand und nichts über diesen Beleg. Wer das nicht auseinanderhalten kann, prüft
+    /// alles gleich genau — oder alles gleich flüchtig.</para>
+    /// <para>Der gelesene Name steht mit im Satz. Ohne ihn hieße es nur „trifft nur dieses“,
+    /// und wer dann nachsehen will, ob der Name überhaupt zum Blatt passt, muss raten,
+    /// welcher gemeint ist.</para>
     /// </remarks>
-    private static string Begruendung(SuggestedTargetDto vorschlag)
+    public static string Begruendung(SuggestedTargetDto vorschlag)
         => vorschlag.OrderNumber is { Length: > 0 } nummer
             ? $"Bestellnummer {nummer} steht auch in dieser Buchung"
             : vorschlag.LearnedOn is { } gelernt
                 ? $"vorgeschlagen · Post von diesem Absender ging am "
                   + $"{GermanFormat.Date(gelernt)} hierher"
-                : "vorgeschlagen";
+                : vorschlag.ReadSender is { Length: > 0 } gelesen
+                    ? $"vorgeschlagen · gelesener Absender „{gelesen}“ trifft nur dieses"
+                    : "vorgeschlagen";
 
     /// <summary>
     /// Ob der Vorschlag aus dem Text noch etwas aussagt.

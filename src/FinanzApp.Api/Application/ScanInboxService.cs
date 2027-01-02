@@ -318,10 +318,6 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         }
 
         var regeln = await db.FilingRules.AsNoTracking().ToListAsync(ct);
-        if (regeln.Count == 0)
-        {
-            return ergebnis;
-        }
 
         foreach (var eingang in nachRegel)
         {
@@ -353,7 +349,64 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             };
         }
 
+        await AusGelesenemAbsenderAsync(nachRegel, ergebnis, namen, ct);
+
         return ergebnis;
+    }
+
+    /// <summary>
+    /// Vorschläge aus dem gelesenen Absender, wo sonst nichts dasteht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die schwächste der drei Herkünfte, darum zuletzt.</b> Eine Bestellnummer, die
+    /// auf Beleg und Buchung steht, ist ein Beweis. Eine gelernte Regel ist eine Entscheidung,
+    /// die ein Mensch schon einmal getroffen hat. Dieser hier beruht nur darauf, dass ein Name
+    /// vom Blatt in der Ablage genau ein Objekt trifft — und wo eine der beiden stärkeren
+    /// Herkünfte etwas sagt, hat er zu schweigen.</para>
+    /// <para><b>Gesucht wird hier nichts.</b> Der Treffer steht schon an der Zeile; der
+    /// Hintergrundleser hat ihn beim Lesen ermittelt. Die Suche je Zeile und Aufruf zu
+    /// wiederholen machte den Posteingang mit jedem wartenden Beleg langsamer, und das
+    /// Ergebnis wäre dasselbe.</para>
+    /// <para><b>Ohne Namen kein Vorschlag.</b> Ein Objekt kann inzwischen gelöscht sein. Dann
+    /// steht die Kennung noch an der Zeile und zeigt auf nichts — eine Zeile, die ein Objekt
+    /// nennt, das es nicht gibt, ist schlimmer als eine ohne Vorschlag.</para>
+    /// </remarks>
+    private async Task AusGelesenemAbsenderAsync(
+        List<ScanInboxItem> offen,
+        Dictionary<int, SuggestedTargetDto> ergebnis,
+        Dictionary<(LinkTargetType, int), string?> namen,
+        CancellationToken ct)
+    {
+        foreach (var eingang in offen)
+        {
+            if (ergebnis.ContainsKey(eingang.Id)
+                || eingang.ReadTargetType is not { } art
+                || eingang.ReadTargetId is not { } kennung)
+            {
+                continue;
+            }
+
+            var schluessel = (art, kennung);
+            if (!namen.TryGetValue(schluessel, out var name))
+            {
+                name = await documents.TargetLabelAsync(art, kennung, ct);
+                namen[schluessel] = name;
+            }
+
+            if (name is not { Length: > 0 })
+            {
+                continue;
+            }
+
+            ergebnis[eingang.Id] = new SuggestedTargetDto
+            {
+                TargetType = art,
+                TargetId = kennung,
+                Label = name,
+                TargetLabel = ObjectLabelService.TargetLabel(art),
+                ReadSender = eingang.Sender,
+            };
+        }
     }
 
     /// <summary>

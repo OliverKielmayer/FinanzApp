@@ -74,6 +74,12 @@
          Dienste rechneten dieselbe Groesse verschieden, jeder fuer sich fehlerfrei. -->
     <Content Include="..\..\src\FinanzApp.Api\Application\*.cs" Link="Dienste\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
 
+    <!-- Die Hintergrunddienste. An ihnen steht, welche Zeilen eine Runde ueberhaupt
+         aufgreift, und das laesst sich ueber Typen nicht pruefen: Eine Bedingung, die die
+         falsche Menge waehlt, uebersetzt genauso fehlerfrei wie die richtige - sie tut dann
+         nur nichts. -->
+    <Content Include="..\..\src\FinanzApp.Api\Infrastructure\*.cs" Link="Quelltext\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+
     <!-- Dockerfiles und Projektdateien. BehaeltersatzTests legt beide nebeneinander: Die
          Dockerfiles zaehlen ihre Projektdateien von Hand auf und stellen damit wieder her;
          was dort fehlt, bricht erst beim Bereitstellen ab - nie beim oertlichen Bau. -->

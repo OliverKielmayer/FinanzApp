@@ -691,6 +691,16 @@ public sealed record SuggestedTargetDto
     /// <summary>Die Art des Objekts im Klartext, etwa „Immobilie“.</summary>
     public required string TargetLabel { get; init; }
 
+    /// <summary>
+    /// Der gelesene Absender, der nur dieses eine Objekt trifft — leer bei jedem anderen Weg.
+    /// </summary>
+    /// <remarks>
+    /// Die dritte Herkunft neben der gelernten Regel und der Bestellnummer, und die
+    /// schwächste: Sie beruht darauf, dass ein Name vom Blatt genau ein Objekt trifft. Das
+    /// muss dabeistehen — wer den Vorschlag annimmt, soll wissen, worauf er beruht.
+    /// </remarks>
+    public string? ReadSender { get; init; }
+
     /// <summary>Wann die Regel gelernt wurde — leer, wenn keine Regel dahintersteht.</summary>
     /// <remarks>
     /// Ein Vorschlag aus einer Bestellnummer hat kein Lerndatum: Er beruht nicht darauf, dass
