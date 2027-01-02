@@ -92,7 +92,9 @@
                 {
                     <span class="stack">
                         <span class="import-row-payee">@typ.Name</span>
-                        <span class="meta">@Usage(typ)</span>
+                        @* „<Zahl> Dokumente" ist eine Angabe, keine zwei: `clipped`
+                           haelt sie auf einer Zeile, auch wenn die Spalte schmal wird. *@
+                        <span class="meta clipped">@Usage(typ)</span>
                     </span>
 
                     @*

@@ -980,6 +980,107 @@ public sealed class StilblattTokenTests
             + "dann als senkrechter Strich durch die untereinander stehenden Summen.");
     }
 
+    /// <summary>
+    /// Die Verwendungszeile der Dokumenttypen zerfaellt auf schmalen Schirmen nicht.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Was dastand.</b> Am 02.01.2027 bei 375 Bildpunkten gemessen: In jeder Zeile
+    /// der Typenliste stand die Zahl, daneben das Bereichskaestchen und erst auf der naechsten
+    /// Zeile das Wort dazu. Eine Angabe, in drei Teile zerlegt und von einem Kaestchen
+    /// unterbrochen.</para>
+    /// <para><b>Woran es lag.</b> Nicht am Umbruch, sondern an der Grundbreite. Die Spalte
+    /// mit Name und Verwendung stand auf <c>flex: 1</c>, und das heisst <c>flex: 1 1 0</c>:
+    /// Sie meldet als eigenen Bedarf null an und bekommt nur, was die Nachbarn uebrig lassen.
+    /// Von 323 Bildpunkten Zeileninhalt nahmen die drei beschrifteten Knoepfe 209 und das
+    /// Kaestchen 86 -- der Spalte blieben sieben. Weil nichts fehlte, schrumpfte auch nichts:
+    /// Der Browser sah eine Zeile, die aufgeht, und die Spalte hatte ihren Bedarf ja mit null
+    /// angegeben.</para>
+    /// <para><b>Warum es drei Behauptungen sind.</b> Die Grundbreite schafft Platz, sagt aber
+    /// nicht, dass eine Angabe zusammenbleibt -- sie war am laengsten Text von heute nur vier
+    /// Bildpunkte entfernt. Das sagt <c>clipped</c> am Element. Und beides zusammen legt den
+    /// Namen erst frei, der vorher unter dem Kaestchen lag: ohne eine Umbruchregel laeuft ein
+    /// langes Wort aus seiner Spalte heraus, ohne dass die Seite dabei rollt.</para>
+    /// </remarks>
+    [Fact]
+    public void Die_Verwendung_einer_Typenzeile_bleibt_auf_einer_Zeile()
+    {
+        const string Blatt = "app.css";
+
+        // Erstens: Die Spalte fordert eine Grundbreite, statt von Resten zu leben.
+        var spalte = Grundbreite(Rumpf(Blatt, ".import-row.plain > .stack"));
+        Assert.True(spalte is { Length: > 0 },
+            "Die Namensspalte der schlichten Zeile nennt keine Grundbreite. `flex: 1` ist "
+            + "`flex: 1 1 0`: Die Spalte meldet null Bedarf an und bekommt nur, was Kaestchen "
+            + "und Knoepfe uebrig lassen -- am Telefon ist das nichts. Name und Verwendung "
+            + "brechen dann mitten in der Angabe um.");
+        Assert.False(Regex.IsMatch(spalte!, @"^0(px|%|em|rem)?$"),
+            $"Die Grundbreite der Namensspalte ist null ({spalte}) und damit keine.");
+
+        // Dieselbe Gestalt traegt `.work-row`, und von dort stammt das Mass. Wer die eine
+        // Zeile auf Reste zurueckstellt, soll auch hier aufgefallen sein.
+        var vorbild = Grundbreite(Rumpf(Blatt, ".work-row > .work-main"));
+        Assert.False(vorbild is null || Regex.IsMatch(vorbild, @"^0(px|%|em|rem)?$"),
+            $"Die Textspalte der Vorgangszeile nennt keine Grundbreite mehr ({vorbild}). Sie "
+            + "ist das Vorbild der Regel darueber; faellt sie, steht die andere allein da.");
+
+        // Zweitens: Der Name bleibt in seiner Spalte. Entweder er bricht mitten im Wort,
+        // oder er endet mit drei Punkten -- das Haus kennt beide Formen. Keine von beiden
+        // heisst: Er laeuft hinaus und liegt unter dem Kaestchen, und zwar lautlos, denn
+        // sein eigener Kasten bleibt schmal und die Seite rollt nicht.
+        var bricht = Regex.IsMatch(
+            Lies(Blatt),
+            @"(?s)(^|,)[^{}]*\.import-row-payee\s*[,{][^{}]*\{[^}]*overflow-wrap\s*:\s*(break-word|anywhere)",
+            RegexOptions.Multiline);
+        var kuerzt = Regex.IsMatch(Rumpf(Blatt, ".import-row-payee"), @"text-overflow\s*:\s*ellipsis");
+        Assert.True(bricht || kuerzt,
+            "Der Name einer schlichten Zeile hat keine Regel gegen ein zu langes Wort. Ohne "
+            + "sie ragt er aus seiner Spalte und liegt unter dem Bereichskaestchen -- gemessen "
+            + "bis zu 126 Bildpunkte weit, ohne dass die Seite seitlich rollt. Entweder "
+            + "`overflow-wrap: break-word` wie bei den anderen Namen dieses Hauses, oder die "
+            + "drei Zeilen von `.doc-name`.");
+
+        // Drittens: Die Verwendung ist als einzeilig ausgewiesen -- und `clipped` haelt das
+        // auch. Eine Grundbreite, die heute reicht, ist keine Zusage fuer morgen.
+        Assert.Matches(@"white-space\s*:\s*nowrap", Rumpf(Blatt, ".meta.clipped"));
+
+        var seite = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory, "Bildschirme", "Pages", "DocumentTypes.razor"));
+        var ohneKommentar = Regex.Replace(seite, @"@\*.*?\*@", string.Empty, RegexOptions.Singleline);
+
+        var verwendung = Regex.Match(ohneKommentar, @"<span class=""([^""]*)"">@Usage\(");
+        Assert.True(verwendung.Success,
+            "Die Verwendung steht nicht mehr in einem span mit fester Klassenliste. Dann "
+            + "prueft diese Zusage nichts mehr und muss nachgezogen werden.");
+        Assert.Contains(
+            "clipped",
+            verwendung.Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>
+    /// Die Grundbreite einer Flex-Angabe, aus <c>flex-basis</c> oder aus der Kurzform.
+    /// </summary>
+    /// <remarks>
+    /// Die Kurzform mit einer einzigen Zahl (<c>flex: 1</c>) hat laut Norm die Grundbreite
+    /// <c>0%</c> -- und genau das ist der Fall, um den es hier geht. Er darf deshalb nicht
+    /// als "keine Angabe" durchgehen, sondern muss als Null zurueckkommen.
+    /// </remarks>
+    private static string? Grundbreite(string koerper)
+    {
+        var eigen = Regex.Match(koerper, @"(?m)^\s*flex-basis\s*:\s*([^;}]+)");
+        if (eigen.Success) { return eigen.Groups[1].Value.Trim(); }
+
+        var kurz = Regex.Match(koerper, @"(?m)^\s*flex\s*:\s*([^;}]+)");
+        if (!kurz.Success) { return null; }
+
+        var teile = kurz.Groups[1].Value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return teile.Length switch
+        {
+            1 => Regex.IsMatch(teile[0], @"^[\d.]+$") ? "0%" : teile[0],
+            2 => Regex.IsMatch(teile[1], @"^[\d.]+$") ? "0%" : teile[1],
+            _ => teile[2],
+        };
+    }
+
     /// <summary>Jede Klasse an einem Element — fest geschrieben wie bedingt vergeben.</summary>
     /// <remarks>
     /// <para>Ein Razor-Attribut darf Anfuehrungszeichen enthalten:

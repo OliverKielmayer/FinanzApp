@@ -4395,8 +4395,26 @@ button.kpi-value:hover {
   gap: 10px;
 }
 
+/* Die Grundbreite ist der Punkt, nicht das Wachsen.
+
+   `flex: 1` heisst `flex: 1 1 0` -- die Spalte meldet als eigenen Bedarf null an und
+   lebt von dem, was die Nachbarn uebrig lassen. Am Telefon lassen sie nichts uebrig:
+   Gemessen am 02.01.2027 bei 375 Bildpunkten blieben der Zeile 323 Bildpunkte, davon
+   nahmen die drei beschrifteten Knoepfe 209 und das Bereichskaestchen 86. Die Spalte
+   bekam sieben. Name und Verwendung standen darin auf drei bis vier Zeilen, und eine
+   Angabe wie „<Zahl> Dokumente" zerfiel zwischen Zahl und Wort -- das Kaestchen
+   daneben gab nicht nach, weil niemand es dazu aufgefordert hatte.
+
+   Mit einer echten Grundbreite fordert die Spalte ihren Platz ein. Erst dann rechnet
+   der Browser ueberhaupt mit ihr: Was fehlt, wird auf alle verteilt, und
+   `.rule-actions` bricht seine Knoepfe um -- wozu es sein `flex-wrap: wrap` laengst
+   hat. Gemessen wurde die Liste dadurch nicht laenger, sondern kuerzer.
+
+   180 Bildpunkte wie bei `.work-row > .work-main`, das dieselbe Gestalt traegt. Die
+   Zahl ist nicht auf den laengsten Text von heute geeicht -- dass eine Verwendung auf
+   einer Zeile bleibt, sagt `clipped` am Element, nicht diese Grundbreite. */
 .import-row.plain > .stack {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
 }
 
@@ -8428,14 +8446,24 @@ button.repeat-value:disabled {
 
    `break-word` und nicht `anywhere`: Es greift nur, wenn ein Wort sonst nicht
    passt, und laesst die natuerliche Mindestbreite eines Kastens unberuehrt -
-   `anywhere` wuerde auch die Breitenberechnung des Layouts aendern. */
+   `anywhere` wuerde auch die Breitenberechnung des Layouts aendern.
+
+   `.import-row-payee` kam am 02.01.2027 dazu. Die Zeile der Dokumenttypen traegt
+   rechts ein Kaestchen und drei Knoepfe; was der Name davon uebrig behaelt, sind am
+   Telefon rund hundert Bildpunkte. Gemessen bei 375: Namen liefen bis zu 126
+   Bildpunkte aus ihrer Spalte und lagen unter dem Kaestchen.
+
+   Gegen das Kuerzen mit drei Punkten entschieden, obwohl `.doc-name` und `.tx-payee`
+   es so machen: Dort steht der Name neben etwas, das ihn erklaert -- hier ist er das
+   Einzige, was die Zeile benennt. Nebeneinander gemessen kuerzte das Kuerzen die
+   Haelfte aller Namen weg und sparte dabei acht Hundertstel der Listenhoehe. */
 
 .account-name, .acct-name, .acct-sheet-name, .block-title, .budget-row-name,
 .connbar-title, .contract-name, .doc-name, .flow-name, .holding-name,
-.household-name, .joint-name, .ledger-title, .member-name, .notice-title,
-.picker-row-name, .position-name, .profile-name, .quote-title, .repeat-name,
-.report-payee-name, .report-row-name, .report-row-title, .setting-name,
-.sheet-section-title, .sheet-title, .tax-title, .openwork-title,
+.household-name, .import-row-payee, .joint-name, .ledger-title, .member-name,
+.notice-title, .picker-row-name, .position-name, .profile-name, .quote-title,
+.repeat-name, .report-payee-name, .report-row-name, .report-row-title,
+.setting-name, .sheet-section-title, .sheet-title, .tax-title, .openwork-title,
 .tx-detail-title, .work-title {
   overflow-wrap: break-word;
 }
