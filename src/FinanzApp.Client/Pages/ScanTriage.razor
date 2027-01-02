@@ -92,7 +92,7 @@
                        falscher Artikel lässt den ganzen Satz nach Maschine klingen. *@
                     <div class="state-line">
                         <ActionIcon Name="lesen" />
-                        <span><strong>@geraten</strong> · @beleg.SuggestedArea</span>
+                        <span><strong>@geraten</strong>@Bereichszusatz(beleg.SuggestedArea)</span>
                         @if (!beleg.SuggestedTypeExists)
                         {
                             <a href="/dokumenttypen">anlegen</a>
@@ -157,8 +157,14 @@
                     <div class="picker">
                         <span class="label-strong with-icon"><ActionIcon Name="ablegen" />Bereich</span>
 
+                        @*
+                            Woher der Vorschlag kommt, steht dran. Aus der Art faellt er
+                            lautlos; aus dem Objekt ist er ein Schluss, und wer "Ablegen"
+                            drueckt, verantwortet ihn -- er soll sehen, worauf er beruht.
+                        *@
                         <DocumentAreaPicker Value="@bereich"
                                             Suggestion="@VorschlagBereich"
+                                            SuggestionNote="@VorschlagHerkunft"
                                             OnPick="BereichWaehlenAsync" />
                     </div>
                 }
@@ -882,9 +888,48 @@
     private int? fach;
     private IReadOnlyList<(int Id, string Name)> faecher = [];
 
-    /// <summary>Den Bereich, den die gewählte Art vorschlägt — oder keinen.</summary>
+    /// <summary>Woher der Bereichsvorschlag stammt — genannt wird nur das Objekt.</summary>
+    /// <remarks>
+    /// Die Art steht einen Finger weiter oben auf demselben Schirm; sie noch einmal zu
+    /// nennen wäre Erklärtext. Das Objekt steht darunter, und der Schluss von ihm auf den
+    /// Bereich ist nicht abzulesen — der gehört benannt.
+    /// </remarks>
+    private string? VorschlagHerkunft
+        => types.FirstOrDefault(t => t.Id == typeId)?.Area is null
+            && TargetAreas.For(picked?.TargetType) is not null
+                ? "vom Objekt"
+                : null;
+
+    /// <summary>Den vorgeschlagenen Bereich — aus der Art, sonst aus dem Objekt.</summary>
     private DocumentArea? VorschlagBereich
-        => types.FirstOrDefault(t => t.Id == typeId)?.Area;
+        => BereichsVorschlag(types.FirstOrDefault(t => t.Id == typeId), picked?.TargetType);
+
+    /// <summary>
+    /// Was als Bereich vorgeschlagen wird: erst die Art, dann das Objekt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Die Art zuerst, und das ist keine Gewohnheit.</b> Ein Bereich an einer Art
+    /// ist eine Festlegung, die jemand von Hand getroffen hat; der Bereich aus dem Objekt
+    /// ist abgeleitet. Der Unterschied ist an einem Fall zu sehen, den es hier wirklich
+    /// gibt: Eine Arztrechnung hängt an der Police, die sie erstattet. Gäbe das Objekt den
+    /// Ausschlag, landete sie unter Versicherung — richtig liegt sie unter Gesundheit, und
+    /// genau das sagt ihre Art.</para>
+    /// <para><b>Das Objekt danach und nicht daneben.</b> Es springt erst ein, wo die Art
+    /// nichts sagt; seit die Formwörter ihren Bereich abgegeben haben, ist das oft. Welche
+    /// Objekte ihren Bereich nennen und welche nicht, steht in
+    /// <see cref="TargetAreas"/>.</para>
+    /// </remarks>
+    public static DocumentArea? BereichsVorschlag(DocumentTypeDto? art, LinkTargetType? objekt)
+        => art?.Area ?? TargetAreas.For(objekt);
+
+    /// <summary>Was hinter der gelesenen Art steht — nichts, wenn sie keinen Bereich nennt.</summary>
+    /// <remarks>
+    /// Der Mittelpunkt gehört zum Bereich und nicht zur Zeile. Stand er fest, blieb
+    /// „Kündigung ·“ auf dem Schirm, sobald die Art keinen Bereich mehr nannte — ein
+    /// Trennzeichen ohne etwas dahinter sieht aus wie ein verlorenes Wort.
+    /// </remarks>
+    public static string Bereichszusatz(string? bereich)
+        => bereich is { Length: > 0 } b ? $" · {b}" : string.Empty;
     private ObjectHitDto? picked;
     private IReadOnlyList<ObjectHitDto> hits = [];
     private string term = string.Empty;

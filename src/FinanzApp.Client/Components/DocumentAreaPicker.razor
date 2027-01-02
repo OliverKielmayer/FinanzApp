@@ -36,7 +36,7 @@
             @DocumentAreaNames.Label(bereich)
             @if (gewaehlt && Value is null)
             {
-                <span class="chip-hint">vorgeschlagen</span>
+                <span class="chip-hint">@(SuggestionNote ?? "vorgeschlagen")</span>
             }
         </button>
     }
@@ -48,7 +48,7 @@
     public DocumentArea? Value { get; set; }
 
     /// <summary>
-    /// Was die Belegart vorschlaegt. <c>null</c>: Sie schlaegt nichts vor.
+    /// Was vorgeschlagen wird. <c>null</c>: Es wird nichts vorgeschlagen.
     /// </summary>
     /// <remarks>
     /// Getrennt von <see cref="Value"/> und nicht beim Aufrufer zusammengerechnet, weil der
@@ -57,6 +57,18 @@
     /// </remarks>
     [Parameter]
     public DocumentArea? Suggestion { get; set; }
+
+    /// <summary>
+    /// Woher der Vorschlag stammt, als kurzes Wort am Kaestchen. <c>null</c>: "vorgeschlagen".
+    /// </summary>
+    /// <remarks>
+    /// Die Herkunft eines Vorschlags ist eine Folge und keine Erklaerung: Wer ablegt,
+    /// verantwortet den Bereich, und zwei Vorschlaege derselben Gestalt, die aus
+    /// Verschiedenem kommen, sind sonst nicht zu unterscheiden. Kurz gehalten, weil
+    /// .chip-hint in 10px neben der Beschriftung steht.
+    /// </remarks>
+    [Parameter]
+    public string? SuggestionNote { get; set; }
 
     /// <summary>Ein Bereich wurde angetippt.</summary>
     [Parameter]

@@ -4,6 +4,7 @@ using FinanzApp.Api.Data.Entities;
 using FinanzApp.Api.Infrastructure;
 using FinanzApp.Client.Pages;
 using FinanzApp.Shared.Contracts;
+using FinanzApp.Shared.Formatting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -398,6 +399,115 @@ public sealed class ArtOhneBereichTests : IDisposable
 
         Assert.Contains(
             "@foreach (var bereich in Kaestchen(overview))", maske, StringComparison.Ordinal);
+    }
+
+    // ── Was den Bereich vorschlaegt, wenn die Art schweigt ─────────────────────────────────
+
+    /// <summary>Ein Objekt, das seinen Bereich nennt, schlägt ihn vor.</summary>
+    /// <remarks>
+    /// Eine Police <i>ist</i> Versicherung, ein Arbeitgeber <i>ist</i> Arbeit. Das steht in
+    /// der Sache und nicht in einer Statistik — deshalb darf es vorschlagen.
+    /// </remarks>
+    [Fact]
+    public void Ein_Objekt_schlaegt_seinen_Bereich_vor()
+    {
+        Assert.Equal(DocumentArea.Insurance, TargetAreas.For(LinkTargetType.Policy));
+        Assert.Equal(DocumentArea.Health, TargetAreas.For(LinkTargetType.MedicalBill));
+        Assert.Equal(DocumentArea.Work, TargetAreas.For(LinkTargetType.Employer));
+        Assert.Equal(DocumentArea.Work, TargetAreas.For(LinkTargetType.Payslip));
+        Assert.Equal(DocumentArea.Finance, TargetAreas.For(LinkTargetType.Portfolio));
+        Assert.Equal(DocumentArea.Housing, TargetAreas.For(LinkTargetType.Property));
+        Assert.Equal(DocumentArea.Vehicle, TargetAreas.For(LinkTargetType.Vehicle));
+    }
+
+    /// <summary>Ein mehrdeutiges Objekt schlägt nichts vor.</summary>
+    /// <remarks>
+    /// Ein Darlehen kann am Haus hängen oder am Wagen, ein Vertrag an beidem. Ein falscher
+    /// Vorschlag, der wie eine Wahl aussieht, kostet mehr als ein fehlender.
+    /// </remarks>
+    [Fact]
+    public void Ein_mehrdeutiges_Objekt_schlaegt_nichts_vor()
+    {
+        LinkTargetType[] offen =
+        [
+            LinkTargetType.Loan,
+            LinkTargetType.Contract,
+            LinkTargetType.Transaction,
+            LinkTargetType.Invoice,
+            LinkTargetType.Purchase,
+            LinkTargetType.Document,
+        ];
+
+        foreach (var ziel in offen)
+        {
+            Assert.Null(TargetAreas.For(ziel));
+        }
+
+        Assert.Null(TargetAreas.For(null));
+    }
+
+    /// <summary>Die Art geht dem Objekt vor.</summary>
+    /// <remarks>
+    /// Der Fall, an dem die Reihenfolge hängt: Eine Arztrechnung hängt an der Police, die sie
+    /// erstattet. Gäbe das Objekt den Ausschlag, landete sie unter Versicherung — richtig
+    /// liegt sie unter Gesundheit, und genau das sagt ihre Art.
+    /// </remarks>
+    [Fact]
+    public void Die_Art_geht_dem_Objekt_vor()
+    {
+        var art = new DocumentTypeDto
+        {
+            Id = 1, Name = "Musterart", Area = DocumentArea.Health,
+        };
+
+        Assert.Equal(
+            DocumentArea.Health,
+            ScanTriage.BereichsVorschlag(art, LinkTargetType.Policy));
+    }
+
+    /// <summary>Nennt die Art keinen Bereich, springt das Objekt ein.</summary>
+    [Fact]
+    public void Ohne_Bereich_an_der_Art_springt_das_Objekt_ein()
+    {
+        var ohne = new DocumentTypeDto { Id = 1, Name = "Musterart", Area = null };
+
+        Assert.Equal(
+            DocumentArea.Insurance,
+            ScanTriage.BereichsVorschlag(ohne, LinkTargetType.Policy));
+
+        Assert.Null(ScanTriage.BereichsVorschlag(ohne, LinkTargetType.Loan));
+        Assert.Null(ScanTriage.BereichsVorschlag(null, null));
+    }
+
+    /// <summary>Der Prüfschirm nimmt den Vorschlag und zeigt, woher er kommt.</summary>
+    /// <remarks>
+    /// <b>Gefragt ist die Rufstelle.</b> Eine Regel in einer Methode, die niemand ruft,
+    /// belegt nichts — und der Typ der Felder fängt das nicht ab.
+    /// </remarks>
+    [Fact]
+    public void Der_Pruefschirm_nimmt_den_Vorschlag_samt_Herkunft()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanTriage.razor"));
+
+        Assert.Contains(
+            "BereichsVorschlag(types.FirstOrDefault(t => t.Id == typeId), picked?.TargetType)",
+            maske, StringComparison.Ordinal);
+
+        Assert.Contains(
+            @"SuggestionNote=""@VorschlagHerkunft""", maske, StringComparison.Ordinal);
+    }
+
+    /// <summary>Ohne Bereich steht kein Trennzeichen hinter der Art.</summary>
+    /// <remarks>
+    /// „Kündigung ·“ stand auf dem Schirm, sobald die Art keinen Bereich mehr nannte. Ein
+    /// Trennzeichen ohne etwas dahinter sieht aus wie ein verlorenes Wort.
+    /// </remarks>
+    [Fact]
+    public void Ohne_Bereich_steht_kein_Trennzeichen()
+    {
+        Assert.Equal(" · Versicherung", ScanTriage.Bereichszusatz("Versicherung"));
+        Assert.Equal(string.Empty, ScanTriage.Bereichszusatz(null));
+        Assert.Equal(string.Empty, ScanTriage.Bereichszusatz(string.Empty));
     }
 
     public void Dispose()
