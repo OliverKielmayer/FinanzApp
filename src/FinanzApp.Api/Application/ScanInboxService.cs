@@ -501,7 +501,8 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
     /// Textebene, eine Rechnung, für die es keine Leseregel gibt, ein Beleg zu einem Vertrag,
     /// den es in der Anwendung noch nicht gibt. Er endet dort, wo der erkannte Beleg auch
     /// endet: eingeordnet und aus dem Eingang verschwunden.</para>
-    /// <para>Der <see cref="Document.Area">Bereich</see> folgt dem gewählten Typ, und die Datei
+    /// <para>Der <see cref="Document.Area">Bereich</see> wird gewählt; ohne Wahl gilt der
+    /// Vorschlag der Art (<see cref="AssignScanInboxRequest.Area"/>). Die Datei
     /// zieht mit: eine Einlieferung ohne erkanntes Objekt liegt unter „Unbekannt“, und bliebe sie
     /// dort, behauptete der Ordner nach dem Zuordnen etwas, das nicht mehr stimmt. Dass sich ein
     /// Pfad damit ändert, ist der Preis — wer im Dateimanager sucht, fände den Beleg sonst nicht
@@ -542,22 +543,28 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
             ? await documents.LinkAsync(item.DocumentId, art, ziel, ct)
             : null;
 
-        dokument.DocumentTypeId = typ.Id;
-        dokument.Area = typ.Area;
+        // Der Bereich, in den der Beleg wirklich geht. Gewaehlt schlaegt vorgeschlagen:
+        // Die Art sagt, was das Blatt ist, nicht wo es liegt. Wo nichts gewaehlt wurde,
+        // gilt weiter ihr Vorschlag -- so legt der Einklick im Posteingang genau das ab,
+        // was er in seiner Zeile vorher nennt.
+        var bereich = request.Area ?? typ.Area;
 
-        // Das Fach muss im Bereich der gewaehlten Art haengen. Sonst laege der Beleg in einem
+        dokument.DocumentTypeId = typ.Id;
+        dokument.Area = bereich;
+
+        // Das Fach muss im gewaehlten Bereich haengen. Sonst laege der Beleg in einem
         // Fach, das sein eigener Bereichsfilter nie zeigt -- unerreichbar ausser ueber die
         // Suche. Still zu verwerfen waere schlimmer: Wer ein Fach waehlt und keines bekommt,
         // erfuehre es nie.
         if (request.FolderId is { } fach)
         {
             var passt = await db.DocumentFolders
-                .AnyAsync(f => f.Id == fach && f.Area == typ.Area, ct);
+                .AnyAsync(f => f.Id == fach && f.Area == bereich, ct);
 
             if (!passt)
             {
                 throw new RuleViolationException(
-                    "Dieses Fach gehört nicht zu dem Bereich, in den die gewählte Belegart führt.");
+                    "Dieses Fach gehört nicht zu dem gewählten Bereich.");
             }
         }
 
@@ -574,7 +581,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         // halbe Ablage: Der Beleg liegt dann sichtbar dort, wo noch etwas offen ist.
         var objekt = verknuepfung is { Label.Length: > 0 } gefunden ? gefunden.Label : null;
 
-        await documents.RefileAsync(item.DocumentId, typ.Area, objekt, ct);
+        await documents.RefileAsync(item.DocumentId, bereich, objekt, ct);
 
         // Und der Name hinterher. Ein Scanner nennt jede Seite „Scannen0007“; nach dem Umlegen
         // liegt sie zwar am richtigen Ort, heißt aber weiter so — und im Dateimanager

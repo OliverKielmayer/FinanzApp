@@ -142,6 +142,28 @@
                 </div>
 
                 @*
+                    Der Bereich, in den der Beleg geht.
+
+                    Zwischen Art und Fach, und das ist die Reihenfolge der Sache: Die Art sagt,
+                    was das Blatt ist; der Bereich, wo es liegt; das Fach, wo genau darin. Jede
+                    Zeile setzt die vorige voraus.
+
+                    Erst mit gewaehlter Art, aus demselben Grund wie beim Fach: Ohne Art laesst
+                    sich gar nicht ablegen -- der Dienst verlangt sie --, und eine Wahl, die
+                    noch nichts bewirken kann, verspricht mehr als sie haelt.
+                *@
+                @if (typeId is not null)
+                {
+                    <div class="picker">
+                        <span class="label-strong with-icon"><ActionIcon Name="ablegen" />Bereich</span>
+
+                        <DocumentAreaPicker Value="@bereich"
+                                            Suggestion="@VorschlagBereich"
+                                            OnPick="BereichWaehlenAsync" />
+                    </div>
+                }
+
+                @*
                     Das Fach, in das der Beleg gelegt wird.
 
                     Gleich hinter der Belegart, denn aus ihr kommt der Bereich: Ohne gewaehlte
@@ -162,7 +184,7 @@
                         <select class="input" aria-label="Fach wählen" disabled="@busy"
                                 value="@(fach?.ToString() ?? string.Empty)"
                                 @onchange="OnFachGewaehlt">
-                            <option value="">unmittelbar in @Bereichsname(types, typeId)</option>
+                            <option value="">unmittelbar in @Bereichsname(types, typeId, bereich)</option>
 
                             @foreach (var eintrag in faecher)
                             {
@@ -833,8 +855,20 @@
 
     /// <summary>Der Typ, den das gelesene Art-Wort genau trifft.</summary>
     private int? leseTyp;
+
+    /// <summary>Der gewählte Bereich — <c>null</c>, solange der Vorschlag gilt.</summary>
+    /// <remarks>
+    /// Getrennt vom Vorschlag geführt und nicht beim Aufschlagen mit ihm gefüllt: Nur so
+    /// lässt sich hinterher noch sagen, ob jemand den Bereich angefasst hat. Ein vorgefülltes
+    /// Feld sieht aus wie eine Entscheidung und ist keine.
+    /// </remarks>
+    private DocumentArea? bereich;
     private int? fach;
     private IReadOnlyList<(int Id, string Name)> faecher = [];
+
+    /// <summary>Den Bereich, den die gewählte Art vorschlägt — oder keinen.</summary>
+    private DocumentArea? VorschlagBereich
+        => types.FirstOrDefault(t => t.Id == typeId)?.Area;
     private ObjectHitDto? picked;
     private IReadOnlyList<ObjectHitDto> hits = [];
     private string term = string.Empty;
@@ -1555,40 +1589,59 @@
         await FaecherLadenAsync();
     }
 
-    /// <summary>
-    /// Räumt alles weg, was am vorigen Beleg hing.
-    /// </summary>
+    /// <summary>Wie der Bereich heisst, in den der Beleg geht.</summary>
     /// <remarks>
-    /// Läuft beim Wechsel auf den nächsten Beleg. Was hier fehlt, wandert mit: Eine getippte
-    /// Entscheidung, die am nächsten Blatt noch dasteht, ist schlimmer als gar keine — sie
-    /// sieht aus, als hätte jemand sie für dieses Blatt getroffen.
+    /// <para>Gewählt schlägt vorgeschlagen, dieselbe Rangfolge wie beim Ablegen selbst.
+    /// Stand hier weiter der Bereich der Art, während daneben ein anderer gewählt ist, sagte
+    /// das Fach-Auswahlfeld „unmittelbar in Wohnen" über einen Beleg, der nach Versicherung
+    /// geht.</para>
+    /// <para>Ohne beides kein Bereich: Dann steht hier „Ablage" und nicht etwa der erste
+    /// Bereich der Liste — ein geratener Name wäre eine Zusage, die niemand eingelöst hat.
+    /// </para>
     /// </remarks>
-    /// <summary>Wie der Bereich heisst, in den die gewählte Art führt.</summary>
-    /// <remarks>
-    /// Ohne Art kein Bereich: Dann steht hier „Ablage" und nicht etwa der erste Bereich der
-    /// Liste — ein geratener Name wäre eine Zusage, die niemand eingelöst hat.
-    /// </remarks>
-    public static string Bereichsname(IReadOnlyList<DocumentTypeDto> arten, int? typeId)
-        => arten.FirstOrDefault(t => t.Id == typeId) is { } art
-            ? DocumentAreaNames.Label(art.Area)
+    public static string Bereichsname(
+        IReadOnlyList<DocumentTypeDto> arten, int? typeId, DocumentArea? gewaehlt = null)
+        => (gewaehlt ?? arten.FirstOrDefault(t => t.Id == typeId)?.Area) is { } ziel
+            ? DocumentAreaNames.Label(ziel)
             : "Ablage";
 
     /// <summary>
-    /// Wählt die Belegart — und holt die Fächer des Bereichs, in den sie führt.
+    /// Wählt die Belegart — und nimmt Bereich und Fach zurück auf deren Vorschlag.
     /// </summary>
     /// <remarks>
-    /// <para><b>Die Art zieht den Bereich nach sich.</b> Beim Ablegen gilt
-    /// <c>dokument.Area = typ.Area</c>; der Bereich wird also nicht gewählt, sondern folgt.
-    /// Wer die Art wechselt, wechselt damit den Bereich — und ein Fach aus dem alten hinge
-    /// an einem Beleg, den sein eigener Bereichsfilter nie zeigt.</para>
-    /// <para>Darum fällt die Fachwahl bei jedem Wechsel. Lieber eine Wahl, die man noch
-    /// einmal trifft, als eine, die stillschweigend etwas anderes bedeutet.</para>
+    /// <para><b>Die Art schlägt den Bereich vor, sie bestimmt ihn nicht mehr.</b> Bis zum
+    /// 02.01.2027 galt beim Ablegen <c>dokument.Area = typ.Area</c>; damit sagte die Art,
+    /// <em>wo</em> ein Beleg liegt, und nicht nur, <em>was</em> er ist.</para>
+    /// <para>Eine andere Art schlägt einen anderen Bereich vor. Darum fällt hier beides —
+    /// eine Bereichswahl zur vorigen Art stünde sonst da, als wäre sie zur neuen getroffen,
+    /// und ein Fach aus dem alten Bereich hinge an einem Beleg, den dessen Filter nie zeigt.
+    /// Lieber eine Wahl, die man noch einmal trifft, als eine, die stillschweigend etwas
+    /// anderes bedeutet.</para>
     /// </remarks>
     private async Task TypWaehlenAsync(int id)
     {
         if (typeId == id) { return; }
 
         typeId = id;
+        bereich = null;
+
+        await FaecherLadenAsync();
+    }
+
+    /// <summary>
+    /// Wählt den Bereich — und holt die Fächer, die es dort gibt.
+    /// </summary>
+    /// <remarks>
+    /// Das Fach fällt dabei, dieselbe Regel wie beim Wechsel der Art: Ein Fach gehört zu
+    /// genau einem Bereich, und eines aus dem alten hinge an einem Beleg, den sein eigener
+    /// Bereichsfilter nie zeigt. Der Dienst würde es abweisen, und der Schirm sähe bis
+    /// dahin aus, als wäre alles gewählt.
+    /// </remarks>
+    private async Task BereichWaehlenAsync(DocumentArea gewaehlt)
+    {
+        if (bereich == gewaehlt) { return; }
+
+        bereich = gewaehlt;
         await FaecherLadenAsync();
     }
 
@@ -1605,16 +1658,16 @@
     /// </remarks>
     private async Task FaecherLadenAsync()
     {
-        // Zuerst weg, dann holen. Die Art zieht den Bereich nach sich, und ein Fach aus dem
-        // alten hinge an einem Beleg, den sein eigener Bereichsfilter nie zeigt.
+        // Zuerst weg, dann holen. Ein Fach aus dem alten Bereich hinge an einem Beleg, den
+        // sein eigener Bereichsfilter nie zeigt.
         fach = null;
         faecher = [];
 
-        if (types.FirstOrDefault(t => t.Id == typeId) is not { } art) { return; }
+        if ((bereich ?? VorschlagBereich) is not { } ziel) { return; }
 
         try
         {
-            faecher = DocumentPane.Faecherliste(await Api.GetDocumentFoldersAsync(art.Area));
+            faecher = DocumentPane.Faecherliste(await Api.GetDocumentFoldersAsync(ziel));
         }
         catch
         {
@@ -1652,6 +1705,14 @@
         CancelObject();
     }
 
+    /// <summary>
+    /// Räumt alles weg, was am vorigen Beleg hing.
+    /// </summary>
+    /// <remarks>
+    /// Läuft beim Wechsel auf den nächsten Beleg. Was hier fehlt, wandert mit: Eine getippte
+    /// Entscheidung, die am nächsten Blatt noch dasteht, ist schlimmer als gar keine — sie
+    /// sieht aus, als hätte jemand sie für dieses Blatt getroffen.
+    /// </remarks>
     private void Reset()
     {
         ResetObject();
@@ -1672,9 +1733,11 @@
         // Nummer, und kein Lesefund mehr, der es erklaert.
         leseTyp = null;
 
-        // Das Fach gehoert zu einem Bereich, und der Bereich zur gewaehlten Art. Bliebe es
-        // stehen, haenge am naechsten Beleg ein Fach aus einem Bereich, den er gar nicht hat
-        // -- der Dienst wiese es ab, und der Schirm saehe aus, als waere alles gewaehlt.
+        // Bereich und Fach gehoeren zum Blatt und nicht zum Schirm. Blieben sie stehen,
+        // haenge am naechsten Beleg eine Wahl, die jemand fuer den vorigen getroffen hat --
+        // und beim Fach wiese der Dienst sie ab, waehrend der Schirm aussaehe, als waere
+        // alles gewaehlt.
+        bereich = null;
         fach = null;
         faecher = [];
     }
@@ -1962,6 +2025,8 @@
                     DocumentTypeId = type,
                     TargetType = LinkTargetType.MedicalBill,
                     TargetId = vorgang.Id,
+                    FolderId = fach,
+                    Area = bereich,
                 });
 
             Toasts.Show($"{beleg.FileName} liegt jetzt bei {vorgang.Provider}.", ToastKind.Saved);
@@ -2149,6 +2214,7 @@
                     TargetType = picked?.TargetType,
                     TargetId = picked?.TargetId,
                     FolderId = fach,
+                    Area = bereich,
                 });
 
             Toasts.Show(

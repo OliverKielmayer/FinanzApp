@@ -16,6 +16,27 @@ namespace FinanzApp.Shared.Formatting;
 /// </remarks>
 public static class DocumentAreaNames
 {
+    /// <summary>Alle Bereiche in der Reihenfolge, in der sie als Chipreihe stehen.</summary>
+    /// <remarks>
+    /// <para>Neben den Namen und nicht neben einem der beiden Schirme: Die Typenverwaltung
+    /// zählt damit ihre Bereichsreihe, der Prüfschirm zeichnet damit seine Wahl. Standen
+    /// zwei Listen da, trug ein neuer Bereich sich irgendwann nur in eine ein — und der
+    /// andere Schirm kennte ihn nicht, ohne dass etwas bricht.</para>
+    /// <para><c>Other</c> steht hinten. Er ist kein Bereich neben den anderen, sondern das,
+    /// was übrig bleibt; vorn gereiht wäre er ein Angebot.</para>
+    /// </remarks>
+    public static readonly IReadOnlyList<DocumentArea> All =
+    [
+        DocumentArea.Work,
+        DocumentArea.Insurance,
+        DocumentArea.Health,
+        DocumentArea.Housing,
+        DocumentArea.Finance,
+        DocumentArea.Vehicle,
+        DocumentArea.Personal,
+        DocumentArea.Other,
+    ];
+
     public static string Label(DocumentArea area) => area switch
     {
         DocumentArea.Insurance => "Versicherung",

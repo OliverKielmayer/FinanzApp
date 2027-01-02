@@ -938,9 +938,29 @@ public sealed record AssignScanInboxRequest
     /// was mit einem Beleg geschieht. Käme das Fach erst danach, landete jeder Beleg zuerst
     /// auf der obersten Ebene und müsste ein zweites Mal angefasst werden — und was zweimal
     /// angefasst werden muss, wird beim ersten Mal halb getan.</para>
-    /// <para>Der Bereich steht nicht daneben: Er kommt aus der gewählten Belegart. Ein Fach
-    /// aus einem anderen Bereich wird darum abgewiesen — sonst hinge der Beleg in einem Fach,
-    /// das sein eigener Bereichsfilter nie zeigt.</para>
+    /// <para>Das Fach muss zu <see cref="Area"/> passen — zum Bereich, in den der Beleg
+    /// wirklich geht, und nicht mehr zu dem, den die Art vorschlägt. Ein Fach aus einem
+    /// anderen Bereich wird abgewiesen: Sonst hinge der Beleg in einem Fach, das sein
+    /// eigener Bereichsfilter nie zeigt.</para>
     /// </remarks>
     public int? FolderId { get; init; }
+
+    /// <summary>
+    /// In welchen Bereich der Beleg geht. <c>null</c>: der, den die Art vorschlägt.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Gewählt, nicht geerbt.</b> Bis hierher galt <c>dokument.Area = typ.Area</c>,
+    /// und damit bestimmte die Art, wo das Blatt liegt. Das ist die falsche Abhängigkeit:
+    /// Die Art sagt, <em>was</em> ein Beleg ist, der Bereich, <em>wo</em> er liegt. Beides zu
+    /// verschweißen zwingt jeden Bereich zu seiner eigenen Abschrift desselben Wortes — im
+    /// gepflegten Bestand stehen „Kündigung" und „Kontokündigung" nebeneinander, und eine
+    /// Versicherungskündigung hätte eine dritte verlangt.
+    /// </para>
+    /// <para><b>Warum <c>null</c> erlaubt bleibt.</b> Der Einklick im Posteingang legt mit
+    /// einem Griff ab und nennt dabei keinen Bereich — er <em>zeigt</em> ihn in der Zeile
+    /// darüber und legt genau das ab, was dort steht. Ein Pflichtfeld zwänge ihm eine
+    /// Angabe auf, die er nicht erhebt; der Vorschlag der Art ist dort die richtige Antwort.
+    /// Gewählt wird auf dem Prüfschirm, wo jemand davorsteht.</para>
+    /// </remarks>
+    public DocumentArea? Area { get; init; }
 }

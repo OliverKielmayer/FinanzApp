@@ -16,19 +16,6 @@ namespace FinanzApp.Api.Application;
 /// </remarks>
 public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService documents)
 {
-    /// <summary>Die Bereiche in der Reihenfolge der Chipreihe.</summary>
-    private static readonly DocumentArea[] Areas =
-    [
-        DocumentArea.Work,
-        DocumentArea.Insurance,
-        DocumentArea.Health,
-        DocumentArea.Housing,
-        DocumentArea.Finance,
-        DocumentArea.Vehicle,
-        DocumentArea.Personal,
-        DocumentArea.Other,
-    ];
-
     public async Task<DocumentTypeOverviewDto> GetAsync(CancellationToken ct = default)
     {
         // Nur die gepflegten. Ein stillgelegter Typ hängt noch an seinen Dokumenten, aber er
@@ -51,7 +38,7 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
             Areas =
             [
                 new(null, "Alle", typen.Count),
-                .. Areas.Select(a =>
+                .. DocumentAreaNames.All.Select(a =>
                     new DocumentAreaCountDto(a, Label(a), typen.Count(t => t.Area == a))),
             ],
             Types = typen,

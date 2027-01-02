@@ -384,8 +384,14 @@
             Mal ab. Eine Zuordnung, die sich nicht korrigieren lässt, wird beim Zuordnen
             vorsichtig gemacht, und vorsichtig heißt hier: gar nicht.
 
-            Der Bereich steht nicht als eigenes Feld da. Er hängt an der Art, und zwei Felder,
-            die dasselbe sagen können, sagen irgendwann Verschiedenes.
+            Der Bereich steht seit dem 02.01.2027 als eigenes Feld da. Hier stand die
+            Begründung, zwei Felder, die dasselbe sagen können, sagten irgendwann
+            Verschiedenes — und genau das ist der Punkt: Sie sagen nicht dasselbe. Die Art
+            sagt, *was* das Blatt ist, der Bereich, *wo* es liegt. Verschweißt zwang es jeden
+            Bereich zu seiner eigenen Abschrift desselben Wortes.
+
+            Ohne Zeichen an der Beschriftung, anders als im Prüfschirm: Die Nachbarin hier
+            heißt schlicht „Art" und trägt keines. Die Gruppe entscheidet, nicht die Hausform.
         *@
         <AuthorizeView Roles="Owner,Member" Context="pflege">
             @if (editing)
@@ -400,9 +406,21 @@
                         }
                     </div>
 
-                    @if (SelectedType is { } gewaehlt)
+                    <span class="label-strong">Bereich</span>
+
+                    <DocumentAreaPicker Value="@draftArea" OnPick="@(b => draftArea = b)" />
+
+                    @*
+                        Die Folge, und nur dort, wo sie eintritt.
+
+                        Ein Fach gehört zu genau einem Bereich; wechselt der Bereich, fällt es.
+                        Das erst hinterher zu bemerken hieße, eine Einordnung zu verlieren, die
+                        jemand von Hand getroffen hat — und die Zeile dafür steht vor dem Knopf,
+                        nicht im Toast danach.
+                    *@
+                    @if (draftArea != document.Area && document.FolderPath is { Count: > 0 } weg)
                     {
-                        <span class="create-help">Bereich: @AreaLabel(gewaehlt.Area)</span>
+                        <span class="meta">Fach „@weg[^1]" fällt weg</span>
                     }
 
                     <div class="field">
@@ -691,7 +709,14 @@
     private string draftTitle = string.Empty;
     private DateOnly? draftDate;
 
-    private DocumentTypeDto? SelectedType => types.FirstOrDefault(t => t.Id == typeId);
+    /// <summary>Der Bereich, wie er beim Speichern gelten soll.</summary>
+    /// <remarks>
+    /// Mitgeführt und nicht aus der Art gerechnet. Bis zum 02.01.2027 schickte dieser Schirm
+    /// <c>Area = SelectedType?.Area</c> — und hätte damit jede auf dem Prüfschirm getroffene
+    /// Bereichswahl beim nächsten Speichern still überschrieben, auch wenn nur der Titel
+    /// berichtigt wurde.
+    /// </remarks>
+    private DocumentArea? draftArea;
 
     // ── Objekt anhängen ────────────────────────────────────────────────────────────────────
 
@@ -829,6 +854,7 @@
         typeId = dokument.DocumentTypeId;
         draftTitle = dokument.Title;
         draftDate = dokument.DocumentDate;
+        draftArea = dokument.Area;
         confirmingDateLoss = false;
         editing = true;
     }
@@ -860,8 +886,9 @@
     /// <para>Die nicht gezeigten Felder werden mitgeschickt, wie sie sind. Der Endpunkt setzt
     /// den ganzen Eintrag: Was fehlt, wird geleert — und dann hätte eine Titelkorrektur
     /// klammheimlich Gültigkeit und Schlagworte gelöscht.</para>
-    /// <para>Der Bereich kommt aus der Art. Ohne Art bleibt er, wie er war: Ihn dann auf
-    /// „Sonstiges“ zu stellen wäre eine Aussage, die niemand getroffen hat.</para>
+    /// <para>Der Bereich kommt aus der Chipreihe daneben und nicht mehr aus der Art. Wurde
+    /// die Maske nie geöffnet, bleibt er, wie er war: Ihn dann auf „Sonstiges“ zu stellen
+    /// wäre eine Aussage, die niemand getroffen hat.</para>
     /// </remarks>
     private Task SaveAsync() => RunAsync(async () =>
     {
@@ -891,7 +918,7 @@
             {
                 Title = draftTitle.Trim(),
                 DocumentTypeId = typeId,
-                Area = SelectedType?.Area ?? dokument.Area,
+                Area = draftArea ?? dokument.Area,
                 Description = dokument.Description,
                 DocumentDate = draftDate,
                 ValidFrom = dokument.ValidFrom,

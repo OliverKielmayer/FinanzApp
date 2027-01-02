@@ -943,6 +943,18 @@ public sealed class DocumentService(
             return null;
         }
 
+        // Ein Fach gehoert zu genau einem Bereich. Wechselt der Bereich, faellt es -- sonst
+        // stuende am Beleg ein Fach, das sein eigener Bereichsfilter nie zeigt, und niemand
+        // kaeme mehr hin ausser ueber die Suche.
+        //
+        // Der Hinweg war bewacht: SetDocumentFolderAsync weist ein Fach aus einem fremden
+        // Bereich ab. Der Rueckweg war es nicht -- und seit der Bereich hier gewaehlt wird
+        // statt der Art zu folgen, laesst er sich absichtlich gehen.
+        if (request.Area != document.Area)
+        {
+            document.FolderId = null;
+        }
+
         document.Title = request.Title.Trim();
         document.DocumentTypeId = request.DocumentTypeId;
         document.Area = request.Area;

@@ -1,0 +1,64 @@
+@*
+    Die Wahl, in welchen Bereich ein Beleg geht.
+
+    Zwei Schirme brauchen sie und darum steht sie hier: der Pruefschirm beim Ablegen und der
+    Bearbeiten-Bereich hinterher. Stuende sie zweimal da, liefe die eine Fassung der anderen
+    davon — und ein Beleg haette je nach Weg einen anderen Bereich bekommen.
+
+    Warum es sie ueberhaupt gibt: Bis zum 02.01.2027 galt beim Ablegen dokument.Area = typ.Area,
+    der Bereich folgte also der Belegart. Das ist die falsche Abhaengigkeit. Die Art sagt, *was*
+    ein Beleg ist; der Bereich, *wo* er liegt. Verschweisst zwingt es jeden Bereich zu seiner
+    eigenen Abschrift desselben Wortes — im gepflegten Bestand stehen darum "Kuendigung" und
+    "Kontokuendigung" nebeneinander.
+
+    Ohne Zeichen an der Beschriftung, und das entscheidet nicht die Hausform, sondern die
+    Nachbarschaft: Im Pruefschirm tragen Typ, Fach und Objekt eines, im Bearbeiten-Bereich
+    traegt "Art" keines. Darum zeichnet dieser Baustein nur die Chipreihe; die Beschriftung
+    setzt jeder Schirm selbst, passend zu seinen Nachbarn.
+*@
+
+<div class="chipcloud">
+    @foreach (var bereich in DocumentAreaNames.All)
+    {
+        @*
+            Gewaehlt schlaegt vorgeschlagen, und der Unterschied steht dran.
+
+            Ein Vorschlag, der wie eine Wahl aussieht, ist schlimmer als keiner: Wer "Ablegen"
+            drueckt, verantwortet den Bereich, und er soll sehen, ob ihn jemand gesetzt hat
+            oder ob er nur aus der Art faellt. Ein gestricheltes Kaestchen waere hier falsch
+            — das heisst in dieser Anwendung "antippen, um es anzulegen", und hier wird
+            nichts angelegt. Es wird abgelegt, und zwar genau dorthin.
+        *@
+        var gewaehlt = bereich == (Value ?? Suggestion);
+
+        <button type="button" class="chip @(gewaehlt ? "active" : null)"
+                @onclick="() => OnPick.InvokeAsync(bereich)">
+            @DocumentAreaNames.Label(bereich)
+            @if (gewaehlt && Value is null)
+            {
+                <span class="chip-hint">vorgeschlagen</span>
+            }
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>Der gewaehlte Bereich — <c>null</c>, solange niemand getippt hat.</summary>
+    [Parameter]
+    public DocumentArea? Value { get; set; }
+
+    /// <summary>
+    /// Was die Belegart vorschlaegt. <c>null</c>: Sie schlaegt nichts vor.
+    /// </summary>
+    /// <remarks>
+    /// Getrennt von <see cref="Value"/> und nicht beim Aufrufer zusammengerechnet, weil der
+    /// Unterschied auf dem Schirm sichtbar wird. Wer beides vorher zu einem Wert verschmilzt,
+    /// kann hinterher nicht mehr sagen, welches Kaestchen jemand angefasst hat.
+    /// </remarks>
+    [Parameter]
+    public DocumentArea? Suggestion { get; set; }
+
+    /// <summary>Ein Bereich wurde angetippt.</summary>
+    [Parameter]
+    public EventCallback<DocumentArea> OnPick { get; set; }
+}
