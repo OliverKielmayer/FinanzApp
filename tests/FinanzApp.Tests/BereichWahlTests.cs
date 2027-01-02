@@ -340,6 +340,11 @@ public sealed class BereichWahlTests : IDisposable
         // Jede Ablagestelle, nicht die erste. Der Schirm hat zwei -- die gewoehnliche und
         // den Weg ueber einen neuen Erstattungsvorgang -- und die zweite liess Bereich und
         // Fach wortlos fallen, waehrend beide auf dem Schirm gewaehlt dastanden.
+        //
+        // Gefragt ist BereichZumAblegen und nicht das getippte Feld: Seit dem 02.01.2027
+        // darf der Bereich auch aus dem verknuepften Objekt kommen, und dann steht im
+        // getippten Feld nichts, waehrend das Kaestchen gruen dasteht. Beide Ablagestellen
+        // schickten genau dieses leere Feld, und der Dienst wies ab.
         var stellen = new List<int>();
         for (var i = maske.IndexOf("new AssignScanInboxRequest", StringComparison.Ordinal);
              i >= 0;
@@ -357,7 +362,7 @@ public sealed class BereichWahlTests : IDisposable
             var ende = maske.IndexOf("});", stelle, StringComparison.Ordinal);
             var rumpf = maske[stelle..(ende < 0 ? maske.Length : ende)];
 
-            if (!rumpf.Contains("Area = bereich", StringComparison.Ordinal))
+            if (!rumpf.Contains("Area = BereichZumAblegen", StringComparison.Ordinal))
             {
                 klagen.Add($"Eine Ablagestelle schickt den Bereich nicht mit: {rumpf[..60]}");
             }

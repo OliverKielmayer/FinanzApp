@@ -681,7 +681,7 @@
                     vorschlägt, lässt die Reihe darüber leer stehen. „Typ fehlt" zu sagen wäre
                     dann falsch -- der Typ steht ja -- und wer den Fehler dort suchte, fände ihn nie.
                 *@
-                else if ((bereich ?? VorschlagBereich) is null)
+                else if (BereichZumAblegen is null)
                 {
                     <span class="state-line">
                         <ActionIcon Name="achtung" />
@@ -900,6 +900,22 @@
                 ? "vom Objekt"
                 : null;
 
+    /// <summary>
+    /// Der Bereich, in den dieser Beleg geht: der getippte, sonst der vorgeschlagene.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Eine Stelle, weil es fünf waren.</b> Der Knopf fragte danach, die Fachliste
+    /// fragte danach, die Zustandszeile fragte danach — und die beiden Stellen, die den
+    /// Beleg wirklich ablegen, schickten den getippten Bereich allein. Solange der Vorschlag
+    /// aus der Art kam, fiel das nicht auf: Der Dienst setzte denselben Wert selbst ein.
+    /// Seit er aus dem Objekt kommen kann, kennt ihn nur der Schirm — und wer ablegte, ohne
+    /// zu tippen, bekam „Diese Art nennt keinen Bereich“, obwohl das Kästchen grün dastand.
+    /// Der Knopf war offen und die Sendung leer.</para>
+    /// <para>Darum steht der Rückfall genau einmal da. Wer ihn an einer Stelle ändert,
+    /// ändert ihn überall; wer eine sechste Stelle braucht, findet ihn.</para>
+    /// </remarks>
+    private DocumentArea? BereichZumAblegen => bereich ?? VorschlagBereich;
+
     /// <summary>Den vorgeschlagenen Bereich — aus der Art, sonst aus dem Objekt.</summary>
     private DocumentArea? VorschlagBereich
         => BereichsVorschlag(types.FirstOrDefault(t => t.Id == typeId), picked?.TargetType);
@@ -1086,7 +1102,7 @@
     /// ein Schalter, der in einen Fehler führt, ist schlechter als ein grauer.</para>
     /// </remarks>
     private bool CanAssign
-        => !busy && typeId is not null && (bereich ?? VorschlagBereich) is not null;
+        => !busy && typeId is not null && BereichZumAblegen is not null;
 
     /// <summary>Wer liest, und ob der Beleg dabei hierbleibt.</summary>
     private DocumentReaderStateDto? leser;
@@ -1736,7 +1752,7 @@
         fach = null;
         faecher = [];
 
-        if ((bereich ?? VorschlagBereich) is not { } ziel) { return; }
+        if (BereichZumAblegen is not { } ziel) { return; }
 
         try
         {
@@ -2099,7 +2115,7 @@
                     TargetType = LinkTargetType.MedicalBill,
                     TargetId = vorgang.Id,
                     FolderId = fach,
-                    Area = bereich,
+                    Area = BereichZumAblegen,
                 });
 
             Toasts.Show($"{beleg.FileName} liegt jetzt bei {vorgang.Provider}.", ToastKind.Saved);
@@ -2287,7 +2303,7 @@
                     TargetType = picked?.TargetType,
                     TargetId = picked?.TargetId,
                     FolderId = fach,
-                    Area = bereich,
+                    Area = BereichZumAblegen,
                 });
 
             Toasts.Show(

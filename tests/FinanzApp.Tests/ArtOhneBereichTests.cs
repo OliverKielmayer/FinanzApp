@@ -267,7 +267,7 @@ public sealed class ArtOhneBereichTests : IDisposable
         var maske = Schirm("Pages", "ScanTriage.razor");
 
         Assert.Contains(
-            "typeId is not null && (bereich ?? VorschlagBereich) is not null",
+            "typeId is not null && BereichZumAblegen is not null",
             maske, StringComparison.Ordinal);
         Assert.Contains(">Bereich fehlt<", maske, StringComparison.Ordinal);
     }
@@ -508,6 +508,46 @@ public sealed class ArtOhneBereichTests : IDisposable
         Assert.Equal(" · Versicherung", ScanTriage.Bereichszusatz("Versicherung"));
         Assert.Equal(string.Empty, ScanTriage.Bereichszusatz(null));
         Assert.Equal(string.Empty, ScanTriage.Bereichszusatz(string.Empty));
+    }
+
+    // ── Was beim Ablegen wirklich gesendet wird ────────────────────────────────────────────
+
+    /// <summary>Den Rückfall auf den Vorschlag gibt es genau einmal.</summary>
+    /// <remarks>
+    /// <para><b>Der Knopf war offen und die Sendung leer.</b> Der Knopf fragte nach
+    /// <c>getippt ?? vorgeschlagen</c>, abgelegt wurde mit dem getippten allein. Solange der
+    /// Vorschlag aus der Art kam, fiel das nicht auf — der Dienst setzte denselben Wert
+    /// selbst ein. Seit er aus dem Objekt kommen kann, kennt ihn nur der Schirm, und wer
+    /// ablegte, ohne zu tippen, bekam „Diese Art nennt keinen Bereich“ vom Dienst, obwohl
+    /// das Kästchen grün dastand.</para>
+    /// <para><b>Gezählt und nicht gesucht.</b> Ein <c>Contains</c> hätte hier geschwiegen:
+    /// Drei der fünf Stellen waren ja richtig. Erst die Zählung zeigt, dass es die Regel
+    /// nur einmal gibt — und sie fängt die sechste Stelle, die noch niemand geschrieben
+    /// hat.</para>
+    /// <para>Ob jede Ablagestelle sie auch nimmt, prüft
+    /// <c>BereichWahlTests.Der_Pruefschirm_schickt_den_gewaehlten_Bereich_mit</c>: Die
+    /// sucht die Rumpfe der Anfragen und nicht eine Zeichenfolge, und das ist dort die
+    /// stärkere Form. Hier steht nur, dass es die Regel einmal gibt.</para>
+    /// </remarks>
+    [Fact]
+    public void Der_Pruefschirm_sendet_den_angezeigten_Bereich()
+    {
+        var maske = File.ReadAllText(Path.Combine("Bildschirme", "Pages", "ScanTriage.razor"));
+
+        Assert.Equal(1, Zaehle(maske, "bereich ?? VorschlagBereich"));
+    }
+
+    private static int Zaehle(string text, string teil)
+    {
+        var treffer = 0;
+
+        for (var i = text.IndexOf(teil, StringComparison.Ordinal); i >= 0;
+             i = text.IndexOf(teil, i + teil.Length, StringComparison.Ordinal))
+        {
+            treffer++;
+        }
+
+        return treffer;
     }
 
     public void Dispose()
