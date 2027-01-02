@@ -78,7 +78,9 @@ public sealed class DocumentTypeTests : IDisposable
             FileName = Path.GetFileName(pfad),
             Extension = Path.GetExtension(pfad),
             DocumentTypeId = typId,
-            Area = context.DocumentTypes.Single(t => t.Id == typId).Area,
+            // Der Bereich der Art, wo sie einen nennt. Die Vorrichtung stellt den Zustand
+            // vor dem 02.01.2027 nach: Damals trug jeder Beleg den Bereich seiner Art.
+            Area = context.DocumentTypes.Single(t => t.Id == typId).Area ?? DocumentArea.Other,
         };
 
         context.Documents.Add(dokument);

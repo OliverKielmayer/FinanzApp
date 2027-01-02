@@ -187,16 +187,18 @@
     {
         if (Kind == BatchPick.Art)
         {
-            // Alle Arten und nicht die des offenen Bereichs: Die Art bestimmt den Bereich
-            // und nicht umgekehrt. Wer einen Beleg aus „Sonstiges" zu einer Stromrechnung
-            // macht, will ihn gerade nach Wohnen schieben.
+            // Alle Arten und nicht die des offenen Bereichs: Wer einen Beleg aus
+            // „Sonstiges" zu einer Stromrechnung macht, will ihn gerade nach Wohnen
+            // schieben. Die Zeile nennt den Bereich, den die Art vorschlägt -- seit dem
+            // 02.01.2027 schlägt sie ihn nur noch vor, und manche Art nennt gar keinen.
             // Ausgemusterte sind nicht dabei — der Dienst lässt sie schon weg. Sortiert nach
             // Bereich und dann nach Namen: Wer eine Art sucht, weiß meist, wohin der Beleg
             // gehört, und nicht, wie die Art heißt.
             var uebersicht = await Api.GetDocumentTypesAsync();
             arten = [.. uebersicht.Types
                 .OrderBy(t => t.Area).ThenBy(t => t.Name, StringComparer.CurrentCulture)
-                .Select(t => (t.Id, t.Name, DocumentAreaNames.Label(t.Area)))];
+                .Select(t => (t.Id, t.Name,
+                    t.Area is { } b ? DocumentAreaNames.Label(b) : "ohne Bereich"))];
         }
 
         if (Kind == BatchPick.Ordner && Area is { } bereich)

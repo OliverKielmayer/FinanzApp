@@ -24,8 +24,8 @@
             @foreach (var bereich in overview.Areas)
             {
                 var wahl = bereich;
-                <button type="button" class="chip @(area == bereich.Area ? "active" : null)"
-                        disabled="@busy" @onclick="() => PickAsync(wahl.Area)">
+                <button type="button" class="chip @(Gewaehlt(bereich) ? "active" : null)"
+                        disabled="@busy" @onclick="() => PickAsync(wahl)">
                     @bereich.Label <span class="chip-hint num">@bereich.Count</span>
                 </button>
             }
@@ -36,10 +36,10 @@
         <AuthorizeView Roles="Owner" Context="admin">
             <Authorized>
                 <div class="field">
-                    @* Das Label nennt den Bereich, in dem angelegt wird. Ohne ihn wüsste
-                       niemand, wohin der neue Typ fällt — und bei „Alle“ gibt es keinen
-                       gewählten, also wird es „Sonstiges“. *@
-                    <label for="neuer-typ">Neuer Typ · Bereich @TargetAreaLabel(overview)</label>
+                    @* Das Label nennt den Bereich, den der neue Typ vorschlagen wird. Ohne
+                       ihn wüsste niemand, was er bekommt — und bei „Alle“ bekommt er keinen,
+                       statt wie bis zum 02.01.2027 stillschweigend „Sonstiges“. *@
+                    <label for="neuer-typ">Neuer Typ · @TargetAreaLabel(overview)</label>
                     <div class="rule-actions">
                         <input id="neuer-typ" class="input" value="@fresh" placeholder="z. B. Police"
                                @oninput="e => fresh = e.Value?.ToString() ?? string.Empty" />
@@ -95,7 +95,19 @@
                         <span class="meta">@Usage(typ)</span>
                     </span>
 
-                    <span class="tag tag-neutral">@AreaLabel(overview, typ.Area)</span>
+                    @*
+                        Ein gesetzter Bereich steht als Kaestchen da, ein fehlender als leise
+                        Notiz. Beides als Kaestchen haette die Abwesenheit zur Tatsache gemacht
+                        -- und „ohne Bereich" sieht dann aus wie ein neunter Bereich.
+                    *@
+                    @if (typ.Area is { } gesetzt)
+                    {
+                        <span class="tag tag-neutral">@AreaLabel(overview, gesetzt)</span>
+                    }
+                    else
+                    {
+                        <span class="meta">ohne Bereich</span>
+                    }
 
                     <AuthorizeView Roles="Owner" Context="row">
                         <span class="rule-actions">
@@ -140,6 +152,19 @@
                                                 @onclick="() => PickAreaAsync(id, ziel, typ)">@eintrag.Label</button>
                                     }
                                 }
+
+                                @*
+                                    Und der Weg zurueck. Eine Art, die einmal einen Bereich
+                                    bekam, muss ihn wieder abgeben koennen -- sonst traegt sie
+                                    fuer immer den, unter dem sie zufaellig angelegt wurde.
+                                    Steht schon keiner da, gibt es auch nichts abzugeben, und
+                                    das Kaestchen faellt weg.
+                                *@
+                                @if (typ.Area is not null)
+                                {
+                                    <button type="button" class="chip" disabled="@busy"
+                                            @onclick="() => PickAreaAsync(id, null, typ)">ohne Bereich</button>
+                                }
                                 <button type="button" class="section-link"
                                         @onclick="CancelMove">Abbrechen</button>
                             }
@@ -178,6 +203,13 @@
     private DocumentTypeOverviewDto? data;
     private DocumentArea? area;
 
+    /// <summary>Der Filter steht auf den Arten, die keinen Bereich nennen.</summary>
+    /// <remarks>
+    /// Ein zweites Feld, weil <c>null</c> in <c>area</c> schon „Alle“ heißt. Ohne es wären
+    /// die beiden nicht zu unterscheiden, und ein Kästchen täte etwas anderes, als es sagt.
+    /// </remarks>
+    private bool ohneBereich;
+
     private string fresh = string.Empty;
     private string? problem;
     private bool busy;
@@ -207,11 +239,17 @@
     protected override async Task LoadAsync() => data = await Api.GetDocumentTypesAsync();
 
     private static IEnumerable<DocumentTypeUsageDto> ShownIn(
-        DocumentTypeOverviewDto overview, DocumentArea? area)
-        => area is { } bereich ? overview.Types.Where(t => t.Area == bereich) : overview.Types;
+        DocumentTypeOverviewDto overview, DocumentArea? area, bool ohneBereich = false)
+        => ohneBereich ? overview.Types.Where(t => t.Area is null)
+            : area is { } bereich ? overview.Types.Where(t => t.Area == bereich)
+            : overview.Types;
 
     private IEnumerable<DocumentTypeUsageDto> Shown(DocumentTypeOverviewDto overview)
-        => ShownIn(overview, area);
+        => ShownIn(overview, area, ohneBereich);
+
+    /// <summary>Ob dieses Kästchen der Filterreihe gerade das gewählte ist.</summary>
+    private bool Gewaehlt(DocumentAreaCountDto bereich)
+        => area == bereich.Area && ohneBereich == bereich.Unassigned;
 
     private static string Usage(DocumentTypeUsageDto typ)
         => typ.DocumentCount == 0
@@ -222,18 +260,24 @@
         => overview.Areas.FirstOrDefault(a => a.Area == bereich)?.Label ?? "Sonstiges";
 
     /// <summary>
-    /// Der Bereich, in dem ein neuer Typ landet.
+    /// Der Bereich, den ein neuer Typ vorschlagen wird.
     /// </summary>
     /// <remarks>
-    /// Bei „Alle“ ist keiner gewählt — dann ist es „Sonstiges“, und das Feldlabel sagt es,
-    /// statt den Nutzer hinterher überraschen zu lassen.
+    /// <para>Bei „Alle“ ist keiner gewählt — dann bekommt der neue Typ auch keinen. Bis
+    /// zum 02.01.2027 wurde es dort „Sonstiges“, und das war der schlechteste der neun
+    /// möglichen Werte: ein Vorschlag, der bei jedem Ablegen dasteht und fast nie stimmt.</para>
+    /// <para>Das Feldlabel sagt es vorher. Wer es hinterher erführe, hätte den Typ schon.</para>
     /// </remarks>
     private string TargetAreaLabel(DocumentTypeOverviewDto overview)
-        => AreaLabel(overview, area ?? DocumentArea.Other);
+        => NeuerBereich is { } bereich ? $"Bereich {AreaLabel(overview, bereich)}" : "ohne Bereich";
 
-    private Task PickAsync(DocumentArea? bereich)
+    /// <summary>Der Bereich, den das Anlegen mitschickt — der gefilterte, sonst keiner.</summary>
+    private DocumentArea? NeuerBereich => ohneBereich ? null : area;
+
+    private Task PickAsync(DocumentAreaCountDto wahl)
     {
-        area = bereich;
+        area = wahl.Area;
+        ohneBereich = wahl.Unassigned;
         CancelEdit();
         CancelDelete();
 
@@ -247,7 +291,7 @@
 
         try
         {
-            var neu = await Api.CreateDocumentTypeAsync(fresh.Trim(), area ?? DocumentArea.Other);
+            var neu = await Api.CreateDocumentTypeAsync(fresh.Trim(), NeuerBereich);
 
             fresh = string.Empty;
             await LoadAsync();
@@ -309,9 +353,11 @@
     /// fasst Eintrag und Datei jedes einzelnen an; das hinterher zu melden, wäre eine
     /// Auskunft über eine Entscheidung, die niemand getroffen hat.</para>
     /// </remarks>
-    private Task PickAreaAsync(int id, DocumentArea ziel, DocumentTypeUsageDto typ)
+    private Task PickAreaAsync(int id, DocumentArea? ziel, DocumentTypeUsageDto typ)
     {
-        if (typ.DocumentCount == 0)
+        // Ohne Ziel gibt es nichts mitzunehmen, und ohne Belege niemanden, den es beträfe.
+        // In beiden Fällen hätte die Frage nur eine Antwort.
+        if (ziel is null || typ.DocumentCount == 0)
         {
             return MoveAsync(id, ziel, false);
         }
@@ -328,7 +374,7 @@
     /// Mitziehen sagt sie gar nichts über Belege: An ihnen hat sich nichts geändert, und
     /// eine Zahl daneben läse sich wie eine Folge.
     /// </remarks>
-    private Task MoveAsync(int id, DocumentArea ziel, bool mitBelegen) => RunAsync(async () =>
+    private Task MoveAsync(int id, DocumentArea? ziel, bool mitBelegen) => RunAsync(async () =>
     {
         busy = true;
         problem = null;
@@ -341,10 +387,16 @@
             movingTo = null;
             await LoadAsync();
 
+            // Ohne Ziel sagt die Meldung nicht, wo die Art steht, sondern dass sie nichts
+            // mehr vorschlägt. „Steht jetzt unter ohne Bereich“ wäre ein Satz über einen Ort,
+            // den es nicht gibt.
+            var wohin = ziel is { } b
+                ? $"„{ergebnis.Name}“ steht jetzt unter {AreaLabel(data!, b)}"
+                : $"„{ergebnis.Name}“ schlägt jetzt keinen Bereich mehr vor";
+
             Toasts.Show(ergebnis.DocumentCount == 0
-                ? $"„{ergebnis.Name}“ steht jetzt unter {AreaLabel(data!, ziel)}"
-                : $"„{ergebnis.Name}“ steht jetzt unter {AreaLabel(data!, ziel)} — "
-                  + $"{ergebnis.DocumentCount} "
+                ? wohin
+                : $"{wohin} — {ergebnis.DocumentCount} "
                   + $"{(ergebnis.DocumentCount == 1 ? "Beleg ist" : "Belege sind")} mitgezogen",
                 ToastKind.Saved);
         }

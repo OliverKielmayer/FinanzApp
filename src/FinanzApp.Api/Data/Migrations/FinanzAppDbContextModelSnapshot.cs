@@ -1434,7 +1434,7 @@ namespace FinanzApp.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("Area")
+                    b.Property<int?>("Area")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("HouseholdId")

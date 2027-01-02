@@ -40,6 +40,12 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
                 new(null, "Alle", typen.Count),
                 .. DocumentAreaNames.All.Select(a =>
                     new DocumentAreaCountDto(a, Label(a), typen.Count(t => t.Area == a))),
+
+                // Und die Arten ohne Bereich — aber nur, wenn es welche gibt. Ein Filter, der
+                // auf nichts zeigt, ist ein Knopf, der sicher nichts tut.
+                .. typen.Count(t => t.Area is null) is > 0 and var ohne
+                    ? new[] { new DocumentAreaCountDto(null, "ohne Bereich", ohne, true) }
+                    : [],
             ],
             Types = typen,
         };
@@ -112,7 +118,7 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
     /// sich an ihnen nichts geändert hat.</para>
     /// </remarks>
     public async Task<DocumentTypeChangeResultDto> MoveAsync(
-        int id, DocumentArea area, bool moveDocuments = false,
+        int id, DocumentArea? area, bool moveDocuments = false,
         CancellationToken ct = default)
     {
         var typ = await Load(id, ct);
@@ -124,7 +130,10 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
 
         typ.Area = area;
 
-        if (!moveDocuments)
+        // Ohne Ziel gibt es nichts mitzunehmen. Der Art ihren Bereich zu nehmen heißt, dass
+        // sie nichts mehr vorschlägt — die Belege liegen, wo sie liegen, und es gibt keinen
+        // Ordner, in den sie zu schieben wären.
+        if (area is not { } ziel || !moveDocuments)
         {
             await db.SaveChangesAsync(ct);
             return new DocumentTypeChangeResultDto(typ.Name, 0);
@@ -132,7 +141,7 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
 
         foreach (var dokument in typ.Documents)
         {
-            dokument.Area = area;
+            dokument.Area = ziel;
         }
 
         await db.SaveChangesAsync(ct);
@@ -142,7 +151,7 @@ public sealed class DocumentTypeService(FinanzAppDbContext db, DocumentService d
         // meldet sich in der Dokumentliste — besser als ein Eintrag ohne Datei.
         foreach (var dokument in typ.Documents)
         {
-            await documents.RefileAsync(dokument.Id, area, null, ct);
+            await documents.RefileAsync(dokument.Id, ziel, null, ct);
         }
 
         return new DocumentTypeChangeResultDto(typ.Name, typ.Documents.Count);

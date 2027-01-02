@@ -110,8 +110,17 @@
                     @* Ohne Artikel — siehe ScanTriage: Das Geschlecht steckt im Namen, den der
                        Haushalt selbst vergibt, und „eine Kontoauszug“ ist schlechter als nichts. *@
                     <ActionIcon Name="lesen" />
-                    <strong>@geraten</strong> · @item.SuggestedArea@(item.SuggestedByReading ? " · gelesen" : null)
-                    @if (item.SuggestedTypeExists)
+                    @* Der Bereich nur, wo die Art einen nennt — sonst bliebe ein Mittelpunkt
+                       ohne etwas dahinter stehen, und der sieht aus wie ein verlorenes Wort. *@
+                    <strong>@geraten</strong>@(item.SuggestedArea is { Length: > 0 } ab ? $" · {ab}" : null)@(item.SuggestedByReading ? " · gelesen" : null)
+                    @*
+                        Der Einklick braucht beides: den gepflegten Typ und den Bereich, in den
+                        er legt. Seit dem 02.01.2027 muss eine Art keinen Bereich nennen, und
+                        ohne einen weist der Server die Ablage ab. Einen Knopf anzubieten, der
+                        sicher in einen Fehler führt, ist schlechter als keiner — der Weg über
+                        „Prüfen" bleibt offen, und dort steht die Bereichsreihe.
+                    *@
+                    @if (item.SuggestedTypeExists && item.SuggestedArea is { Length: > 0 })
                     {
                         @*
                             Der Knopf nennt den Typ und heißt nicht „übernehmen“. Wer
@@ -132,6 +141,18 @@
                                 Als @geraten einordnen
                             </button>
                         </AuthorizeView>
+                    }
+                    @*
+                        Die Art steht, nur ihr Bereich nicht. Hier „Typ fehlt“ zu sagen wäre
+                        falsch und schickte den Nutzer in die Typenverwaltung, wo nichts zu
+                        tun ist. Kein Weg daneben: Die Zeile selbst führt zum Prüfschirm, und
+                        darunter steht „Zuordnen“. Ein dritter Weg zum selben Ort ist Lärm.
+                    *@
+                    else if (item.SuggestedTypeExists)
+                    {
+                        <text>
+                            · Bereich fehlt
+                        </text>
                     }
                     else
                     {

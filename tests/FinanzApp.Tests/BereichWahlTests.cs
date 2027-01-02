@@ -16,8 +16,8 @@ namespace FinanzApp.Tests;
 /// <para>Bis zum 02.01.2027 galt beim Ablegen <c>dokument.Area = typ.Area</c>. Damit sagte die
 /// Belegart nicht nur, <em>was</em> ein Beleg ist, sondern auch, <em>wo</em> er liegt — und das
 /// ist die falsche Abhängigkeit. Sie zwang jeden Bereich zu seiner eigenen Abschrift desselben
-/// Wortes: Im gepflegten Bestand standen darum eine Kündigung fürs Wohnen und eine fürs Konto
-/// nebeneinander, und eine dritte für Versicherungen hätte dazukommen müssen.</para>
+/// Wortes: Wer dasselbe Blatt in zwei Bereichen führt, braucht zwei gleichbedeutende Arten,
+/// und für den nächsten Bereich eine dritte.</para>
 /// <para>Die Art schlägt den Bereich weiter vor. Ein Vorschlag, den man übergehen kann, ist
 /// keine Abhängigkeit — und die Probe darauf ist genau die hier: ob ein Beleg anders liegen
 /// kann, als seine Art sagt.</para>

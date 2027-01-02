@@ -56,7 +56,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         // (Haushalt, Name) und unterscheidet Groß- und Kleinschreibung, dieser Vergleich nicht.
         // Zwei Typen, die sich nur darin unterscheiden, sind also möglich; sie galten auch
         // vorher schon als derselbe.
-        var typen = new Dictionary<string, (int Id, DocumentArea Area)>(
+        var typen = new Dictionary<string, (int Id, DocumentArea? Area)>(
             StringComparer.OrdinalIgnoreCase);
 
         foreach (var art in await db.DocumentTypes.AsNoTracking()
@@ -105,7 +105,7 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                     // ob sich der Vorschlag eintragen lässt, und wohin der Beleg dabei wandert.
                     var gepflegt = artname is { } g && typen.TryGetValue(g, out var art)
                         ? art
-                        : default((int Id, DocumentArea Area)?);
+                        : default((int Id, DocumentArea? Area)?);
 
                     return new ScanInboxItemDto
                     {
@@ -150,8 +150,13 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
                         // Der Bereich folgt dem Namen, der gewonnen hat. Würde er an der
                         // Regel hängen, sagte die Zeile „Ablage unter Sonstiges“, während der
                         // Beleg nach der gelesenen Art unter Wohnen landet.
+                        //
+                        // Und seit dem 02.01.2027 kann der gepflegte Typ gar keinen Bereich
+                        // nennen. Dann steht hier nichts, und die Zeile sagt nur die Art —
+                        // eine Ablage unter „Sonstiges“ zu versprechen, wäre eine Zusage über
+                        // einen Ort, den niemand gewählt hat.
                         SuggestedArea = gepflegt is { } gf
-                            ? DocumentPathService.FolderFor(gf.Area)
+                            ? gf.Area is { } gb ? DocumentPathService.FolderFor(gb) : null
                             : geraten is { } v ? DocumentPathService.FolderFor(v.Area) : null,
 
                         // Ob es den Typ gibt, sagt die Kennung selbst — „vorhanden“ und
@@ -547,7 +552,16 @@ public sealed class ScanInboxService(FinanzAppDbContext db, DocumentService docu
         // Die Art sagt, was das Blatt ist, nicht wo es liegt. Wo nichts gewaehlt wurde,
         // gilt weiter ihr Vorschlag -- so legt der Einklick im Posteingang genau das ab,
         // was er in seiner Zeile vorher nennt.
-        var bereich = request.Area ?? typ.Area;
+        //
+        // Und wenn beide schweigen, wird nicht abgelegt. Eine Art ohne Bereich ist seit dem
+        // 02.01.2027 erlaubt -- eine Kuendigung gehoert ueberallhin. Sie dann nach
+        // „Sonstiges“ zu legen, waere genau die stille Entscheidung, gegen die die Wahl
+        // gebaut ist: Der Beleg laege irgendwo, und niemand haette es gesagt.
+        if ((request.Area ?? typ.Area) is not { } bereich)
+        {
+            throw new RuleViolationException(
+                "Diese Art nennt keinen Bereich. Wähle einen.");
+        }
 
         dokument.DocumentTypeId = typ.Id;
         dokument.Area = bereich;

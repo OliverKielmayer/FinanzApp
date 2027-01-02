@@ -12,7 +12,8 @@ public sealed record DocumentTypeUsageDto
 {
     public required int Id { get; init; }
     public required string Name { get; init; }
-    public required DocumentArea Area { get; init; }
+    /// <summary>Der Bereich, den diese Art vorschlägt — oder keiner.</summary>
+    public DocumentArea? Area { get; init; }
 
     /// <summary>Wie viele abgelegte Dokumente diesen Typ tragen.</summary>
     public required int DocumentCount { get; init; }
@@ -21,7 +22,17 @@ public sealed record DocumentTypeUsageDto
 }
 
 /// <summary>Ein Bereich mit der Zahl seiner Typen — die Chipreihe über der Liste.</summary>
-public sealed record DocumentAreaCountDto(DocumentArea? Area, string Label, int Count);
+/// <param name="Area">Der Bereich — <c>null</c> sowohl bei „Alle“ als auch bei „ohne Bereich“.</param>
+/// <param name="Unassigned">
+/// Unterscheidet die beiden: <c>true</c> meint die Arten, die keinen Bereich nennen.
+/// </param>
+/// <remarks>
+/// Zwei Bedeutungen für <c>null</c> brauchen ein zweites Feld. Ohne es wäre „ohne Bereich“
+/// von „Alle“ nicht zu unterscheiden, und der Filter zeigte auf den einen Klick die ganze
+/// Liste — ein Kästchen, das etwas anderes tut, als es sagt.
+/// </remarks>
+public sealed record DocumentAreaCountDto(
+    DocumentArea? Area, string Label, int Count, bool Unassigned = false);
 
 public sealed record DocumentTypeOverviewDto
 {
@@ -35,7 +46,15 @@ public sealed record DocumentTypeOverviewDto
 /// Der Bereich. Beim Anlegen setzt ihn der aktive Filter; steht der auf „Alle“, gibt es keinen
 /// gewählten Bereich und der Typ landet unter „Sonstiges“.
 /// </param>
-public sealed record DocumentTypeNameRequest(string Name, DocumentArea Area = DocumentArea.Other);
+/// <param name="Area">
+/// Der Bereich, den die neue Art vorschlagen soll — oder <c>null</c> für keinen.
+/// </param>
+/// <remarks>
+/// Die Vorgabe war bis zum 02.01.2027 „Sonstiges“. Das war der schlechteste der neun
+/// möglichen Werte: ein Vorschlag, der bei jedem Ablegen dasteht und fast nie stimmt. Jetzt
+/// ist die Vorgabe, nichts vorzuschlagen.
+/// </remarks>
+public sealed record DocumentTypeNameRequest(string Name, DocumentArea? Area = null);
 
 /// <summary>
 /// Der Bereich eines Typs, nachträglich.
@@ -45,7 +64,9 @@ public sealed record DocumentTypeNameRequest(string Name, DocumentArea Area = Do
 /// Vorgabe, und ein Umbenennen, das sie mitschickt, schöbe den Typ stillschweigend nach
 /// „Sonstiges“. Zwei Absichten, zwei Verträge.
 /// </remarks>
-/// <param name="Area">Der Bereich, den die Art künftig vorschlägt.</param>
+/// <param name="Area">
+/// Der Bereich, den die Art künftig vorschlägt — oder <c>null</c> für keinen.
+/// </param>
 /// <param name="MoveDocuments">
 /// Ob die Belege dieser Art mitziehen sollen — Eintrag und Datei.
 /// </param>
@@ -58,7 +79,7 @@ public sealed record DocumentTypeNameRequest(string Name, DocumentArea Area = Do
 /// der beiden Wege; wer ihn will, sagt es. Ein vergessenes Feld soll nicht Dateien bewegen.
 /// </para>
 /// </remarks>
-public sealed record DocumentTypeAreaRequest(DocumentArea Area, bool MoveDocuments = false);
+public sealed record DocumentTypeAreaRequest(DocumentArea? Area, bool MoveDocuments = false);
 
 /// <summary>Was eine Änderung angerichtet hat — die Meldung nennt die Zahl.</summary>
 /// <param name="Name">Der betroffene Typ, nach der Änderung.</param>

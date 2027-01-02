@@ -4,7 +4,14 @@ public sealed record DocumentTypeDto
 {
     public required int Id { get; init; }
     public required string Name { get; init; }
-    public required DocumentArea Area { get; init; }
+
+    /// <summary>Der Bereich, den diese Art vorschlägt — oder keiner.</summary>
+    /// <remarks>
+    /// <c>null</c> heißt: Die Art sagt über den Bereich nichts. Eine Kündigung, eine Rechnung,
+    /// eine Information gehören überallhin; ein Vorschlag, der meistens falsch ist, wird
+    /// übersehen und übernommen. Dann wählt der Mensch.
+    /// </remarks>
+    public DocumentArea? Area { get; init; }
 }
 
 /// <summary>Eine Zeile der Dokumentliste.</summary>

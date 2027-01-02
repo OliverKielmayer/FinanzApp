@@ -952,9 +952,9 @@ public sealed record AssignScanInboxRequest
     /// <para><b>Gewählt, nicht geerbt.</b> Bis hierher galt <c>dokument.Area = typ.Area</c>,
     /// und damit bestimmte die Art, wo das Blatt liegt. Das ist die falsche Abhängigkeit:
     /// Die Art sagt, <em>was</em> ein Beleg ist, der Bereich, <em>wo</em> er liegt. Beides zu
-    /// verschweißen zwingt jeden Bereich zu seiner eigenen Abschrift desselben Wortes — im
-    /// gepflegten Bestand stehen „Kündigung" und „Kontokündigung" nebeneinander, und eine
-    /// Versicherungskündigung hätte eine dritte verlangt.
+    /// verschweißen zwingt jeden Bereich zu seiner eigenen Abschrift desselben Wortes: Wer
+    /// dasselbe Blatt in zwei Bereichen führt, braucht zwei gleichbedeutende Arten, und für
+    /// den nächsten Bereich eine dritte.
     /// </para>
     /// <para><b>Warum <c>null</c> erlaubt bleibt.</b> Der Einklick im Posteingang legt mit
     /// einem Griff ab und nennt dabei keinen Bereich — er <em>zeigt</em> ihn in der Zeile

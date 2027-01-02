@@ -166,11 +166,15 @@
                 @*
                     Das Fach, in das der Beleg gelegt wird.
 
-                    Gleich hinter der Belegart, denn aus ihr kommt der Bereich: Ohne gewaehlte
-                    Art gibt es keinen Bereich und damit nichts zu waehlen. Darum steht hier
-                    nichts, solange oben nichts steht -- und nichts, wenn der Bereich noch kein
-                    Fach hat. Ein Auswahlfeld, das leer aufgeht, ist schlimmer als keines: Es
+                    Gleich hinter der Bereichsreihe, denn ein Fach gehoert zu genau einem
+                    Bereich: Ohne Bereich gibt es nichts zu waehlen. Darum steht hier nichts,
+                    solange oben keiner steht -- und nichts, wenn der Bereich noch kein Fach
+                    hat. Ein Auswahlfeld, das leer aufgeht, ist schlimmer als keines: Es
                     verspricht eine Wahl und haelt sie nicht.
+
+                    Bis zum 02.01.2027 stand hier "aus ihr kommt der Bereich", und damit war
+                    die Art gemeint. Seither schlaegt sie ihn nur vor, und manche Art nennt
+                    gar keinen.
 
                     Vor dem Objekt, weil beides nebeneinander moeglich ist: Ein Beleg darf an
                     einem Vertrag haengen und trotzdem in einem Fach liegen. Das eine sagt,
@@ -666,6 +670,18 @@
                         <span>Typ fehlt</span>
                     </span>
                 }
+                @*
+                    Und seit dem 02.01.2027 kann auch der Bereich fehlen: Eine Art, die keinen
+                    vorschlägt, lässt die Reihe darüber leer stehen. „Typ fehlt" zu sagen wäre
+                    dann falsch -- der Typ steht ja -- und wer den Fehler dort suchte, fände ihn nie.
+                *@
+                else if ((bereich ?? VorschlagBereich) is null)
+                {
+                    <span class="state-line">
+                        <ActionIcon Name="achtung" />
+                        <span>Bereich fehlt</span>
+                    </span>
+                }
 
                 @* Was ohne Objekt geschieht, steht am Schalter und nicht in einer Meldung
                    hinterher. Vorher entscheiden ist billiger als nachher suchen.
@@ -1011,16 +1027,21 @@
     }
 
     /// <summary>
-    /// Was der Hauptschalter verlangt: eine Art. Mehr nicht.
+    /// Was der Hauptschalter verlangt: eine Art und einen Bereich. Mehr nicht.
     /// </summary>
     /// <remarks>
-    /// Früher auch ein Objekt. Das klang nach Sorgfalt und war eine Sackgasse: Ein
+    /// <para>Früher auch ein Objekt. Das klang nach Sorgfalt und war eine Sackgasse: Ein
     /// Notarschreiben zum Hauskauf kommt an, bevor das Haus angelegt ist, und ein Lieferschein
     /// bekommt nie ein Objekt. Beide blieben für immer im Eingang liegen — und wer das zweimal
     /// erlebt hat, hängt den nächsten Beleg an irgendetwas, damit er verschwindet. Das ist
-    /// schlechter als gar keine Verknüpfung, weil es wie eine aussieht.
+    /// schlechter als gar keine Verknüpfung, weil es wie eine aussieht.</para>
+    /// <para><b>Der Bereich kam am 02.01.2027 dazu.</b> Vorher brachte ihn die Art immer mit,
+    /// und es gab nichts zu verlangen. Seit eine Art keinen nennen muss — eine Kündigung
+    /// gehört überallhin — kann beides fehlen. Dann würde der Server die Ablage abweisen;
+    /// ein Schalter, der in einen Fehler führt, ist schlechter als ein grauer.</para>
     /// </remarks>
-    private bool CanAssign => !busy && typeId is not null;
+    private bool CanAssign
+        => !busy && typeId is not null && (bereich ?? VorschlagBereich) is not null;
 
     /// <summary>Wer liest, und ob der Beleg dabei hierbleibt.</summary>
     private DocumentReaderStateDto? leser;

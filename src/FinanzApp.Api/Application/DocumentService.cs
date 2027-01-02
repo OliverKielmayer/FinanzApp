@@ -1425,12 +1425,23 @@ public sealed class DocumentService(
         var belege = await db.Documents.Where(d => ids.Contains(d.Id)).ToListAsync(ct);
 
         var vorherAndere = belege.Count(d => d.DocumentTypeId is { } alt && alt != typ.Id);
-        var geaendert = belege.Where(d => d.DocumentTypeId != typ.Id || d.Area != typ.Area).ToList();
+
+        // Nennt die Art keinen Bereich, ist auch keiner zu ändern: Der Beleg bekommt die Art
+        // und bleibt liegen, wo er liegt. Vor dem 02.01.2027 konnte das nicht vorkommen — da
+        // trug jede Art einen Bereich, und eine Art zu setzen hieß, den Beleg zu verschieben.
+        var geaendert = belege
+            .Where(d => d.DocumentTypeId != typ.Id || (typ.Area is { } b && d.Area != b))
+            .ToList();
 
         foreach (var beleg in geaendert)
         {
             beleg.DocumentTypeId = typ.Id;
-            beleg.Area = typ.Area;
+
+            if (typ.Area is { } bereich)
+            {
+                beleg.Area = bereich;
+            }
+
             beleg.UpdatedAt = clock.Now;
         }
 
@@ -1444,7 +1455,10 @@ public sealed class DocumentService(
         // weiter auf den alten Platz.
         foreach (var beleg in geaendert)
         {
-            await RefileAsync(beleg.Id, typ.Area, null, ct);
+            // Der Bereich des Belegs, nicht der der Art: Oben wurde er gesetzt, wo die Art
+            // einen nennt, und sonst stehen gelassen. Hier wieder an der Art zu fragen hiesse,
+            // einer Art ohne Bereich die Datei nach nirgendwo zu schieben.
+            await RefileAsync(beleg.Id, beleg.Area, null, ct);
         }
 
         var fehlt = ids.Count - belege.Count;
@@ -2355,7 +2369,7 @@ public sealed class DocumentService(
             .Select(t => new { t.Id, t.Name, t.Area })
             .ToListAsync(ct);
 
-        var nachNameUndBereich = new Dictionary<(string Name, DocumentArea Area), int>();
+        var nachNameUndBereich = new Dictionary<(string Name, DocumentArea? Area), int>();
 
         foreach (var typ in typen)
         {

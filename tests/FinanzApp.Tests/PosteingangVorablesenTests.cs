@@ -279,8 +279,8 @@ public sealed class PosteingangVorablesenTests : IDisposable
             .GetAsync().GetAwaiter().GetResult()
             .Items.Single(x => x.Id == eingangId);
 
-    /// <summary>Der Bereich, in den die vorgeschlagene Art führt.</summary>
-    private static DocumentArea Bereich(FinanzAppDbContext context, ScanInboxItemDto zeile)
+    /// <summary>Der Bereich, in den die vorgeschlagene Art führt — wo sie einen nennt.</summary>
+    private static DocumentArea? Bereich(FinanzAppDbContext context, ScanInboxItemDto zeile)
         => context.DocumentTypes.Single(t => t.Id == zeile.SuggestedTypeId!.Value).Area;
 
     private int Wartend(FinanzAppDbContext context, string? text = null)

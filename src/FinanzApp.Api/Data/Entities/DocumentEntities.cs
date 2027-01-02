@@ -14,7 +14,26 @@ public class DocumentType : IHouseholdOwned
     public int Id { get; set; }
     public int HouseholdId { get; set; }
     public required string Name { get; set; }
-    public DocumentArea Area { get; set; }
+
+    /// <summary>
+    /// Der Bereich, den diese Art beim Ablegen <em>vorschlägt</em> — oder keiner.
+    /// </summary>
+    /// <remarks>
+    /// <para><b>Vorschlag, nicht Bestimmung.</b> Bis zum 02.01.2027 bestimmte die Art, wo ein
+    /// Beleg liegt: <c>dokument.Area = typ.Area</c>. Das verschweißte zwei Fragen, die nichts
+    /// miteinander zu tun haben — <em>was</em> ein Beleg ist und <em>wo</em> er hingehört.</para>
+    /// <para><b>Warum <c>null</c> möglich sein muss.</b> Manche Arten gehören wirklich nur zu
+    /// einem Bereich: eine Grundbuchsache zum Wohnen, ein Laborbefund zur Gesundheit. Andere
+    /// beschreiben nur die Form des Blattes und sagen über seinen Bereich gar nichts. Die
+    /// zwang ein Pflichtfeld in einen Bereich, den sie nicht meinen, und dieser falsche
+    /// Bereich stand dann bei jedem Ablegen als Vorschlag da. Ein Vorschlag, der meistens
+    /// falsch ist, ist schlechter als keiner: Er wird übersehen und übernommen.</para>
+    /// <para><b>Folge für das Ablegen.</b> Trägt die Art keinen Bereich, muss ihn der Mensch
+    /// wählen — der Server weist eine Ablage ohne beides ab, statt stillschweigend nach
+    /// „Sonstiges“ zu legen. Siehe <c>ScanInboxService.AssignAsync</c>.</para>
+    /// </remarks>
+    public DocumentArea? Area { get; set; }
+
     public int SortOrder { get; set; }
 
     /// <summary>
